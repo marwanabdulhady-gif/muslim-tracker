@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'models/daily_entry.dart';
+import 'models/user_role.dart';
+import 'models/gamification_stats.dart';
+import 'providers/app_providers.dart';
+import 'l10n/app_localizations.dart';
+import 'theme/app_themes.dart';
+import 'package:muslim_leader/config/supabase_config.dart';
+import 'package:muslim_leader/screens/auth_wrapper.dart';
+// import 'package:muslim_leader/services/notification_service.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    anonKey: SupabaseConfig.anonKey,
+  );
+  
+  await Hive.initFlutter();
+  Hive.registerAdapter(DailyEntryAdapter());
+  Hive.registerAdapter(PrayerDetailsAdapter());
+  Hive.registerAdapter(UserRoleAdapter());
+  Hive.registerAdapter(GamificationStatsAdapter());
+  
+  await Hive.openBox<DailyEntry>('daily_entries');
+  await Hive.openBox('settings');
+  await Hive.openBox<GamificationStats>('gamification_stats');
+  
+  // Initialize Notifications
+  /*
+  final notifService = NotificationService();
+  await notifService.init();
+  await notifService.setupDefaultNotifications();
+  */
+
+  runApp(const ProviderScope(child: MuslimLeaderApp()));
+}
+
+class MuslimLeaderApp extends ConsumerWidget {
+  const MuslimLeaderApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locale = ref.watch(localeProvider);
+    final userRole = ref.watch(userRoleProvider);
+    
+    return MaterialApp(
+      title: 'Muslim Leader',
+      debugShowCheckedModeBanner: false,
+      theme: AppThemes.getTheme(userRole),
+      locale: locale,
+      supportedLocales: const [
+        Locale('en'),
+        Locale('ar'),
+      ],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const AuthWrapper(),
+    );
+  }
+}
