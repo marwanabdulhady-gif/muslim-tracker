@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+
+/// Spacing, radii and motion values shared across the app.
+class AppSpace {
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+  static const double page = 16; // horizontal page gutter
+}
+
+class AppRadius {
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 20;
+  static const double xl = 28;
+}
+
+class AppMotion {
+  static const Duration fast = Duration(milliseconds: 180);
+  static const Duration medium = Duration(milliseconds: 320);
+  static const Duration slow = Duration(milliseconds: 650);
+  static const Duration ring = Duration(milliseconds: 900);
+  static const Curve emphasized = Curves.easeOutCubic;
+  static const Curve bounce = Curves.elasticOut;
+
+  /// Delay between staggered dashboard sections.
+  static const Duration stagger = Duration(milliseconds: 70);
+}
+
+/// Semantic colors for each area of the day. They stay the same across roles
+/// so a user always recognises "water is blue, Quran is teal".
+class CategoryColors {
+  static const prayer = Color(0xFF0E7A62);
+  static const quran = Color(0xFF0F766E);
+  static const morning = Color(0xFFE59A12);
+  static const evening = Color(0xFF5B5FD6);
+  static const knowledge = Color(0xFF2563EB);
+  static const fitness = Color(0xFF16A34A);
+  static const selfCare = Color(0xFF9333EA);
+  static const hijab = Color(0xFFD9467A);
+  static const water = Color(0xFF0EA5E9);
+  static const family = Color(0xFF7C3AED);
+  static const tasks = Color(0xFF0D9488);
+  static const household = Color(0xFFE0558A);
+  static const gold = Color(0xFFC9A227);
+  static const streak = Color(0xFFF97316);
+}

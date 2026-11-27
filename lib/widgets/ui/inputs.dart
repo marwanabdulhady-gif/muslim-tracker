@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
+import '../journal/sketch.dart';
+import 'motion.dart';
+
+/// "Write a new line" field: text on a ruled line with a pen "+" button.
+class AddItemField extends StatefulWidget {
+  final String hint;
+  final Color color;
+  final ValueChanged<String> onSubmitted;
+
+  const AddItemField({super.key, required this.hint, required this.color, required this.onSubmitted});
+
+  @override
+  State<AddItemField> createState() => _AddItemFieldState();
+}
+
+class _AddItemFieldState extends State<AddItemField> {
+  final _controller = TextEditingController();
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    HapticFeedback.selectionClick();
+    widget.onSubmitted(text);
+    _controller.clear();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text('✎ ', style: TextStyle(color: widget.color, fontSize: 18)),
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            style: context.text.titleMedium,
+            decoration: InputDecoration(hintText: widget.hint),
+          ),
+        ),
+        const SizedBox(width: 8),
+        TapScale(
+          onTap: _submit,
+          child: SketchBorder(
+            color: widget.color,
+            seed: 12,
+            fill: widget.color.withValues(alpha: 0.12),
+            padding: const EdgeInsets.all(6),
+            child: Icon(Icons.add_rounded, color: widget.color, size: 22),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Bullet-journal to-do line: pen box (✕ when done), handwritten text that
+/// gets a pen strike-through, swipe or ✕ to remove.
+class TodoTile extends StatelessWidget {
+  final String label;
+  final bool done;
+  final Color color;
+  final VoidCallback onToggle;
+  final VoidCallback onDelete;
+
+  const TodoTile({
+    super.key,
+    required this.label,
+    required this.done,
+    required this.color,
+    required this.onToggle,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Dismissible(
+      key: ValueKey('todo_$label'),
+      onDismissed: (_) => onDelete(),
+      background: Container(
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Icon(Icons.delete_outline_rounded, color: p.margin),
+      ),
+      child: TapScale(
+        onTap: onToggle,
+        scale: 0.98,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
+          child: Row(
+            children: [
+              SketchCheckbox(
+                checked: done,
+                color: color,
+                boxColor: p.ink.withValues(alpha: 0.7),
+                size: 24,
+                cross: true,
+                seed: label.length,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StrikeThrough(
+                    on: done,
+                    color: p.ink.withValues(alpha: 0.7),
+                    child: AnimatedDefaultTextStyle(
+                      duration: AppMotion.medium,
+                      style: context.text.titleMedium!.copyWith(color: done ? p.muted : p.ink),
+                      child: Text(label),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
+                onPressed: onDelete,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Paper bottom sheet with hand-drawn boxes to pick from (Juz / Surah).
+Future<T?> showPickerSheet<T>({
+  required BuildContext context,
+  required String title,
+  required List<T> items,
+  required String Function(T) labelOf,
+  T? selected,
+  int columns = 5,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) {
+      final p = context.palette;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(title, style: context.text.headlineSmall),
+              ),
+              Flexible(
+                child: GridView.count(
+                  shrinkWrap: true,
+                  crossAxisCount: columns,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: columns >= 5 ? 1.1 : 2.6,
+                  children: items.map((item) {
+                    final isSel = item == selected;
+                    return TapScale(
+                      onTap: () => Navigator.pop(context, item),
+                      child: SketchBorder(
+                        color: isSel ? p.pen : p.border,
+                        width: isSel ? 2.2 : 1.3,
+                        seed: labelOf(item).length,
+                        fill: isSel ? p.highlighter : null,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              labelOf(item),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleSmall?.copyWith(color: isSel ? p.pen : p.ink),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// "Label: value ▾" written on a line; opens a picker.
+class PickerField extends StatelessWidget {
+  final String label;
+  final String? value;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const PickerField({super.key, required this.label, required this.value, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final has = value != null && value!.isNotEmpty;
+    return TapScale(
+      onTap: onTap,
+      scale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.only(bottom: 4),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled, width: 1.4))),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: p.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: context.text.labelSmall?.copyWith(color: p.muted)),
+                  Text(
+                    has ? value! : '……',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.titleMedium?.copyWith(color: has ? p.pen : p.muted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.expand_more_rounded, size: 20, color: p.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// − value + with pen-drawn boxes (named to avoid clashing with Material Stepper).
+class NumberStepper extends StatelessWidget {
+  final int value;
+  final int min;
+  final int max;
+  final Color color;
+  final ValueChanged<int> onChanged;
+  final String? unit;
+
+  const NumberStepper({
+    super.key,
+    required this.value,
+    required this.color,
+    required this.onChanged,
+    this.min = 0,
+    this.max = 999,
+    this.unit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget btn(IconData i, bool enabled, int next, int seed) => TapScale(
+          onTap: enabled ? () => onChanged(next) : null,
+          child: AnimatedOpacity(
+            opacity: enabled ? 1 : 0.35,
+            duration: AppMotion.fast,
+            child: SketchBorder(
+              color: color,
+              seed: seed,
+              padding: const EdgeInsets.all(6),
+              child: Icon(i, color: color, size: 20),
+            ),
+          ),
+        );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        btn(Icons.remove_rounded, value > min, value - 1, 31),
+        SizedBox(
+          width: 58,
+          child: Column(
+            children: [
+              AnimatedSwitcher(
+                duration: AppMotion.fast,
+                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                child: Text(
+                  '$value',
+                  key: ValueKey(value),
+                  style: context.text.headlineMedium?.copyWith(color: color, height: 1),
+                ),
+              ),
+              if (unit != null) Text(unit!, style: context.text.labelSmall?.copyWith(color: context.palette.muted)),
+            ],
+          ),
+        ),
+        btn(Icons.add_rounded, value < max, value + 1, 32),
+      ],
+    );
+  }
+}

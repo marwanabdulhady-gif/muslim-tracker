@@ -1,0 +1,318 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hijri/hijri_calendar.dart';
+import 'package:intl/intl.dart' show DateFormat;
+
+import '../../l10n/app_localizations.dart';
+import '../../logic/day_score.dart';
+import '../../models/user_role.dart';
+import '../../providers/app_providers.dart';
+import '../../providers/gamification_provider.dart';
+import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
+import '../journal/decor.dart';
+import '../journal/sketch.dart';
+import '../ui/motion.dart';
+
+String formatGregorian(DateTime date, String lang) =>
+    DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(date);
+
+String formatHijri(DateTime date, String lang) {
+  HijriCalendar.setLocal(lang == 'ar' ? 'ar' : 'en');
+  final h = HijriCalendar.fromDate(date);
+  return '${h.hDay} ${h.longMonthName} ${h.hYear}';
+}
+
+String greetingKey(DateTime now) {
+  final hr = now.hour;
+  if (hr < 12) return 'greetingMorning';
+  if (hr < 17) return 'greetingAfternoon';
+  return 'greetingEvening';
+}
+
+String encouragementKey(double p) {
+  if (p >= 1) return 'encourage4';
+  if (p >= 0.75) return 'encourage3';
+  if (p >= 0.5) return 'encourage2';
+  if (p > 0) return 'encourage1';
+  return 'encourage0';
+}
+
+/// The top of today's journal page.
+class HeroHeader extends ConsumerWidget {
+  const HeroHeader({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final role = ref.watch(userRoleProvider);
+    final data = ref.watch(dailyEntryProvider);
+    final date = ref.watch(currentDateProvider);
+    final lang = ref.watch(localeProvider).languageCode;
+    final stats = ref.watch(gamificationProvider);
+    final score = DayScore.of(data, role);
+    final kid = role == UserRole.child;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _CoverStrip(),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(DateTime.now())),
+                    style: context.text.titleMedium?.copyWith(color: p.muted),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          formatGregorian(date, lang),
+                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _DateButton(date: date),
+                    ],
+                  ),
+                  Text(
+                    '☾ ${formatHijri(date, lang)}',
+                    style: context.text.titleMedium?.copyWith(color: p.pen),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 10, AppSpace.page, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _ScoreRing(score: score, kid: kid, label: kid ? l10n.get('stars') : l10n.get('goodDeeds')),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: AppMotion.medium,
+                          child: Text(
+                            '“${l10n.get(encouragementKey(score.progress))}”',
+                            key: ValueKey(encouragementKey(score.progress)),
+                            style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.3),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Column(
+                    children: [
+                      InkStamp(
+                        center: '${stats.level}',
+                        ring: l10n.get('level'),
+                        color: p.accent,
+                        size: 74,
+                      ).animate().scale(
+                            begin: const Offset(1.6, 1.6),
+                            duration: 450.ms,
+                            curve: Curves.easeOutBack,
+                          ).fadeIn(duration: 200.ms),
+                      if (stats.currentStreak > 0) ...[
+                        const SizedBox(height: 8),
+                        StickyNote(
+                          angle: 0.06,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: Text(
+                            '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
+                            textAlign: TextAlign.center,
+                            style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        // Ribbon bookmark hanging from the cover.
+        PositionedDirectional(
+          top: 0,
+          end: 26,
+          child: RibbonBookmark(color: kid ? const Color(0xFFFF6B8B) : p.margin, height: 96)
+              .animate()
+              .slideY(begin: -1, end: 0, duration: 600.ms, curve: Curves.easeOutBack),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kraft / leather cover band with stitching, like the top of a planner.
+class _CoverStrip extends StatelessWidget {
+  const _CoverStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      height: top + 30,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: p.heroGradient),
+        boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, 3))],
+      ),
+      child: CustomPaint(painter: _StitchPainter(Colors.white.withValues(alpha: 0.45))),
+    );
+  }
+}
+
+class _StitchPainter extends CustomPainter {
+  final Color color;
+  _StitchPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Sketch.pen(color, width: 1.3);
+    final y = size.height - 8;
+    for (double x = 6; x < size.width; x += 12) {
+      canvas.drawLine(Offset(x, y), Offset(x + 6, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StitchPainter old) => false;
+}
+
+class _ScoreRing extends StatelessWidget {
+  final DayScore score;
+  final bool kid;
+  final String label;
+  const _ScoreRing({required this.score, required this.kid, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Widget ring = SketchRing(
+      progress: score.progress,
+      size: 108,
+      stroke: 4,
+      color: p.pen,
+      track: p.border.withValues(alpha: 0.6),
+      seed: 77,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedCount(
+            value: kid ? score.stars : score.hasanat,
+            style: context.text.displaySmall?.copyWith(color: p.ink, height: 1, fontSize: 34),
+          ),
+          Text(label, style: context.text.labelMedium?.copyWith(color: p.muted)),
+        ],
+      ),
+    );
+    if (score.progress >= 1) {
+      ring = ring
+          .animate(onPlay: (c) => c.repeat(reverse: true))
+          .rotate(begin: -0.01, end: 0.01, duration: 900.ms, curve: Curves.easeInOut);
+    }
+    return ring;
+  }
+}
+
+/// Hand-drawn bar filled with marker hatching.
+class _XpBar extends StatelessWidget {
+  final double progress;
+  final int remaining;
+  const _XpBar({required this.progress, required this.remaining});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: progress.clamp(0.0, 1.0)),
+          duration: AppMotion.ring,
+          curve: AppMotion.emphasized,
+          builder: (context, v, _) => CustomPaint(
+            size: const Size(double.infinity, 14),
+            painter: _HatchBarPainter(v, p.accent, p.ink.withValues(alpha: 0.6),
+                Directionality.of(context) == TextDirection.rtl),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text('$remaining ${l10n.get('xpToNext')}', style: context.text.labelSmall?.copyWith(color: p.muted)),
+      ],
+    );
+  }
+}
+
+class _HatchBarPainter extends CustomPainter {
+  final double v;
+  final Color fill, outline;
+  final bool rtl;
+  _HatchBarPainter(this.v, this.fill, this.outline, this.rtl);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(2);
+    final w = r.width * v;
+    final fillRect = rtl ? Rect.fromLTRB(r.right - w, r.top, r.right, r.bottom) : Rect.fromLTWH(r.left, r.top, w, r.height);
+    canvas.save();
+    canvas.clipRect(fillRect);
+    final hatch = Sketch.pen(fill, width: 2.4);
+    for (double x = r.left - r.height; x < r.right; x += 5) {
+      canvas.drawLine(Offset(x, r.bottom), Offset(x + r.height, r.top), hatch);
+    }
+    canvas.restore();
+    canvas.drawPath(Sketch.rect(r, 61, amp: 0.6), Sketch.pen(outline, width: 1.4));
+  }
+
+  @override
+  bool shouldRepaint(_HatchBarPainter old) => old.v != v;
+}
+
+class _DateButton extends ConsumerWidget {
+  final DateTime date;
+  const _DateButton({required this.date});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    return TapScale(
+      onTap: () async {
+        final picked = await showDatePicker(
+          context: context,
+          firstDate: DateTime(2024),
+          lastDate: DateTime.now(),
+          initialDate: date.isAfter(DateTime.now()) ? DateTime.now() : date,
+        );
+        if (picked != null) ref.read(currentDateProvider.notifier).state = picked;
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: SketchBorder(
+          color: p.ink.withValues(alpha: 0.6),
+          seed: 90,
+          padding: const EdgeInsets.all(5),
+          child: Icon(Icons.edit_calendar_rounded, size: 18, color: p.ink),
+        ),
+      ),
+    );
+  }
+}

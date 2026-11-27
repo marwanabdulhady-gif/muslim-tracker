@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/app_localizations.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_themes.dart';
+import '../theme/app_tokens.dart';
+import 'analytics_screen.dart';
+import 'dashboard_screen.dart';
+import 'settings_screen.dart';
+
+/// Main app frame: three notebook sections reached through index tabs at the
+/// bottom. Switching tabs turns the page.
+class HomeShell extends ConsumerStatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
+  int _index = 0;
+
+  static const _pages = [DashboardScreen(), AnalyticsScreen(), SettingsScreen()];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final tabs = [
+      _TabSpec('📔', l10n.get('today'), p.tapes[0]),
+      _TabSpec('📊', l10n.get('insights'), p.tapes[1]),
+      _TabSpec('⚙️', l10n.get('settings'), p.tapes[2]),
+    ];
+
+    return Scaffold(
+      extendBody: true,
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 520),
+        switchInCurve: AppMotion.emphasized,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
+        layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
+        child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+      ),
+      bottomNavigationBar: _IndexTabs(
+        tabs: tabs,
+        index: _index,
+        onTap: (i) {
+          if (i == _index) return;
+          HapticFeedback.selectionClick();
+          setState(() => _index = i);
+        },
+      ),
+    );
+  }
+}
+
+class _TabSpec {
+  final String emoji;
+  final String label;
+  final Color color;
+  const _TabSpec(this.emoji, this.label, this.color);
+}
+
+/// Colored paper index tabs sticking up from the bottom edge.
+class _IndexTabs extends StatelessWidget {
+  final List<_TabSpec> tabs;
+  final int index;
+  final ValueChanged<int> onTap;
+
+  const _IndexTabs({required this.tabs, required this.index, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return SizedBox(
+      height: 70 + bottom,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          // the book's bottom edge
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 18 + bottom,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: p.heroGradient),
+                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, -2))],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(bottom: 10 + bottom, left: 16, right: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(tabs.length, (i) {
+                final sel = i == index;
+                final t = tabs[i];
+                return Expanded(
+                  child: Semantics(
+                    selected: sel,
+                    button: true,
+                    label: t.label,
+                    child: GestureDetector(
+                      onTap: () => onTap(i),
+                      child: AnimatedContainer(
+                        duration: AppMotion.medium,
+                        curve: AppMotion.emphasized,
+                        height: sel ? 56 : 44,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: Color.alphaBlend(t.color, p.card),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: p.shadow,
+                              blurRadius: sel ? 8 : 3,
+                              offset: const Offset(0, -2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedScale(
+                              scale: sel ? 1.15 : 1,
+                              duration: AppMotion.medium,
+                              child: Text(t.emoji, style: const TextStyle(fontSize: 18)),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                t.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.text.titleSmall?.copyWith(
+                                  color: const Color(0xFF2B2B2B),
+                                  fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

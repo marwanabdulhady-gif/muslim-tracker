@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/app_localizations.dart';
+import '../models/user_role.dart';
+import '../providers/app_providers.dart';
+import '../providers/theme_mode_provider.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/journal/decor.dart';
+import '../widgets/journal/paper.dart';
+import '../widgets/journal/sketch.dart';
+import '../widgets/ui/cards.dart';
+import '../widgets/ui/motion.dart';
+
+/// The journal's back page: who's writing, language, paper color, account.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final role = ref.watch(userRoleProvider);
+    final lang = ref.watch(localeProvider).languageCode;
+    final mode = ref.watch(themeModeProvider);
+    final user = ref.watch(authServiceProvider).currentUser;
+
+    final sections = <Widget>[
+      _Title(l10n.get('settings')),
+      SectionCard(
+        index: 0,
+        title: l10n.get('profileType'),
+        emoji: '✍️',
+        color: p.pen,
+        child: Row(
+          children: [
+            for (final r in UserRole.values) ...[
+              Expanded(
+                child: _Choice(
+                  emoji: switch (r) {
+                    UserRole.adultMale => '👨',
+                    UserRole.adultFemale => '🧕',
+                    UserRole.child => '🧒',
+                  },
+                  label: l10n.get(switch (r) {
+                    UserRole.adultMale => 'man',
+                    UserRole.adultFemale => 'woman',
+                    UserRole.child => 'child',
+                  }),
+                  selected: role == r,
+                  seed: r.index,
+                  onTap: () => ref.read(userRoleProvider.notifier).setRole(r),
+                ),
+              ),
+              if (r != UserRole.values.last) const SizedBox(width: 10),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 1,
+        title: l10n.get('language'),
+        emoji: '🌐',
+        color: CategoryColors.knowledge,
+        child: Row(
+          children: [
+            Expanded(
+              child: _Choice(
+                emoji: '🇸🇦',
+                label: l10n.get('arabic'),
+                selected: lang == 'ar',
+                seed: 5,
+                onTap: () => ref.read(localeProvider.notifier).setLocale('ar'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Choice(
+                emoji: '🇬🇧',
+                label: l10n.get('english'),
+                selected: lang == 'en',
+                seed: 6,
+                onTap: () => ref.read(localeProvider.notifier).setLocale('en'),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 2,
+        title: l10n.get('appearance'),
+        emoji: '🎨',
+        color: p.accent,
+        subtitle: role == UserRole.child ? '🧒 ☀️' : null,
+        child: Row(
+          children: [
+            for (final m in [ThemeMode.light, ThemeMode.dark, ThemeMode.system]) ...[
+              Expanded(
+                child: _Choice(
+                  emoji: switch (m) {
+                    ThemeMode.light => '☀️',
+                    ThemeMode.dark => '🌙',
+                    ThemeMode.system => '🌓',
+                  },
+                  label: l10n.get(m.name),
+                  selected: mode == m,
+                  seed: 10 + m.index,
+                  onTap: () => ref.read(themeModeProvider.notifier).set(m),
+                ),
+              ),
+              if (m != ThemeMode.system) const SizedBox(width: 10),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 3,
+        title: l10n.get('account'),
+        emoji: '👤',
+        color: p.margin,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.get('signedInAs'), style: context.text.labelMedium?.copyWith(color: p.muted)),
+            Text(user?.email ?? l10n.get('guest'), style: context.text.titleLarge),
+            const SizedBox(height: 14),
+            if (user != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TapScale(
+                  onTap: () => ref.read(authServiceProvider).signOut(),
+                  child: SketchBorder(
+                    color: p.margin,
+                    width: 2,
+                    seed: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text('↩ ${l10n.get('signOut')}',
+                        style: context.text.titleMedium?.copyWith(color: p.margin)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 30),
+      Center(
+        child: InkStamp(center: '☾', ring: l10n.get('appTitle'), color: p.accent, size: 96, angle: 0.12),
+      ),
+    ];
+
+    return SingleChildScrollView(
+      child: PaperBackground(
+        kind: PaperKind.dots,
+        margin: true,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < sections.length; i++)
+                sections[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.05),
+              const SizedBox(height: 120),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  final String text;
+  const _Title(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 24, AppSpace.page, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text, style: context.text.displaySmall?.copyWith(color: p.ink)),
+          Squiggle(color: p.margin, width: 120),
+        ],
+      ),
+    );
+  }
+}
+
+/// Option drawn as a box on paper; the chosen one is circled and highlighted.
+class _Choice extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final bool selected;
+  final int seed;
+  final VoidCallback onTap;
+
+  const _Choice({
+    required this.emoji,
+    required this.label,
+    required this.selected,
+    required this.seed,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: TapScale(
+        onTap: onTap,
+        child: AnimatedRotation(
+          turns: selected ? -0.008 : 0,
+          duration: AppMotion.medium,
+          child: SketchBorder(
+            color: selected ? p.pen : p.border,
+            width: selected ? 2.4 : 1.3,
+            seed: seed,
+            fill: selected ? p.highlighter : null,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.2 : 1,
+                  duration: AppMotion.slow,
+                  curve: Curves.elasticOut,
+                  child: Text(emoji, style: const TextStyle(fontSize: 28)),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleSmall?.copyWith(
+                    color: selected ? p.pen : p.ink,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

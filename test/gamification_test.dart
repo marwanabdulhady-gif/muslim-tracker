@@ -4,10 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:muslim_leader/factories/adult_male_factory.dart';
-import 'package:muslim_leader/factories/adult_female_factory.dart';
+import 'package:muslim_leader/factories/section_factory.dart';
+import 'package:muslim_leader/logic/day_score.dart';
+import 'package:muslim_leader/providers/app_providers.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/dashboard/hero_header.dart';
+import 'package:muslim_leader/widgets/journal/sketch.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
-import 'package:muslim_leader/widgets/common_widgets.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
@@ -59,77 +62,81 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  testWidgets('AdultMaleFactory builds header with DailyProgressIndicator', (WidgetTester tester) async {
-    // Arrange
-    final factory = AdultMaleFactory();
-    
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          localizationsDelegates: const [AppLocalizations.delegate],
-          supportedLocales: const [Locale('en')],
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) {
-                 return factory.buildHeader(context, ref);
-              },
-            ),
-          ),
-        ),
-      ),
-    );
+  group('DayScore', () {
+    test('empty adult day is 0%', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      final s = DayScore.of(d, UserRole.adultMale);
+      expect(s.hasanat, 0);
+      expect(s.fardDone, 0);
+      expect(s.progress, 0);
+    });
 
-    // Act
-    await tester.pumpAndSettle();
+    test('man is not penalised for household or kid keys', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      // 7 prayers + quran/azkar 3 + fitness + water + main task + silat + 5 parents
+      expect(DayScore.of(d, UserRole.adultMale).total, 7 + 3 + 1 + 1 + 2 + 5);
+      // woman also counts the 6 household tasks
+      expect(DayScore.of(d, UserRole.adultFemale).total, 7 + 3 + 1 + 1 + 2 + 5 + 6);
+    });
 
-    // Assert
-    expect(find.byType(DailyProgressIndicator), findsOneWidget);
-    expect(find.text('Good Deeds'), findsOneWidget); // Checks for the label from l10n
+    test('fard + sunnah hasanat add up', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      d.prayerStatus['fajr'] = PrayerDetails(fard: true, sunnahBefore: true);
+      d.quranRead = true;
+      final s = DayScore.of(d, UserRole.adultMale);
+      expect(s.fardDone, 1);
+      expect(s.hasanat, 10 + 5 + 20);
+    });
+
+    test('child stars count prayers, quran, azkar and activities', () {
+      final d = DailyEntry.createDefault('2026-11-27_child_guest');
+      d.prayerStatus['fajr'] = PrayerDetails(fard: true);
+      d.azkar['morning'] = true;
+      d.roleSpecificTasks['play'] = true;
+      expect(DayScore.of(d, UserRole.child).stars, 3);
+    });
   });
 
-  testWidgets('AdultFemaleFactory builds header with DailyProgressIndicator', (WidgetTester tester) async {
-    // Arrange
-    final factory = AdultFemaleFactory();
-    
-    await tester.pumpWidget(
-      ProviderScope(
+  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build) => ProviderScope(
+        overrides: [userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role))],
         child: MaterialApp(
+          theme: AppThemes.getTheme(role, lang: 'en'),
           localizationsDelegates: const [AppLocalizations.delegate],
           supportedLocales: const [Locale('en')],
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) {
-                 return factory.buildHeader(context, ref);
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // Act
-    await tester.pumpAndSettle();
-
-    // Assert
-    expect(find.byType(DailyProgressIndicator), findsOneWidget);
-    expect(find.text('Good Deeds'), findsOneWidget);
-  });
-  
-  testWidgets('DailyProgressIndicator renders correct score', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: DailyProgressIndicator(
-              progress: 0.5,
-              points: 100,
-              label: 'Test Label',
-            ),
-          ),
+          home: Scaffold(body: Consumer(builder: (c, ref, _) => build(c, ref))),
         ),
       );
-      
-      expect(find.text('100'), findsOneWidget);
-      expect(find.text('Test Label'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+  testWidgets('Journal header shows the good-deeds ring', (tester) async {
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SingleChildScrollView(child: HeroHeader())));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(SketchRing), findsOneWidget);
+    expect(find.text('Good Deeds'), findsOneWidget);
+    await _drain(tester);
   });
+
+  for (final role in UserRole.values) {
+    testWidgets('${role.name} journal page builds', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(role, (c, ref) {
+        final data = ref.watch(dailyEntryProvider);
+        return SingleChildScrollView(
+          child: Column(children: SectionFactoryProvider.getFactory(role).buildSections(c, ref, data)),
+        );
+      }));
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Water Intake'), findsOneWidget);
+      await _drain(tester);
+    });
+  }
+}
+
+/// flutter_animate schedules zero-length timers when widgets mount;
+/// unmount everything and let them fire before the test ends.
+Future<void> _drain(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 3));
 }

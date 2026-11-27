@@ -4,12 +4,14 @@ class StatefulTextField extends StatefulWidget {
   final String initialValue;
   final ValueChanged<String> onChanged;
   final InputDecoration? decoration;
+  final TextStyle? style;
 
   const StatefulTextField({
     super.key,
     required this.initialValue,
     required this.onChanged,
     this.decoration,
+    this.style,
   });
 
   @override
@@ -48,6 +50,7 @@ class _StatefulTextFieldState extends State<StatefulTextField> {
     return TextField(
       controller: _controller,
       decoration: widget.decoration,
+      style: widget.style,
       onChanged: widget.onChanged,
     );
   }

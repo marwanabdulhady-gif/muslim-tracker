@@ -1,309 +1,472 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
+
+import '../l10n/app_localizations.dart';
+import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/gamification_provider.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/dashboard/hero_header.dart' show formatHijri;
+import '../widgets/journal/decor.dart';
+import '../widgets/journal/paper.dart';
+import '../widgets/journal/sketch.dart';
+import '../widgets/ui/cards.dart';
 
-
+/// "Review" pages of the journal.
 class AnalyticsScreen extends ConsumerWidget {
   const AnalyticsScreen({super.key});
 
   @override
-  @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final userRole = ref.watch(userRoleProvider);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Analytics'),
-      ),
-      body: ValueListenableBuilder(
-        valueListenable: Hive.box<DailyEntry>('daily_entries').listenable(),
-        builder: (context, Box<DailyEntry> box, _) {
-          final allEntries = box.values.toList();
-          
-          // Filter by Role
-          final history = allEntries.where((e) {
-            final parts = e.id.split('_');
-            // Legacy Format: yyyy-MM-dd (Assume AdultMale)
-            if (parts.length == 1) return userRole == UserRole.adultMale;
-            
-            // Format: yyyy-MM-dd_role OR yyyy-MM-dd_role_userId
-            if (parts.length >= 2) {
-               return parts[1] == userRole.name;
-            }
-            return false;
-          }).toList();
-
-          // Sort by date descending
-          history.sort((a, b) => b.id.compareTo(a.id));
-
-          if (history.isEmpty) {
-            return const Center(child: Text('No data available'));
-          }
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildChartCard(context, history, userRole),
-              const SizedBox(height: 16),
-              const Text(
-                'History',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              ...history.map((entry) => _buildHistoryItem(context, entry, userRole)),
-            ],
-          );
-        },
-      ),
+    final role = ref.watch(userRoleProvider);
+    ref.watch(dailyEntryProvider); // refresh when today changes
+    return ValueListenableBuilder(
+      valueListenable: Hive.box<DailyEntry>('daily_entries').listenable(),
+      builder: (context, _, __) {
+        final history = HistoryRepo.forRole(role);
+        return SingleChildScrollView(
+          child: PaperBackground(
+            kind: PaperKind.grid,
+            margin: true,
+            child: SafeArea(
+              bottom: false,
+              child: _Body(history: history, role: role),
+            ),
+          ),
+        );
+      },
     );
   }
+}
 
-  Widget _buildChartCard(BuildContext context, List<DailyEntry> history, UserRole role) {
-    // Get last 7 days
-    final now = DateTime.now();
-    final last7Days = List.generate(7, (i) {
-      final date = now.subtract(Duration(days: 6 - i));
-      final dateStr = DateFormat('yyyy-MM-dd').format(date);
-      
-      // Find entry match
-      final entry = history.firstWhere(
-        (e) => e.id.startsWith(dateStr), 
-        orElse: () => DailyEntry.createDefault('${dateStr}_${role.name}'),
+class _Body extends ConsumerWidget {
+  final List<DailyEntry> history;
+  final UserRole role;
+  const _Body({required this.history, required this.role});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final lang = ref.watch(localeProvider).languageCode;
+    final stats = ref.watch(gamificationProvider);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final week = List.generate(7, (i) => today.subtract(Duration(days: 6 - i)));
+
+    final title = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 24, AppSpace.page, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.get('insights'), style: context.text.displaySmall),
+          Squiggle(color: p.margin, width: 120),
+          Text(
+            '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
+            style: context.text.titleMedium?.copyWith(color: p.muted),
+          ),
+        ],
+      ),
+    );
+
+    if (history.isEmpty) {
+      return Column(
+        children: [
+          title,
+          const SizedBox(height: 40),
+          EmptyState(title: l10n.get('noDataTitle'), message: l10n.get('noDataSub')),
+          const SizedBox(height: 120),
+        ],
       );
-      
-      final score = _calculateScore(entry, role);
-      return MapEntry(DateFormat('E').format(date), score);
-    });
+    }
 
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final weekScores = week.map((d) {
+      final e = HistoryRepo.onDay(history, d);
+      return e == null ? null : DayScore.of(e, role);
+    }).toList();
+    final avg = (weekScores.map((s) => s?.percent ?? 0).fold<int>(0, (a, b) => a + b) / 7).round();
+    final fardWeek = weekScores.map((s) => s?.fardDone ?? 0).fold<int>(0, (a, b) => a + b);
+    final pages = history.fold<int>(0, (a, e) => a + e.quranPages);
+
+    final sections = <Widget>[
+      title,
+      // Sticky-note stats
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 8, AppSpace.page, 10),
+        child: Wrap(
+          spacing: 14,
+          runSpacing: 16,
+          children: [
+            _StatNote(value: '$avg%', label: l10n.get('avgScore'), color: const Color(0xFFFFE98A), angle: -0.03),
+            _StatNote(value: '$fardWeek/35', label: l10n.get('fardThisWeek'), color: const Color(0xFFBFE8D6), angle: 0.025),
+            _StatNote(value: '$pages', label: l10n.get('totalPages'), color: const Color(0xFFFFCFD8), angle: 0.02),
+            _StatNote(value: '🔥 ${stats.longestStreak}', label: l10n.get('bestStreak'), color: const Color(0xFFCFDcff), angle: -0.025),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      SectionCard(
+        index: 0,
+        title: l10n.get('weeklyProgress'),
+        emoji: '📈',
+        color: p.pen,
+        child: _WeekChart(days: week, scores: weekScores, lang: lang),
+      ),
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 1,
+        title: l10n.get('prayerConsistency'),
+        emoji: '🕌',
+        color: p.pen,
+        paper: PaperKind.dots,
+        child: _HabitTracker(days: week, history: history, lang: lang),
+      ),
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 2,
+        title: l10n.get('last5Weeks'),
+        emoji: '🗓',
+        color: p.accent,
+        child: _Heatmap(history: history, today: today),
+      ),
+      GroupLabel(l10n.get('history')),
+      ...history.take(14).toList().asMap().entries.map(
+            (e) => Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: _DiaryEntry(entry: e.value, role: role, lang: lang, index: e.key),
+            ),
+          ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < sections.length; i++)
+          sections[i].animate(delay: AppMotion.stagger * math.min(i, 8)).fadeIn(duration: 350.ms).slideY(begin: 0.05),
+        const SizedBox(height: 120),
+      ],
+    );
+  }
+}
+
+class _StatNote extends StatelessWidget {
+  final String value;
+  final String label;
+  final Color color;
+  final double angle;
+  const _StatNote({required this.value, required this.label, required this.color, required this.angle});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = (MediaQuery.sizeOf(context).width - (AppSpace.page * 2 + 26) - 14) / 2;
+    return SizedBox(
+      width: w,
+      child: StickyNote(
+        color: color,
+        angle: angle,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Weekly Progress',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 200,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: last7Days.map((e) {
-                  return Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 200 * (e.value / 100).clamp(0.0, 1.0),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(e.key, style: const TextStyle(fontSize: 12)),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
+            Text(value, style: context.text.headlineMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.1)),
+            Text(label, style: context.text.labelLarge?.copyWith(color: const Color(0xFF6A5C38))),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildHistoryItem(BuildContext context, DailyEntry entry, UserRole role) {
-    final score = _calculateScore(entry, role);
-    // Parse Date from ID (yyyy-MM-dd_role or yyyy-MM-dd)
-    final datePart = entry.id.split('_')[0];
-    DateTime date;
-    try {
-      date = DateTime.parse(datePart);
-    } catch (_) {
-      date = DateTime.now();
-    }
-    final dateDisplay = DateFormat('MMM d, yyyy').format(date);
+/// Hatched pen bars that grow in.
+class _WeekChart extends StatelessWidget {
+  final List<DateTime> days;
+  final List<DayScore?> scores;
+  final String lang;
+  const _WeekChart({required this.days, required this.scores, required this.lang});
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ExpansionTile(
-        title: Text(dateDisplay, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('Score: ${score.toInt()}%'),
-        trailing: CircularProgressIndicator(
-          value: score / 100,
-          backgroundColor: Colors.grey.shade200,
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SizedBox(
+      height: 190,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: List.generate(7, (i) {
+          final v = (scores[i]?.progress ?? 0);
+          return Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                _buildDetailRow(
-                  Icons.menu_book, 
-                  'Quran', 
-                  entry.quranRead ? 'Read ${entry.quranPages} pages' : 'Not read',
-                  entry.quranSurah.isNotEmpty ? 'Surah: ${entry.quranSurah} (Juz ${entry.quranJuz})' : null,
-                  entry.quranRead
-                ),
-                const Divider(),
-                _buildDetailRow(
-                  Icons.mosque,
-                  'Prayers',
-                  'Fard: ${_countFard(entry)}/5', // Simplified
-                   null,
-                   true, // Always show positive color for label? No.
-                ),
-                 const Divider(),
-                 if (role == UserRole.child) ...[
-                   _buildDetailRow(
-                     Icons.star,
-                     'Stars',
-                     '${_calculateStars(entry)} stars earned',
-                     'Mood: ${entry.childMood}',
-                     true,
-                   ),
-                 ] else ...[
-                   _buildDetailRow(
-                    Icons.fitness_center,
-                    'Fitness',
-                    '${entry.fitnessDuration} mins',
-                    entry.fitnessActivity.isNotEmpty ? entry.fitnessActivity : null,
-                    entry.fitnessDuration > 0
+                Text('${(v * 100).round()}', style: context.text.labelMedium?.copyWith(color: p.muted)),
+                const SizedBox(height: 2),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: v),
+                  duration: Duration(milliseconds: 700 + i * 70),
+                  curve: Curves.easeOutBack,
+                  builder: (context, t, _) => CustomPaint(
+                    size: Size(26, math.max(4, 130 * t.clamp(0.0, 1.05))),
+                    painter: _BarPainter(p.pen, p.ink.withValues(alpha: 0.7), i),
                   ),
-                  const Divider(),
-                  _buildDetailRow(
-                    Icons.water_drop,
-                    'Water',
-                    '${entry.waterIntake} glasses',
-                    null,
-                    entry.waterIntake >= 8
-                  ),
-                 ],
-                const Divider(),
-                _buildDetailRow(
-                  Icons.check_circle, 
-                  'Main Task', 
-                  entry.mainTaskCompleted ? 'Completed' : 'Not completed',
-                  entry.mainTask.isNotEmpty ? 'Task: ${entry.mainTask}' : 'No task recorded',
-                  entry.mainTaskCompleted
                 ),
+                const SizedBox(height: 6),
+                Text(DateFormat('E', lang).format(days[i]),
+                    maxLines: 1, overflow: TextOverflow.clip, style: context.text.labelMedium),
               ],
             ),
-          ),
-        ],
+          );
+        }),
       ),
     );
   }
+}
 
-  Widget _buildDetailRow(IconData icon, String title, String status, String? detail, bool isPositive) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+class _BarPainter extends CustomPainter {
+  final Color fill, outline;
+  final int seed;
+  _BarPainter(this.fill, this.outline, this.seed);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.save();
+    canvas.clipRect(r);
+    final hatch = Sketch.pen(fill.withValues(alpha: 0.75), width: 2.2);
+    for (double y = size.height; y > -size.width; y -= 6) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y - size.width), hatch);
+    }
+    canvas.restore();
+    canvas.drawPath(Sketch.rect(r.deflate(1), seed + 100, amp: 0.7), Sketch.pen(outline, width: 1.5));
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) => false;
+}
+
+/// Bullet-journal habit tracker: prayers × last 7 days.
+class _HabitTracker extends StatelessWidget {
+  final List<DateTime> days;
+  final List<DailyEntry> history;
+  final String lang;
+  const _HabitTracker({required this.days, required this.history, required this.lang});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final entries = days.map((d) => HistoryRepo.onDay(history, d)).toList();
+    return Column(
       children: [
-        Icon(icon, color: isPositive ? Colors.green : Colors.grey),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(status, style: TextStyle(color: isPositive ? Colors.green : Colors.black87)),
-              if (detail != null)
-                Text(detail, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            ],
+        Row(
+          children: [
+            const SizedBox(width: 70),
+            ...days.map((d) => Expanded(
+                  child: Text('${d.day}', textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
+                )),
+          ],
+        ),
+        for (final k in fardPrayers)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
+            child: Row(
+              children: [
+                SizedBox(width: 70, child: Text(l10n.get(k), style: context.text.titleSmall)),
+                ...List.generate(7, (i) {
+                  final done = entries[i]?.prayerStatus[k]?.fard == true;
+                  return Expanded(
+                    child: Center(
+                      child: SketchCheckbox(
+                        checked: done,
+                        color: p.pen,
+                        boxColor: p.border,
+                        size: 24,
+                        cross: true,
+                        seed: i * 7 + k.length,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
           ),
+      ],
+    );
+  }
+}
+
+/// 5 weeks of dots; bigger, darker ink = more fard prayers that day.
+class _Heatmap extends StatelessWidget {
+  final List<DailyEntry> history;
+  final DateTime today;
+  const _Heatmap({required this.history, required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final start = today.subtract(const Duration(days: 34));
+    return Column(
+      children: [
+        for (var w = 0; w < 5; w++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: List.generate(7, (d) {
+                final day = start.add(Duration(days: w * 7 + d));
+                final e = HistoryRepo.onDay(history, day);
+                final n = e == null ? 0 : fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
+                final t = n / 5;
+                return Expanded(
+                  child: Center(
+                    child: Tooltip(
+                      message: '${DateFormat('d/M').format(day)} · $n/5',
+                      child: AnimatedContainer(
+                        duration: AppMotion.slow,
+                        width: 10 + 16 * t,
+                        height: 10 + 16 * t,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: n == 0 ? Colors.transparent : Color.lerp(p.pen.withValues(alpha: 0.25), p.pen, t),
+                          border: Border.all(color: n == 0 ? p.border : Colors.transparent, width: 1.2),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(l10n.get('less'), style: context.text.labelSmall?.copyWith(color: p.muted)),
+            const SizedBox(width: 6),
+            for (final t in [0.2, 0.5, 0.8, 1.0])
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                width: 8 + 8 * t,
+                height: 8 + 8 * t,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Color.lerp(p.pen.withValues(alpha: 0.25), p.pen, t)),
+              ),
+            const SizedBox(width: 6),
+            Text(l10n.get('more'), style: context.text.labelSmall?.copyWith(color: p.muted)),
+          ],
         ),
       ],
     );
   }
-  
-  int _countFard(DailyEntry data) {
-    int count = 0;
-    for (final p in data.prayerStatus.values) {
-       if (p.fard) count++;
-    }
-    return count;
-  }
-  
-  int _calculateStars(DailyEntry data) {
-     int stars = 0;
-    if (data.quranRead) stars++;
-    if (data.azkar['morning'] ?? false) stars++;
-    if (data.azkar['evening'] ?? false) stars++;
-    data.prayerStatus.forEach((_, details) {
-      if (details.fard) stars++;
-    });
-    data.roleSpecificTasks.forEach((_, completed) {
-      if (completed) stars++;
-    });
-    return stars;
-  }
+}
 
-  double _calculateScore(DailyEntry data, UserRole role) {
-    if (role == UserRole.child) {
-      // Child just counts stars?? Or percentage of potential stars?
-      // Let's say max stars ~15?
-      // Actually child factory shows stars directly. 
-      // Analytics for child can show % of "Good day" or just raw stars.
-      // Let's normalize to 100 for consistency in chart.
-      // Max possible stars approx: 5 prayers + 3 quran/azkar + 5 role tasks = 13
-      final stars = _calculateStars(data);
-      return (stars / 13 * 100).clamp(0, 100).toDouble();
-    }
+/// One past day written like a diary entry; tap to unfold the details.
+class _DiaryEntry extends StatefulWidget {
+  final DailyEntry entry;
+  final UserRole role;
+  final String lang;
+  final int index;
+  const _DiaryEntry({required this.entry, required this.role, required this.lang, required this.index});
 
-    // int totalHasanat = 0; // Unused
+  @override
+  State<_DiaryEntry> createState() => _DiaryEntryState();
+}
 
-    // Common Logic for Adult Male/Female
+class _DiaryEntryState extends State<_DiaryEntry> {
+  bool _open = false;
 
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final e = widget.entry;
+    final date = HistoryRepo.dateOf(e) ?? DateTime.now();
+    final s = DayScore.of(e, widget.role);
 
-    // Max score is tricky, let's just clamp like before or use an estimated max.
-    // Max approx: 7*20(prayers) + 40(quran) + 12(fitness) + 8(water) + 30(tasks) + 25(role) = ~255
-    // Let's just return the raw score? No, the chart expects 0-100? 
-    // The previous chart implementation used percentage.
-    // The Factory uses "totalItems" vs "completedItems" for the percentage circle.
-    // Let's use the Factory's percentage logic if we can, or just clamp the Hasanat since user likes seeing score increase indefinitely?
-    // User requested "Daily Score".
-    // I'll stick to a reasonable max (e.g. 200) to normalize for the chart, or just show raw Hasanat in the text.
-    // For the chart 0-100, I successfully used percentage in factory.
-    // But re-implementing exact "completed items / total items" logic here is better for "Percentage".
-    
-    // RE-IMPLEMENTING ITEM COUNT LOGIC
-    int completedItems = 0;
-    int totalItems = 0;
-    
-    for (final prayer in data.prayerStatus.values) {
-      if (prayer.fard) completedItems++;
-      totalItems++; 
-    }
-    
-    if (data.quranRead) completedItems++;
-    if (data.azkar['morning'] == true) completedItems++;
-    if (data.azkar['evening'] == true) completedItems++;
-    totalItems += 3;
-    
-    if (data.fitnessDuration > 0) completedItems++;
-    totalItems++;
-    
-    if (data.waterIntake >= 8) completedItems++;
-    totalItems++;
-    
-    if (data.mainTaskCompleted) completedItems++;
-    if (data.silatRahim) completedItems++;
-    totalItems += 2;
-    
-    for (final completed in data.roleSpecificTasks.values) {
-       if (completed) completedItems++;
-       totalItems++;
-    }
-    
-    return totalItems > 0 ? (completedItems / totalItems) * 100 : 0.0;
+    Widget line(String emoji, String title, String value, bool ok) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Text(emoji),
+              const SizedBox(width: 8),
+              Text('$title: ', style: context.text.titleSmall),
+              Expanded(
+                child: Text(value,
+                    style: context.text.bodyMedium?.copyWith(color: ok ? p.success : p.muted)),
+              ),
+            ],
+          ),
+        );
+
+    return JournalNote(
+      index: widget.index + 2,
+      tape: widget.index.isEven,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _open = !_open),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        DateFormat(widget.lang == 'ar' ? 'EEEE، d MMMM yyyy' : 'EEEE, d MMM yyyy', widget.lang).format(date),
+                        style: context.text.titleLarge,
+                      ),
+                      Text('☾ ${formatHijri(date, widget.lang)}',
+                          style: context.text.labelMedium?.copyWith(color: p.muted)),
+                    ],
+                  ),
+                ),
+                SketchRing(
+                  progress: s.progress,
+                  size: 48,
+                  color: p.pen,
+                  track: p.border.withValues(alpha: 0.5),
+                  seed: date.day,
+                  child: Text('${s.percent}%', style: context.text.labelMedium?.copyWith(color: p.pen)),
+                ),
+                AnimatedRotation(
+                  turns: _open ? 0.5 : 0,
+                  duration: AppMotion.medium,
+                  child: Icon(Icons.expand_more_rounded, color: p.muted),
+                ),
+              ],
+            ),
+            AnimatedSize(
+              duration: AppMotion.medium,
+              curve: AppMotion.emphasized,
+              child: !_open
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Column(
+                        children: [
+                          line('📖', l10n.get('quran'),
+                              e.quranRead ? l10n.fmt('readPages', {'n': e.quranPages}) : l10n.get('notRead'), e.quranRead),
+                          line('🕌', l10n.get('prayers'), '${s.fardDone}/5', s.fardDone == 5),
+                          if (widget.role == UserRole.child)
+                            line('⭐', l10n.get('stars'), '${s.stars} · ${e.childMood}', true)
+                          else ...[
+                            line('💪', l10n.get('fitness'), '${e.fitnessDuration} ${l10n.get('minutes')}', e.fitnessDuration > 0),
+                            line('💧', l10n.get('water'), '${e.waterIntake} ${l10n.get('glasses')}', e.waterIntake >= 8),
+                          ],
+                          line('★', l10n.get('mainTask'), e.mainTask.isEmpty ? l10n.get('noTask') : e.mainTask, e.mainTaskCompleted),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

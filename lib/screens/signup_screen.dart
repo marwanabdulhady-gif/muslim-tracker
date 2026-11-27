@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'login_screen.dart';
+
+import '../l10n/app_localizations.dart';
+import '../providers/app_providers.dart';
+import '../theme/app_palette.dart';
+import '../widgets/journal/cover.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -17,46 +21,46 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
 
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
   Future<void> _signUp() async {
     if (!_formKey.currentState!.validate()) return;
-
+    final l10n = AppLocalizations.of(context);
     setState(() => _isLoading = true);
-
     try {
       await ref.read(authServiceProvider).signUp(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
-      
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          );
       if (mounted) {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Success'),
-            content: const Text('Account created! Please check your email to verify your account.'),
+            title: const Text('✅'),
+            content: Text(l10n.get('accountCreated')),
             actions: [
               TextButton(
                 onPressed: () {
-                  Navigator.pop(context); // Close dialog
-                  Navigator.pop(context); // Return to login
+                  Navigator.pop(context); // close dialog
+                  Navigator.pop(context); // back to sign-in
                 },
-                child: const Text('OK'),
+                child: Text(l10n.get('ok')),
               ),
             ],
           ),
         );
       }
     } on AuthException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('An unexpected error occurred'), backgroundColor: Colors.red),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('unexpectedError'))));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -65,87 +69,62 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _emailController,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: const Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return 'Please enter your email';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _passwordController,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    obscureText: true,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return 'Please enter your password';
-                      if (value.length < 6) return 'Password must be at least 6 characters';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _confirmPasswordController,
-                    decoration: InputDecoration(
-                      labelText: 'Confirm Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    obscureText: true,
-                    validator: (value) {
-                      if (value != _passwordController.text) return 'Passwords do not match';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _isLoading ? null : _signUp,
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text('Sign Up', style: TextStyle(fontSize: 16)),
-                  ),
-                ],
-              ),
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    return JournalCover(
+      title: l10n.get('appTitle'),
+      subtitle: l10n.get('signUpSub'),
+      leading: IconButton(
+        icon: const BackButtonIcon(),
+        color: Colors.white,
+        onPressed: () => Navigator.pop(context),
+      ),
+      form: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.get('createAccount'), style: context.text.headlineMedium),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              style: context.text.titleMedium,
+              decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
+              validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterEmail') : null,
             ),
-          ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: true,
+              style: context.text.titleMedium,
+              decoration: InputDecoration(labelText: '🔒 ${l10n.get('password')}'),
+              validator: (v) {
+                if (v == null || v.isEmpty) return l10n.get('enterPassword');
+                if (v.length < 6) return l10n.get('passwordShort');
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _confirmPasswordController,
+              obscureText: true,
+              style: context.text.titleMedium,
+              decoration: InputDecoration(labelText: '🔒 ${l10n.get('confirmPassword')}'),
+              validator: (v) => v != _passwordController.text ? l10n.get('passwordsDontMatch') : null,
+            ),
+            const SizedBox(height: 24),
+            InkButton(label: l10n.get('signUp'), loading: _isLoading, onPressed: _signUp),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.get('haveAccount'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
+                TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.get('signIn'))),
+              ],
+            ),
+          ],
         ),
       ),
     );
