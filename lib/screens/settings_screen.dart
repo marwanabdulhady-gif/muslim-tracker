@@ -6,6 +6,9 @@ import '../l10n/app_localizations.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
+import '../providers/preferences_provider.dart';
+import '../widgets/habit_meta.dart';
+import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/journal/decor.dart';
@@ -57,6 +60,33 @@ class SettingsScreen extends ConsumerWidget {
               if (r != UserRole.values.last) const SizedBox(width: 10),
             ],
           ],
+        ),
+      ),
+      if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 4,
+          title: l10n.get('myHabits'),
+          subtitle: l10n.get('myHabitsSub'),
+          emoji: '✅',
+          color: p.pen,
+          child: HabitGrid(
+            metas: HabitMeta.forRole(female: role == UserRole.adultFemale),
+            selected: ref.watch(habitsProvider),
+            onToggle: ref.read(habitsProvider.notifier).toggle,
+          ),
+        ),
+      ],
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 5,
+        title: l10n.get('myCity'),
+        subtitle: l10n.get('myCitySub'),
+        emoji: '🕌',
+        color: CategoryColors.prayer,
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [CityPicker(), SizedBox(height: 16), PrayerTimesPreview()],
         ),
       ),
       const SizedBox(height: 26),

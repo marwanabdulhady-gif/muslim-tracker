@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
+import '../providers/preferences_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -36,29 +37,42 @@ class AdultFactory implements SectionFactory {
   @override
   List<Widget> buildSections(BuildContext context, WidgetRef ref, DailyEntry data) {
     final l10n = AppLocalizations.of(context);
-    return [
-      GroupLabel(l10n.get('worship')),
+    final habits = ref.watch(habitsProvider);
+    bool on(String h) => habits.contains(h);
+    const gap = SizedBox(height: 26);
+
+    // Each group shows only the habits the user chose; empty groups disappear.
+    final worship = <Widget>[
       const NextPrayerCard(),
-      const SizedBox(height: 26),
-      _quran(context, ref, data, 0),
-      const SizedBox(height: 26),
+      if (on(Habit.quran)) _quran(context, ref, data, 0),
       _prayers(context, ref, data, 1),
-      GroupLabel(l10n.get('dailyLife')),
-      _tasks(context, ref, data, 2),
-      if (female) ...[
-        const SizedBox(height: 26),
-        _household(context, ref, data, 3),
-      ],
-      GroupLabel(l10n.get('family')),
-      _parents(context, ref, data, 4),
-      GroupLabel(l10n.get('growth')),
-      _knowledge(context, ref, data, 0),
-      const SizedBox(height: 26),
-      _fitness(context, ref, data, 1),
-      const SizedBox(height: 26),
-      _selfCare(context, ref, data, 2),
-      const SizedBox(height: 26),
-      _water(context, ref, data, 3),
+    ];
+    final daily = <Widget>[
+      if (on(Habit.tasks)) _tasks(context, ref, data, 2),
+      if (female && on(Habit.household)) _household(context, ref, data, 3),
+    ];
+    final family = <Widget>[
+      if (on(Habit.parents)) _parents(context, ref, data, 4),
+    ];
+    final growth = <Widget>[
+      if (on(Habit.knowledge)) _knowledge(context, ref, data, 0),
+      if (on(Habit.fitness)) _fitness(context, ref, data, 1),
+      if (on(Habit.selfCare)) _selfCare(context, ref, data, 2),
+      if (on(Habit.water)) _water(context, ref, data, 3),
+    ];
+
+    List<Widget> group(String title, List<Widget> items) => items.isEmpty
+        ? const []
+        : [
+            GroupLabel(title),
+            for (var i = 0; i < items.length; i++) ...[if (i > 0) gap, items[i]],
+          ];
+
+    return [
+      ...group(l10n.get('worship'), worship),
+      ...group(l10n.get('dailyLife'), daily),
+      ...group(l10n.get('family'), family),
+      ...group(l10n.get('growth'), growth),
     ];
   }
 

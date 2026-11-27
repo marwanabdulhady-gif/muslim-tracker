@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../logic/day_score.dart';
 import '../../models/daily_entry.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/preferences_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
@@ -22,6 +23,7 @@ class WeekStrip extends ConsumerWidget {
     final selected = ref.watch(currentDateProvider);
     final live = ref.watch(dailyEntryProvider);
     final lang = ref.watch(localeProvider).languageCode;
+    final habits = ref.watch(habitsProvider);
     final today = DateUtils.dateOnly(DateTime.now());
     final sel = DateUtils.dateOnly(selected);
 
@@ -38,7 +40,7 @@ class WeekStrip extends ConsumerWidget {
             children: days.map((d) {
               final isSel = DateUtils.isSameDay(d, sel);
               final entry = isSel ? live : HistoryRepo.onDay(history, d);
-              final progress = entry == null ? 0.0 : DayScore.of(entry, role).progress;
+              final progress = entry == null ? 0.0 : DayScore.of(entry, role, habits: habits).progress;
               return Expanded(
                 child: _Day(
                   date: d,

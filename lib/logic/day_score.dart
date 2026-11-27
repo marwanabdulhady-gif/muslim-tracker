@@ -31,7 +31,9 @@ class DayScore {
 
   static const empty = DayScore(completed: 0, total: 1, hasanat: 0, fardDone: 0, stars: 0);
 
-  factory DayScore.of(DailyEntry d, UserRole role) {
+  /// [habits] limits the adult score to the areas the user chose to track
+  /// (null = everything).
+  factory DayScore.of(DailyEntry d, UserRole role, {Set<String>? habits}) {
     final fardDone = fardPrayers.where((k) => d.prayerStatus[k]?.fard == true).length;
 
     if (role == UserRole.child) {
@@ -43,81 +45,64 @@ class DayScore {
         if (d.roleSpecificTasks[k] == true) stars++;
       }
       final total = fardPrayers.length + 3 + kidActivityKeys.length;
-      return DayScore(
-        completed: stars,
-        total: total,
-        hasanat: stars * 10,
-        fardDone: fardDone,
-        stars: stars,
-      );
+      return DayScore(completed: stars, total: total, hasanat: stars * 10, fardDone: fardDone, stars: stars);
     }
 
+    bool on(String h) => habits == null || habits.contains(h);
     var hasanat = 0;
     var completed = 0;
     var total = 0;
-
-    for (final p in d.prayerStatus.values) {
-      if (p.fard) {
-        hasanat += 10;
-        completed++;
-      }
-      if (p.sunnahBefore) hasanat += 5;
-      if (p.sunnahAfter) hasanat += 5;
-      total++;
-    }
-
-    if (d.quranRead) {
-      hasanat += 20;
-      completed++;
-    }
-    if (d.azkar['morning'] == true) {
-      hasanat += 10;
-      completed++;
-    }
-    if (d.azkar['evening'] == true) {
-      hasanat += 10;
-      completed++;
-    }
-    total += 3;
-
-    hasanat += (d.fitnessDuration / 10).floor();
-    if (d.fitnessDuration > 0) completed++;
-    total++;
-
-    hasanat += d.waterIntake;
-    if (d.waterIntake >= 8) completed++;
-    total++;
-
-    if (d.mainTaskCompleted) {
-      hasanat += 15;
-      completed++;
-    }
-    if (d.silatRahim) {
-      hasanat += 15;
-      completed++;
-    }
-    total += 2;
-
-    // Only count role tasks relevant to this role.
-    d.roleSpecificTasks.forEach((key, done) {
-      final relevant = _parentsKeys.contains(key) ||
-          (role == UserRole.adultFemale && householdKeys.contains(key)) ||
-          (!householdKeys.contains(key) && !kidActivityKeys.contains(key));
-      if (!relevant) return;
+    void item(bool done, int points) {
       total++;
       if (done) {
-        hasanat += 5;
         completed++;
+        hasanat += points;
       }
+    }
+
+    // prayer (always tracked)
+    for (final p in d.prayerStatus.values) {
+      item(p.fard, 10);
+      if (p.sunnahBefore) hasanat += 5;
+      if (p.sunnahAfter) hasanat += 5;
+      if (p.fard && p.onTime) hasanat += 5;
+    }
+    if (on('quran')) {
+      item(d.quranRead, 20);
+      item(d.azkar['morning'] == true, 10);
+      item(d.azkar['evening'] == true, 10);
+    }
+    if (on('fitness')) {
+      item(d.fitnessDuration > 0, (d.fitnessDuration / 10).floor());
+    }
+    if (on('water')) {
+      hasanat += d.waterIntake;
+      item(d.waterIntake >= 8, 0);
+    }
+    if (on('tasks')) item(d.mainTaskCompleted, 15);
+    if (on('parents')) item(d.silatRahim, 15);
+    if (on('knowledge')) item(d.knowledgeCompleted, 10);
+
+    d.roleSpecificTasks.forEach((key, done) {
+      final String area;
+      if (_parentsKeys.contains(key)) {
+        area = 'parents';
+      } else if (householdKeys.contains(key)) {
+        if (role != UserRole.adultFemale) return;
+        area = 'household';
+      } else if (kidActivityKeys.contains(key)) {
+        return;
+      } else if (key.startsWith('knowledge_') || key == 'usefulVideo') {
+        area = 'knowledge';
+      } else if (key.startsWith('fitness_')) {
+        area = 'fitness';
+      } else {
+        area = 'tasks';
+      }
+      if (on(area)) item(done, 5);
     });
 
-    return DayScore(
-      completed: completed,
-      total: total,
-      hasanat: hasanat,
-      fardDone: fardDone,
-      stars: 0,
-    );
+    return DayScore(completed: completed, total: total, hasanat: hasanat, fardDone: fardDone, stars: 0);
   }
 }
 

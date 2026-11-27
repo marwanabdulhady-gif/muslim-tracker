@@ -10,6 +10,7 @@ import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/preferences_provider.dart';
 import '../providers/gamification_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -57,6 +58,7 @@ class _Body extends ConsumerWidget {
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
     final stats = ref.watch(gamificationProvider);
+    final habits = ref.watch(habitsProvider);
     final today = DateUtils.dateOnly(DateTime.now());
     final week = List.generate(7, (i) => today.subtract(Duration(days: 6 - i)));
 
@@ -88,7 +90,7 @@ class _Body extends ConsumerWidget {
 
     final weekScores = week.map((d) {
       final e = HistoryRepo.onDay(history, d);
-      return e == null ? null : DayScore.of(e, role);
+      return e == null ? null : DayScore.of(e, role, habits: habits);
     }).toList();
     final avg = (weekScores.map((s) => s?.percent ?? 0).fold<int>(0, (a, b) => a + b) / 7).round();
     final fardWeek = weekScores.map((s) => s?.fardDone ?? 0).fold<int>(0, (a, b) => a + b);
@@ -139,7 +141,7 @@ class _Body extends ConsumerWidget {
       ...history.take(14).toList().asMap().entries.map(
             (e) => Padding(
               padding: const EdgeInsets.only(bottom: 18),
-              child: _DiaryEntry(entry: e.value, role: role, lang: lang, index: e.key),
+              child: _DiaryEntry(entry: e.value, role: role, lang: lang, index: e.key, habits: habits),
             ),
           ),
     ];
@@ -369,7 +371,8 @@ class _DiaryEntry extends StatefulWidget {
   final UserRole role;
   final String lang;
   final int index;
-  const _DiaryEntry({required this.entry, required this.role, required this.lang, required this.index});
+  final Set<String> habits;
+  const _DiaryEntry({required this.entry, required this.role, required this.lang, required this.index, required this.habits});
 
   @override
   State<_DiaryEntry> createState() => _DiaryEntryState();
@@ -384,7 +387,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
     final p = context.palette;
     final e = widget.entry;
     final date = HistoryRepo.dateOf(e) ?? DateTime.now();
-    final s = DayScore.of(e, widget.role);
+    final s = DayScore.of(e, widget.role, habits: widget.habits);
 
     Widget line(String emoji, String title, String value, bool ok) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),

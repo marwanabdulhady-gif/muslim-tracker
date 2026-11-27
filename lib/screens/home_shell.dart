@@ -9,6 +9,8 @@ import '../theme/app_tokens.dart';
 import 'analytics_screen.dart';
 import 'dashboard_screen.dart';
 import 'settings_screen.dart';
+import 'onboarding_screen.dart';
+import '../providers/preferences_provider.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -26,6 +28,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final tabs = [

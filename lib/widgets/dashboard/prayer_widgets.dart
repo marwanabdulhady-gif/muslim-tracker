@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../models/daily_entry.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import '../../logic/prayer_schedule.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -37,23 +39,79 @@ const adultPrayers = [
 String prayerDoodle(String key) =>
     adultPrayers.firstWhere((p) => p.key == key, orElse: () => adultPrayers.first).doodle;
 
-/// Marks a prayer and celebrates when it completes the five.
+String fmtTime(DateTime t, String lang) => DateFormat('h:mm a', lang).format(t);
+
+String fmtLeft(Duration d, AppLocalizations l10n) {
+  final h = d.inHours;
+  final m = d.inMinutes % 60;
+  if (h == 0) return l10n.fmt('minutesShort', {'m': m});
+  return l10n.fmt('hoursMinutesShort', {'h': h, 'm': m});
+}
+
+bool _isToday(DateTime d) => isSameDay(d, DateTime.now());
+
+/// Marks a prayer. If it's logged today inside its time window it is
+/// automatically starred "on time". Celebrates when it completes the five.
 void setFard(BuildContext context, WidgetRef ref, String key, bool value, {bool? onTime}) {
   final data = ref.read(dailyEntryProvider);
+  final day = ref.read(currentDateProvider);
+  final schedule = ref.read(scheduleProvider);
   final status = data.prayerStatus[key] ?? PrayerDetails();
   final before = fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length;
-  // "On time" is its own star now (as in the printed journal); unticking clears it.
+  final auto = value && onTime == null && _isToday(day) && schedule.isOnTime(key, DateTime.now());
   ref.read(dailyEntryProvider.notifier).updatePrayer(
         key,
-        status.copyWith(fard: value, onTime: value ? (onTime ?? status.onTime) : false),
+        status.copyWith(fard: value, onTime: value ? (onTime ?? (auto || status.onTime)) : false),
       );
   if (value && fardPrayers.contains(key) && before == fardPrayers.length - 1) {
     Celebration.burst(context);
   }
 }
 
-/// A sticky note: "Next prayer: Asr" with a one-tap stamp button.
-/// Once all five are logged it becomes a gold "accepted" stamp.
+/// Fard prayers that should already have been prayed but aren't logged.
+List<String> pendingPrayers(WidgetRef ref, DateTime now) {
+  final data = ref.read(dailyEntryProvider);
+  final day = ref.read(currentDateProvider);
+  final schedule = ref.read(scheduleProvider);
+  final today = _isToday(day);
+  if (!today && day.isAfter(now)) return const [];
+  return fardPrayers.where((k) {
+    if (data.prayerStatus[k]?.fard == true) return false;
+    if (!today) return true;
+    return schedule.stateOf(k, now) == PrayerState.passed;
+  }).toList();
+}
+
+/// Logs every pending prayer at once, with an undo snackbar.
+void logPending(BuildContext context, WidgetRef ref) {
+  final l10n = AppLocalizations.of(context);
+  final now = DateTime.now();
+  final notifier = ref.read(dailyEntryProvider.notifier);
+  final data = ref.read(dailyEntryProvider);
+  final keys = pendingPrayers(ref, now);
+  if (keys.isEmpty) return;
+  final previous = {for (final k in keys) k: data.prayerStatus[k] ?? PrayerDetails()};
+  final before = fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length;
+  for (final k in keys) {
+    notifier.updatePrayer(k, previous[k]!.copyWith(fard: true));
+  }
+  HapticFeedback.mediumImpact();
+  if (before + keys.length == fardPrayers.length) Celebration.burst(context);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(l10n.fmt('loggedN', {'n': keys.length})),
+      action: SnackBarAction(
+        label: l10n.get('undo'),
+        onPressed: () => previous.forEach(notifier.updatePrayer),
+      ),
+    ));
+}
+
+/// The sticky note at the top of the page. It knows the real prayer times:
+/// shows the prayer you're in now with a countdown and a one-tap "I prayed"
+/// (auto on-time), lists prayers whose time passed without being logged with
+/// a "log them all" button, and turns into a gold stamp once all five are in.
 class NextPrayerCard extends ConsumerWidget {
   const NextPrayerCard({super.key});
 
@@ -61,16 +119,106 @@ class NextPrayerCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final data = ref.watch(dailyEntryProvider);
+    final day = ref.watch(currentDateProvider);
+    final schedule = ref.watch(scheduleProvider);
+    final now = currentTime(ref);
+    final lang = ref.watch(localeProvider).languageCode;
     final p = context.palette;
+    final today = _isToday(day);
+    final allDone = fardPrayers.every((k) => data.prayerStatus[k]?.fard == true);
+    final pending = pendingPrayers(ref, now);
 
-    String? next;
-    for (final k in fardPrayers) {
-      if (data.prayerStatus[k]?.fard != true) {
-        next = k;
-        break;
+    Widget content;
+    String key;
+    if (allDone) {
+      key = 'done';
+      content = _AllDone(gold: p.accent);
+    } else {
+      final current = today ? schedule.currentFard(now) : null;
+      final currentLogged = current != null && data.prayerStatus[current]?.fard == true;
+      final next = today ? schedule.nextFard(now) : null;
+      const ink = Color(0xFF2E2614);
+      const soft = Color(0xFF7A6A3A);
+
+      String doodle;
+      String label;
+      String title;
+      String? sub;
+      Widget? action;
+
+      if (current != null && !currentLogged) {
+        final end = schedule.windowOf(current)!.$2;
+        doodle = prayerDoodle(current);
+        label = l10n.get('timeNow');
+        title = l10n.get(current);
+        sub = '${l10n.get('timeLeft')} ${fmtLeft(end.difference(now), l10n)}';
+        action = _StampButton(
+          label: '✓ ${l10n.get('prayedIt')}',
+          color: p.pen,
+          onTap: () => setFard(context, ref, current, true),
+        );
+      } else if (next != null) {
+        doodle = prayerDoodle(next);
+        label = l10n.get('nextPrayer');
+        title = l10n.get(next);
+        final at = schedule.timeOf(next)!;
+        sub = '${fmtTime(at, lang)} · ${l10n.get('startsIn')} ${fmtLeft(at.difference(now), l10n)}';
+      } else {
+        doodle = '📖';
+        label = today ? l10n.get('nextPrayer') : DateFormat('EEEE d MMMM', lang).format(day);
+        title = today ? l10n.get('fajr') : l10n.get('prayers');
+        sub = today ? fmtTime(schedule.nextFajr, lang) : null;
       }
+      key = '$label$title';
+
+      content = StickyNote(
+        angle: -0.015,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(doodle, style: const TextStyle(fontSize: 34))
+                    .animate(onPlay: (c) => c.repeat(reverse: true))
+                    .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: context.text.labelLarge?.copyWith(color: soft)),
+                      Text(title, style: context.text.headlineMedium?.copyWith(color: ink, height: 1.1)),
+                      if (sub != null) Text(sub, style: context.text.labelMedium?.copyWith(color: soft)),
+                    ],
+                  ),
+                ),
+                if (action != null) action,
+              ],
+            ),
+            if (pending.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(height: 1, color: const Color(0x333B3320)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${l10n.get('notLoggedYet')} ${pending.map(l10n.get).join('، ')}',
+                      style: context.text.titleSmall?.copyWith(color: const Color(0xFF9A3B3B)),
+                    ),
+                  ),
+                  _StampButton(
+                    label: l10n.get('logPending'),
+                    color: const Color(0xFF9A3B3B),
+                    onTap: () => logPending(context, ref),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
     }
-    final left = fardPrayers.where((k) => data.prayerStatus[k]?.fard != true).length;
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 0, AppSpace.page + 10, 0),
@@ -80,56 +228,32 @@ class NextPrayerCard extends ConsumerWidget {
           opacity: a,
           child: RotationTransition(turns: Tween(begin: 0.02, end: 0.0).animate(a), child: child),
         ),
-        child: next == null
-            ? _AllDone(key: const ValueKey('done'), gold: p.accent)
-            : StickyNote(
-                key: ValueKey(next),
-                angle: -0.015,
-                child: Row(
-                  children: [
-                    Text(prayerDoodle(next), style: const TextStyle(fontSize: 36))
-                        .animate(onPlay: (c) => c.repeat(reverse: true))
-                        .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.get('nextPrayer'),
-                            style: context.text.labelLarge?.copyWith(color: const Color(0xFF7A6A3A)),
-                          ),
-                          Text(
-                            l10n.get(next),
-                            style: context.text.headlineMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.1),
-                          ),
-                          Text(
-                            '$left ${l10n.get('prayersLeft')}',
-                            style: context.text.labelMedium?.copyWith(color: const Color(0xFF7A6A3A)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TapScale(
-                      onTap: () => setFard(context, ref, next!, true),
-                      child: Transform.rotate(
-                        angle: -0.06,
-                        child: SketchBorder(
-                          color: p.pen,
-                          width: 2.2,
-                          seed: 70,
-                          fill: p.pen.withValues(alpha: 0.12),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          child: Text(
-                            '✓ ${l10n.get('prayedIt')}',
-                            style: context.text.titleMedium?.copyWith(color: p.pen),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+        child: KeyedSubtree(key: ValueKey(key), child: content),
+      ),
+    );
+  }
+}
+
+class _StampButton extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _StampButton({required this.label, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return TapScale(
+      onTap: onTap,
+      child: Transform.rotate(
+        angle: -0.05,
+        child: SketchBorder(
+          color: color,
+          width: 2.2,
+          seed: label.length + 60,
+          fill: color.withValues(alpha: 0.12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(label, style: context.text.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800)),
+        ),
       ),
     );
   }
@@ -137,7 +261,7 @@ class NextPrayerCard extends ConsumerWidget {
 
 class _AllDone extends StatelessWidget {
   final Color gold;
-  const _AllDone({super.key, required this.gold});
+  const _AllDone({required this.gold});
 
   @override
   Widget build(BuildContext context) {
@@ -219,10 +343,23 @@ class _PrayerRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final notifier = ref.read(dailyEntryProvider.notifier);
+    final schedule = ref.watch(scheduleProvider);
+    final day = ref.watch(currentDateProvider);
+    final lang = ref.watch(localeProvider).languageCode;
+    final now = currentTime(ref);
+    final today = _isToday(day);
+    final time = schedule.timeOf(spec.key);
+    final state = today ? schedule.stateOf(spec.key, now) : PrayerState.passed;
+    final isNow = today && state == PrayerState.current;
+    final missed = spec.isFard && !status.fard && state == PrayerState.passed && !day.isAfter(now);
 
-    return Container(
+    return AnimatedContainer(
+      duration: AppMotion.medium,
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
+      decoration: BoxDecoration(
+        color: isNow ? p.highlighter.withValues(alpha: 0.35) : null,
+        border: Border(bottom: BorderSide(color: p.ruled)),
+      ),
       child: Row(
         children: [
           Text(spec.doodle, style: const TextStyle(fontSize: 18)),
@@ -238,8 +375,18 @@ class _PrayerRow extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(l10n.get(spec.key), style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.1)),
-                    if (!spec.isFard)
-                      Text(l10n.get('sunnah'), style: context.text.labelSmall?.copyWith(color: p.accent)),
+                    Wrap(
+                      children: [
+                        if (time != null)
+                          Text(fmtTime(time, lang), style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.1)),
+                        if (!spec.isFard)
+                          Text(' · ${l10n.get('sunnah')}', style: context.text.labelSmall?.copyWith(color: p.accent, height: 1.1)),
+                        if (isNow)
+                          Text(' · ${l10n.get('now')}', style: context.text.labelSmall?.copyWith(color: p.pen, fontWeight: FontWeight.w800, height: 1.1)),
+                        if (missed)
+                          Text(' · ${l10n.get('missedQ')}', style: context.text.labelSmall?.copyWith(color: const Color(0xFFC0392B), fontWeight: FontWeight.w700, height: 1.1)),
+                      ],
+                    ),
                   ],
                 ),
               ),

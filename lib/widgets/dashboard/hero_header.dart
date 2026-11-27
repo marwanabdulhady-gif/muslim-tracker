@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/preferences_provider.dart';
 import '../../providers/gamification_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -52,7 +53,7 @@ class HeroHeader extends ConsumerWidget {
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
     final stats = ref.watch(gamificationProvider);
-    final score = DayScore.of(data, role);
+    final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
 
     return Stack(

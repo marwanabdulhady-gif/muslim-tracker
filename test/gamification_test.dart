@@ -6,6 +6,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:muslim_leader/factories/section_factory.dart';
 import 'package:muslim_leader/logic/day_score.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
+import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/dashboard/hero_header.dart';
@@ -73,10 +75,22 @@ void main() {
 
     test('man is not penalised for household or kid keys', () {
       final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
-      // 7 prayers + quran/azkar 3 + fitness + water + main task + silat + 5 parents
-      expect(DayScore.of(d, UserRole.adultMale).total, 7 + 3 + 1 + 1 + 2 + 5);
+      // 7 prayers + quran/azkar 3 + fitness + water + main task + silat + knowledge + 5 parents
+      expect(DayScore.of(d, UserRole.adultMale).total, 7 + 3 + 1 + 1 + 3 + 5);
       // woman also counts the 6 household tasks
-      expect(DayScore.of(d, UserRole.adultFemale).total, 7 + 3 + 1 + 1 + 2 + 5 + 6);
+      expect(DayScore.of(d, UserRole.adultFemale).total, 7 + 3 + 1 + 1 + 3 + 5 + 6);
+    });
+
+    test('only chosen habits count', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      expect(DayScore.of(d, UserRole.adultMale, habits: {'prayer'}).total, 7);
+      expect(DayScore.of(d, UserRole.adultMale, habits: {'prayer', 'water'}).total, 8);
+    });
+
+    test('on-time prayers earn a bonus', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      d.prayerStatus['asr'] = PrayerDetails(fard: true, onTime: true);
+      expect(DayScore.of(d, UserRole.adultMale).hasanat, 15);
     });
 
     test('fard + sunnah hasanat add up', () {
@@ -85,7 +99,7 @@ void main() {
       d.quranRead = true;
       final s = DayScore.of(d, UserRole.adultMale);
       expect(s.fardDone, 1);
-      expect(s.hasanat, 10 + 5 + 20);
+      expect(s.hasanat, 10 + 5 + 20); // onTime defaults to false
     });
 
     test('child stars count prayers, quran, azkar and activities', () {
@@ -94,6 +108,34 @@ void main() {
       d.azkar['morning'] = true;
       d.roleSpecificTasks['play'] = true;
       expect(DayScore.of(d, UserRole.child).stars, 3);
+    });
+  });
+
+  group('PrayerSchedule', () {
+    final s = PrayerSchedule.of(cityById('jeddah'), DateTime(2026, 11, 27));
+
+    test('times are in order', () {
+      expect(s.fajr.isBefore(s.sunrise), isTrue);
+      expect(s.sunrise.isBefore(s.dhuhr), isTrue);
+      expect(s.dhuhr.isBefore(s.asr), isTrue);
+      expect(s.asr.isBefore(s.maghrib), isTrue);
+      expect(s.maghrib.isBefore(s.isha), isTrue);
+      expect(s.isha.isBefore(s.nextFajr), isTrue);
+    });
+
+    test('windows and states', () {
+      final midAsr = s.asr.add(const Duration(minutes: 30));
+      expect(s.currentFard(midAsr), 'asr');
+      expect(s.isOnTime('asr', midAsr), isTrue);
+      expect(s.stateOf('dhuhr', midAsr), PrayerState.passed);
+      expect(s.stateOf('maghrib', midAsr), PrayerState.upcoming);
+      expect(s.nextFard(midAsr), 'maghrib');
+      // Isha stays "current" until the next Fajr
+      expect(s.isOnTime('isha', s.isha.add(const Duration(hours: 4))), isTrue);
+    });
+
+    test('unknown city falls back to the first city', () {
+      expect(cityById('nowhere').id, cities.first.id);
     });
   });
 
