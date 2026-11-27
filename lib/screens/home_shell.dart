@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ import 'dashboard_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/app_providers.dart';
+import '../services/notification_service.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -23,12 +26,51 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleReminders());
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// Rebuilds the local reminders (debounced) whenever something relevant changes.
+  void _scheduleReminders() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      final prefs = ref.read(remindersProvider);
+      final today = DateTime.now();
+      final open = ref.read(currentDateProvider);
+      final data = ref.read(dailyEntryProvider);
+      final logged = open.year == today.year && open.month == today.month && open.day == today.day
+          ? data.prayerStatus.entries.where((e) => e.value.fard).map((e) => e.key).toSet()
+          : <String>{};
+      NotificationService.reschedule(
+        city: ref.read(cityProvider),
+        prayers: prefs.prayers,
+        azkar: prefs.azkar,
+        loggedToday: logged,
+        lang: ref.read(localeProvider).languageCode,
+      );
+    });
+  }
 
   static const _pages = [DashboardScreen(), AnalyticsScreen(), SettingsScreen()];
 
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
+    ref.listen(remindersProvider, (_, __) => _scheduleReminders());
+    ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
+    ref.listen(localeProvider, (_, __) => _scheduleReminders());
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final tabs = [

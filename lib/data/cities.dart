@@ -12,6 +12,25 @@ class City {
   const City(this.id, this.ar, this.en, this.lat, this.lng, this.method);
 
   String name(String lang) => lang == 'ar' ? ar : en;
+
+  bool get isCustom => id == customCityId;
+
+  /// The user's own GPS location; the calculation method is picked by region.
+  factory City.custom(double lat, double lng) =>
+      City(customCityId, 'موقعي الحالي', 'My location', lat, lng, methodFor(lat, lng));
+}
+
+const customCityId = 'custom';
+
+/// Rough regional choice of calculation method for a GPS position.
+CalculationMethod methodFor(double lat, double lng) {
+  bool box(double la1, double la2, double lo1, double lo2) => lat >= la1 && lat <= la2 && lng >= lo1 && lng <= lo2;
+  if (box(22, 31.7, 24.7, 34.9)) return CalculationMethod.egyptian;
+  if (box(24.4, 26.3, 50.7, 51.7)) return CalculationMethod.qatar;
+  if (box(22.5, 26.3, 51.7, 56.5)) return CalculationMethod.dubai;
+  if (box(28.5, 30.2, 46.5, 48.5)) return CalculationMethod.kuwait;
+  if (box(16, 32.5, 34.5, 55.7)) return CalculationMethod.umm_al_qura;
+  return CalculationMethod.muslim_world_league;
 }
 
 const cities = <City>[

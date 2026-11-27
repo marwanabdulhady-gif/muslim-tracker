@@ -114,6 +114,14 @@ class DailyEntry extends HiveObject {
   @HiveField(18)
   String fitnessActivity;
 
+  /// Salawat on the Prophet ﷺ said today (tap counter).
+  @HiveField(19, defaultValue: 0)
+  int salawatCount;
+
+  /// Evening reflection (muhasaba) written in the journal.
+  @HiveField(20, defaultValue: '')
+  String reflection;
+
   DailyEntry({
     required this.id,
     this.quranRead = false,
@@ -134,6 +142,8 @@ class DailyEntry extends HiveObject {
     this.quranJuz = 0,
     this.familyTiesName = '',
     this.fitnessActivity = '',
+    this.salawatCount = 0,
+    this.reflection = '',
   })  : prayerStatus = prayerStatus ?? _defaultPrayerStatus(),
         azkar = azkar ?? {'morning': false, 'evening': false},
         roleSpecificTasks = roleSpecificTasks ?? {};
@@ -159,6 +169,8 @@ class DailyEntry extends HiveObject {
       'quranJuz': quranJuz,
       'familyTiesName': familyTiesName,
       'fitnessActivity': fitnessActivity,
+      'salawatCount': salawatCount,
+      'reflection': reflection,
     };
   }
 
@@ -189,6 +201,57 @@ class DailyEntry extends HiveObject {
       quranJuz: json['quranJuz'] ?? 0,
       familyTiesName: json['familyTiesName'] ?? '',
       fitnessActivity: json['fitnessActivity'] ?? '',
+      salawatCount: json['salawatCount'] ?? 0,
+      reflection: json['reflection'] ?? '',
+    );
+  }
+
+  /// Returns a copy with only the given fields changed (nothing gets dropped).
+  DailyEntry copyWith({
+    String? id,
+    bool? quranRead,
+    int? quranPages,
+    Map<String, PrayerDetails>? prayerStatus,
+    Map<String, bool>? azkar,
+    String? knowledgeTask,
+    bool? knowledgeCompleted,
+    int? fitnessDuration,
+    int? selfCareProgress,
+    String? mainTask,
+    bool? mainTaskCompleted,
+    bool? silatRahim,
+    Map<String, bool>? roleSpecificTasks,
+    int? waterIntake,
+    String? childMood,
+    String? quranSurah,
+    int? quranJuz,
+    String? familyTiesName,
+    String? fitnessActivity,
+    int? salawatCount,
+    String? reflection,
+  }) {
+    return DailyEntry(
+      id: id ?? this.id,
+      quranRead: quranRead ?? this.quranRead,
+      quranPages: quranPages ?? this.quranPages,
+      prayerStatus: prayerStatus ?? this.prayerStatus,
+      azkar: azkar ?? this.azkar,
+      knowledgeTask: knowledgeTask ?? this.knowledgeTask,
+      knowledgeCompleted: knowledgeCompleted ?? this.knowledgeCompleted,
+      fitnessDuration: fitnessDuration ?? this.fitnessDuration,
+      selfCareProgress: selfCareProgress ?? this.selfCareProgress,
+      mainTask: mainTask ?? this.mainTask,
+      mainTaskCompleted: mainTaskCompleted ?? this.mainTaskCompleted,
+      silatRahim: silatRahim ?? this.silatRahim,
+      roleSpecificTasks: roleSpecificTasks ?? this.roleSpecificTasks,
+      waterIntake: waterIntake ?? this.waterIntake,
+      childMood: childMood ?? this.childMood,
+      quranSurah: quranSurah ?? this.quranSurah,
+      quranJuz: quranJuz ?? this.quranJuz,
+      familyTiesName: familyTiesName ?? this.familyTiesName,
+      fitnessActivity: fitnessActivity ?? this.fitnessActivity,
+      salawatCount: salawatCount ?? this.salawatCount,
+      reflection: reflection ?? this.reflection,
     );
   }
 

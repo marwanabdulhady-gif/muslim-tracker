@@ -53,11 +53,50 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
 final cityProvider = StateNotifierProvider<CityNotifier, City>((ref) => CityNotifier());
 
 class CityNotifier extends StateNotifier<City> {
-  CityNotifier() : super(cityById(_settings.get('cityId') as String?));
+  CityNotifier() : super(_load());
+
+  static City _load() {
+    final id = _settings.get('cityId') as String?;
+    if (id == customCityId) {
+      final lat = _settings.get('customLat') as double?;
+      final lng = _settings.get('customLng') as double?;
+      if (lat != null && lng != null) return City.custom(lat, lng);
+    }
+    return cityById(id);
+  }
 
   void set(City city) {
     state = city;
     _settings.put('cityId', city.id);
+    if (city.isCustom) {
+      _settings.put('customLat', city.lat);
+      _settings.put('customLng', city.lng);
+    }
+  }
+}
+
+/// Reminder preferences (both off until the user opts in).
+class ReminderPrefs {
+  final bool prayers;
+  final bool azkar;
+  const ReminderPrefs({this.prayers = false, this.azkar = false});
+  ReminderPrefs copyWith({bool? prayers, bool? azkar}) =>
+      ReminderPrefs(prayers: prayers ?? this.prayers, azkar: azkar ?? this.azkar);
+}
+
+final remindersProvider = StateNotifierProvider<RemindersNotifier, ReminderPrefs>((ref) => RemindersNotifier());
+
+class RemindersNotifier extends StateNotifier<ReminderPrefs> {
+  RemindersNotifier()
+      : super(ReminderPrefs(
+          prayers: _settings.get('remindPrayers', defaultValue: false) as bool,
+          azkar: _settings.get('remindAzkar', defaultValue: false) as bool,
+        ));
+
+  void set(ReminderPrefs prefs) {
+    state = prefs;
+    _settings.put('remindPrayers', prefs.prayers);
+    _settings.put('remindAzkar', prefs.azkar);
   }
 }
 

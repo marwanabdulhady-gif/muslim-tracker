@@ -13,7 +13,7 @@ import 'theme/app_themes.dart';
 import 'providers/theme_mode_provider.dart';
 import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
-// import 'package:muslim_leader/services/notification_service.dart';
+import 'package:muslim_leader/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,12 +33,8 @@ void main() async {
   await Hive.openBox('settings');
   await Hive.openBox<GamificationStats>('gamification_stats');
   
-  // Initialize Notifications
-  /*
-  final notifService = NotificationService();
-  await notifService.init();
-  await notifService.setupDefaultNotifications();
-  */
+  // Local reminders (no-op on web / desktop)
+  await NotificationService.init();
 
   runApp(const ProviderScope(child: MuslimLeaderApp()));
 }

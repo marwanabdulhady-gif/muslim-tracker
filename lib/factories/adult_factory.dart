@@ -23,6 +23,7 @@ import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../widgets/dashboard/worship_extras.dart';
 import 'section_factory.dart';
 
 const _parentsKeys = ['callParents', 'visitParents', 'duaaParents', 'helpParents', 'remindParents'];
@@ -44,6 +45,7 @@ class AdultFactory implements SectionFactory {
     // Each group shows only the habits the user chose; empty groups disappear.
     final worship = <Widget>[
       const NextPrayerCard(),
+      if (ref.watch(currentDateProvider).weekday == DateTime.friday) const FridayCard(),
       if (on(Habit.quran)) _quran(context, ref, data, 0),
       _prayers(context, ref, data, 1),
     ];
@@ -73,6 +75,7 @@ class AdultFactory implements SectionFactory {
       ...group(l10n.get('dailyLife'), daily),
       ...group(l10n.get('family'), family),
       ...group(l10n.get('growth'), growth),
+      ...group(l10n.get('myNotes'), [const ReflectionCard(index: 2)]),
     ];
   }
 
@@ -153,20 +156,7 @@ class AdultFactory implements SectionFactory {
             checked: data.quranRead,
             onTap: () => notifier.updateQuranRead(!data.quranRead),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(l10n.get('pagesRead'), style: context.text.titleMedium),
-              ),
-              NumberStepper(
-                value: data.quranPages,
-                max: 604,
-                color: c,
-                unit: l10n.get('pages'),
-                onChanged: notifier.updateQuranPages,
-              ),
-            ],
-          ),
+          KhatmaBlock(color: c),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -204,6 +194,8 @@ class AdultFactory implements SectionFactory {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          SalawatCounter(color: c),
         ],
       ),
     );
@@ -245,7 +237,8 @@ class AdultFactory implements SectionFactory {
             !_parentsKeys.contains(e.key) &&
             !e.key.startsWith('knowledge_') &&
             !e.key.startsWith('fitness_') &&
-            e.key != 'usefulVideo')
+            e.key != 'usefulVideo' &&
+            !e.key.startsWith('friday_'))
         .toList();
     final done = (data.mainTaskCompleted ? 1 : 0) + custom.where((e) => e.value).length;
     final total = 1 + custom.length;

@@ -8,6 +8,7 @@ import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../widgets/habit_meta.dart';
+import '../services/notification_service.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -87,6 +88,32 @@ class SettingsScreen extends ConsumerWidget {
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [CityPicker(), SizedBox(height: 16), PrayerTimesPreview()],
+        ),
+      ),
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 6,
+        title: l10n.get('reminders'),
+        subtitle: l10n.get('remindersSub'),
+        emoji: '🔔',
+        color: CategoryColors.morning,
+        child: Column(
+          children: [
+            CheckRow(
+              emoji: '🕌',
+              label: l10n.get('prayerReminders'),
+              color: CategoryColors.prayer,
+              checked: ref.watch(remindersProvider).prayers,
+              onTap: () => _toggleReminder(context, ref, prayers: !ref.read(remindersProvider).prayers),
+            ),
+            CheckRow(
+              emoji: '🌅',
+              label: l10n.get('azkarReminders'),
+              color: CategoryColors.morning,
+              checked: ref.watch(remindersProvider).azkar,
+              onTap: () => _toggleReminder(context, ref, azkar: !ref.read(remindersProvider).azkar),
+            ),
+          ],
         ),
       ),
       const SizedBox(height: 26),
@@ -201,6 +228,20 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Turning a reminder on asks the phone for notification permission first.
+Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? azkar}) async {
+  final turningOn = (prayers ?? false) || (azkar ?? false);
+  if (turningOn && !await NotificationService.requestPermission()) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
+    }
+    return;
+  }
+  final cur = ref.read(remindersProvider);
+  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, azkar: azkar));
 }
 
 class _Title extends StatelessWidget {

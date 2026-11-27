@@ -8,6 +8,8 @@ import 'package:muslim_leader/factories/section_factory.dart';
 import 'package:muslim_leader/logic/day_score.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/data/cities.dart';
+import 'package:muslim_leader/logic/khatma.dart';
+import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/dashboard/hero_header.dart';
@@ -137,6 +139,64 @@ void main() {
     test('unknown city falls back to the first city', () {
       expect(cityById('nowhere').id, cities.first.id);
     });
+  });
+
+  group('DailyEntry.copyWith', () {
+    test('changing one field keeps every other field', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest')
+        ..familyTiesName = 'Mama'
+        ..fitnessActivity = 'walking'
+        ..salawatCount = 40;
+      final c = d.copyWith(quranSurah: 'الكهف');
+      expect(c.quranSurah, 'الكهف');
+      expect(c.familyTiesName, 'Mama');
+      expect(c.fitnessActivity, 'walking');
+      expect(c.salawatCount, 40);
+    });
+
+    test('new fields survive JSON round-trip', () {
+      final d = DailyEntry.createDefault('x')
+        ..salawatCount = 12
+        ..reflection = 'الحمد لله';
+      final back = DailyEntry.fromJson(d.toJson());
+      expect(back.salawatCount, 12);
+      expect(back.reflection, 'الحمد لله');
+      // old cloud data without the new keys still loads
+      final old = DailyEntry.fromJson({'id': 'y'});
+      expect(old.salawatCount, 0);
+      expect(old.reflection, '');
+    });
+  });
+
+  group('Khatma', () {
+    DailyEntry day(String date, int pages) =>
+        DailyEntry.createDefault('${date}_adultMale_guest')..quranPages = pages;
+
+    test('progress and today portion', () {
+      final plan = KhatmaPlan(start: DateTime(2026, 11, 20), days: 30, startPage: 1);
+      final history = [day('2026-11-20', 20), day('2026-11-21', 20), day('2026-11-22', 0)];
+      final live = day('2026-11-27', 5);
+      final k = computeKhatma(plan, history, live, DateTime(2026, 11, 27));
+      expect(k.currentPage, 45); // 40 before today + 5 today
+      expect(k.daysLeft, 23); // 30 - 7 elapsed
+      expect(k.todayGoal, ((604 - 40) / 23).ceil());
+      expect(k.juz, 3);
+    });
+
+    test('juz lookup', () {
+      expect(juzOfPage(1), 1);
+      expect(juzOfPage(21), 1);
+      expect(juzOfPage(22), 2);
+      expect(juzOfPage(604), 30);
+    });
+  });
+
+  test('GPS method choice by region', () {
+    expect(methodFor(21.5, 39.2), CalculationMethod.umm_al_qura); // Jeddah
+    expect(methodFor(30.0, 31.2), CalculationMethod.egyptian); // Cairo
+    expect(methodFor(25.28, 51.53), CalculationMethod.qatar); // Doha
+    expect(methodFor(25.2, 55.27), CalculationMethod.dubai); // Dubai
+    expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build) => ProviderScope(

@@ -18,6 +18,7 @@ import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../services/location_service.dart';
 
 /// First-run setup, written like the first pages of a new journal:
 /// 1) who it's for  2) which habits to track (start small)  3) your city.
@@ -329,10 +330,34 @@ class CityPicker extends ConsumerWidget {
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
     final current = ref.watch(cityProvider);
+    final l10n = AppLocalizations.of(context);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
+        TapScale(
+          onTap: () async {
+            final r = await LocationService.currentCity();
+            if (r.city != null) {
+              ref.read(cityProvider.notifier).set(r.city!);
+            } else if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(l10n.get(r.error == LocationError.denied ? 'locationDenied' : 'locationFailed')),
+              ));
+            }
+          },
+          child: SketchBorder(
+            color: current.isCustom ? p.pen : CategoryColors.knowledge,
+            width: current.isCustom ? 2.2 : 1.6,
+            seed: 3,
+            fill: current.isCustom ? p.highlighter : CategoryColors.knowledge.withValues(alpha: 0.08),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: Text(
+              current.isCustom ? '📍 ${l10n.get('myLocation')}' : '📍 ${l10n.get('useMyLocation')}',
+              style: context.text.titleSmall?.copyWith(color: current.isCustom ? p.pen : CategoryColors.knowledge),
+            ),
+          ),
+        ),
         for (final c in cities)
           TapScale(
             onTap: () => ref.read(cityProvider.notifier).set(c),

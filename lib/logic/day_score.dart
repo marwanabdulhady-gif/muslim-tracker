@@ -72,6 +72,7 @@ class DayScore {
       item(d.azkar['morning'] == true, 10);
       item(d.azkar['evening'] == true, 10);
     }
+    if (on('quran')) hasanat += d.salawatCount ~/ 10;
     if (on('fitness')) {
       item(d.fitnessDuration > 0, (d.fitnessDuration / 10).floor());
     }
@@ -96,6 +97,8 @@ class DayScore {
         area = 'knowledge';
       } else if (key.startsWith('fitness_')) {
         area = 'fitness';
+      } else if (key.startsWith('friday_')) {
+        area = 'quran';
       } else {
         area = 'tasks';
       }
