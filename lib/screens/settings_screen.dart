@@ -69,7 +69,7 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             Expanded(
               child: _Choice(
-                emoji: '🇸🇦',
+                emoji: 'ع',
                 label: l10n.get('arabic'),
                 selected: lang == 'ar',
                 seed: 5,
@@ -79,7 +79,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _Choice(
-                emoji: '🇬🇧',
+                emoji: 'En',
                 label: l10n.get('english'),
                 selected: lang == 'en',
                 seed: 6,
