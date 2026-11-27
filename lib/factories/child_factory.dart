@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/suggested_tasks.dart';
@@ -16,6 +15,10 @@ import '../widgets/stateful_text_field.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/water_glass.dart';
+import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/figures.dart';
+import '../widgets/illustrations/scenes.dart';
 import 'section_factory.dart';
 
 /// The children's journal: a sticker book with big tiles, marker colors,
@@ -58,7 +61,13 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('prayerZone'),
-      emoji: '🕌',
+      illustration: Illustration(
+        painter: prayerPainter(FigureStyle.kid),
+        color: const Color(0xFF8B5CF6),
+        size: 96,
+        done: done == 5,
+        period: const Duration(seconds: 9),
+      ),
       color: const Color(0xFF8B5CF6),
       progress: done / 5,
       paper: PaperKind.dots,
@@ -67,7 +76,7 @@ class ChildFactory implements SectionFactory {
         items.map((t) {
           final d = data.prayerStatus[t.$1] ?? PrayerDetails();
           return CheckTile(
-            emoji: t.$2,
+            art: AnimatedEmoji(t.$2, motion: EmojiMotion.float, size: 32, active: d.fard),
             label: l10n.get(t.$1),
             color: t.$3,
             checked: d.fard,
@@ -92,13 +101,13 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('quranZone'),
-      emoji: '📖',
+      illustration: Illustration(painter: quranPainter, color: c, size: 90, done: done == 3, period: const Duration(seconds: 5)),
       color: c,
       progress: done / 3,
       child: Column(
         children: [
           CheckTile(
-            emoji: '📗',
+            art: AnimatedEmoji('📗', motion: EmojiMotion.wiggle, size: 32, active: data.quranRead),
             label: l10n.get('quranWord'),
             color: c,
             checked: data.quranRead,
@@ -110,7 +119,7 @@ class ChildFactory implements SectionFactory {
             children: [
               Expanded(
                 child: CheckTile(
-                  emoji: '🌅',
+                  art: Illustration(painter: sunrisePainter, color: const Color(0xFFF59E0B), size: 62, done: data.azkar['morning'] ?? false, period: const Duration(seconds: 6)),
                   label: l10n.get('morningAzkar'),
                   color: const Color(0xFFF59E0B),
                   checked: data.azkar['morning'] ?? false,
@@ -121,7 +130,7 @@ class ChildFactory implements SectionFactory {
               const SizedBox(width: 10),
               Expanded(
                 child: CheckTile(
-                  emoji: '🌙',
+                  art: Illustration(painter: moonPainter, color: const Color(0xFF6366F1), size: 62, done: data.azkar['evening'] ?? false),
                   label: l10n.get('eveningAzkar'),
                   color: const Color(0xFF6366F1),
                   checked: data.azkar['evening'] ?? false,
@@ -140,12 +149,16 @@ class ChildFactory implements SectionFactory {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(dailyEntryProvider.notifier);
     const c = Color(0xFFF59E0B);
-    const keys = [('nap', '😴', Color(0xFF8B5CF6)), ('food', '🍎', Color(0xFFEF4444)), ('helping', '🤝', Color(0xFF14B8A6))];
+    const keys = [
+      ('nap', '😴', Color(0xFF8B5CF6), EmojiMotion.sleep),
+      ('food', '🍎', Color(0xFFEF4444), EmojiMotion.wiggle),
+      ('helping', '🤝', Color(0xFF14B8A6), EmojiMotion.pulse),
+    ];
 
     return SectionCard(
       index: i,
       title: l10n.get('childTasks'),
-      emoji: '✨',
+      illustration: Illustration(painter: targetPainter, color: c, size: 84, done: data.mainTaskCompleted, period: const Duration(milliseconds: 2600)),
       color: c,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,7 +210,7 @@ class ChildFactory implements SectionFactory {
             keys.map((t) {
               final checked = data.roleSpecificTasks[t.$1] ?? false;
               return CheckTile(
-                emoji: t.$2,
+                art: AnimatedEmoji(t.$2, motion: t.$4, size: 30, active: checked),
                 label: l10n.get(t.$1),
                 color: t.$3,
                 checked: checked,
@@ -215,14 +228,21 @@ class ChildFactory implements SectionFactory {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(dailyEntryProvider.notifier);
     const keys = [
-      ('reading', '📚', Color(0xFF0EA5E9)),
-      ('homework', '✏️', Color(0xFF3B82F6)),
-      ('play', '⚽', Color(0xFF84CC16)),
+      ('reading', '📚', Color(0xFF0EA5E9), EmojiMotion.float),
+      ('homework', '✏️', Color(0xFF3B82F6), EmojiMotion.write),
+      ('play', '⚽', Color(0xFF84CC16), EmojiMotion.bounce),
     ];
+    final allDone = keys.every((k) => data.roleSpecificTasks[k.$1] == true);
     return SectionCard(
       index: i,
       title: '${l10n.get('knowledgeZone')} & ${l10n.get('play')}',
-      emoji: '🎒',
+      illustration: Illustration(
+        painter: fitnessPainter(FigureStyle.kid),
+        color: const Color(0xFF3B82F6),
+        size: 92,
+        done: allDone,
+        period: const Duration(seconds: 6),
+      ),
       color: const Color(0xFF3B82F6),
       paper: PaperKind.grid,
       child: _grid(
@@ -230,7 +250,7 @@ class ChildFactory implements SectionFactory {
         keys.map((t) {
           final checked = data.roleSpecificTasks[t.$1] ?? false;
           return CheckTile(
-            emoji: t.$2,
+            art: AnimatedEmoji(t.$2, motion: t.$4, size: 30, active: checked),
             label: l10n.get(t.$1),
             color: t.$3,
             checked: checked,
@@ -250,7 +270,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('moodToday'),
-      emoji: '💭',
+      illustration: AnimatedEmoji(moods.contains(data.childMood) ? data.childMood : '😊', motion: EmojiMotion.bounce, size: 44, active: true),
       color: c,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -267,10 +287,10 @@ class ChildFactory implements SectionFactory {
                   // circled in pen when chosen
                   SketchRing(progress: sel ? 1 : 0, size: 64, stroke: 3, color: c, track: Colors.transparent, seed: m.codeUnitAt(0)),
                   AnimatedScale(
-                    scale: sel ? 1.2 : 0.95,
+                    scale: sel ? 1.15 : 0.9,
                     duration: const Duration(milliseconds: 500),
                     curve: Curves.elasticOut,
-                    child: Text(m, style: const TextStyle(fontSize: 36)),
+                    child: AnimatedEmoji(m, motion: sel ? EmojiMotion.bounce : EmojiMotion.float, size: 32, active: sel),
                   ),
                 ],
               ),
@@ -290,7 +310,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('treasureChest'),
-      emoji: '🎁',
+      illustration: Illustration(painter: chestPainter, color: p.accent, size: 92, done: full, period: const Duration(seconds: 3)),
       color: p.accent,
       tint: const Color(0xFFFFF8E1),
       child: Column(
@@ -318,10 +338,6 @@ class ChildFactory implements SectionFactory {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(full ? '🏆' : '🧰', style: const TextStyle(fontSize: 56))
-                  .animate(key: ValueKey(full), onPlay: (c) => full ? c.repeat(reverse: true) : null)
-                  .shake(hz: full ? 3 : 0, rotation: 0.05, duration: 900.ms),
-              const SizedBox(width: 12),
               Text('$stars ${l10n.get('stars')}', style: context.text.displaySmall?.copyWith(color: p.accent)),
             ],
           ),
@@ -337,7 +353,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('waterTracker'),
-      emoji: '💧',
+      illustration: Illustration(painter: waterDropPainter, color: const Color(0xFF0EA5E9), size: 64, done: data.waterIntake >= 8, period: const Duration(seconds: 2)),
       color: const Color(0xFF0EA5E9),
       progress: (data.waterIntake / 8).clamp(0.0, 1.0),
       child: Row(

@@ -6,14 +6,17 @@ import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import 'motion.dart';
 
-/// A dashboard section drawn as a paper note taped onto the journal page:
-/// handwritten title with a squiggle underline, a pen-loop progress ring,
-/// then the content.
+/// A dashboard section drawn as a paper note taped onto the journal page.
+///
+/// Like the printed journal: a large animated illustration, the title in a
+/// dark ink pill, and a round check that fills with progress and gets ticked
+/// when the whole section is done.
 class SectionCard extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
   final String? emoji;
+  final Widget? illustration;
   final Color color;
   final double? progress;
   final Widget? trailing;
@@ -30,6 +33,7 @@ class SectionCard extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.emoji,
+    this.illustration,
     this.progress,
     this.trailing,
     this.index = 0,
@@ -40,6 +44,7 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final done = (progress ?? 0) >= 1;
     return JournalNote(
       index: index,
       paper: paper,
@@ -48,19 +53,21 @@ class SectionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              IconBadge(icon: icon, emoji: emoji, color: color, seed: index),
+              if (illustration != null)
+                illustration!
+              else
+                IconBadge(icon: icon, emoji: emoji, color: color, seed: index),
               const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink, height: 1.15)),
-                    Squiggle(color: color.withValues(alpha: 0.7), width: 70, seed: index),
+                    TitlePill(title: title, color: p.isKid ? color : p.ink, progress: progress, done: done, check: color),
                     if (subtitle != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsetsDirectional.only(top: 6, start: 6),
                         child: Text(
                           subtitle!,
                           style: context.text.bodySmall?.copyWith(color: p.muted),
@@ -72,25 +79,101 @@ class SectionCard extends StatelessWidget {
                 ),
               ),
               if (trailing != null) trailing!,
-              if (progress != null)
-                SketchRing(
-                  progress: progress!,
-                  size: 50,
-                  stroke: 2.6,
-                  color: color,
-                  track: p.border.withValues(alpha: 0.6),
-                  seed: index + 3,
-                  child: Text(
-                    '${(progress! * 100).round()}%',
-                    style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w800),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: AppSpace.lg),
           child,
         ],
       ),
+    );
+  }
+}
+
+/// Dark pill with the section name and a round check at its end
+/// (progress ring around it, ticked when complete) — as in the printed journal.
+class TitlePill extends StatelessWidget {
+  final String title;
+  final Color color;
+  final Color check;
+  final double? progress;
+  final bool done;
+
+  const TitlePill({
+    super.key,
+    required this.title,
+    required this.color,
+    required this.check,
+    this.progress,
+    this.done = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final onPill = context.isDark && !p.isKid ? p.paper : Colors.white;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 3, 30, 5),
+            decoration: BoxDecoration(
+              color: context.isDark && !p.isKid ? p.ink : color,
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4, offset: const Offset(0, 2))],
+            ),
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.titleLarge?.copyWith(color: onPill, height: 1.2),
+            ),
+          ),
+        ),
+        if (progress != null)
+          Transform.translate(
+            offset: Offset(Directionality.of(context) == TextDirection.rtl ? 22 : -22, 0),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: p.card,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4)],
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SketchRing(
+                    progress: progress!,
+                    size: 44,
+                    stroke: 3,
+                    color: check,
+                    track: p.border.withValues(alpha: 0.5),
+                    seed: title.length,
+                  ),
+                  AnimatedSwitcher(
+                    duration: AppMotion.medium,
+                    transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                    child: done
+                        ? SketchCheckbox(
+                            key: const ValueKey(1),
+                            checked: true,
+                            color: check,
+                            boxColor: Colors.transparent,
+                            size: 26,
+                          )
+                        : Text(
+                            '${((progress ?? 0) * 100).round()}%',
+                            key: const ValueKey(0),
+                            style: context.text.labelSmall?.copyWith(color: check, fontWeight: FontWeight.w800),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -209,6 +292,7 @@ class CheckTile extends StatelessWidget {
   final String? caption;
   final bool large;
   final int seed;
+  final Widget? art;
 
   const CheckTile({
     super.key,
@@ -221,6 +305,7 @@ class CheckTile extends StatelessWidget {
     this.caption,
     this.large = false,
     this.seed = 0,
+    this.art,
   });
 
   @override
@@ -251,9 +336,10 @@ class CheckTile extends StatelessWidget {
                           angle: t * (seed.isEven ? -0.12 : 0.12),
                           child: Transform.scale(
                             scale: 1 + 0.12 * t,
-                            child: emoji != null
-                                ? Text(emoji!, style: TextStyle(fontSize: large ? 32 : 26))
-                                : Icon(icon, size: large ? 30 : 24, color: color),
+                            child: art ??
+                                (emoji != null
+                                    ? Text(emoji!, style: TextStyle(fontSize: large ? 32 : 26))
+                                    : Icon(icon, size: large ? 30 : 24, color: color)),
                           ),
                         ),
                         const SizedBox(height: 4),

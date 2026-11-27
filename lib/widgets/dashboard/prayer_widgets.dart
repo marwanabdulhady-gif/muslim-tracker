@@ -26,23 +26,27 @@ class PrayerSpec {
 
 const adultPrayers = [
   PrayerSpec('fajr', '🌄', before: 2, fard: 2),
-  PrayerSpec('duha', '🌤', fard: 2, isFard: false),
+  PrayerSpec('duha', '🌤', fard: 8, isFard: false),
   PrayerSpec('dhuhr', '☀️', before: 4, fard: 4, after: 2),
   PrayerSpec('asr', '⛅', before: 4, fard: 4),
   PrayerSpec('maghrib', '🌇', fard: 3, after: 2),
   PrayerSpec('isha', '🌙', fard: 4, after: 2),
-  PrayerSpec('witr', '✨', fard: 3, isFard: false),
+  PrayerSpec('witr', '✨', fard: 11, isFard: false),
 ];
 
 String prayerDoodle(String key) =>
     adultPrayers.firstWhere((p) => p.key == key, orElse: () => adultPrayers.first).doodle;
 
 /// Marks a prayer and celebrates when it completes the five.
-void setFard(BuildContext context, WidgetRef ref, String key, bool value) {
+void setFard(BuildContext context, WidgetRef ref, String key, bool value, {bool? onTime}) {
   final data = ref.read(dailyEntryProvider);
   final status = data.prayerStatus[key] ?? PrayerDetails();
   final before = fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length;
-  ref.read(dailyEntryProvider.notifier).updatePrayer(key, status.copyWith(fard: value, onTime: value));
+  // "On time" is its own star now (as in the printed journal); unticking clears it.
+  ref.read(dailyEntryProvider.notifier).updatePrayer(
+        key,
+        status.copyWith(fard: value, onTime: value ? (onTime ?? status.onTime) : false),
+      );
   if (value && fardPrayers.contains(key) && before == fardPrayers.length - 1) {
     Celebration.burst(context);
   }
@@ -181,6 +185,7 @@ class PrayerTimeline extends ConsumerWidget {
           child: Row(
             children: [
               const Expanded(child: SizedBox()),
+              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahBefore'), style: head, textAlign: TextAlign.center)),
               _col(Text(l10n.get('fard'), style: head?.copyWith(color: color, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahAfter'), style: head, textAlign: TextAlign.center)),
@@ -239,6 +244,15 @@ class _PrayerRow extends ConsumerWidget {
                 ),
               ),
             ),
+          ),
+          SizedBox(
+            width: 40,
+            child: spec.isFard
+                ? OnTimeStar(
+                    on: status.onTime && status.fard,
+                    onTap: () => setFard(context, ref, spec.key, true, onTime: !(status.onTime && status.fard)),
+                  )
+                : const SizedBox(),
           ),
           _Box(
             count: spec.before,
@@ -331,3 +345,39 @@ class _Box extends StatelessWidget {
 /// Fraction of the five fard prayers done.
 double fardProgress(DailyEntry d) =>
     fardPrayers.where((k) => d.prayerStatus[k]?.fard == true).length / fardPrayers.length;
+
+
+/// The red "prayed on time" star from the printed journal: pops and spins in.
+class OnTimeStar extends StatelessWidget {
+  final bool on;
+  final VoidCallback onTap;
+  const OnTimeStar({super.key, required this.on, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      checked: on,
+      child: TapScale(
+        onTap: onTap,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: on ? 1 : 0),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.elasticOut,
+          builder: (context, v, _) => Transform.rotate(
+            angle: (1 - v.clamp(0.0, 1.0)) * (on ? -2.4 : 0),
+            child: Transform.scale(
+              scale: 0.85 + 0.35 * v.clamp(0.0, 1.2),
+              child: Icon(
+                on ? Icons.star_rounded : Icons.star_outline_rounded,
+                size: 28,
+                color: on ? const Color(0xFFE5484D) : p.ink.withValues(alpha: 0.55),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

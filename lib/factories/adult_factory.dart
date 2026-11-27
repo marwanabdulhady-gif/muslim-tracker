@@ -18,6 +18,10 @@ import '../widgets/ui/cards.dart';
 import '../widgets/ui/inputs.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/water_glass.dart';
+import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/figures.dart';
+import '../widgets/illustrations/scenes.dart';
 import 'section_factory.dart';
 
 const _parentsKeys = ['callParents', 'visitParents', 'duaaParents', 'helpParents', 'remindParents'];
@@ -71,7 +75,7 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('quranZone'),
-      emoji: '📖',
+      illustration: Illustration(painter: quranPainter, color: c, done: done == 3, period: const Duration(seconds: 5)),
       color: c,
       progress: done / 3,
       paper: PaperKind.ruled,
@@ -154,7 +158,13 @@ class AdultFactory implements SectionFactory {
             children: [
               Expanded(
                 child: CheckTile(
-                  emoji: '🌅',
+                  art: Illustration(
+                    painter: sunrisePainter,
+                    color: CategoryColors.morning,
+                    size: 62,
+                    done: data.azkar['morning'] ?? false,
+                    period: const Duration(seconds: 6),
+                  ),
                   label: l10n.get('morningAzkar'),
                   color: CategoryColors.morning,
                   checked: data.azkar['morning'] ?? false,
@@ -165,7 +175,12 @@ class AdultFactory implements SectionFactory {
               const SizedBox(width: 12),
               Expanded(
                 child: CheckTile(
-                  emoji: '🌙',
+                  art: Illustration(
+                    painter: moonPainter,
+                    color: CategoryColors.evening,
+                    size: 62,
+                    done: data.azkar['evening'] ?? false,
+                  ),
                   label: l10n.get('eveningAzkar'),
                   color: CategoryColors.evening,
                   checked: data.azkar['evening'] ?? false,
@@ -188,7 +203,13 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('prayerZone'),
-      emoji: '🕌',
+      illustration: Illustration(
+        painter: prayerPainter(female ? FigureStyle.woman : FigureStyle.man),
+        color: c,
+        size: 92,
+        done: fardProgress(data) >= 1,
+        period: const Duration(seconds: 10),
+      ),
       color: c,
       progress: fardProgress(data),
       subtitle: '${fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length} / 5 ${l10n.get('fard')}',
@@ -209,7 +230,8 @@ class AdultFactory implements SectionFactory {
             !kidActivityKeys.contains(e.key) &&
             !_parentsKeys.contains(e.key) &&
             !e.key.startsWith('knowledge_') &&
-            !e.key.startsWith('fitness_'))
+            !e.key.startsWith('fitness_') &&
+            e.key != 'usefulVideo')
         .toList();
     final done = (data.mainTaskCompleted ? 1 : 0) + custom.where((e) => e.value).length;
     final total = 1 + custom.length;
@@ -217,7 +239,7 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('taskZone'),
-      emoji: '📝',
+      illustration: Illustration(painter: targetPainter, color: c, done: data.mainTaskCompleted, period: const Duration(milliseconds: 2600)),
       color: c,
       progress: done / total,
       paper: PaperKind.dots,
@@ -336,19 +358,19 @@ class AdultFactory implements SectionFactory {
     final notifier = ref.read(dailyEntryProvider.notifier);
     const c = CategoryColors.household;
     const emojis = {
-      'cleaning': '🧹',
-      'cooking': '🍳',
-      'laundry': '👗',
-      'childcare': '👶',
-      'groceries': '🛒',
-      'organizing': '📦',
+      'cleaning': ('🧹', EmojiMotion.wiggle),
+      'cooking': ('🍳', EmojiMotion.steam),
+      'laundry': ('👗', EmojiMotion.float),
+      'childcare': ('👶', EmojiMotion.pulse),
+      'groceries': ('🛒', EmojiMotion.bounce),
+      'organizing': ('📦', EmojiMotion.wiggle),
     };
     final done = householdKeys.where((k) => data.roleSpecificTasks[k] == true).length;
 
     return SectionCard(
       index: i,
       title: l10n.get('household'),
-      emoji: '🏠',
+      illustration: Illustration(painter: broomPainter, color: c, done: done == householdKeys.length, period: const Duration(seconds: 2)),
       color: c,
       progress: done / householdKeys.length,
       child: _grid(
@@ -356,7 +378,7 @@ class AdultFactory implements SectionFactory {
         householdKeys.map((k) {
           final checked = data.roleSpecificTasks[k] ?? false;
           return CheckTile(
-            emoji: emojis[k],
+            art: AnimatedEmoji(emojis[k]!.$1, motion: emojis[k]!.$2, active: checked),
             label: l10n.get(k),
             color: c,
             checked: checked,
@@ -375,11 +397,11 @@ class AdultFactory implements SectionFactory {
     final notifier = ref.read(dailyEntryProvider.notifier);
     const c = CategoryColors.family;
     const items = [
-      ('callParents', '📞'),
-      ('visitParents', '🏡'),
-      ('duaaParents', '🤲'),
-      ('helpParents', '🤝'),
-      ('remindParents', '💭'),
+      ('callParents', phonePainter),
+      ('visitParents', housePainter),
+      ('duaaParents', duaaPainter),
+      ('helpParents', bagPainter),
+      ('remindParents', remindPainter),
     ];
     var done = items.where((t) => data.roleSpecificTasks[t.$1] == true).length;
     if (data.silatRahim) done++;
@@ -387,7 +409,7 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('parentsCorner'),
-      emoji: '👨‍👩‍👧',
+      illustration: Illustration(painter: familyPainter, color: c, done: done == items.length + 1, period: const Duration(seconds: 3)),
       color: c,
       progress: done / (items.length + 1),
       child: Column(
@@ -398,7 +420,7 @@ class AdultFactory implements SectionFactory {
             items.map((t) {
               final checked = data.roleSpecificTasks[t.$1] ?? false;
               return CheckTile(
-                emoji: t.$2,
+                art: Illustration(painter: t.$2, color: c, size: 52, done: checked, period: const Duration(seconds: 3)),
                 label: l10n.get(t.$1),
                 color: c,
                 checked: checked,
@@ -433,20 +455,24 @@ class AdultFactory implements SectionFactory {
     final notifier = ref.read(dailyEntryProvider.notifier);
     const c = CategoryColors.knowledge;
     final extra = data.roleSpecificTasks.entries.where((e) => e.key.startsWith('knowledge_')).toList();
-    final done = (data.knowledgeCompleted ? 1 : 0) + extra.where((e) => e.value).length;
+    final video = data.roleSpecificTasks['usefulVideo'] ?? false;
+    final done = (data.knowledgeCompleted ? 1 : 0) + (video ? 1 : 0) + extra.where((e) => e.value).length;
+    final total = 2 + extra.length;
 
     return SectionCard(
       index: i,
       title: l10n.get('knowledgeZone'),
-      emoji: '🎓',
+      illustration: Illustration(painter: knowledgePainter, color: c, done: done == total, period: const Duration(seconds: 6)),
       color: c,
-      progress: done / (1 + extra.length),
+      progress: done / total,
       paper: PaperKind.ruled,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
+              Illustration(painter: bookPainter, color: c, size: 52, done: data.knowledgeCompleted, period: const Duration(seconds: 3)),
+              const SizedBox(width: 6),
               TapScale(
                 onTap: () => notifier.updateKnowledgeCompleted(!data.knowledgeCompleted),
                 child: SketchCheckbox(
@@ -463,6 +489,21 @@ class AdultFactory implements SectionFactory {
                   initialValue: data.knowledgeTask,
                   decoration: InputDecoration(labelText: '📚 ${l10n.get('bookTitle')}'),
                   onChanged: notifier.updateKnowledgeTask,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Illustration(painter: videoPainter, color: c, size: 52, done: video, period: const Duration(seconds: 3)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: CheckRow(
+                  label: l10n.get('usefulVideo'),
+                  color: c,
+                  checked: video,
+                  onTap: () => notifier.updateRoleTask('usefulVideo', !video),
                 ),
               ),
             ],
@@ -508,7 +549,13 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('fitnessZone'),
-      emoji: female ? '🧘‍♀️' : '💪',
+      illustration: Illustration(
+        painter: fitnessPainter(female ? FigureStyle.woman : FigureStyle.man),
+        color: c,
+        size: 92,
+        done: data.fitnessDuration >= 30,
+        period: const Duration(seconds: 7),
+      ),
       color: c,
       progress: done / (1 + extra.length),
       paper: PaperKind.grid,
@@ -586,7 +633,13 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: female ? l10n.get('hijabProgress') : l10n.get('gazeLowering'),
-      emoji: female ? '🧕' : '👁️',
+      illustration: Illustration(
+        painter: female ? hijabPainter : eyePainter,
+        color: c,
+        size: 88,
+        done: data.selfCareProgress >= 100,
+        period: const Duration(seconds: 4),
+      ),
       color: c,
       progress: data.selfCareProgress / 100,
       child: Column(
@@ -602,20 +655,10 @@ class AdultFactory implements SectionFactory {
                 style: context.text.titleLarge?.copyWith(color: c, height: 1.8),
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: Slider(
-                  value: data.selfCareProgress.toDouble().clamp(0, 100),
-                  max: 100,
-                  divisions: 10,
-                  activeColor: c,
-                  label: '${data.selfCareProgress}%',
-                  onChanged: (v) => notifier.updateSelfCareProgress(v.toInt()),
-                ),
-              ),
-              Text('${data.selfCareProgress}%', style: context.text.titleLarge?.copyWith(color: c)),
-            ],
+          StarRating(
+            value: (data.selfCareProgress / 20).round(),
+            color: c,
+            onChanged: (n) => notifier.updateSelfCareProgress(n * 20),
           ),
         ],
       ),
@@ -633,7 +676,13 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('waterTracker'),
-      emoji: '💧',
+      illustration: Illustration(
+        painter: waterDropPainter,
+        color: c,
+        size: 64,
+        done: data.waterIntake >= 8,
+        period: const Duration(seconds: 2),
+      ),
       color: c,
       progress: (data.waterIntake / 8).clamp(0.0, 1.0),
       child: Row(
@@ -656,12 +705,18 @@ class AdultFactory implements SectionFactory {
                 final filled = idx < data.waterIntake;
                 return TapScale(
                   onTap: () => notifier.updateWaterIntake(filled ? idx : idx + 1),
-                  child: SketchCheckbox(
-                    checked: filled,
-                    color: c,
-                    boxColor: p.ink.withValues(alpha: 0.5),
-                    size: 32,
-                    seed: idx + 20,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SketchCheckbox(
+                        checked: filled,
+                        color: c,
+                        boxColor: p.ink.withValues(alpha: 0.5),
+                        size: 32,
+                        seed: idx + 20,
+                      ),
+                      Text('${idx + 1}', style: context.text.labelSmall?.copyWith(color: p.muted, height: 1)),
+                    ],
                   ),
                 );
               }),
@@ -684,5 +739,43 @@ class AdultFactory implements SectionFactory {
         children: children.map((ch) => SizedBox(width: w, child: ch)).toList(),
       );
     });
+  }
+}
+
+/// Five stars (like "Hijab progress" in the printed journal); each star = 20%.
+class StarRating extends StatelessWidget {
+  final int value;
+  final Color color;
+  final ValueChanged<int> onChanged;
+  const StarRating({super.key, required this.value, required this.color, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: List.generate(5, (i) {
+        final on = i < value;
+        return TapScale(
+          onTap: () => onChanged(value == i + 1 ? i : i + 1),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: on ? 1 : 0),
+            duration: Duration(milliseconds: 500 + i * 60),
+            curve: Curves.elasticOut,
+            builder: (context, v, _) => Transform.rotate(
+              angle: (1 - v.clamp(0.0, 1.0)) * (on ? 1.2 : 0),
+              child: Transform.scale(
+                scale: 0.9 + 0.3 * v.clamp(0.0, 1.3),
+                child: Icon(
+                  on ? Icons.star_rounded : Icons.star_outline_rounded,
+                  size: 40,
+                  color: on ? color : p.ink.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
   }
 }
