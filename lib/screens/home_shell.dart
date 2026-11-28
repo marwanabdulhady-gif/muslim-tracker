@@ -14,6 +14,8 @@ import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
+import '../services/home_widget_sync.dart';
+import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
 import '../data/family/family.dart';
@@ -34,15 +36,36 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
   Timer? _debounce;
 
+  StreamSubscription<Uri?>? _widgetTaps;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleReminders());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduleReminders();
+      if (HomeWidgetSync.supported) {
+        HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetTap);
+        _widgetTaps = HomeWidget.widgetClicked.listen(_onWidgetTap);
+      }
+    });
+  }
+
+  /// The widget's 💧 button opens today and adds a glass of water.
+  void _onWidgetTap(Uri? uri) {
+    if (!mounted || !HomeWidgetSync.isAddWater(uri)) return;
+    final now = DateTime.now();
+    ref.read(currentDateProvider.notifier).state = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final data = ref.read(dailyEntryProvider);
+      ref.read(dailyEntryProvider.notifier).updateWaterIntake(data.waterIntake + 1);
+    });
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _widgetTaps?.cancel();
     super.dispose();
   }
 
@@ -59,6 +82,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ? data.prayerStatus.entries.where((e) => e.value.fard).map((e) => e.key).toSet()
           : <String>{};
       final isToday = open.year == today.year && open.month == today.month && open.day == today.day;
+      if (isToday) {
+        HomeWidgetSync.push(WidgetSnapshot.of(
+          data: data,
+          role: ref.read(userRoleProvider),
+          city: ref.read(cityProvider),
+          lang: ref.read(localeProvider).languageCode,
+          habits: ref.read(habitsProvider),
+        ));
+      }
       NotificationService.reschedule(
         city: ref.read(cityProvider),
         prefs: prefs,
