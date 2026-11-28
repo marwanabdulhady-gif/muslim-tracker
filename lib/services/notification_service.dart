@@ -8,6 +8,8 @@ import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
+import '../logic/habit_reminders.dart';
+import '../providers/preferences_provider.dart';
 
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
@@ -43,6 +45,7 @@ class NotificationService {
   static Future<bool> requestPermission() async {
     if (!supported) return true;
     await init();
+    if (!_ready) return true; // no plugin to ask (tests, unsupported device)
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (android != null) return await android.requestNotificationsPermission() ?? false;
     final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
@@ -52,17 +55,18 @@ class NotificationService {
 
   static Future<void> reschedule({
     required City city,
-    required bool prayers,
-    required bool azkar,
+    required ReminderPrefs prefs,
     required Set<String> loggedToday,
     required String lang,
+    TodaySoFar today = const TodaySoFar(),
   }) async {
     if (!supported) return;
     await init();
     if (!_ready) return;
+    final prayers = prefs.prayers, azkar = prefs.azkar;
     try {
       await _plugin.cancelAll();
-      if (!prayers && !azkar) return;
+      if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));
       final now = DateTime.now();
       var id = 100;
@@ -108,8 +112,47 @@ class NotificationService {
               'azkar_reminders', l10n.get('azkarReminders'));
         }
       }
+      for (final n in planHabitNudges(prefs, now, today)) {
+        await _plugin.zonedSchedule(
+          id: n.id,
+          title: n.text.title(lang),
+          body: n.text.body(lang),
+          scheduledDate: tz.TZDateTime.from(n.when.toUtc(), tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: _details(n.kind, l10n),
+        );
+      }
     } catch (e) {
       debugPrint('Scheduling reminders failed: $e');
+    }
+  }
+
+  static NotificationDetails _details(Nudge kind, AppLocalizations l10n) {
+    final (channel, name) = switch (kind) {
+      Nudge.water => ('water_nudges', l10n.get('waterNudge')),
+      Nudge.exercise => ('exercise_nudges', l10n.get('exerciseNudge')),
+      Nudge.silat => ('family_nudges', l10n.get('silatNudge')),
+    };
+    return NotificationDetails(
+      android: AndroidNotificationDetails(channel, name, importance: Importance.defaultImportance),
+      iOS: const DarwinNotificationDetails(),
+    );
+  }
+
+  /// Shows one nudge right away ("try it").
+  static Future<void> showNow(Nudge kind, NudgeText text, String lang) async {
+    if (!supported) return;
+    await init();
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: 999,
+        title: text.title(lang),
+        body: text.body(lang),
+        notificationDetails: _details(kind, AppLocalizations(Locale(lang))),
+      );
+    } catch (e) {
+      debugPrint('Test notification failed: $e');
     }
   }
 }
