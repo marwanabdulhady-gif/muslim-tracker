@@ -640,3 +640,169 @@ void waterDropPainter(Canvas canvas, Size s, double t, double done, IlloColors c
   }
   canvas.drawOval(const Rect.fromLTRB(14, 72, 86, 82), strokeP(c.ink.withValues(alpha: 0.5), 1.6));
 }
+
+// ----------------------------------------------------------------- Course
+/// Online course: a laptop whose lesson progress fills, cap bobbing above.
+void coursePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 50), 46, c.accent, done);
+  final screen = RRect.fromRectAndRadius(const Rect.fromLTRB(18, 30, 82, 70), const Radius.circular(4));
+  canvas.drawRRect(screen, fillP(c.soft));
+  canvas.drawRRect(screen, strokeP(c.ink, 2.6));
+  // base
+  final base = Path()
+    ..moveTo(10, 76)
+    ..lineTo(90, 76)
+    ..lineTo(84, 70)
+    ..lineTo(16, 70)
+    ..close();
+  canvas.drawPath(base, fillP(c.paper));
+  canvas.drawPath(base, strokeP(c.ink, 2.4));
+  // lesson list ticking off
+  for (var i = 0; i < 3; i++) {
+    final y = 40.0 + i * 9;
+    final on = done > 0.5 || (t * 3) % 3 > i;
+    canvas.drawCircle(Offset(28, y), 2.6, fillP(on ? c.accent : c.paper));
+    canvas.drawCircle(Offset(28, y), 2.6, strokeP(c.ink, 1.2));
+    canvas.drawLine(Offset(34, y), Offset(70 - i * 6, y), strokeP(c.ink.withValues(alpha: 0.4), 2));
+  }
+  // graduation cap bobbing
+  final b = -3 * wave(t, 1);
+  canvas.save();
+  canvas.translate(0, b);
+  final cap = Path()
+    ..moveTo(50, 8)
+    ..lineTo(72, 17)
+    ..lineTo(50, 26)
+    ..lineTo(28, 17)
+    ..close();
+  canvas.drawPath(cap, fillP(c.ink));
+  canvas.drawRect(const Rect.fromLTRB(40, 20, 60, 27), fillP(c.ink));
+  canvas.drawLine(const Offset(72, 17), const Offset(72, 27), strokeP(c.accent, 1.6));
+  canvas.drawCircle(const Offset(72, 28), 2, fillP(c.accent));
+  canvas.restore();
+  doneSparkles(canvas, done, c.accent);
+}
+
+// ----------------------------------------------------------------- Series
+/// A video series: film strip sliding by, episodes lighting up.
+void seriesPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 50), 46, c.accent, done);
+  canvas.save();
+  canvas.clipRect(const Rect.fromLTRB(6, 20, 94, 80));
+  final shift = -(t * 30) % 30;
+  canvas.drawRect(const Rect.fromLTRB(0, 28, 100, 72), fillP(c.ink));
+  for (double x = shift - 30; x < 110; x += 30) {
+    // sprocket holes
+    for (double hx = x; hx < x + 30; hx += 7.5) {
+      canvas.drawRect(Rect.fromLTWH(hx + 1.5, 30.5, 4, 3), fillP(c.paper));
+      canvas.drawRect(Rect.fromLTWH(hx + 1.5, 66.5, 4, 3), fillP(c.paper));
+    }
+    final frame = Rect.fromLTWH(x + 3, 37, 24, 26);
+    final idx = ((x - shift) / 30).round();
+    final lit = done > 0.5 || idx.isEven;
+    canvas.drawRect(frame, fillP(lit ? c.accent.withValues(alpha: 0.85) : c.soft));
+    final tri = Path()
+      ..moveTo(frame.center.dx - 4, frame.center.dy - 6)
+      ..lineTo(frame.center.dx + 6, frame.center.dy)
+      ..lineTo(frame.center.dx - 4, frame.center.dy + 6)
+      ..close();
+    canvas.drawPath(tri, fillP(c.paper));
+  }
+  canvas.restore();
+  doneSparkles(canvas, done, c.accent);
+}
+
+// ---------------------------------------------------------------- Podcast
+/// A podcast: a microphone with sound waves pulsing out.
+void podcastPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 42), 44, c.accent, done);
+  for (var i = 0; i < 3; i++) {
+    final p = (t + i / 3) % 1;
+    final r = 24 + p * 18;
+    final a = (1 - p);
+    final rect = Rect.fromCircle(center: const Offset(50, 40), radius: r);
+    canvas.drawArc(rect, -0.7, 1.4, false, strokeP(c.accent.withValues(alpha: a), 2.6));
+    canvas.drawArc(rect, math.pi - 0.7, 1.4, false, strokeP(c.accent.withValues(alpha: a), 2.6));
+  }
+  final head = RRect.fromRectAndRadius(const Rect.fromLTRB(40, 16, 60, 52), const Radius.circular(10));
+  canvas.drawRRect(head, fillP(c.ink));
+  for (var i = 0; i < 4; i++) {
+    canvas.drawLine(Offset(43, 24.0 + i * 6), Offset(57, 24.0 + i * 6), strokeP(c.paper.withValues(alpha: 0.5), 1.2));
+  }
+  canvas.drawArc(const Rect.fromLTRB(32, 30, 68, 62), 0, math.pi, false, strokeP(c.ink, 3));
+  canvas.drawLine(const Offset(50, 62), const Offset(50, 78), strokeP(c.ink, 3));
+  canvas.drawLine(const Offset(38, 80), const Offset(62, 80), strokeP(c.ink, 3.5));
+}
+
+// ---------------------------------------------------------------- Swimmer
+/// Swimming: a swimmer doing front crawl through waves.
+void swimmerPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 55), 46, c.accent, done);
+  final bob = 2 * wave(t, 2);
+  // body (horizontal) + head
+  canvas.drawLine(Offset(30, 56 + bob), Offset(68, 54 + bob), strokeP(c.ink, 9));
+  canvas.drawCircle(Offset(74, 50 + bob), 6.5, fillP(c.ink));
+  canvas.drawArc(Rect.fromCircle(center: Offset(74, 50 + bob), radius: 6.5), math.pi, math.pi, true, fillP(c.accent));
+  // arms: windmill
+  for (final ph in [0.0, 0.5]) {
+    final a = (t + ph) * 2 * math.pi;
+    final shoulder = Offset(62, 53 + bob);
+    final hand = shoulder + Offset(math.cos(a) * 18, -math.sin(a).abs() * 16 * (math.sin(a) > 0 ? 1 : 0.3));
+    canvas.drawLine(shoulder, hand, strokeP(c.ink, 5));
+  }
+  // kicking legs
+  final k = 5 * wave(t, 4);
+  canvas.drawLine(Offset(30, 56 + bob), Offset(16, 54 + bob + k), strokeP(c.ink, 5));
+  canvas.drawLine(Offset(30, 57 + bob), Offset(16, 59 + bob - k), strokeP(c.ink, 5));
+  // water waves
+  for (var row = 0; row < 3; row++) {
+    final y = 62.0 + row * 9;
+    final path = Path()..moveTo(0, y);
+    for (double x = 0; x <= 100; x += 2) {
+      path.lineTo(x, y + math.sin(x / 9 + t * 2 * math.pi + row) * 2.4);
+    }
+    canvas.drawPath(path, strokeP(c.accent.withValues(alpha: 0.8 - row * 0.2), 2.4));
+  }
+  // splash
+  final sp = (t * 2) % 1;
+  for (var i = 0; i < 3; i++) {
+    canvas.drawCircle(Offset(14 - sp * 6 + i * 3, 52 - sp * 10 + i * 2), 1.8 * (1 - sp), fillP(c.accent));
+  }
+  doneSparkles(canvas, done, c.accent);
+}
+
+// ----------------------------------------------------------------- Runner
+/// Running: side-view runner with swinging arms and legs, ground moving.
+void runnerPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 50), 46, c.accent, done);
+  final a = t * 2 * math.pi * 2;
+  final bob = -2 * math.sin(a * 2).abs();
+  const hip = Offset(50, 56);
+  final h = hip + Offset(0, bob);
+  final neck = h + const Offset(4, -24);
+  // legs
+  for (final ph in [0.0, math.pi]) {
+    final sw = math.sin(a + ph);
+    final knee = h + Offset(sw * 10, 14);
+    final foot = knee + Offset(sw * 6 - 4, 14 - (sw > 0 ? 0 : 4));
+    canvas.drawPath(Path()..moveTo(h.dx, h.dy)..lineTo(knee.dx, knee.dy)..lineTo(foot.dx, foot.dy), strokeP(c.ink, 6));
+  }
+  // torso + head
+  canvas.drawLine(h, neck, strokeP(c.accent, 10));
+  canvas.drawCircle(neck + const Offset(3, -8), 7, fillP(c.ink));
+  // arms
+  for (final ph in [math.pi, 0.0]) {
+    final sw = math.sin(a + ph);
+    final elbow = neck + Offset(-sw * 9, 10);
+    final hand = elbow + Offset(6 - sw * 3, -4);
+    canvas.drawPath(Path()..moveTo(neck.dx, neck.dy + 2)..lineTo(elbow.dx, elbow.dy)..lineTo(hand.dx, hand.dy), strokeP(c.ink, 5));
+  }
+  // ground with speed lines
+  canvas.drawLine(const Offset(10, 86), const Offset(90, 86), strokeP(c.ink, 2));
+  for (var i = 0; i < 4; i++) {
+    final x = 90 - ((t * 120 + i * 25) % 100);
+    canvas.drawLine(Offset(x, 91), Offset(x + 10, 91), strokeP(c.ink.withValues(alpha: 0.4), 1.6));
+    canvas.drawLine(Offset(x - 6, 40.0 + i * 8), Offset(x + 2, 40.0 + i * 8), strokeP(c.accent.withValues(alpha: 0.3), 1.6));
+  }
+  doneSparkles(canvas, done, c.accent);
+}

@@ -55,6 +55,7 @@ void main() {
     // Open Boxes
     await Hive.openBox<DailyEntry>('daily_entries');
     await Hive.openBox('settings');
+    await Hive.openBox('user_docs');
     await Hive.openBox<GamificationStats>('gamification_stats');
 
     // Supabase Fake Init

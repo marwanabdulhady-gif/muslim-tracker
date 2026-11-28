@@ -1,0 +1,433 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../docs/synced_doc.dart';
+
+class FamilyGroup {
+  final String id, name, code;
+  const FamilyGroup({required this.id, required this.name, required this.code});
+}
+
+class FamilyMember {
+  final String userId, name, avatar;
+  const FamilyMember({required this.userId, required this.name, required this.avatar});
+}
+
+/// What a member shares about today (numbers only).
+class MemberDay {
+  final int percent, fard, quranPages;
+  final String? mood;
+  const MemberDay({this.percent = 0, this.fard = 0, this.quranPages = 0, this.mood});
+}
+
+class Cheer {
+  final String id, fromUser, toUser, emoji, message;
+  final bool seen;
+  final DateTime at;
+  const Cheer({
+    required this.id,
+    required this.fromUser,
+    required this.toUser,
+    required this.emoji,
+    required this.message,
+    required this.seen,
+    required this.at,
+  });
+}
+
+/// Where family data lives. Supabase in the app; in memory for previews/tests.
+abstract class FamilyBackend {
+  String? get myId;
+  Future<FamilyGroup?> myFamily();
+  Future<List<FamilyMember>> members(String familyId);
+  Future<Map<String, MemberDay>> statusOn(String familyId, String day);
+  Future<List<Cheer>> inbox(String familyId);
+  Future<FamilyGroup> create(String name, String displayName, String avatar);
+  Future<FamilyGroup> join(String code, String displayName, String avatar);
+  Future<void> leave(String familyId);
+  Future<void> publish(String familyId, String day, MemberDay d);
+  Future<void> cheer(String familyId, String toUser, String emoji, String message);
+  Future<void> markSeen(List<String> ids);
+  Stream<void> changes(String familyId) => const Stream.empty();
+}
+
+class SupabaseFamilyBackend extends FamilyBackend {
+  SupabaseClient? get _c {
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  SupabaseClient get _client => _c!;
+
+  @override
+  String? get myId => _c?.auth.currentUser?.id;
+
+  FamilyGroup _family(Map row) => FamilyGroup(id: row['id'] as String, name: row['name'] as String, code: row['code'] as String);
+
+  @override
+  Future<FamilyGroup?> myFamily() async {
+    final uid = myId;
+    if (uid == null) return null;
+    final rows = await _client
+        .from('family_members')
+        .select('joined_at, families(id, name, code)')
+        .eq('user_id', uid)
+        .order('joined_at')
+        .limit(1);
+    if (rows.isEmpty || rows.first['families'] == null) return null;
+    return _family(rows.first['families'] as Map);
+  }
+
+  @override
+  Future<List<FamilyMember>> members(String familyId) async {
+    final rows = await _client.from('family_members').select().eq('family_id', familyId).order('joined_at');
+    return [
+      for (final r in rows)
+        FamilyMember(userId: r['user_id'] as String, name: r['display_name'] as String, avatar: r['avatar'] as String? ?? '🙂'),
+    ];
+  }
+
+  @override
+  Future<Map<String, MemberDay>> statusOn(String familyId, String day) async {
+    final rows = await _client.from('family_status').select().eq('family_id', familyId).eq('day', day);
+    return {
+      for (final r in rows)
+        r['user_id'] as String: MemberDay(
+          percent: r['percent'] as int? ?? 0,
+          fard: r['fard'] as int? ?? 0,
+          quranPages: r['quran_pages'] as int? ?? 0,
+          mood: r['mood'] as String?,
+        ),
+    };
+  }
+
+  @override
+  Future<List<Cheer>> inbox(String familyId) async {
+    final uid = myId;
+    if (uid == null) return [];
+    final rows = await _client
+        .from('cheers')
+        .select()
+        .eq('family_id', familyId)
+        .eq('to_user', uid)
+        .order('created_at', ascending: false)
+        .limit(20);
+    return [
+      for (final r in rows)
+        Cheer(
+          id: r['id'] as String,
+          fromUser: r['from_user'] as String,
+          toUser: r['to_user'] as String,
+          emoji: r['emoji'] as String,
+          message: r['message'] as String? ?? '',
+          seen: r['seen'] as bool? ?? false,
+          at: DateTime.tryParse(r['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+        ),
+    ];
+  }
+
+  @override
+  Future<FamilyGroup> create(String name, String displayName, String avatar) async {
+    final r = await _client.rpc('create_family', params: {'p_name': name, 'p_display_name': displayName, 'p_avatar': avatar});
+    return _family(r as Map);
+  }
+
+  @override
+  Future<FamilyGroup> join(String code, String displayName, String avatar) async {
+    final r = await _client.rpc('join_family', params: {'p_code': code, 'p_display_name': displayName, 'p_avatar': avatar});
+    return _family(r as Map);
+  }
+
+  @override
+  Future<void> leave(String familyId) async {
+    await _client.from('family_members').delete().eq('family_id', familyId).eq('user_id', myId!);
+  }
+
+  @override
+  Future<void> publish(String familyId, String day, MemberDay d) async {
+    await _client.from('family_status').upsert({
+      'family_id': familyId,
+      'user_id': myId,
+      'day': day,
+      'percent': d.percent.clamp(0, 100),
+      'fard': d.fard.clamp(0, 5),
+      'quran_pages': d.quranPages,
+      'mood': d.mood,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'family_id,user_id,day');
+  }
+
+  @override
+  Future<void> cheer(String familyId, String toUser, String emoji, String message) async {
+    await _client.from('cheers').insert({'family_id': familyId, 'to_user': toUser, 'emoji': emoji, 'message': message});
+  }
+
+  @override
+  Future<void> markSeen(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await _client.from('cheers').update({'seen': true}).inFilter('id', ids);
+  }
+
+  @override
+  Stream<void> changes(String familyId) {
+    final c = _c;
+    if (c == null) return const Stream.empty();
+    late final RealtimeChannel ch;
+    final out = StreamController<void>(onCancel: () => c.removeChannel(ch));
+    ch = c
+        .channel('family-$familyId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'family_status',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'family_id', value: familyId),
+          callback: (_) => out.add(null),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'cheers',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'to_user', value: myId ?? ''),
+          callback: (_) => out.add(null),
+        )
+        .subscribe();
+    return out.stream;
+  }
+}
+
+/// In-memory family, used by the preview build and tests.
+class MemoryFamilyBackend extends FamilyBackend {
+  @override
+  final String? myId;
+  FamilyGroup? family;
+  final List<FamilyMember> people;
+  final Map<String, Map<String, MemberDay>> status; // day → user → status
+  final List<Cheer> cheers;
+
+  MemoryFamilyBackend({this.myId = 'me', this.family, List<FamilyMember>? people, Map<String, Map<String, MemberDay>>? status, List<Cheer>? cheers})
+      : people = people ?? [],
+        status = status ?? {},
+        cheers = cheers ?? [];
+
+  @override
+  Future<FamilyGroup?> myFamily() async => family;
+  @override
+  Future<List<FamilyMember>> members(String familyId) async => List.of(people);
+  @override
+  Future<Map<String, MemberDay>> statusOn(String familyId, String day) async => Map.of(status[day] ?? {});
+  @override
+  Future<List<Cheer>> inbox(String familyId) async => cheers.where((c) => c.toUser == myId).toList().reversed.toList();
+
+  @override
+  Future<FamilyGroup> create(String name, String displayName, String avatar) async {
+    family = FamilyGroup(id: 'f1', name: name, code: 'A1B2C3');
+    people
+      ..clear()
+      ..add(FamilyMember(userId: myId!, name: displayName, avatar: avatar));
+    return family!;
+  }
+
+  @override
+  Future<FamilyGroup> join(String code, String displayName, String avatar) async {
+    if (code.trim().toUpperCase() != (family?.code ?? 'A1B2C3')) throw Exception('family code not found');
+    family ??= FamilyGroup(id: 'f1', name: 'Family', code: code.toUpperCase());
+    people.add(FamilyMember(userId: myId!, name: displayName, avatar: avatar));
+    return family!;
+  }
+
+  @override
+  Future<void> leave(String familyId) async {
+    people.removeWhere((p) => p.userId == myId);
+    family = null;
+  }
+
+  @override
+  Future<void> publish(String familyId, String day, MemberDay d) async => (status[day] ??= {})[myId!] = d;
+
+  @override
+  Future<void> cheer(String familyId, String toUser, String emoji, String message) async => cheers.add(Cheer(
+        id: 'c${cheers.length}',
+        fromUser: myId!,
+        toUser: toUser,
+        emoji: emoji,
+        message: message,
+        seen: false,
+        at: DateTime.now(),
+      ));
+
+  @override
+  Future<void> markSeen(List<String> ids) async {
+    for (var i = 0; i < cheers.length; i++) {
+      final c = cheers[i];
+      if (ids.contains(c.id)) {
+        cheers[i] = Cheer(id: c.id, fromUser: c.fromUser, toUser: c.toUser, emoji: c.emoji, message: c.message, seen: true, at: c.at);
+      }
+    }
+  }
+}
+
+class FamilyState {
+  final bool loading;
+  final bool signedIn;
+  final FamilyGroup? family;
+  final List<FamilyMember> members;
+  final Map<String, MemberDay> today;
+  final List<Cheer> inbox;
+  final String? error;
+  final String? myId;
+
+  const FamilyState({
+    this.loading = false,
+    this.signedIn = false,
+    this.family,
+    this.members = const [],
+    this.today = const {},
+    this.inbox = const [],
+    this.error,
+    this.myId,
+  });
+
+  int get unseen => inbox.where((c) => !c.seen).length;
+  String nameOf(String userId) =>
+      members.firstWhere((m) => m.userId == userId, orElse: () => const FamilyMember(userId: '', name: '…', avatar: '🙂')).name;
+  String avatarOf(String userId) =>
+      members.firstWhere((m) => m.userId == userId, orElse: () => const FamilyMember(userId: '', name: '…', avatar: '🙂')).avatar;
+}
+
+class FamilyGroupNotifier extends StateNotifier<FamilyState> {
+  final FamilyBackend backend;
+  StreamSubscription<void>? _live;
+  Timer? _publishTimer;
+  MemberDay? _lastPublished;
+
+  FamilyGroupNotifier(this.backend) : super(const FamilyState(loading: true)) {
+    load();
+  }
+
+  /// Starts from a known state without loading (tests, previews).
+  @visibleForTesting
+  FamilyGroupNotifier.seeded(this.backend, FamilyState initial) : super(initial);
+
+  String get _today => dayKey(DateTime.now());
+
+  Future<void> load() async {
+    final me = backend.myId;
+    if (me == null) {
+      state = const FamilyState(signedIn: false);
+      return;
+    }
+    try {
+      final fam = await backend.myFamily();
+      if (fam == null) {
+        state = FamilyState(signedIn: true, myId: me);
+        return;
+      }
+      final results = await Future.wait([backend.members(fam.id), backend.statusOn(fam.id, _today), backend.inbox(fam.id)]);
+      if (!mounted) return;
+      state = FamilyState(
+        signedIn: true,
+        myId: me,
+        family: fam,
+        members: results[0] as List<FamilyMember>,
+        today: results[1] as Map<String, MemberDay>,
+        inbox: results[2] as List<Cheer>,
+      );
+      _live ??= backend.changes(fam.id).listen((_) => load());
+    } catch (e) {
+      debugPrint('family load failed: $e');
+      if (mounted) state = FamilyState(signedIn: true, myId: me, family: state.family, members: state.members, error: '$e');
+    }
+  }
+
+  Future<String?> create(String name, String displayName, String avatar) => _run(() => backend.create(name, displayName, avatar));
+  Future<String?> join(String code, String displayName, String avatar) => _run(() => backend.join(code, displayName, avatar));
+
+  Future<String?> leave() async {
+    final f = state.family;
+    if (f == null) return null;
+    await _live?.cancel();
+    _live = null;
+    return _run(() => backend.leave(f.id));
+  }
+
+  /// Returns null on success, or an error message.
+  Future<String?> _run(Future<Object?> Function() op) async {
+    try {
+      await op();
+      await load();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<String?> cheer(String toUser, String emoji, String message) async {
+    final f = state.family;
+    if (f == null) return 'no family';
+    try {
+      await backend.cheer(f.id, toUser, emoji, message);
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<void> markAllSeen() async {
+    final ids = state.inbox.where((c) => !c.seen).map((c) => c.id).toList();
+    if (ids.isEmpty) return;
+    try {
+      await backend.markSeen(ids);
+      await load();
+    } catch (e) {
+      debugPrint('markSeen failed: $e');
+    }
+  }
+
+  /// Shares today's numbers with the family (debounced; skipped if unchanged).
+  void publishToday(MemberDay d) {
+    final f = state.family;
+    if (f == null) return;
+    final last = _lastPublished;
+    if (last != null && last.percent == d.percent && last.fard == d.fard && last.quranPages == d.quranPages && last.mood == d.mood) {
+      return;
+    }
+    _publishTimer?.cancel();
+    _publishTimer = Timer(const Duration(seconds: 4), () async {
+      try {
+        await backend.publish(f.id, _today, d);
+        _lastPublished = d;
+        if (mounted) state = FamilyState(
+          signedIn: state.signedIn,
+          myId: state.myId,
+          family: state.family,
+          members: state.members,
+          today: {...state.today, if (state.myId != null) state.myId!: d},
+          inbox: state.inbox,
+        );
+      } catch (e) {
+        debugPrint('family publish failed: $e');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    _publishTimer?.cancel();
+    super.dispose();
+  }
+}
+
+/// Swap for [MemoryFamilyBackend] in previews and tests.
+final familyBackendProvider = Provider<FamilyBackend>((ref) => SupabaseFamilyBackend());
+
+final familyProvider = StateNotifierProvider<FamilyGroupNotifier, FamilyState>((ref) {
+  ref.watch(authUserIdProvider);
+  return FamilyGroupNotifier(ref.watch(familyBackendProvider));
+});

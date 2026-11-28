@@ -19,6 +19,12 @@ import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
+import '../data/docs/library.dart';
+import '../data/docs/fitness.dart';
+import '../data/docs/synced_doc.dart';
+import '../widgets/knowledge/library_widgets.dart' show libColors, libPainter;
+import '../widgets/fitness/fitness_widgets.dart' show sportName;
+import '../widgets/illustrations/base.dart';
 
 /// "Review" pages of the journal.
 class AnalyticsScreen extends ConsumerWidget {
@@ -137,6 +143,33 @@ class _Body extends ConsumerWidget {
         color: p.accent,
         child: _Heatmap(history: history, today: today),
       ),
+      if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 3,
+          title: l10n.get('myLibrary'),
+          emoji: '📚',
+          color: CategoryColors.knowledge,
+          child: const _LibraryInsights(),
+        ),
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 4,
+          title: l10n.get('mySports'),
+          emoji: '🏅',
+          color: CategoryColors.fitness,
+          child: _SportsInsights(days: week),
+        ),
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 0,
+          title: l10n.get('myTasks'),
+          emoji: '📝',
+          color: CategoryColors.tasks,
+          paper: PaperKind.ruled,
+          child: _TaskHistory(history: history, lang: lang),
+        ),
+      ],
       GroupLabel(l10n.get('history')),
       ...history.take(14).toList().asMap().entries.map(
             (e) => Padding(
@@ -470,6 +503,162 @@ class _DiaryEntryState extends State<_DiaryEntry> {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// Library progress: every item with its bar, plus totals.
+class _LibraryInsights extends ConsumerWidget {
+  const _LibraryInsights();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final items = ref.watch(libraryProvider);
+    if (items.isEmpty) {
+      return Text(l10n.get('libraryEmpty'), style: context.text.bodyMedium?.copyWith(color: p.muted));
+    }
+    final now = DateTime.now();
+    final finished = items.where((e) => e.finished).length;
+    final week = items.fold<int>(0, (a, e) => a + e.unitsInLast(7, now));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('🏅 $finished ${l10n.get('finishedItems')} · ✍ $week ${l10n.get('thisWeekUnits')}',
+            style: context.text.titleMedium),
+        const SizedBox(height: 8),
+        for (final e in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Illustration(painter: libPainter(e.type), color: libColors[e.color % libColors.length], size: 40, done: e.finished),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: e.progress,
+                          minHeight: 7,
+                          backgroundColor: p.ruled,
+                          color: libColors[e.color % libColors.length],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(e.finished ? '✓' : '${(e.progress * 100).round()}%',
+                    style: context.text.titleSmall?.copyWith(color: e.finished ? p.success : p.muted)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Minutes per sport over the week shown.
+class _SportsInsights extends ConsumerWidget {
+  final List<DateTime> days;
+  const _SportsInsights({required this.days});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final doc = ref.watch(fitnessProvider);
+    final totals = <String, int>{};
+    for (final d in days) {
+      doc.on(dayKey(d)).forEach((k, v) => totals[k] = (totals[k] ?? 0) + v);
+    }
+    if (totals.isEmpty) {
+      return Text(l10n.get('noWorkoutsYet'), style: context.text.bodyMedium?.copyWith(color: p.muted));
+    }
+    final maxV = totals.values.reduce((a, b) => a > b ? a : b);
+    final sum = totals.values.fold(0, (a, b) => a + b);
+    final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('⏱ $sum ${l10n.get('minutes')} · ${l10n.get('weeklyProgress')}', style: context.text.titleMedium),
+        const SizedBox(height: 8),
+        for (final e in sorted)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                SizedBox(width: 28, child: Text(doc.sport(e.key).emoji, style: const TextStyle(fontSize: 20))),
+                SizedBox(
+                  width: 80,
+                  child: Text(sportName(doc.sport(e.key), l10n), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
+                ),
+                Expanded(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: e.value / maxV),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: v.clamp(0.02, 1.0),
+                        child: Container(height: 12, color: CategoryColors.fitness.withValues(alpha: 0.7)),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text('${e.value}', style: context.text.titleSmall?.copyWith(color: CategoryColors.fitness)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The task of the day over recent days: done ✓, not done ✕, moved on ↪.
+class _TaskHistory extends StatelessWidget {
+  final List<DailyEntry> history;
+  final String lang;
+  const _TaskHistory({required this.history, required this.lang});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final rows = history.where((e) => e.mainTask.trim().isNotEmpty).take(10).toList();
+    if (rows.isEmpty) {
+      return Text(l10n.get('noTask'), style: context.text.bodyMedium?.copyWith(color: p.muted));
+    }
+    return Column(
+      children: [
+        for (final e in rows)
+          () {
+            final date = HistoryRepo.dateOf(e) ?? DateTime.now();
+            final next = HistoryRepo.onDay(history, date.add(const Duration(days: 1)));
+            final rolled = !e.mainTaskCompleted && next != null && next.mainTask.trim() == e.mainTask.trim();
+            final mark = e.mainTaskCompleted ? '✓' : (rolled ? '↪' : '✕');
+            final color = e.mainTaskCompleted ? p.success : (rolled ? p.accent : p.margin);
+            return Container(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
+              child: Row(
+                children: [
+                  SizedBox(width: 26, child: Text(mark, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900))),
+                  Expanded(child: Text(e.mainTask, style: context.text.titleMedium)),
+                  Text(DateFormat('d MMM', lang).format(date), style: context.text.labelMedium?.copyWith(color: p.muted)),
+                ],
+              ),
+            );
+          }(),
+      ],
     );
   }
 }

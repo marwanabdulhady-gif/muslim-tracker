@@ -9,6 +9,15 @@ import 'package:muslim_leader/logic/day_score.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/logic/khatma.dart';
+import 'package:muslim_leader/data/docs/library.dart';
+import 'package:muslim_leader/data/docs/fitness.dart';
+import 'package:muslim_leader/data/training_plans.dart';
+import 'package:muslim_leader/screens/section_screen.dart';
+import 'package:muslim_leader/widgets/periods/period_views.dart';
+import 'package:muslim_leader/data/docs/heart.dart';
+import 'package:muslim_leader/data/family/family.dart';
+import 'package:muslim_leader/widgets/heart/heart_widgets.dart';
+import 'package:muslim_leader/widgets/family/family_widgets.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -51,6 +60,7 @@ void main() {
     
     // Open Boxes
     await Hive.openBox('settings');
+    await Hive.openBox('user_docs');
     await Hive.openBox<DailyEntry>('daily_entries');
     await Hive.openBox<GamificationStats>('gamification_stats');
 
@@ -191,6 +201,72 @@ void main() {
     });
   });
 
+  group('Library', () {
+    test('logging units, progress and auto-finish', () {
+      final n = LibraryNotifier();
+      n.add(LibItem(id: 'b', type: LibType.book, title: 'Book', total: 30, createdAt: DateTime(2026)));
+      expect(n.setUnits('b', '2026-11-27', 10), isFalse);
+      expect(n.state.first.done, 10);
+      expect(n.state.first.progress, closeTo(1 / 3, 0.001));
+      // reaching the total finishes it
+      expect(n.setUnits('b', '2026-11-28', 20), isTrue);
+      expect(n.state.first.finished, isTrue);
+      // lowering again un-finishes it
+      n.setUnits('b', '2026-11-28', 5);
+      expect(n.state.first.finished, isFalse);
+      n.remove('b');
+      expect(n.state, isEmpty);
+    });
+
+    test('JSON round-trip', () {
+      final i = LibItem(id: 'x', type: LibType.course, title: 'C', author: 'A', total: 12, color: 3, createdAt: DateTime(2026), log: const {'2026-11-28': 2});
+      final back = LibItem.fromJson(i.toJson());
+      expect(back.type, LibType.course);
+      expect(back.total, 12);
+      expect(back.unitsOn('2026-11-28'), 2);
+    });
+  });
+
+  group('Fitness', () {
+    test('minutes per sport and custom sports', () {
+      final n = FitnessNotifier();
+      expect(n.setMinutes('2026-11-28', 'walking', 20), 20);
+      expect(n.setMinutes('2026-11-28', 'swimming', 30), 50);
+      expect(n.setMinutes('2026-11-28', 'walking', 0), 30);
+      final s = n.addSport('Padel', '🎾');
+      expect(n.state.sports.any((e) => e.id == s.id), isTrue);
+      n.removeSport(s.id);
+      expect(n.state.customSports, isEmpty);
+    });
+
+    test('completing plan sessions logs minutes and finishes the plan', () {
+      final n = FitnessNotifier();
+      n.startPlan('walk21');
+      final sessions = planById('walk21')!.sessions('ar');
+      for (var i = 0; i < sessions.length - 1; i++) {
+        expect(n.completeSession(i, sessions.length, '2026-12-${(i % 28) + 1}', 'walking', sessions[i].minutes), isFalse);
+      }
+      expect(n.state.plan!.next, sessions.length - 1);
+      expect(n.completeSession(sessions.length - 1, sessions.length, '2026-12-30', 'walking', 45), isTrue);
+      expect(n.state.finishedPlans, contains('walk21'));
+    });
+
+    test('every plan builds sessions in both languages', () {
+      for (final p in trainingPlans) {
+        expect(p.sessions('ar'), isNotEmpty, reason: p.id);
+        expect(p.sessions('en').length, p.sessions('ar').length, reason: p.id);
+        expect(p.sessions('en').every((s) => s.minutes > 0 && s.steps.isNotEmpty), isTrue, reason: p.id);
+      }
+    });
+  });
+
+  test('custom to-do keys exclude built-in habit keys', () {
+    expect(isCustomTodoKey('Call Khaled'), isTrue);
+    for (final k in ['callParents', 'cooking', 'nap', 'knowledge_x', 'fitness_x', 'friday_kahf', 'usefulVideo']) {
+      expect(isCustomTodoKey(k), isFalse, reason: k);
+    }
+  });
+
   test('GPS method choice by region', () {
     expect(methodFor(21.5, 39.2), CalculationMethod.umm_al_qura); // Jeddah
     expect(methodFor(30.0, 31.2), CalculationMethod.egyptian); // Cairo
@@ -199,8 +275,11 @@ void main() {
     expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
-  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build) => ProviderScope(
-        overrides: [userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role))],
+  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family}) => ProviderScope(
+        overrides: [
+          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
+          if (family != null) familyProvider.overrideWith((ref) => family),
+        ],
         child: MaterialApp(
           theme: AppThemes.getTheme(role, lang: 'en'),
           localizationsDelegates: const [AppLocalizations.delegate],
@@ -217,6 +296,17 @@ void main() {
     await _drain(tester);
   });
 
+  testWidgets('section page opens on the chosen section', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SectionScreen(initialId: 'water')));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Water Intake'), findsWidgets);
+    await _drain(tester);
+  });
+
   for (final role in UserRole.values) {
     testWidgets('${role.name} journal page builds', (tester) async {
       tester.view.physicalSize = const Size(1080, 6000);
@@ -225,7 +315,7 @@ void main() {
       await tester.pumpWidget(host(role, (c, ref) {
         final data = ref.watch(dailyEntryProvider);
         return SingleChildScrollView(
-          child: Column(children: SectionFactoryProvider.getFactory(role).buildSections(c, ref, data)),
+          child: Column(children: [for (final d in SectionFactoryProvider.getFactory(role).sections(c, ref, data)) Builder(builder: d.build)]),
         );
       }));
       await tester.pump(const Duration(seconds: 2));
@@ -234,6 +324,115 @@ void main() {
       await _drain(tester);
     });
   }
+
+  for (final role in UserRole.values) {
+    testWidgets('${role.name} week and month views build', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(role, (c, ref) => const SingleChildScrollView(
+            child: Column(children: [PeriodSwitch(), WeekView(), MonthView()]),
+          )));
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Week'), findsOneWidget);
+      expect(find.byType(WeekView), findsOneWidget);
+      await _drain(tester);
+    });
+  }
+
+  test('mood check-ins: set, replace, clear, average', () {
+    final n = HeartNotifier();
+    n.setMood('2026-11-28', 'morning', '😄');
+    n.setMood('2026-11-28', 'noon', '😔');
+    expect(n.state.moodsOn('2026-11-28'), {'morning': '😄', 'noon': '😔'});
+    expect(n.state.lastMood('2026-11-28'), '😔');
+    expect(n.state.avgScore('2026-11-28'), 2.5);
+    n.setMood('2026-11-28', 'noon', '😔'); // same again clears it
+    expect(n.state.lastMood('2026-11-28'), '😄');
+    expect(currentMoodSlot(DateTime(2026, 1, 1, 13)).id, 'noon');
+    expect(currentMoodSlot(DateTime(2026, 1, 1, 22)).id, 'night');
+    expect(currentMoodSlot(DateTime(2026, 1, 1, 6)).id, 'morning');
+    n.dispose();
+  });
+
+  test('niyyah: renew, undo, custom actions survive a round trip', () {
+    final n = HeartNotifier();
+    expect(n.toggleNiyyah('d', 'prayer'), isTrue);
+    expect(n.toggleNiyyah('d', 'work'), isTrue);
+    expect(n.toggleNiyyah('d', 'work'), isFalse);
+    expect(n.state.renewedOn('d'), {'prayer'});
+    n.addCustom('السواقة', 'أوصل أهلي بأمان', '🚗');
+    final back = HeartDoc.fromJson(n.state.toJson());
+    expect(back.items.length, builtInNiyyat.length + 1);
+    expect(back.items.last.name('ar'), 'السواقة');
+    expect(back.renewedOn('d'), {'prayer'});
+    n.removeCustom(back.items.last.key);
+    expect(n.state.custom, isEmpty);
+    n.dispose();
+  });
+
+  test('family: create, members, cheers, publish (in memory)', () async {
+    final b = MemoryFamilyBackend();
+    final n = FamilyGroupNotifier(b);
+    await Future<void>.delayed(Duration.zero);
+    expect(n.state.signedIn, isTrue);
+    expect(n.state.family, isNull);
+    expect(await n.create('Home', 'Dad', '🧔'), isNull);
+    expect(n.state.family!.name, 'Home');
+    b.people.add(const FamilyMember(userId: 'mom', name: 'Mom', avatar: '👩'));
+    b.cheers.add(Cheer(id: 'x', fromUser: 'mom', toUser: 'me', emoji: '👏', message: 'Proud of you!', seen: false, at: DateTime.now()));
+    await n.load();
+    expect(n.state.members.length, 2);
+    expect(n.state.unseen, 1);
+    expect(n.state.nameOf('mom'), 'Mom');
+    expect(await n.cheer('mom', '🤲', 'May Allah accept'), isNull);
+    expect(b.cheers.where((c) => c.toUser == 'mom').single.emoji, '🤲');
+    await n.markAllSeen();
+    expect(n.state.unseen, 0);
+    expect(await n.join('WRONG', 'x', '🙂'), contains('not found'));
+    final out = await n.leave();
+    expect(out, isNull);
+    expect(n.state.family, isNull);
+    n.dispose();
+  });
+
+  testWidgets('mood, niyyah and family cards build', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final fam = FamilyGroupNotifier.seeded(
+      MemoryFamilyBackend(),
+      FamilyState(
+        signedIn: true,
+        myId: 'me',
+        family: const FamilyGroup(id: 'f', name: 'Home', code: 'A1B2C3'),
+        members: const [
+          FamilyMember(userId: 'me', name: 'Dad', avatar: '🧔'),
+          FamilyMember(userId: 'mom', name: 'Mom', avatar: '👩'),
+        ],
+        today: const {'mom': MemberDay(percent: 60, fard: 4, mood: '🙂')},
+        inbox: [Cheer(id: '1', fromUser: 'mom', toUser: 'me', emoji: '👏', message: 'Keep going!', seen: true, at: DateTime(2026))],
+      ),
+    );
+    await tester.pumpWidget(host(
+      UserRole.adultMale,
+      (c, ref) => const SingleChildScrollView(child: Column(children: [MoodCard(), NiyyahCard(), FamilyCard()])),
+      family: fam,
+    ));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mood through the day'), findsOneWidget);
+    expect(find.text('Renew your intention'), findsOneWidget);
+    expect(find.text('Mom'), findsOneWidget);
+    expect(find.text('Keep going!'), findsOneWidget);
+    // pick a mood
+    await tester.tap(find.text('😄').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Great'), findsWidgets);
+    await tester.pump(const Duration(seconds: 4));
+    await _drain(tester);
+  });
 }
 
 /// flutter_animate schedules zero-length timers when widgets mount;

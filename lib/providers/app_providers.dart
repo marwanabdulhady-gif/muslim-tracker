@@ -5,6 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../services/auth_service.dart';
@@ -161,19 +162,92 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     }
   }
 
+  /// Creates a fresh day. Unfinished work rolls over from yesterday:
+  /// the task of the day (only if it wasn't completed) and unchecked to-dos,
+  /// plus anything the user explicitly moved to this day.
   Future<void> _checkPreviousDay(String currentId) async {
-      final prevDate = date.subtract(const Duration(days: 1));
-      final prevId = _generateId(prevDate, role, userId); // Check previous day for THIS user
-      final prevEntry = _box.get(prevId);
-      
-      // If no prev entry for user, maybe check legacy? For now keep simple.
+    final prevDate = date.subtract(const Duration(days: 1));
+    final prevEntry = _box.get(_generateId(prevDate, role, userId));
 
-      state = DailyEntry.createDefault(
-        currentId,
-        knowledgeTask: prevEntry?.knowledgeTask,
-        mainTask: prevEntry?.mainTask,
-      );
-      await _save(sync: false); 
+    final carryMain = (prevEntry != null && !prevEntry.mainTaskCompleted) ? prevEntry.mainTask : '';
+    final todos = <String, bool>{};
+    prevEntry?.roleSpecificTasks.forEach((k, done) {
+      if (!done && isCustomTodoKey(k)) todos[k] = false;
+    });
+
+    // Items explicitly moved to this day ("move to tomorrow").
+    final settings = Hive.box('settings');
+    final moved = settings.get('carry_$currentId');
+    var main = carryMain;
+    if (moved is Map) {
+      final mv = (moved['main'] as String?) ?? '';
+      if (mv.isNotEmpty) {
+        if (main.isEmpty) {
+          main = mv;
+        } else if (mv != main) {
+          todos[mv] = false;
+        }
+      }
+      for (final t in (moved['todos'] as List? ?? const [])) {
+        todos[t as String] = false;
+      }
+      settings.delete('carry_$currentId');
+    }
+
+    final fresh = DailyEntry.createDefault(currentId, knowledgeTask: prevEntry?.knowledgeTask, mainTask: main);
+    state = fresh.copyWith(roleSpecificTasks: {...fresh.roleSpecificTasks, ...todos});
+    await _save(sync: false);
+  }
+
+  /// Moves today's task of the day to tomorrow (and clears it here).
+  Future<void> moveMainTaskToTomorrow() async {
+    final text = state.mainTask.trim();
+    if (text.isEmpty) return;
+    await _sendToTomorrow(main: text);
+    state = state.copyWith(mainTask: '', mainTaskCompleted: false);
+    _save();
+  }
+
+  /// Moves a to-do to tomorrow (and removes it here).
+  Future<void> moveTodoToTomorrow(String key) async {
+    await _sendToTomorrow(todos: [key]);
+    final t = Map<String, bool>.from(state.roleSpecificTasks)..remove(key);
+    state = state.copyWith(roleSpecificTasks: t);
+    _save();
+  }
+
+  Future<void> _sendToTomorrow({String main = '', List<String> todos = const []}) async {
+    final tomorrowId = _generateId(date.add(const Duration(days: 1)), role, userId);
+    final existing = _box.get(tomorrowId);
+    if (existing != null) {
+      final t = Map<String, bool>.from(existing.roleSpecificTasks);
+      var m = existing.mainTask;
+      if (main.isNotEmpty) {
+        if (m.trim().isEmpty) {
+          m = main;
+        } else {
+          t[main] = false;
+        }
+      }
+      for (final k in todos) {
+        t[k] = false;
+      }
+      await _box.put(tomorrowId, existing.copyWith(mainTask: m, roleSpecificTasks: t));
+      return;
+    }
+    final settings = Hive.box('settings');
+    final cur = settings.get('carry_$tomorrowId');
+    final map = cur is Map ? Map<String, dynamic>.from(cur) : <String, dynamic>{};
+    if (main.isNotEmpty) {
+      final prev = (map['main'] as String?) ?? '';
+      if (prev.isEmpty) {
+        map['main'] = main;
+      } else {
+        map['todos'] = [...(map['todos'] as List? ?? const []), main];
+      }
+    }
+    map['todos'] = [...(map['todos'] as List? ?? const []), ...todos];
+    await settings.put('carry_$tomorrowId', map);
   }
 
   Future<void> _save({bool sync = true}) async {
