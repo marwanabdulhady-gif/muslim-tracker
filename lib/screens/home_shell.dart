@@ -18,6 +18,7 @@ import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
 import '../data/family/family.dart';
 import '../logic/day_score.dart';
+import '../logic/habit_reminders.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -56,12 +57,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       final logged = open.year == today.year && open.month == today.month && open.day == today.day
           ? data.prayerStatus.entries.where((e) => e.value.fard).map((e) => e.key).toSet()
           : <String>{};
+      final isToday = open.year == today.year && open.month == today.month && open.day == today.day;
       NotificationService.reschedule(
         city: ref.read(cityProvider),
-        prayers: prefs.prayers,
-        azkar: prefs.azkar,
+        prefs: prefs,
         loggedToday: logged,
         lang: ref.read(localeProvider).languageCode,
+        today: isToday
+            ? TodaySoFar(waterCups: data.waterIntake, fitnessMinutes: data.fitnessDuration, silatDone: data.silatRahim)
+            : const TodaySoFar(),
       );
     });
   }

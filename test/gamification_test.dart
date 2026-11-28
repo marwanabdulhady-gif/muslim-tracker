@@ -19,6 +19,9 @@ import 'package:muslim_leader/data/family/family.dart';
 import 'package:muslim_leader/widgets/heart/heart_widgets.dart';
 import 'package:muslim_leader/widgets/family/family_widgets.dart';
 import 'package:muslim_leader/widgets/change_password_sheet.dart';
+import 'package:muslim_leader/widgets/settings/fun_reminders.dart';
+import 'package:muslim_leader/logic/habit_reminders.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -453,6 +456,56 @@ void main() {
     await tester.tap(find.text('Save new password'));
     await tester.pump();
     expect(find.text("The two passwords don't match"), findsOneWidget);
+    await _drain(tester);
+  });
+
+  test('habit nudges: water every N hours, skip what is done, weekly family call', () {
+    final now = DateTime(2026, 11, 26, 13, 30); // Thursday
+    const prefs = ReminderPrefs(water: true, waterEvery: 3, waterFrom: 9, waterTo: 21, exercise: true, exerciseAt: 18 * 60, silat: true, silatDay: DateTime.friday, silatAt: 19 * 60);
+    final plan = planHabitNudges(prefs, now, const TodaySoFar());
+    final waterToday = plan.where((n) => n.kind == Nudge.water && n.when.day == 26).map((n) => n.when.hour).toList();
+    expect(waterToday, [15, 18, 21]); // 9 and 12 already passed
+    expect(plan.where((n) => n.kind == Nudge.water && n.when.day == 27).length, 5); // 9,12,15,18,21
+    expect(plan.where((n) => n.kind == Nudge.exercise).map((n) => n.when.day), [26, 27, 28]);
+    final silat = plan.where((n) => n.kind == Nudge.silat).toList();
+    expect(silat.single.when, DateTime(2026, 11, 27, 19));
+    expect(plan.map((n) => n.id).toSet().length, plan.length); // unique ids
+
+    // goal reached today → no more water / exercise nudges today
+    final quiet = planHabitNudges(prefs, now, const TodaySoFar(waterCups: 8, fitnessMinutes: 20));
+    expect(quiet.where((n) => n.when.day == 26 && n.kind != Nudge.silat), isEmpty);
+    // nothing on → nothing planned
+    expect(planHabitNudges(const ReminderPrefs(), now, const TodaySoFar()), isEmpty);
+    // every message has both languages
+    for (final list in nudgeTexts.values) {
+      for (final t in list) {
+        expect(t.title('ar').isNotEmpty && t.body('en').isNotEmpty, isTrue);
+      }
+    }
+  });
+
+  testWidgets('friendly nudges card toggles and shows options', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SingleChildScrollView(child: FunRemindersCard())));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Friendly nudges'), findsOneWidget);
+    expect(find.text('Drink water'), findsOneWidget);
+    expect(find.textContaining('Try it'), findsNothing);
+    await tester.tap(find.text('😴').first);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(Hive.box('settings').get('remindWater'), isTrue);
+    expect(find.textContaining('Try it'), findsOneWidget);
+    expect(find.text('2h'), findsOneWidget);
+    await tester.tap(find.text('3h'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(Hive.box('settings').get('remindWaterEvery'), 3);
+    await tester.tap(find.textContaining('Try it'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
     await _drain(tester);
   });
 }

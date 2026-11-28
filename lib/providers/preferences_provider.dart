@@ -79,9 +79,58 @@ class CityNotifier extends StateNotifier<City> {
 class ReminderPrefs {
   final bool prayers;
   final bool azkar;
-  const ReminderPrefs({this.prayers = false, this.azkar = false});
-  ReminderPrefs copyWith({bool? prayers, bool? azkar}) =>
-      ReminderPrefs(prayers: prayers ?? this.prayers, azkar: azkar ?? this.azkar);
+  // light habit nudges
+  final bool water;
+  final int waterEvery; // hours between nudges
+  final int waterFrom, waterTo; // hours of the day (24h)
+  final bool exercise;
+  final int exerciseAt; // minutes after midnight
+  final bool silat;
+  final int silatDay; // DateTime.monday … DateTime.sunday
+  final int silatAt; // minutes after midnight
+
+  const ReminderPrefs({
+    this.prayers = false,
+    this.azkar = false,
+    this.water = false,
+    this.waterEvery = 2,
+    this.waterFrom = 9,
+    this.waterTo = 22,
+    this.exercise = false,
+    this.exerciseAt = 18 * 60,
+    this.silat = false,
+    this.silatDay = DateTime.friday,
+    this.silatAt = 19 * 60,
+  });
+
+  bool get any => prayers || azkar || water || exercise || silat;
+
+  ReminderPrefs copyWith({
+    bool? prayers,
+    bool? azkar,
+    bool? water,
+    int? waterEvery,
+    int? waterFrom,
+    int? waterTo,
+    bool? exercise,
+    int? exerciseAt,
+    bool? silat,
+    int? silatDay,
+    int? silatAt,
+  }) =>
+      ReminderPrefs(
+        prayers: prayers ?? this.prayers,
+        azkar: azkar ?? this.azkar,
+        water: water ?? this.water,
+        waterEvery: waterEvery ?? this.waterEvery,
+        waterFrom: waterFrom ?? this.waterFrom,
+        waterTo: waterTo ?? this.waterTo,
+        exercise: exercise ?? this.exercise,
+        exerciseAt: exerciseAt ?? this.exerciseAt,
+        silat: silat ?? this.silat,
+        silatDay: silatDay ?? this.silatDay,
+        silatAt: silatAt ?? this.silatAt,
+      );
 }
 
 final remindersProvider = StateNotifierProvider<RemindersNotifier, ReminderPrefs>((ref) => RemindersNotifier());
@@ -91,12 +140,32 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
       : super(ReminderPrefs(
           prayers: _settings.get('remindPrayers', defaultValue: false) as bool,
           azkar: _settings.get('remindAzkar', defaultValue: false) as bool,
+          water: _settings.get('remindWater', defaultValue: false) as bool,
+          waterEvery: _settings.get('remindWaterEvery', defaultValue: 2) as int,
+          waterFrom: _settings.get('remindWaterFrom', defaultValue: 9) as int,
+          waterTo: _settings.get('remindWaterTo', defaultValue: 22) as int,
+          exercise: _settings.get('remindExercise', defaultValue: false) as bool,
+          exerciseAt: _settings.get('remindExerciseAt', defaultValue: 18 * 60) as int,
+          silat: _settings.get('remindSilat', defaultValue: false) as bool,
+          silatDay: _settings.get('remindSilatDay', defaultValue: DateTime.friday) as int,
+          silatAt: _settings.get('remindSilatAt', defaultValue: 19 * 60) as int,
         ));
 
   void set(ReminderPrefs prefs) {
     state = prefs;
-    _settings.put('remindPrayers', prefs.prayers);
-    _settings.put('remindAzkar', prefs.azkar);
+    _settings.putAll({
+      'remindPrayers': prefs.prayers,
+      'remindAzkar': prefs.azkar,
+      'remindWater': prefs.water,
+      'remindWaterEvery': prefs.waterEvery,
+      'remindWaterFrom': prefs.waterFrom,
+      'remindWaterTo': prefs.waterTo,
+      'remindExercise': prefs.exercise,
+      'remindExerciseAt': prefs.exerciseAt,
+      'remindSilat': prefs.silat,
+      'remindSilatDay': prefs.silatDay,
+      'remindSilatAt': prefs.silatAt,
+    });
   }
 }
 

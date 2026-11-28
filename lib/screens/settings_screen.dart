@@ -18,6 +18,7 @@ import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/change_password_sheet.dart';
+import '../widgets/settings/fun_reminders.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
 class SettingsScreen extends ConsumerWidget {
@@ -118,6 +119,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       const SizedBox(height: 26),
+      const FunRemindersCard(index: 7),      const SizedBox(height: 26),
       SectionCard(
         index: 1,
         title: l10n.get('language'),
