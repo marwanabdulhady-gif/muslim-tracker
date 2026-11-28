@@ -12,6 +12,7 @@ import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/journal_pdf.dart';
+import '../../data/docs/heart.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
@@ -147,7 +148,14 @@ class PrintPreviewScreen extends ConsumerWidget {
     final lang = ref.watch(localeProvider).languageCode;
     final habits = role == UserRole.child ? null : ref.watch(habitsProvider);
     ref.watch(dailyEntryProvider);
-    final ctx = PrintContext(lang: lang, t: l10n.get, role: role, habits: habits, history: HistoryRepo.forRole(role));
+    final ctx = PrintContext(
+      lang: lang,
+      l10n: l10n,
+      role: role,
+      habits: habits,
+      history: HistoryRepo.forRole(role),
+      heart: ref.watch(heartProvider),
+    );
     final stamp = DateFormat('yyyy-MM-dd').format(anchor);
 
     return Scaffold(

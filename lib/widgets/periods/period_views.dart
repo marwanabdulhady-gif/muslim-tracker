@@ -388,7 +388,7 @@ class _WeekGrid extends ConsumerWidget {
       } else if (v > 0) {
         child = SketchRing(progress: v, size: 22, stroke: 2.2, color: color, track: p.border.withValues(alpha: 0.4), seed: r * 7 + c);
       } else {
-        child = SketchCheckbox(checked: false, color: p.muted, boxColor: Colors.transparent, size: 20, seed: r * 7 + c);
+        child = SketchCheckbox(checked: false, color: p.muted, boxColor: p.border, size: 20, seed: r * 7 + c);
       }
       return SizedBox(
         height: 34,
