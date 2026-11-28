@@ -19,6 +19,7 @@ import '../data/docs/synced_doc.dart';
 import '../data/family/family.dart';
 import '../logic/day_score.dart';
 import '../logic/habit_reminders.dart';
+import '../data/docs/relatives.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -63,9 +64,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         prefs: prefs,
         loggedToday: logged,
         lang: ref.read(localeProvider).languageCode,
-        today: isToday
-            ? TodaySoFar(waterCups: data.waterIntake, fitnessMinutes: data.fitnessDuration, silatDone: data.silatRahim)
-            : const TodaySoFar(),
+        today: TodaySoFar(
+          waterCups: isToday ? data.waterIntake : 0,
+          fitnessMinutes: isToday ? data.fitnessDuration : 0,
+          silatDone: isToday && data.silatRahim,
+          silatName: ref.read(relativesProvider).whoToNudge(dayKey(today))?.name,
+        ),
       );
     });
   }
@@ -91,6 +95,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
+    ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
     ref.listen(localeProvider, (_, __) => _scheduleReminders());

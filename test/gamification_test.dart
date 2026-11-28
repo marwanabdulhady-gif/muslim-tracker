@@ -21,6 +21,8 @@ import 'package:muslim_leader/widgets/family/family_widgets.dart';
 import 'package:muslim_leader/widgets/change_password_sheet.dart';
 import 'package:muslim_leader/widgets/settings/fun_reminders.dart';
 import 'package:muslim_leader/logic/habit_reminders.dart';
+import 'package:muslim_leader/data/docs/relatives.dart';
+import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
@@ -506,6 +508,83 @@ void main() {
     await tester.tap(find.textContaining('Try it'));
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
+    await _drain(tester);
+  });
+
+  test('relatives: plan, mark, who to nudge never picks someone who passed away', () {
+    final n = RelativesNotifier();
+    n.add('منى', 'maternalAunt');
+    n.add('جدتي فاطمة', 'grandmother', passedAway: true);
+    n.add('أحمد', 'brother');
+    final mona = n.state.people[0], fatma = n.state.people[1], ahmed = n.state.people[2];
+    expect(n.state.living.map((r) => r.name), ['منى', 'أحمد']);
+    expect(n.state.remembered.single.name, 'جدتي فاطمة');
+
+    // nobody reached yet → someone living, never the one who passed away
+    for (final d in ['2026-11-20', '2026-11-26']) {
+      expect(n.state.whoToNudge(d)!.passedAway, isFalse);
+    }
+    // reached Mona earlier → Ahmed is due
+    n.mark('2026-11-20', mona.id, TieWay.call);
+    expect(n.state.whoToNudge('2026-11-26')!.id, ahmed.id);
+    // planned for today and not reached → that person first
+    n.togglePlan('2026-11-26', mona.id);
+    expect(n.state.whoToNudge('2026-11-26')!.id, mona.id);
+    n.mark('2026-11-26', mona.id, TieWay.visit);
+    expect(n.state.whoToNudge('2026-11-26')!.id, ahmed.id);
+    // duaa doesn't count as "last contact"
+    n.mark('2026-11-26', fatma.id, TieWay.duaa);
+    expect(n.state.lastContact(fatma.id), isNull);
+    // same way again clears it
+    n.mark('2026-11-26', mona.id, TieWay.visit);
+    expect(n.state.doneOn('2026-11-26').containsKey(mona.id), isFalse);
+    // round trip
+    final back = RelativesDoc.fromJson(n.state.toJson());
+    expect(back.people.length, 3);
+    expect(back.planOn('2026-11-26'), [mona.id]);
+    // everyone passed away → nobody to nudge about
+    expect(const RelativesDoc(people: [Relative(id: 'x', name: 'x', relation: 'father', passedAway: true)]).whoToNudge('d'), isNull);
+    n.remove(mona.id);
+    expect(n.state.planOn('2026-11-26'), isEmpty);
+    n.dispose();
+  });
+
+  test('family nudge names a living relative, or stays general', () {
+    final now = DateTime(2026, 11, 26, 10); // Thursday
+    const prefs = ReminderPrefs(silat: true, silatDay: DateTime.friday, silatAt: 19 * 60);
+    final named = planHabitNudges(prefs, now, const TodaySoFar(silatName: 'منى')).single;
+    expect(named.text.title('ar') + named.text.body('ar'), contains('منى'));
+    final general = planHabitNudges(prefs, now, const TodaySoFar()).single;
+    expect(general.text.body('ar'), isNot(contains('{name}')));
+    for (final t in nudgeTexts[Nudge.silat]!) {
+      expect('${t.titleAr}${t.bodyAr}', isNot(contains('تيتة')));
+    }
+  });
+
+  testWidgets('relatives panel: plan someone and mark a call', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    late WidgetRef r;
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) {
+      r = ref;
+      return const SingleChildScrollView(child: RelativesPanel());
+    }));
+    await tester.pump(const Duration(seconds: 1));
+    r.read(relativesProvider.notifier).add('Mona', 'maternalAunt');
+    r.read(relativesProvider.notifier).add('Grandpa', 'grandfather', passedAway: true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Who will you reach today?'), findsOneWidget);
+    expect(find.textContaining('Grandpa'), findsOneWidget);
+    await tester.tap(find.text('Mona'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('How will you reach them?'), findsOneWidget);
+    await tester.tap(find.text('📞'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Called ✓'), findsOneWidget);
+    expect(r.read(dailyEntryProvider).silatRahim, isTrue);
+    expect(r.read(dailyEntryProvider).familyTiesName, 'Mona');
+    await tester.pump(const Duration(seconds: 3));
     await _drain(tester);
   });
 }
