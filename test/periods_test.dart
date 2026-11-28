@@ -8,7 +8,11 @@ import 'package:muslim_leader/logic/period_summary.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/services/journal_pdf.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:muslim_leader/data/docs/heart.dart';
+import 'package:muslim_leader/widgets/print/print_pages.dart';
+import 'helpers/test_helper.dart';
 
 DailyEntry _day(DateTime d, {int fard = 5, bool quran = true, int water = 8, String task = '', bool taskDone = false, String note = ''}) {
   final id = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}_adultMale';
@@ -28,7 +32,11 @@ DailyEntry _day(DateTime d, {int fard = 5, bool quran = true, int water = 8, Str
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => initializeDateFormatting());
+  setUpAll(() async {
+    HttpOverrides.global = TestHttpOverrides();
+    GoogleFonts.config.allowRuntimeFetching = true;
+    await initializeDateFormatting();
+  });
 
   test('weeks start on Saturday', () {
     // Thu 26 Nov 2026 → week Sat 21 … Fri 27
@@ -77,38 +85,57 @@ void main() {
     expect(habitRows(UserRole.child).map((r) => r.key), contains('row_activities'));
   });
 
-  group('printable journal', () {
-    final out = Directory('${Directory.systemTemp.path}/journal_pdf')..createSync(recursive: true);
+  group('printable journal pages', () {
     final anchor = DateTime(2026, 11, 26);
     final history = [
       for (var i = 0; i < 20; i++)
         _day(DateTime(2026, 11, 1 + i), fard: 2 + i % 4, quran: i.isEven, water: i % 9, task: 'مهمة $i', taskDone: i % 3 == 0, note: i == 19 ? 'الحمد لله' : ''),
       _day(anchor, fard: 4, task: 'مراجعة سورة الكهف', taskDone: true, note: 'يوم جميل'),
     ];
+    final heart = HeartDoc(moods: {
+      '2026-11-26': {'morning': '😄', 'noon': '🙂'},
+    }, niyyah: {
+      '2026-11-26': ['prayer', 'work'],
+    });
 
-    for (final lang in ['ar', 'en']) {
-      final l10n = AppLocalizations(Locale(lang));
-      for (final period in Period.values) {
-        for (final blank in [false, true]) {
-          test('$lang ${period.name} ${blank ? 'blank' : 'filled'}', () async {
-            final bytes = await buildJournalPdf(
-              PrintRequest(period: period, anchor: anchor, blank: blank),
-              PrintContext(lang: lang, t: l10n.get, role: UserRole.adultMale, history: history),
-            );
-            expect(bytes.length, greaterThan(1000));
-            expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-            File('${out.path}/$lang-${period.name}-${blank ? 'blank' : 'filled'}.pdf').writeAsBytesSync(bytes);
-          });
+    for (final role in UserRole.values) {
+      for (final lang in ['ar', 'en']) {
+        for (final period in Period.values) {
+          for (final blank in [false, true]) {
+            testWidgets('${role.name} $lang ${period.name} ${blank ? 'blank' : 'filled'} fits the sheet', (tester) async {
+              tester.view.physicalSize = printPageSize * 2;
+              tester.view.devicePixelRatio = 2;
+              addTearDown(tester.view.reset);
+              final ctx = PrintContext(
+                lang: lang,
+                l10n: AppLocalizations(Locale(lang)),
+                role: role,
+                history: role == UserRole.adultMale ? history : const [],
+                heart: heart,
+              );
+              final data = PrintData(
+                l10n: ctx.l10n,
+                lang: lang,
+                role: role,
+                history: ctx.history,
+                heart: heart,
+                anchor: anchor,
+                blank: blank,
+              );
+              for (final page in printPages(period, data)) {
+                await tester.pumpWidget(MediaQuery(
+                  data: const MediaQueryData(size: printPageSize),
+                  child: Center(child: SizedBox.fromSize(size: printPageSize, child: themedPrintPage(page, ctx))),
+                ));
+                await tester.pump();
+                expect(tester.takeException(), isNull);
+              }
+              expect(printPages(period, data).length, period == Period.month ? 2 : 1);
+              await tester.pumpWidget(const SizedBox());
+            });
+          }
         }
       }
     }
-
-    test('child journal prints', () async {
-      final bytes = await buildJournalPdf(
-        PrintRequest(period: Period.week, anchor: anchor),
-        PrintContext(lang: 'ar', t: AppLocalizations(const Locale('ar')).get, role: UserRole.child, history: const []),
-      );
-      expect(bytes.length, greaterThan(1000));
-    });
   });
 }
