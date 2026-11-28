@@ -29,4 +29,13 @@ class AuthService {
   Future<void> signOut() async {
     await _client.auth.signOut();
   }
+
+  /// Checks the current password, then sets a new one.
+  /// Throws [AuthException] (bad current password, weak password, offline…).
+  Future<void> changePassword({required String current, required String next}) async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) throw const AuthException('not signed in');
+    await _client.auth.signInWithPassword(email: email, password: current);
+    await _client.auth.updateUser(UserAttributes(password: next));
+  }
 }
