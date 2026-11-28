@@ -15,6 +15,8 @@ import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
+import '../logic/period_summary.dart';
+import '../widgets/periods/period_views.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
@@ -38,6 +40,7 @@ class DashboardScreen extends ConsumerWidget {
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
     final adult = role != UserRole.child;
+    final period = ref.watch(periodProvider);
 
     final top = <Widget>[
       if (adult) const NextPrayerCard(),
@@ -53,26 +56,45 @@ class DashboardScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const HeroHeader(),
-            const WeekStrip(),
-            const SizedBox(height: 10),
-            Column(
-              key: ValueKey('$dayKey$mode'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < top.length; i++)
-                  top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
-                _ViewHeader(title: l10n.get('dayAtGlance')),
-                if (mode == 'cards')
-                  OverviewGrid(sections: defs)
-                else
-                  for (var i = 0; i < defs.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 26),
-                    Builder(builder: defs[i].build)
-                        .animate(delay: AppMotion.stagger * i)
-                        .fadeIn(duration: 380.ms)
-                        .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
-                  ],
-              ],
+            const PeriodSwitch(),
+            AnimatedSwitcher(
+              duration: AppMotion.medium,
+              switchInCurve: AppMotion.emphasized,
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a), child: child),
+              ),
+              child: switch (period) {
+                Period.week => const WeekView(key: ValueKey('week')),
+                Period.month => const MonthView(key: ValueKey('month')),
+                Period.day => Column(
+                    key: const ValueKey('day'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const WeekStrip(),
+                      const SizedBox(height: 10),
+                      Column(
+                        key: ValueKey('$dayKey$mode'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < top.length; i++)
+                            top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
+                          _ViewHeader(title: l10n.get('dayAtGlance')),
+                          if (mode == 'cards')
+                            OverviewGrid(sections: defs)
+                          else
+                            for (var i = 0; i < defs.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 26),
+                              Builder(builder: defs[i].build)
+                                  .animate(delay: AppMotion.stagger * i)
+                                  .fadeIn(duration: 380.ms)
+                                  .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
+                            ],
+                        ],
+                      ),
+                    ],
+                  ),
+              },
             ),
             const SizedBox(height: 120),
           ],

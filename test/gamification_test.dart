@@ -13,6 +13,7 @@ import 'package:muslim_leader/data/docs/library.dart';
 import 'package:muslim_leader/data/docs/fitness.dart';
 import 'package:muslim_leader/data/training_plans.dart';
 import 'package:muslim_leader/screens/section_screen.dart';
+import 'package:muslim_leader/widgets/periods/period_views.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -313,6 +314,22 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
       expect(find.text('Water Intake'), findsOneWidget);
+      await _drain(tester);
+    });
+  }
+
+  for (final role in UserRole.values) {
+    testWidgets('${role.name} week and month views build', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(role, (c, ref) => const SingleChildScrollView(
+            child: Column(children: [PeriodSwitch(), WeekView(), MonthView()]),
+          )));
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Week'), findsOneWidget);
+      expect(find.byType(WeekView), findsOneWidget);
       await _drain(tester);
     });
   }
