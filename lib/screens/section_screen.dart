@@ -26,7 +26,21 @@ class SectionScreen extends ConsumerStatefulWidget {
 class _SectionScreenState extends ConsumerState<SectionScreen> {
   PageController? _pages;
   final _tabs = ScrollController();
+  final _tabKeys = <String, GlobalKey>{};
   String? _current;
+  String? _shown; // last tab scrolled into view
+
+  /// Keeps the current section's tab visible in the tab bar.
+  void _revealTab(String id) {
+    if (_shown == id) return;
+    _shown = id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _tabKeys[id]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx, alignment: 0.5, duration: AppMotion.medium, curve: AppMotion.emphasized);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -49,6 +63,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
     if (index < 0) index = 0;
     _pages ??= PageController(initialPage: index);
     final cur = defs[index];
+    _revealTab(cur.id);
 
     return Scaffold(
       backgroundColor: p.paper,
@@ -84,7 +99,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                     AnimatedSwitcher(
                       duration: AppMotion.medium,
                       child: Text(
-                        '${index + 1} / ${defs.length}',
+                        l10n.fmt('xOfY', {'x': index + 1, 'y': defs.length}),
                         key: ValueKey(index),
                         style: context.text.titleMedium?.copyWith(color: p.muted),
                       ),
@@ -105,6 +120,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                     final d = defs[i];
                     final sel = i == index;
                     return TapScale(
+                      key: _tabKeys.putIfAbsent(d.id, GlobalKey.new),
                       onTap: () {
                         HapticFeedback.selectionClick();
                         _pages!.animateToPage(i, duration: AppMotion.slow, curve: AppMotion.emphasized);

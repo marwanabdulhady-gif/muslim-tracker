@@ -9,6 +9,10 @@ import 'package:muslim_leader/logic/day_score.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/logic/khatma.dart';
+import 'package:muslim_leader/data/docs/library.dart';
+import 'package:muslim_leader/data/docs/fitness.dart';
+import 'package:muslim_leader/data/training_plans.dart';
+import 'package:muslim_leader/screens/section_screen.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -192,6 +196,72 @@ void main() {
     });
   });
 
+  group('Library', () {
+    test('logging units, progress and auto-finish', () {
+      final n = LibraryNotifier();
+      n.add(LibItem(id: 'b', type: LibType.book, title: 'Book', total: 30, createdAt: DateTime(2026)));
+      expect(n.setUnits('b', '2026-11-27', 10), isFalse);
+      expect(n.state.first.done, 10);
+      expect(n.state.first.progress, closeTo(1 / 3, 0.001));
+      // reaching the total finishes it
+      expect(n.setUnits('b', '2026-11-28', 20), isTrue);
+      expect(n.state.first.finished, isTrue);
+      // lowering again un-finishes it
+      n.setUnits('b', '2026-11-28', 5);
+      expect(n.state.first.finished, isFalse);
+      n.remove('b');
+      expect(n.state, isEmpty);
+    });
+
+    test('JSON round-trip', () {
+      final i = LibItem(id: 'x', type: LibType.course, title: 'C', author: 'A', total: 12, color: 3, createdAt: DateTime(2026), log: const {'2026-11-28': 2});
+      final back = LibItem.fromJson(i.toJson());
+      expect(back.type, LibType.course);
+      expect(back.total, 12);
+      expect(back.unitsOn('2026-11-28'), 2);
+    });
+  });
+
+  group('Fitness', () {
+    test('minutes per sport and custom sports', () {
+      final n = FitnessNotifier();
+      expect(n.setMinutes('2026-11-28', 'walking', 20), 20);
+      expect(n.setMinutes('2026-11-28', 'swimming', 30), 50);
+      expect(n.setMinutes('2026-11-28', 'walking', 0), 30);
+      final s = n.addSport('Padel', '🎾');
+      expect(n.state.sports.any((e) => e.id == s.id), isTrue);
+      n.removeSport(s.id);
+      expect(n.state.customSports, isEmpty);
+    });
+
+    test('completing plan sessions logs minutes and finishes the plan', () {
+      final n = FitnessNotifier();
+      n.startPlan('walk21');
+      final sessions = planById('walk21')!.sessions('ar');
+      for (var i = 0; i < sessions.length - 1; i++) {
+        expect(n.completeSession(i, sessions.length, '2026-12-${(i % 28) + 1}', 'walking', sessions[i].minutes), isFalse);
+      }
+      expect(n.state.plan!.next, sessions.length - 1);
+      expect(n.completeSession(sessions.length - 1, sessions.length, '2026-12-30', 'walking', 45), isTrue);
+      expect(n.state.finishedPlans, contains('walk21'));
+    });
+
+    test('every plan builds sessions in both languages', () {
+      for (final p in trainingPlans) {
+        expect(p.sessions('ar'), isNotEmpty, reason: p.id);
+        expect(p.sessions('en').length, p.sessions('ar').length, reason: p.id);
+        expect(p.sessions('en').every((s) => s.minutes > 0 && s.steps.isNotEmpty), isTrue, reason: p.id);
+      }
+    });
+  });
+
+  test('custom to-do keys exclude built-in habit keys', () {
+    expect(isCustomTodoKey('Call Khaled'), isTrue);
+    for (final k in ['callParents', 'cooking', 'nap', 'knowledge_x', 'fitness_x', 'friday_kahf', 'usefulVideo']) {
+      expect(isCustomTodoKey(k), isFalse, reason: k);
+    }
+  });
+
   test('GPS method choice by region', () {
     expect(methodFor(21.5, 39.2), CalculationMethod.umm_al_qura); // Jeddah
     expect(methodFor(30.0, 31.2), CalculationMethod.egyptian); // Cairo
@@ -215,6 +285,17 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.byType(SketchRing), findsOneWidget);
     expect(find.text('Good Deeds'), findsOneWidget);
+    await _drain(tester);
+  });
+
+  testWidgets('section page opens on the chosen section', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SectionScreen(initialId: 'water')));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Water Intake'), findsWidgets);
     await _drain(tester);
   });
 
