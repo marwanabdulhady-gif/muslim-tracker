@@ -10,6 +10,16 @@ const _parentsKeys = {'callParents', 'visitParents', 'duaaParents', 'helpParents
 const householdKeys = ['cleaning', 'cooking', 'laundry', 'childcare', 'groceries', 'organizing'];
 const kidActivityKeys = ['nap', 'food', 'play', 'homework', 'reading', 'helping'];
 
+/// True for keys of the user's own to-do items (not built-in habit keys).
+bool isCustomTodoKey(String key) =>
+    !_parentsKeys.contains(key) &&
+    !householdKeys.contains(key) &&
+    !kidActivityKeys.contains(key) &&
+    !key.startsWith('knowledge_') &&
+    !key.startsWith('fitness_') &&
+    !key.startsWith('friday_') &&
+    key != 'usefulVideo';
+
 /// One summary of a day, computed the same way everywhere in the app.
 class DayScore {
   final int completed;

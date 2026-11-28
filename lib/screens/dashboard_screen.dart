@@ -1,30 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../factories/section_factory.dart';
+import '../l10n/app_localizations.dart';
+import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart';
+import '../widgets/dashboard/overview.dart';
+import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/week_strip.dart';
+import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/journal/paper.dart';
+import '../widgets/journal/sketch.dart';
+import '../widgets/ui/motion.dart';
 
-/// Today's journal page.
+/// "cards" = one-page overview (default), "full" = every section expanded.
+final overviewModeProvider = StateProvider<String>(
+  (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'cards') as String,
+);
+
+/// Today's journal page: the whole day at a glance; tap a note to zoom in.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final role = ref.watch(userRoleProvider);
     final data = ref.watch(dailyEntryProvider);
     final date = ref.watch(currentDateProvider);
-    final factory = SectionFactoryProvider.getFactory(role);
-    final sections = factory.buildSections(context, ref, data);
+    final mode = ref.watch(overviewModeProvider);
+    final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
+    final adult = role != UserRole.child;
+
+    final top = <Widget>[
+      if (adult) const NextPrayerCard(),
+      if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
+    ];
 
     return SingleChildScrollView(
-      // The whole page scrolls with its paper, like a real notebook page.
       child: PaperBackground(
         kind: PaperKind.ruled,
         margin: true,
@@ -34,22 +54,82 @@ class DashboardScreen extends ConsumerWidget {
           children: [
             const HeroHeader(),
             const WeekStrip(),
-            const SizedBox(height: 4),
-            // Re-keyed per day so sections "write themselves in" again on date change.
+            const SizedBox(height: 10),
             Column(
-              key: ValueKey(dayKey),
+              key: ValueKey('$dayKey$mode'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var i = 0; i < sections.length; i++)
-                  sections[i]
-                      .animate(delay: AppMotion.stagger * i)
-                      .fadeIn(duration: 380.ms, curve: Curves.easeOut)
-                      .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
+                for (var i = 0; i < top.length; i++)
+                  top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
+                _ViewHeader(title: l10n.get('dayAtGlance')),
+                if (mode == 'cards')
+                  OverviewGrid(sections: defs)
+                else
+                  for (var i = 0; i < defs.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 26),
+                    Builder(builder: defs[i].build)
+                        .animate(delay: AppMotion.stagger * i)
+                        .fadeIn(duration: 380.ms)
+                        .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
+                  ],
               ],
             ),
             const SizedBox(height: 120),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Group heading with a small cards / full-page switch.
+class _ViewHeader extends ConsumerWidget {
+  final String title;
+  const _ViewHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final mode = ref.watch(overviewModeProvider);
+    Widget opt(String m, IconData icon, String label) {
+      final sel = mode == m;
+      return TapScale(
+        onTap: () {
+          ref.read(overviewModeProvider.notifier).state = m;
+          Hive.box('settings').put('overviewMode', m);
+        },
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: sel ? p.highlighter : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 16, color: sel ? p.pen : p.muted),
+            const SizedBox(width: 3),
+            Text(label, style: context.text.labelMedium?.copyWith(color: sel ? p.pen : p.muted)),
+          ]),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 22, AppSpace.page, 16),
+      child: Row(
+        children: [
+          Highlight(
+            color: p.highlighter,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink)),
+            ),
+          ),
+          const Spacer(),
+          opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
+          opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
+        ],
       ),
     );
   }

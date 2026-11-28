@@ -51,6 +51,7 @@ void main() {
     
     // Open Boxes
     await Hive.openBox('settings');
+    await Hive.openBox('user_docs');
     await Hive.openBox<DailyEntry>('daily_entries');
     await Hive.openBox<GamificationStats>('gamification_stats');
 
@@ -225,7 +226,7 @@ void main() {
       await tester.pumpWidget(host(role, (c, ref) {
         final data = ref.watch(dailyEntryProvider);
         return SingleChildScrollView(
-          child: Column(children: SectionFactoryProvider.getFactory(role).buildSections(c, ref, data)),
+          child: Column(children: [for (final d in SectionFactoryProvider.getFactory(role).sections(c, ref, data)) Builder(builder: d.build)]),
         );
       }));
       await tester.pump(const Duration(seconds: 2));

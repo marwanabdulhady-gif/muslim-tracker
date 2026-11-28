@@ -72,6 +72,8 @@ class TodoTile extends StatelessWidget {
   final Color color;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+  final VoidCallback? onMove; // "move to tomorrow"
+  final bool carried; // rolled over from yesterday
 
   const TodoTile({
     super.key,
@@ -80,6 +82,8 @@ class TodoTile extends StatelessWidget {
     required this.color,
     required this.onToggle,
     required this.onDelete,
+    this.onMove,
+    this.carried = false,
   });
 
   @override
@@ -124,6 +128,18 @@ class TodoTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (carried)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text('↪', style: TextStyle(color: p.margin, fontWeight: FontWeight.w900)),
+                ),
+              if (onMove != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: '↪',
+                  icon: Icon(Icons.redo_rounded, size: 18, color: p.muted),
+                  onPressed: onMove,
+                ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
