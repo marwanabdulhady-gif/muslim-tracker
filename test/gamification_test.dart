@@ -23,6 +23,7 @@ import 'package:muslim_leader/widgets/settings/fun_reminders.dart';
 import 'package:muslim_leader/logic/habit_reminders.dart';
 import 'package:muslim_leader/data/docs/relatives.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
+import 'package:muslim_leader/services/home_widget_sync.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
@@ -586,6 +587,28 @@ void main() {
     expect(r.read(dailyEntryProvider).familyTiesName, 'Mona');
     await tester.pump(const Duration(seconds: 3));
     await _drain(tester);
+  });
+
+  test('home-screen widget snapshot', () {
+    final e = DailyEntry.createDefault('2026-11-26_adultMale', mainTask: 'مراجعة سورة الكهف');
+    e.prayerStatus['fajr'] = PrayerDetails(fard: true);
+    e.prayerStatus['dhuhr'] = PrayerDetails(fard: true);
+    e.waterIntake = 5;
+    final snap = WidgetSnapshot.of(data: e, role: UserRole.adultMale, city: cityById('jeddah'), lang: 'ar', now: DateTime(2026, 11, 26, 14));
+    final d = snap.toData();
+    expect(d['w_fard'], 2);
+    expect(d['w_water'], 5);
+    expect(d['w_task'], 'مراجعة سورة الكهف');
+    expect((d['w_prayer_names'] as String).split('|'), ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء', 'الفجر']);
+    final times = (d['w_prayer_times'] as String).split('|').map(int.parse).toList();
+    expect(times.length, 6);
+    for (var i = 1; i < times.length; i++) {
+      expect(times[i], greaterThan(times[i - 1])); // in order, tomorrow's Fajr last
+    }
+    expect(d['w_date'] as String, isNot(contains('٢'))); // western digits
+    expect(HomeWidgetSync.isAddWater(Uri.parse('muslimleader://water')), isTrue);
+    expect(HomeWidgetSync.isAddWater(Uri.parse('muslimleader://open')), isFalse);
+    expect(HomeWidgetSync.isAddWater(null), isFalse);
   });
 }
 
