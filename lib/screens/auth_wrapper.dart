@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
-import 'dashboard_screen.dart';
+import 'home_shell.dart';
+import '../providers/app_providers.dart';
 
 
 class AuthWrapper extends ConsumerWidget {
@@ -14,14 +15,14 @@ class AuthWrapper extends ConsumerWidget {
       stream: ref.watch(authServiceProvider).authStateChanges,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            body: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
           );
         }
 
         final session = snapshot.data?.session;
         if (session != null) {
-          return const DashboardScreen();
+          return const HomeShell();
         } else {
           return const LoginScreen();
         }

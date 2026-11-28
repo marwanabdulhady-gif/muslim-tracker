@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to publish the APK as a GitHub Release
     
     steps:
     - name: Checkout code
@@ -36,9 +38,27 @@ jobs:
     - name: Build APK
       run: flutter build apk --release
     
+    - name: Name the APK
+      run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
+
     - name: Upload APK artifact
       uses: actions/upload-artifact@v4
       with:
         name: muslim-leader-apk
-        path: build/app/outputs/flutter-apk/app-release.apk
+        path: build/app/outputs/flutter-apk/muslim-leader.apk
         retention-days: 7
+
+    # On main, publish the APK as a GitHub Release so it can be downloaded
+    # straight to a phone (artifacts need a GitHub login and come zipped).
+    - name: Publish APK as a release
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: build-${{ github.run_number }}
+        name: Muslim Leader — build ${{ github.run_number }}
+        body: |
+          Android APK built from ${{ github.sha }}.
+          Download `muslim-leader.apk` on your phone and open it to install
+          (allow "Install unknown apps" for your browser if asked).
+        files: build/app/outputs/flutter-apk/muslim-leader.apk
+        make_latest: true

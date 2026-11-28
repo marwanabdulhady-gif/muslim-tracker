@@ -1,77 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
-import '../models/user_role.dart';
-import '../providers/app_providers.dart';
 import '../factories/section_factory.dart';
-import '../factories/adult_male_factory.dart';
-import '../factories/adult_female_factory.dart';
-import '../factories/child_factory.dart';
+import '../providers/app_providers.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/dashboard/hero_header.dart';
+import '../widgets/dashboard/week_strip.dart';
+import '../widgets/journal/paper.dart';
 
+/// Today's journal page.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
-  SectionFactory _getFactory(UserRole role) {
-    switch (role) {
-      case UserRole.adultMale:
-        return AdultMaleFactory();
-      case UserRole.adultFemale:
-        return AdultFemaleFactory();
-      case UserRole.child:
-        return ChildFactory();
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final userRole = ref.watch(userRoleProvider);
-    final dailyEntry = ref.watch(dailyEntryProvider);
-    final factory = _getFactory(userRole);
+    final role = ref.watch(userRoleProvider);
+    final data = ref.watch(dailyEntryProvider);
+    final date = ref.watch(currentDateProvider);
+    final factory = SectionFactoryProvider.getFactory(role);
+    final sections = factory.buildSections(context, ref, data);
+    final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
 
-    return Scaffold(
-      body: SingleChildScrollView(
+    return SingleChildScrollView(
+      // The whole page scrolls with its paper, like a real notebook page.
+      child: PaperBackground(
+        kind: PaperKind.ruled,
+        margin: true,
+        spacing: 30,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Zone 1: Header
-            factory.buildHeader(context, ref),
-            
-            // Reorder: Quran -> Prayer -> Task -> Others (User Request)
-            
-            // 1. Quran Zone (First)
-            factory.buildQuranZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-            
-            // 2. Prayer Zone
-            factory.buildPrayerZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-            
-            // 3. Task Zone
-            factory.buildTaskZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-
-            // 4. Household Zone (Woman Only)
-            if (factory is AdultFemaleFactory) ...[
-               factory.buildHouseholdZone(context, ref, dailyEntry),
-               const SizedBox(height: 16),
-            ],
-
-             // 5. Role Specific (Parents Corner)
-            factory.buildRoleSpecificZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-            
-            // 6. Knowledge, Fitness, Self Care
-            factory.buildKnowledgeZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-            
-            factory.buildFitnessZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-            
-            factory.buildSelfCareZone(context, ref, dailyEntry),
-            const SizedBox(height: 16),
-            
-            // 7. Water Tracker
-            factory.buildWaterTracker(context, ref, dailyEntry),
-            const SizedBox(height: 32),
+            const HeroHeader(),
+            const WeekStrip(),
+            const SizedBox(height: 4),
+            // Re-keyed per day so sections "write themselves in" again on date change.
+            Column(
+              key: ValueKey(dayKey),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < sections.length; i++)
+                  sections[i]
+                      .animate(delay: AppMotion.stagger * i)
+                      .fadeIn(duration: 380.ms, curve: Curves.easeOut)
+                      .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
+              ],
+            ),
+            const SizedBox(height: 120),
           ],
         ),
       ),

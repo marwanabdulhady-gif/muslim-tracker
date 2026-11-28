@@ -10,9 +10,10 @@ import 'models/gamification_stats.dart';
 import 'providers/app_providers.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/app_themes.dart';
+import 'providers/theme_mode_provider.dart';
 import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
-// import 'package:muslim_leader/services/notification_service.dart';
+import 'package:muslim_leader/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,12 +33,8 @@ void main() async {
   await Hive.openBox('settings');
   await Hive.openBox<GamificationStats>('gamification_stats');
   
-  // Initialize Notifications
-  /*
-  final notifService = NotificationService();
-  await notifService.init();
-  await notifService.setupDefaultNotifications();
-  */
+  // Local reminders (no-op on web / desktop)
+  await NotificationService.init();
 
   runApp(const ProviderScope(child: MuslimLeaderApp()));
 }
@@ -49,11 +46,16 @@ class MuslimLeaderApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(localeProvider);
     final userRole = ref.watch(userRoleProvider);
-    
+    final themeMode = ref.watch(themeModeProvider);
+    final lang = locale.languageCode;
+
     return MaterialApp(
       title: 'Muslim Leader',
       debugShowCheckedModeBanner: false,
-      theme: AppThemes.getTheme(userRole),
+      theme: AppThemes.getTheme(userRole, lang: lang),
+      darkTheme: AppThemes.getTheme(userRole, brightness: Brightness.dark, lang: lang),
+      themeMode: themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 450),
       locale: locale,
       supportedLocales: const [
         Locale('en'),

@@ -4,10 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:muslim_leader/factories/adult_male_factory.dart';
-import 'package:muslim_leader/factories/adult_female_factory.dart';
+import 'package:muslim_leader/factories/section_factory.dart';
+import 'package:muslim_leader/logic/day_score.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
+import 'package:muslim_leader/data/cities.dart';
+import 'package:muslim_leader/logic/khatma.dart';
+import 'package:adhan/adhan.dart' show CalculationMethod;
+import 'package:muslim_leader/providers/app_providers.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/dashboard/hero_header.dart';
+import 'package:muslim_leader/widgets/journal/sketch.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
-import 'package:muslim_leader/widgets/common_widgets.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
@@ -59,77 +66,179 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  testWidgets('AdultMaleFactory builds header with DailyProgressIndicator', (WidgetTester tester) async {
-    // Arrange
-    final factory = AdultMaleFactory();
-    
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          localizationsDelegates: const [AppLocalizations.delegate],
-          supportedLocales: const [Locale('en')],
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) {
-                 return factory.buildHeader(context, ref);
-              },
-            ),
-          ),
-        ),
-      ),
-    );
+  group('DayScore', () {
+    test('empty adult day is 0%', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      final s = DayScore.of(d, UserRole.adultMale);
+      expect(s.hasanat, 0);
+      expect(s.fardDone, 0);
+      expect(s.progress, 0);
+    });
 
-    // Act
-    await tester.pumpAndSettle();
+    test('man is not penalised for household or kid keys', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      // 7 prayers + quran/azkar 3 + fitness + water + main task + silat + knowledge + 5 parents
+      expect(DayScore.of(d, UserRole.adultMale).total, 7 + 3 + 1 + 1 + 3 + 5);
+      // woman also counts the 6 household tasks
+      expect(DayScore.of(d, UserRole.adultFemale).total, 7 + 3 + 1 + 1 + 3 + 5 + 6);
+    });
 
-    // Assert
-    expect(find.byType(DailyProgressIndicator), findsOneWidget);
-    expect(find.text('Good Deeds'), findsOneWidget); // Checks for the label from l10n
+    test('only chosen habits count', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      expect(DayScore.of(d, UserRole.adultMale, habits: {'prayer'}).total, 7);
+      expect(DayScore.of(d, UserRole.adultMale, habits: {'prayer', 'water'}).total, 8);
+    });
+
+    test('on-time prayers earn a bonus', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      d.prayerStatus['asr'] = PrayerDetails(fard: true, onTime: true);
+      expect(DayScore.of(d, UserRole.adultMale).hasanat, 15);
+    });
+
+    test('fard + sunnah hasanat add up', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest');
+      d.prayerStatus['fajr'] = PrayerDetails(fard: true, sunnahBefore: true);
+      d.quranRead = true;
+      final s = DayScore.of(d, UserRole.adultMale);
+      expect(s.fardDone, 1);
+      expect(s.hasanat, 10 + 5 + 20); // onTime defaults to false
+    });
+
+    test('child stars count prayers, quran, azkar and activities', () {
+      final d = DailyEntry.createDefault('2026-11-27_child_guest');
+      d.prayerStatus['fajr'] = PrayerDetails(fard: true);
+      d.azkar['morning'] = true;
+      d.roleSpecificTasks['play'] = true;
+      expect(DayScore.of(d, UserRole.child).stars, 3);
+    });
   });
 
-  testWidgets('AdultFemaleFactory builds header with DailyProgressIndicator', (WidgetTester tester) async {
-    // Arrange
-    final factory = AdultFemaleFactory();
-    
-    await tester.pumpWidget(
-      ProviderScope(
+  group('PrayerSchedule', () {
+    final s = PrayerSchedule.of(cityById('jeddah'), DateTime(2026, 11, 27));
+
+    test('times are in order', () {
+      expect(s.fajr.isBefore(s.sunrise), isTrue);
+      expect(s.sunrise.isBefore(s.dhuhr), isTrue);
+      expect(s.dhuhr.isBefore(s.asr), isTrue);
+      expect(s.asr.isBefore(s.maghrib), isTrue);
+      expect(s.maghrib.isBefore(s.isha), isTrue);
+      expect(s.isha.isBefore(s.nextFajr), isTrue);
+    });
+
+    test('windows and states', () {
+      final midAsr = s.asr.add(const Duration(minutes: 30));
+      expect(s.currentFard(midAsr), 'asr');
+      expect(s.isOnTime('asr', midAsr), isTrue);
+      expect(s.stateOf('dhuhr', midAsr), PrayerState.passed);
+      expect(s.stateOf('maghrib', midAsr), PrayerState.upcoming);
+      expect(s.nextFard(midAsr), 'maghrib');
+      // Isha stays "current" until the next Fajr
+      expect(s.isOnTime('isha', s.isha.add(const Duration(hours: 4))), isTrue);
+    });
+
+    test('unknown city falls back to the first city', () {
+      expect(cityById('nowhere').id, cities.first.id);
+    });
+  });
+
+  group('DailyEntry.copyWith', () {
+    test('changing one field keeps every other field', () {
+      final d = DailyEntry.createDefault('2026-11-27_adultMale_guest')
+        ..familyTiesName = 'Mama'
+        ..fitnessActivity = 'walking'
+        ..salawatCount = 40;
+      final c = d.copyWith(quranSurah: 'الكهف');
+      expect(c.quranSurah, 'الكهف');
+      expect(c.familyTiesName, 'Mama');
+      expect(c.fitnessActivity, 'walking');
+      expect(c.salawatCount, 40);
+    });
+
+    test('new fields survive JSON round-trip', () {
+      final d = DailyEntry.createDefault('x')
+        ..salawatCount = 12
+        ..reflection = 'الحمد لله';
+      final back = DailyEntry.fromJson(d.toJson());
+      expect(back.salawatCount, 12);
+      expect(back.reflection, 'الحمد لله');
+      // old cloud data without the new keys still loads
+      final old = DailyEntry.fromJson({'id': 'y'});
+      expect(old.salawatCount, 0);
+      expect(old.reflection, '');
+    });
+  });
+
+  group('Khatma', () {
+    DailyEntry day(String date, int pages) =>
+        DailyEntry.createDefault('${date}_adultMale_guest')..quranPages = pages;
+
+    test('progress and today portion', () {
+      final plan = KhatmaPlan(start: DateTime(2026, 11, 20), days: 30, startPage: 1);
+      final history = [day('2026-11-20', 20), day('2026-11-21', 20), day('2026-11-22', 0)];
+      final live = day('2026-11-27', 5);
+      final k = computeKhatma(plan, history, live, DateTime(2026, 11, 27));
+      expect(k.currentPage, 45); // 40 before today + 5 today
+      expect(k.daysLeft, 23); // 30 - 7 elapsed
+      expect(k.todayGoal, ((604 - 40) / 23).ceil());
+      expect(k.juz, 3);
+    });
+
+    test('juz lookup', () {
+      expect(juzOfPage(1), 1);
+      expect(juzOfPage(21), 1);
+      expect(juzOfPage(22), 2);
+      expect(juzOfPage(604), 30);
+    });
+  });
+
+  test('GPS method choice by region', () {
+    expect(methodFor(21.5, 39.2), CalculationMethod.umm_al_qura); // Jeddah
+    expect(methodFor(30.0, 31.2), CalculationMethod.egyptian); // Cairo
+    expect(methodFor(25.28, 51.53), CalculationMethod.qatar); // Doha
+    expect(methodFor(25.2, 55.27), CalculationMethod.dubai); // Dubai
+    expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
+  });
+
+  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build) => ProviderScope(
+        overrides: [userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role))],
         child: MaterialApp(
+          theme: AppThemes.getTheme(role, lang: 'en'),
           localizationsDelegates: const [AppLocalizations.delegate],
           supportedLocales: const [Locale('en')],
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) {
-                 return factory.buildHeader(context, ref);
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // Act
-    await tester.pumpAndSettle();
-
-    // Assert
-    expect(find.byType(DailyProgressIndicator), findsOneWidget);
-    expect(find.text('Good Deeds'), findsOneWidget);
-  });
-  
-  testWidgets('DailyProgressIndicator renders correct score', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: DailyProgressIndicator(
-              progress: 0.5,
-              points: 100,
-              label: 'Test Label',
-            ),
-          ),
+          home: Scaffold(body: Consumer(builder: (c, ref, _) => build(c, ref))),
         ),
       );
-      
-      expect(find.text('100'), findsOneWidget);
-      expect(find.text('Test Label'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+  testWidgets('Journal header shows the good-deeds ring', (tester) async {
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SingleChildScrollView(child: HeroHeader())));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(SketchRing), findsOneWidget);
+    expect(find.text('Good Deeds'), findsOneWidget);
+    await _drain(tester);
   });
+
+  for (final role in UserRole.values) {
+    testWidgets('${role.name} journal page builds', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(role, (c, ref) {
+        final data = ref.watch(dailyEntryProvider);
+        return SingleChildScrollView(
+          child: Column(children: SectionFactoryProvider.getFactory(role).buildSections(c, ref, data)),
+        );
+      }));
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Water Intake'), findsOneWidget);
+      await _drain(tester);
+    });
+  }
+}
+
+/// flutter_animate schedules zero-length timers when widgets mount;
+/// unmount everything and let them fire before the test ends.
+Future<void> _drain(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 3));
 }

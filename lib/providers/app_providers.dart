@@ -205,27 +205,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     if (value && !state.quranRead) {
       ref.read(gamificationProvider.notifier).awardQuranComplete();
     }
-    state = DailyEntry(
-      id: state.id,
-      quranRead: value,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(quranRead: value);
     _save();
   }
 
@@ -236,27 +216,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
         ref.read(gamificationProvider.notifier).awardQuranPage();
       }
     }
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: pages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(quranPages: pages);
     _save();
   }
 
@@ -267,27 +227,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     }
     final newStatus = Map<String, PrayerDetails>.from(state.prayerStatus);
     newStatus[prayer] = details;
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: newStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(prayerStatus: newStatus);
     _save();
   }
 
@@ -298,52 +238,12 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     }
     final newAzkar = Map<String, bool>.from(state.azkar);
     newAzkar[type] = value;
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: newAzkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(azkar: newAzkar);
     _save();
   }
 
   void updateKnowledgeTask(String task) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: task,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(knowledgeTask: task);
     _save();
   }
 
@@ -352,102 +252,22 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     if (value && !state.knowledgeCompleted) {
       ref.read(gamificationProvider.notifier).awardKnowledge();
     }
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: value,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(knowledgeCompleted: value);
     _save();
   }
 
   void updateFitnessDuration(int minutes) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: minutes,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(fitnessDuration: minutes);
     _save();
   }
 
   void updateSelfCareProgress(int progress) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: progress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(selfCareProgress: progress);
     _save();
   }
 
   void updateMainTask(String task) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: task,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(mainTask: task);
     _save();
   }
 
@@ -456,251 +276,66 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     if (value && !state.mainTaskCompleted) {
       ref.read(gamificationProvider.notifier).awardMainTask();
     }
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: value,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(mainTaskCompleted: value);
     _save();
   }
 
   void updateSilatRahim(bool value) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: value,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(silatRahim: value);
     _save();
   }
 
   void updateRoleTask(String task, bool value) {
     final newTasks = Map<String, bool>.from(state.roleSpecificTasks);
     newTasks[task] = value;
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: newTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(roleSpecificTasks: newTasks);
     _save();
   }
 
   void removeRoleTask(String task) {
     final newTasks = Map<String, bool>.from(state.roleSpecificTasks);
     newTasks.remove(task);
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: newTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(roleSpecificTasks: newTasks);
     _save();
   }
 
   void updateWaterIntake(int cups) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: cups,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(waterIntake: cups);
     _save();
   }
 
   void updateChildMood(String mood) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: mood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-    );
+    state = state.copyWith(childMood: mood);
     _save();
   }
 
   void updateQuranSurah(String surah) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: surah,
-      quranJuz: state.quranJuz,
-    );
+    state = state.copyWith(quranSurah: surah);
     _save();
   }
 
   void updateQuranJuz(int juz) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: juz,
-      familyTiesName: state.familyTiesName,
-    );
+    state = state.copyWith(quranJuz: juz);
     _save();
   }
 
   void updateFamilyTiesName(String name) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: name,
-      fitnessActivity: state.fitnessActivity,
-    );
+    state = state.copyWith(familyTiesName: name);
+    _save();
+  }
+
+  void updateSalawat(int count) {
+    state = state.copyWith(salawatCount: count < 0 ? 0 : count);
+    _save();
+  }
+
+  void updateReflection(String text) {
+    state = state.copyWith(reflection: text);
     _save();
   }
 
   void updateFitnessActivity(String activity) {
-    state = DailyEntry(
-      id: state.id,
-      quranRead: state.quranRead,
-      quranPages: state.quranPages,
-      prayerStatus: state.prayerStatus,
-      azkar: state.azkar,
-      knowledgeTask: state.knowledgeTask,
-      knowledgeCompleted: state.knowledgeCompleted,
-      fitnessDuration: state.fitnessDuration,
-      selfCareProgress: state.selfCareProgress,
-      mainTask: state.mainTask,
-      mainTaskCompleted: state.mainTaskCompleted,
-      silatRahim: state.silatRahim,
-      roleSpecificTasks: state.roleSpecificTasks,
-      waterIntake: state.waterIntake,
-      childMood: state.childMood,
-      quranSurah: state.quranSurah,
-      quranJuz: state.quranJuz,
-      familyTiesName: state.familyTiesName,
-      fitnessActivity: activity,
-    );
+    state = state.copyWith(fitnessActivity: activity);
     _save();
   }
 }

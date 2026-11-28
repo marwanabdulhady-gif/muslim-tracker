@@ -4,12 +4,18 @@ class StatefulTextField extends StatefulWidget {
   final String initialValue;
   final ValueChanged<String> onChanged;
   final InputDecoration? decoration;
+  final TextStyle? style;
+  final int? minLines;
+  final int? maxLines;
 
   const StatefulTextField({
     super.key,
     required this.initialValue,
     required this.onChanged,
     this.decoration,
+    this.style,
+    this.minLines,
+    this.maxLines = 1,
   });
 
   @override
@@ -48,6 +54,9 @@ class _StatefulTextFieldState extends State<StatefulTextField> {
     return TextField(
       controller: _controller,
       decoration: widget.decoration,
+      style: widget.style,
+      minLines: widget.minLines,
+      maxLines: widget.maxLines,
       onChanged: widget.onChanged,
     );
   }

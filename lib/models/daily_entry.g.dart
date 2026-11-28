@@ -79,13 +79,15 @@ class DailyEntryAdapter extends TypeAdapter<DailyEntry> {
       quranJuz: fields[16] as int,
       familyTiesName: fields[17] as String,
       fitnessActivity: fields[18] as String,
+      salawatCount: fields[19] == null ? 0 : fields[19] as int,
+      reflection: fields[20] == null ? '' : fields[20] as String,
     );
   }
 
   @override
   void write(BinaryWriter writer, DailyEntry obj) {
     writer
-      ..writeByte(19)
+      ..writeByte(21)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -123,7 +125,11 @@ class DailyEntryAdapter extends TypeAdapter<DailyEntry> {
       ..writeByte(17)
       ..write(obj.familyTiesName)
       ..writeByte(18)
-      ..write(obj.fitnessActivity);
+      ..write(obj.fitnessActivity)
+      ..writeByte(19)
+      ..write(obj.salawatCount)
+      ..writeByte(20)
+      ..write(obj.reflection);
   }
 
   @override

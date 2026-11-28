@@ -1,298 +1,299 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/suggested_tasks.dart';
+import '../l10n/app_localizations.dart';
+import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
-import '../l10n/app_localizations.dart';
-import '../widgets/common_widgets.dart';
-import '../data/suggested_tasks.dart'; // Import suggested tasks
+import '../theme/app_palette.dart';
+import '../widgets/journal/decor.dart';
+import '../widgets/journal/paper.dart';
+import '../widgets/journal/sketch.dart';
+import '../widgets/stateful_text_field.dart';
+import '../widgets/ui/cards.dart';
+import '../widgets/ui/motion.dart';
+import '../widgets/ui/water_glass.dart';
+import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/figures.dart';
+import '../widgets/illustrations/scenes.dart';
 import 'section_factory.dart';
-import '../screens/analytics_screen.dart';
-import '../widgets/gamification_display.dart';
-import 'package:intl/intl.dart';
 
+/// The children's journal: a sticker book with big tiles, marker colors,
+/// a mood picker and a treasure chest that fills with stars.
 class ChildFactory implements SectionFactory {
+  const ChildFactory();
+
   @override
-  Widget buildHeader(BuildContext context, WidgetRef ref) {
+  List<Widget> buildSections(BuildContext context, WidgetRef ref, DailyEntry data) {
+    return [
+      const SizedBox(height: 10),
+      _treasure(context, data, 0),
+      const SizedBox(height: 26),
+      _prayers(context, ref, data, 1),
+      const SizedBox(height: 26),
+      _quran(context, ref, data, 2),
+      const SizedBox(height: 26),
+      _activities(context, ref, data, 3),
+      const SizedBox(height: 26),
+      _learnPlay(context, ref, data, 4),
+      const SizedBox(height: 26),
+      _mood(context, ref, data, 0),
+      const SizedBox(height: 26),
+      _water(context, ref, data, 1),
+    ];
+  }
+
+  Widget _prayers(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
     final l10n = AppLocalizations.of(context);
-    
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Theme.of(context).colorScheme.primary,
-            Theme.of(context).colorScheme.secondary,
-            Theme.of(context).colorScheme.tertiary,
-          ],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+    final notifier = ref.read(dailyEntryProvider.notifier);
+    const items = [
+      ('fajr', '🌄', Color(0xFFF59E0B)),
+      ('dhuhr', '☀️', Color(0xFFEAB308)),
+      ('asr', '⛅', Color(0xFF06B6D4)),
+      ('maghrib', '🌇', Color(0xFFF97316)),
+      ('isha', '🌙', Color(0xFF6366F1)),
+    ];
+    final done = fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length;
+
+    return SectionCard(
+      index: i,
+      title: l10n.get('prayerZone'),
+      illustration: Illustration(
+        painter: prayerPainter(FigureStyle.kid),
+        color: const Color(0xFF8B5CF6),
+        size: 96,
+        done: done == 5,
+        period: const Duration(seconds: 9),
       ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('⭐', style: TextStyle(fontSize: 32)),
-                Column(
-                  children: [
-                    Text(
-                      l10n.get('appTitleKids'),
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      DateFormat('EEEE, d MMMM', ref.watch(localeProvider).languageCode).format(ref.watch(currentDateProvider)),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Colors.white70,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const GamificationDisplay(textColor: Colors.white),
-                  ],
+      color: const Color(0xFF8B5CF6),
+      progress: done / 5,
+      paper: PaperKind.dots,
+      child: _grid(
+        3,
+        items.map((t) {
+          final d = data.prayerStatus[t.$1] ?? PrayerDetails();
+          return CheckTile(
+            art: AnimatedEmoji(t.$2, motion: EmojiMotion.float, size: 32, active: d.fard),
+            label: l10n.get(t.$1),
+            color: t.$3,
+            checked: d.fard,
+            large: true,
+            seed: t.$1.length,
+            onTap: () {
+              notifier.updatePrayer(t.$1, d.copyWith(fard: !d.fard));
+              if (!d.fard && done == 4) Celebration.burst(context, count: 90);
+            },
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _quran(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
+    final l10n = AppLocalizations.of(context);
+    final notifier = ref.read(dailyEntryProvider.notifier);
+    final done = [data.quranRead, data.azkar['morning'] == true, data.azkar['evening'] == true].where((e) => e).length;
+    const c = Color(0xFF10B981);
+
+    return SectionCard(
+      index: i,
+      title: l10n.get('quranZone'),
+      illustration: Illustration(painter: quranPainter, color: c, size: 90, done: done == 3, period: const Duration(seconds: 5)),
+      color: c,
+      progress: done / 3,
+      child: Column(
+        children: [
+          CheckTile(
+            art: AnimatedEmoji('📗', motion: EmojiMotion.wiggle, size: 32, active: data.quranRead),
+            label: l10n.get('quranWord'),
+            color: c,
+            checked: data.quranRead,
+            large: true,
+            onTap: () => notifier.updateQuranRead(!data.quranRead),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: CheckTile(
+                  art: Illustration(painter: sunrisePainter, color: const Color(0xFFF59E0B), size: 62, done: data.azkar['morning'] ?? false, period: const Duration(seconds: 6)),
+                  label: l10n.get('morningAzkar'),
+                  color: const Color(0xFFF59E0B),
+                  checked: data.azkar['morning'] ?? false,
+                  seed: 1,
+                  onTap: () => notifier.updateAzkar('morning', !(data.azkar['morning'] ?? false)),
                 ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.bar_chart, color: Colors.white, size: 28),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnalyticsScreen())),
-                      tooltip: 'Analytics',
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CheckTile(
+                  art: Illustration(painter: moonPainter, color: const Color(0xFF6366F1), size: 62, done: data.azkar['evening'] ?? false),
+                  label: l10n.get('eveningAzkar'),
+                  color: const Color(0xFF6366F1),
+                  checked: data.azkar['evening'] ?? false,
+                  seed: 2,
+                  onTap: () => notifier.updateAzkar('evening', !(data.azkar['evening'] ?? false)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _activities(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
+    final l10n = AppLocalizations.of(context);
+    final notifier = ref.read(dailyEntryProvider.notifier);
+    const c = Color(0xFFF59E0B);
+    const keys = [
+      ('nap', '😴', Color(0xFF8B5CF6), EmojiMotion.sleep),
+      ('food', '🍎', Color(0xFFEF4444), EmojiMotion.wiggle),
+      ('helping', '🤝', Color(0xFF14B8A6), EmojiMotion.pulse),
+    ];
+
+    return SectionCard(
+      index: i,
+      title: l10n.get('childTasks'),
+      illustration: Illustration(painter: targetPainter, color: c, size: 84, done: data.mainTaskCompleted, period: const Duration(milliseconds: 2600)),
+      color: c,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StickyNote(
+            angle: -0.015,
+            child: Row(
+              children: [
+                const Text('⭐', style: TextStyle(fontSize: 22)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: StatefulTextField(
+                    key: ValueKey('mainTask_${data.id}'),
+                    initialValue: data.mainTask,
+                    style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)),
+                    decoration: InputDecoration(
+                      labelText: l10n.get('mainTask'),
+                      labelStyle: context.text.titleMedium?.copyWith(color: const Color(0xFF7A6A3A)),
+                      enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0x553B3320))),
                     ),
-                    // Calendar
-                    IconButton(
-                      icon: const Icon(Icons.calendar_month, color: Colors.white, size: 28),
-                      onPressed: () async {
-                         final picked = await showDatePicker(
-                           context: context, 
-                           firstDate: DateTime(2024), 
-                           lastDate: DateTime(2030),
-                           initialDate: ref.read(currentDateProvider),
-                         );
-                         if (picked != null) {
-                           ref.read(currentDateProvider.notifier).state = picked;
-                         }
-                      },
+                    onChanged: notifier.updateMainTask,
+                  ),
+                ),
+                IconButton(
+                  icon: const Text('💡', style: TextStyle(fontSize: 22)),
+                  onPressed: () => showModalBottomSheet(
+                    context: context,
+                    builder: (context) => ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      children: SuggestedTasks.childTasks
+                          .map((t) => ListTile(
+                                leading: const Text('⭐'),
+                                title: Text(t, style: context.text.titleMedium),
+                                onTap: () {
+                                  notifier.updateMainTask(t);
+                                  Navigator.pop(context);
+                                },
+                              ))
+                          .toList(),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.language, color: Colors.white, size: 28),
-                      onPressed: () => ref.read(localeProvider.notifier).toggleLocale(),
-                    ),
-                    PopupMenuButton<UserRole>(
-                      icon: const Icon(Icons.face, color: Colors.white, size: 28),
-                      onSelected: (role) => ref.read(userRoleProvider.notifier).setRole(role),
-                      itemBuilder: (context) => [
-                        PopupMenuItem(value: UserRole.adultMale, child: Text(l10n.get('man'))),
-                        PopupMenuItem(value: UserRole.adultFemale, child: Text(l10n.get('woman'))),
-                        PopupMenuItem(value: UserRole.child, child: Text(l10n.get('child'))),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget buildQuranZone(BuildContext context, WidgetRef ref, DailyEntry data) {
-    final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    return ModernZoneCard(
-      title: l10n.get('quranZone'),
-      emoji: '📖',
-      color: Colors.green,
-      child: Column(
-        children: [
-          // Compact Tick Button for Quran Word
-          InkWell(
-            onTap: () => notifier.updateQuranRead(!data.quranRead),
-            borderRadius: BorderRadius.circular(12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: data.quranRead ? Colors.teal : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.teal),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                   Icon(
-                     data.quranRead ? Icons.check_circle : Icons.radio_button_unchecked, 
-                     color: data.quranRead ? Colors.white : Colors.teal
-                   ),
-                   const SizedBox(width: 8),
-                   Text(
-                     l10n.get('quranWord'),
-                     style: TextStyle(
-                       color: data.quranRead ? Colors.white : Colors.teal,
-                       fontWeight: FontWeight.bold,
-                       fontSize: 16,
-                     ),
-                   ),
-                ],
-              ),
-            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: InteractiveActionCard(
-                  emoji: '🌅',
-                  label: l10n.get('morningAzkar'),
-                  isChecked: data.azkar['morning'] ?? false,
-                  onTap: () => notifier.updateAzkar('morning', !(data.azkar['morning'] ?? false)),
-                  color: Colors.orange,
-                  isCompact: true,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: InteractiveActionCard(
-                  emoji: '🌙',
-                  label: l10n.get('eveningAzkar'),
-                  isChecked: data.azkar['evening'] ?? false,
-                  onTap: () => notifier.updateAzkar('evening', !(data.azkar['evening'] ?? false)),
-                  color: Colors.indigo,
-                  isCompact: true,
-                ),
-              ),
-            ],
+          const SizedBox(height: 14),
+          _grid(
+            3,
+            keys.map((t) {
+              final checked = data.roleSpecificTasks[t.$1] ?? false;
+              return CheckTile(
+                art: AnimatedEmoji(t.$2, motion: t.$4, size: 30, active: checked),
+                label: l10n.get(t.$1),
+                color: t.$3,
+                checked: checked,
+                seed: t.$1.length,
+                onTap: () => notifier.updateRoleTask(t.$1, !checked),
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
 
-  @override
-  Widget buildPrayerZone(BuildContext context, WidgetRef ref, DailyEntry data) {
+  Widget _learnPlay(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    final prayers = [
-      ('fajr', '🌅', Colors.orange),
-      ('dhuhr', '☀️', Colors.amber),
-      ('asr', '🌤️', Colors.yellow),
-      ('maghrib', '🌅', Colors.deepOrange),
-      ('isha', '🌙', Colors.indigo),
+    const keys = [
+      ('reading', '📚', Color(0xFF0EA5E9), EmojiMotion.float),
+      ('homework', '✏️', Color(0xFF3B82F6), EmojiMotion.write),
+      ('play', '⚽', Color(0xFF84CC16), EmojiMotion.bounce),
     ];
-    
-    return ModernZoneCard(
-      title: l10n.get('prayerZone'),
-      emoji: '🕌',
-      color: Colors.purple,
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: prayers.map((prayer) {
-          final details = data.prayerStatus[prayer.$1] ?? PrayerDetails();
-          return InteractiveActionCard(
-            emoji: prayer.$2,
-            label: l10n.get(prayer.$1),
-            isChecked: details.fard,
-            onTap: () => notifier.updatePrayer(
-              prayer.$1,
-              details.copyWith(fard: !details.fard),
-            ),
-            color: prayer.$3,
-            width: 100,
-            isCompact: true,
+    final allDone = keys.every((k) => data.roleSpecificTasks[k.$1] == true);
+    return SectionCard(
+      index: i,
+      title: '${l10n.get('knowledgeZone')} & ${l10n.get('play')}',
+      illustration: Illustration(
+        painter: fitnessPainter(FigureStyle.kid),
+        color: const Color(0xFF3B82F6),
+        size: 92,
+        done: allDone,
+        period: const Duration(seconds: 6),
+      ),
+      color: const Color(0xFF3B82F6),
+      paper: PaperKind.grid,
+      child: _grid(
+        3,
+        keys.map((t) {
+          final checked = data.roleSpecificTasks[t.$1] ?? false;
+          return CheckTile(
+            art: AnimatedEmoji(t.$2, motion: t.$4, size: 30, active: checked),
+            label: l10n.get(t.$1),
+            color: t.$3,
+            checked: checked,
+            seed: t.$1.length,
+            onTap: () => notifier.updateRoleTask(t.$1, !checked),
           );
         }).toList(),
       ),
     );
   }
 
-  @override
-  Widget buildKnowledgeZone(BuildContext context, WidgetRef ref, DailyEntry data) {
+  Widget _mood(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    return ModernZoneCard(
-      title: l10n.get('knowledgeZone'),
-      emoji: '🎓',
-      color: Colors.blue,
-      child: Column(
-        children: [
-          InteractiveActionCard(
-            emoji: '📖',
-            label: l10n.get('reading'),
-            isChecked: data.roleSpecificTasks['reading'] ?? false,
-            onTap: () => notifier.updateRoleTask('reading', !(data.roleSpecificTasks['reading'] ?? false)),
-            color: Colors.cyan,
-            isCompact: true,
-          ),
-          const SizedBox(height: 12),
-          InteractiveActionCard(
-            emoji: '📝',
-            label: l10n.get('homework'),
-            isChecked: data.roleSpecificTasks['homework'] ?? false,
-            onTap: () => notifier.updateRoleTask('homework', !(data.roleSpecificTasks['homework'] ?? false)),
-            color: Colors.lightBlue,
-            isCompact: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget buildFitnessZone(BuildContext context, WidgetRef ref, DailyEntry data) {
-    final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    return ModernZoneCard(
-      title: l10n.get('fitnessZone'),
-      emoji: '⚽',
-      color: Colors.green,
-      child: InteractiveActionCard(
-        emoji: '🏃',
-        label: l10n.get('play'),
-        isChecked: data.roleSpecificTasks['play'] ?? false,
-        onTap: () => notifier.updateRoleTask('play', !(data.roleSpecificTasks['play'] ?? false)),
-        color: Colors.lime,
-        isCompact: true,
-      ),
-    );
-  }
-
-  @override
-  Widget buildSelfCareZone(BuildContext context, WidgetRef ref, DailyEntry data) {
-    final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    final moods = ['😊', '😐', '😢', '😴'];
-    
-    return ModernZoneCard(
+    const moods = ['😊', '😐', '😢', '😴'];
+    const c = Color(0xFFEC4899);
+    return SectionCard(
+      index: i,
       title: l10n.get('moodToday'),
-      emoji: '💭',
-      color: Colors.pink,
+      illustration: AnimatedEmoji(moods.contains(data.childMood) ? data.childMood : '😊', motion: EmojiMotion.bounce, size: 44, active: true),
+      color: c,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: moods.map((mood) {
-          final isSelected = data.childMood == mood;
-          return GestureDetector(
-            onTap: () => notifier.updateChildMood(mood),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isSelected ? Colors.pink.shade100 : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isSelected ? Colors.pink : Colors.transparent,
-                  width: 3,
-                ),
+        children: moods.map((m) {
+          final sel = data.childMood == m;
+          return TapScale(
+            onTap: () => notifier.updateChildMood(m),
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // circled in pen when chosen
+                  SketchRing(progress: sel ? 1 : 0, size: 64, stroke: 3, color: c, track: Colors.transparent, seed: m.codeUnitAt(0)),
+                  AnimatedScale(
+                    scale: sel ? 1.15 : 0.9,
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.elasticOut,
+                    child: AnimatedEmoji(m, motion: sel ? EmojiMotion.bounce : EmojiMotion.float, size: 32, active: sel),
+                  ),
+                ],
               ),
-              child: Text(mood, style: const TextStyle(fontSize: 40)),
             ),
           );
         }).toList(),
@@ -300,184 +301,107 @@ class ChildFactory implements SectionFactory {
     );
   }
 
-  @override
-  Widget buildTaskZone(BuildContext context, WidgetRef ref, DailyEntry data) {
+  Widget _treasure(BuildContext context, DailyEntry data, int i) {
     final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    return ModernZoneCard(
-      title: l10n.get('childTasks'),
-      emoji: '✨',
-      color: Colors.amber,
+    final p = context.palette;
+    final stars = DayScore.of(data, UserRole.child).stars;
+    final full = stars >= 10;
+
+    return SectionCard(
+      index: i,
+      title: l10n.get('treasureChest'),
+      illustration: Illustration(painter: chestPainter, color: p.accent, size: 92, done: full, period: const Duration(seconds: 3)),
+      color: p.accent,
+      tint: const Color(0xFFFFF8E1),
       child: Column(
         children: [
-          StatefulTextField(
-            key: ValueKey('mainTask_${data.id}'),
-            initialValue: data.mainTask,
-            decoration: InputDecoration(
-              labelText: l10n.get('mainTask'),
-              prefixIcon: const Icon(Icons.assignment),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.lightbulb_outline),
-                tooltip: 'Suggested Tasks',
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    builder: (context) => ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: SuggestedTasks.childTasks.map((task) => ListTile(
-                        title: Text(task),
-                        onTap: () {
-                          notifier.updateMainTask(task);
-                          Navigator.pop(context);
-                        },
-                      )).toList(),
-                    ),
-                  );
-                },
-              ),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onChanged: notifier.updateMainTask,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 2,
+            children: List.generate(10, (idx) {
+              final on = idx < stars;
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 450),
+                transitionBuilder: (c, a) => ScaleTransition(
+                  scale: CurvedAnimation(parent: a, curve: Curves.elasticOut),
+                  child: c,
+                ),
+                child: Text(
+                  on ? '⭐' : '☆',
+                  key: ValueKey(on),
+                  style: TextStyle(fontSize: 28, color: on ? null : p.border),
+                ),
+              );
+            }),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: InteractiveActionCard(
-                  emoji: '😴',
-                  label: l10n.get('nap'),
-                  isChecked: data.roleSpecificTasks['nap'] ?? false,
-                  onTap: () => notifier.updateRoleTask('nap', !(data.roleSpecificTasks['nap'] ?? false)),
-                  color: Colors.purple,
-                  isCompact: true,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: InteractiveActionCard(
-                  emoji: '🍎',
-                  label: l10n.get('food'),
-                  isChecked: data.roleSpecificTasks['food'] ?? false,
-                  onTap: () => notifier.updateRoleTask('food', !(data.roleSpecificTasks['food'] ?? false)),
-                  color: Colors.red,
-                  isCompact: true,
-                ),
-              ),
+              Text('$stars ${l10n.get('stars')}', style: context.text.displaySmall?.copyWith(color: p.accent)),
             ],
-          ),
-          const SizedBox(height: 12),
-          InteractiveActionCard(
-            emoji: '🤝',
-            label: l10n.get('helping'),
-            isChecked: data.roleSpecificTasks['helping'] ?? false,
-            onTap: () => notifier.updateRoleTask('helping', !(data.roleSpecificTasks['helping'] ?? false)),
-            color: Colors.teal,
-            isCompact: true,
           ),
         ],
       ),
     );
   }
 
-  @override
-  Widget buildRoleSpecificZone(BuildContext context, WidgetRef ref, DailyEntry data) {
+  Widget _water(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
     final l10n = AppLocalizations.of(context);
-    
-    // Calculate stars earned
-    int stars = 0;
-    if (data.quranRead) stars++;
-    if (data.azkar['morning'] ?? false) stars++;
-    if (data.azkar['evening'] ?? false) stars++;
-    data.prayerStatus.forEach((_, details) {
-      if (details.fard) stars++;
-    });
-    data.roleSpecificTasks.forEach((_, completed) {
-      if (completed) stars++;
-    });
-    
-    return ModernZoneCard(
-      title: l10n.get('treasureChest'),
-      emoji: '🎁',
-      color: Colors.amber,
-      child: Column(
+    final notifier = ref.read(dailyEntryProvider.notifier);
+    final p = context.palette;
+    return SectionCard(
+      index: i,
+      title: l10n.get('waterTracker'),
+      illustration: Illustration(painter: waterDropPainter, color: const Color(0xFF0EA5E9), size: 64, done: data.waterIntake >= 8, period: const Duration(seconds: 2)),
+      color: const Color(0xFF0EA5E9),
+      progress: (data.waterIntake / 8).clamp(0.0, 1.0),
+      child: Row(
         children: [
-          // Rainbow progress path
-          Container(
-            height: 60,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Colors.red,
-                  Colors.orange,
-                  Colors.yellow,
-                  Colors.green,
-                  Colors.blue,
-                  Colors.purple,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(30),
+          Polaroid(
+            tape: p.tapes[1],
+            caption: '${data.waterIntake}/8',
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+              child: WaterGlass(level: data.waterIntake / 8, width: 58, height: 78),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(10, (index) {
-                return Icon(
-                  index < stars ? Icons.star : Icons.star_border,
-                  color: Colors.white,
-                  size: 32,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: List.generate(8, (idx) {
+                final filled = idx < data.waterIntake;
+                return TapScale(
+                  onTap: () => notifier.updateWaterIntake(filled ? idx : idx + 1),
+                  child: AnimatedScale(
+                    scale: filled ? 1.1 : 0.9,
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.elasticOut,
+                    child: Opacity(
+                      opacity: filled ? 1 : 0.35,
+                      child: const Text('💧', style: TextStyle(fontSize: 30)),
+                    ),
+                  ),
                 );
               }),
             ),
           ),
-          const SizedBox(height: 16),
-          // Treasure chest
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 500),
-            child: Text(
-              stars >= 10 ? '🎉🏆🎉' : '🎁',
-              style: TextStyle(fontSize: stars >= 10 ? 64 : 48),
-            ),
-          ),
-          Text(
-            '$stars ${l10n.get('stars')}',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Colors.amber.shade800,
-            ),
-          ),
         ],
       ),
     );
   }
 
-  @override
-  Widget buildWaterTracker(BuildContext context, WidgetRef ref, DailyEntry data) {
-    final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(dailyEntryProvider.notifier);
-    
-    return ModernZoneCard(
-      title: l10n.get('waterTracker'),
-      emoji: '💧',
-      color: Colors.blue,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: List.generate(8, (index) {
-          final filled = index < data.waterIntake;
-          return GestureDetector(
-            onTap: () => notifier.updateWaterIntake(filled ? index : index + 1),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              child: Text(
-                filled ? '💧' : '⚪',
-                style: const TextStyle(fontSize: 32),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
+  static Widget _grid(int columns, List<Widget> children) {
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 10.0;
+      final w = (c.maxWidth - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: children.map((ch) => SizedBox(width: w, child: ch)).toList(),
+      );
+    });
   }
 }
-
