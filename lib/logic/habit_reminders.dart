@@ -37,12 +37,28 @@ const nudgeTexts = <Nudge, List<NudgeText>>{
   Nudge.silat: [
     NudgeText('📞 مكالمة بتفرق!', 'كلّم حد من أهلك النهارده… «من أحب أن يُبسط له في رزقه فليصل رحمه»', '📞 One call makes a difference',
         'Call someone from your family today: whoever wants more provision, let him keep ties of kinship.'),
-    NudgeText('👵 تيتة مستنية تليفونك', 'دقيقتين سلام بيفرّحوا قلب حد بيحبك ❤️', '👵 Grandma is waiting for your call',
-        'Two minutes of salam can make someone who loves you very happy ❤️'),
-    NudgeText('💌 رسالة صغيرة = أجر كبير', 'ابعت لخالتك أو عمك "وحشتني"… هتاخد أجر وتسعد حد', '💌 Small message, big reward',
-        'Text an aunt or uncle "I miss you". Reward for you, smile for them.'),
+    NudgeText('❤️ حد بيحبك مستني صوتك', 'دقيقتين سلام لحد من أهلك بيفرّحوا قلبه', '❤️ Someone who loves you is waiting',
+        'Two minutes of salam with someone from your family will make their day.'),
+    NudgeText('💌 رسالة صغيرة = أجر كبير', 'ابعت لحد من قرايبك "وحشتني"… هتاخد أجر وتسعد حد', '💌 Small message, big reward',
+        'Text a relative "I miss you". Reward for you, smile for them.'),
   ],
 };
+
+/// Family nudges that name a (living) relative: {name} is filled in.
+const silatNamedTexts = [
+  NudgeText('📞 {name} وحشك؟', 'كلّم {name} النهاردة… دقيقتين بيفرّحوا قلب حد بيحبك ❤️', '📞 Missing {name}?',
+      'Call {name} today. Two minutes can make someone who loves you very happy ❤️'),
+  NudgeText('💞 النهاردة يوم {name}', 'مكالمة أو زيارة أو حتى رسالة… «من أحب أن يُبسط له في رزقه فليصل رحمه»', "💞 Today is {name}'s day",
+      'A call, a visit or even a message: whoever wants more provision, let him keep the ties of kinship.'),
+  NudgeText('💌 ابعت لـ {name}', 'كلمة "وحشتني" صغيرة بس أجرها كبير', '💌 Text {name}', 'A small "I miss you", a big reward.'),
+];
+
+NudgeText _named(NudgeText t, String name) => NudgeText(
+      t.titleAr.replaceAll('{name}', name),
+      t.bodyAr.replaceAll('{name}', name),
+      t.titleEn.replaceAll('{name}', name),
+      t.bodyEn.replaceAll('{name}', name),
+    );
 
 /// A text for [kind] that changes from day to day (and slot to slot).
 NudgeText pickNudge(Nudge kind, DateTime when, {int salt = 0}) {
@@ -64,7 +80,9 @@ class TodaySoFar {
   final int waterCups;
   final int fitnessMinutes;
   final bool silatDone;
-  const TodaySoFar({this.waterCups = 0, this.fitnessMinutes = 0, this.silatDone = false});
+  /// A living relative to name in the family nudge (never someone who passed away).
+  final String? silatName;
+  const TodaySoFar({this.waterCups = 0, this.fitnessMinutes = 0, this.silatDone = false, this.silatName});
 }
 
 /// Plans the water / exercise / family nudges for the next [days] days
@@ -105,7 +123,14 @@ List<PlannedNudge> planHabitNudges(ReminderPrefs p, DateTime now, TodaySoFar tod
       final day = DateTime(start.year, start.month, start.day + d);
       if (day.weekday != p.silatDay) continue;
       if (d == 0 && today.silatDone) continue;
-      add(Nudge.silat, DateTime(day.year, day.month, day.day, p.silatAt ~/ 60, p.silatAt % 60), 0);
+      final when = DateTime(day.year, day.month, day.day, p.silatAt ~/ 60, p.silatAt % 60);
+      id++;
+      if (!when.isAfter(now)) continue;
+      final name = today.silatName;
+      final text = name == null || name.trim().isEmpty
+          ? pickNudge(Nudge.silat, when)
+          : _named(silatNamedTexts[when.difference(DateTime(when.year)).inDays % silatNamedTexts.length], name.trim());
+      out.add(PlannedNudge(id, Nudge.silat, when, text));
     }
   }
   return out;

@@ -33,6 +33,8 @@ import '../data/docs/heart.dart';
 import '../data/family/family.dart';
 import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
+import '../widgets/family/relatives_widgets.dart';
+import '../data/docs/relatives.dart';
 import 'section_factory.dart';
 
 
@@ -617,12 +619,15 @@ class AdultFactory implements SectionFactory {
             checked: data.silatRahim,
             onTap: () => notifier.updateSilatRahim(!data.silatRahim),
           ),
-          StatefulTextField(
-            key: ValueKey('familyTies_${data.id}'),
-            initialValue: data.familyTiesName,
-            decoration: InputDecoration(hintText: '✎ ${l10n.get('whoDidYouConnect')}'),
-            onChanged: notifier.updateFamilyTiesName,
-          ),
+          if (ref.watch(relativesProvider).people.isEmpty)
+            StatefulTextField(
+              key: ValueKey('familyTies_${data.id}'),
+              initialValue: data.familyTiesName,
+              decoration: InputDecoration(hintText: '✎ ${l10n.get('whoDidYouConnect')}'),
+              onChanged: notifier.updateFamilyTiesName,
+            ),
+          const SizedBox(height: 14),
+          const RelativesPanel(),
         ],
       ),
     );
