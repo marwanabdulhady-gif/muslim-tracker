@@ -19,6 +19,8 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import 'print_sheet.dart';
+import '../../data/docs/heart.dart';
+import '../../data/docs/synced_doc.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -473,6 +475,31 @@ class _WeekGrid extends ConsumerWidget {
                   ],
                 ),
               ),
+            // mood: the faces you picked through each day
+            Container(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border.withValues(alpha: 0.4)))),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 86,
+                    child: Text('🙂 ${l10n.get('moodRow')}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.labelLarge?.copyWith(color: const Color(0xFFEC4899), fontWeight: FontWeight.w700)),
+                  ),
+                  for (final d in sum.days)
+                    Expanded(
+                      child: SizedBox(
+                        height: 34,
+                        child: Center(
+                          child: Text(ref.watch(heartProvider).lastMood(dayKey(d)) ?? '',
+                              style: const TextStyle(fontSize: 18)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(height: 6),
             Text(l10n.get('tapDayHint'), style: context.text.labelSmall?.copyWith(color: p.muted)),
           ],

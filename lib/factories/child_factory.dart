@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/suggested_tasks.dart';
+import '../data/docs/heart.dart';
+import '../data/docs/synced_doc.dart';
+import '../widgets/heart/heart_widgets.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
@@ -10,7 +13,6 @@ import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
-import '../widgets/journal/sketch.dart';
 import '../widgets/stateful_text_field.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
@@ -36,6 +38,7 @@ class ChildFactory implements SectionFactory {
     final acts = ['nap', 'food', 'helping'].where(t).length;
     final learn = ['reading', 'homework', 'play'].where(t).length;
     const moods = ['😊', '😐', '😢', '😴'];
+    final kidMoodsToday = ref.watch(heartProvider).moodsOn(dayKey(ref.watch(currentDateProvider)));
     return [
       SectionDef(
         id: 'treasure',
@@ -88,8 +91,11 @@ class ChildFactory implements SectionFactory {
         title: l10n.get('moodToday'),
         color: const Color(0xFFEC4899),
         emoji: moods.contains(data.childMood) ? data.childMood : '😊',
-        summary: moods.contains(data.childMood) ? data.childMood : '😊',
-        build: (c) => _mood(c, ref, data, 0),
+        progress: kidMoodsToday.length / moodSlots.length,
+        summary: kidMoodsToday.isEmpty
+            ? (moods.contains(data.childMood) ? data.childMood : '😊')
+            : [for (final s in moodSlots) kidMoodsToday[s.id] ?? '·'].join(' '),
+        build: (c) => const MoodCard(index: 0, kid: true),
       ),
       SectionDef(
         id: 'water',
@@ -313,45 +319,6 @@ class ChildFactory implements SectionFactory {
             checked: checked,
             seed: t.$1.length,
             onTap: () => notifier.updateRoleTask(t.$1, !checked),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _mood(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
-    final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(dailyEntryProvider.notifier);
-    const moods = ['😊', '😐', '😢', '😴'];
-    const c = Color(0xFFEC4899);
-    return SectionCard(
-      index: i,
-      title: l10n.get('moodToday'),
-      illustration: AnimatedEmoji(moods.contains(data.childMood) ? data.childMood : '😊', motion: EmojiMotion.bounce, size: 44, active: true),
-      color: c,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: moods.map((m) {
-          final sel = data.childMood == m;
-          return TapScale(
-            onTap: () => notifier.updateChildMood(m),
-            child: SizedBox(
-              width: 64,
-              height: 64,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // circled in pen when chosen
-                  SketchRing(progress: sel ? 1 : 0, size: 64, stroke: 3, color: c, track: Colors.transparent, seed: m.codeUnitAt(0)),
-                  AnimatedScale(
-                    scale: sel ? 1.15 : 0.9,
-                    duration: const Duration(milliseconds: 500),
-                    curve: Curves.elasticOut,
-                    child: AnimatedEmoji(m, motion: sel ? EmojiMotion.bounce : EmojiMotion.float, size: 32, active: sel),
-                  ),
-                ],
-              ),
-            ),
           );
         }).toList(),
       ),

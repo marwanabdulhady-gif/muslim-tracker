@@ -29,6 +29,10 @@ import '../widgets/fitness/fitness_widgets.dart';
 import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/synced_doc.dart';
+import '../data/docs/heart.dart';
+import '../data/family/family.dart';
+import '../widgets/heart/heart_widgets.dart';
+import '../widgets/family/family_widgets.dart';
 import 'section_factory.dart';
 
 
@@ -63,6 +67,10 @@ class AdultFactory implements SectionFactory {
     final fit = ref.watch(fitnessProvider);
     final fitMin = fit.minutesOn(day);
     final stars = (data.selfCareProgress / 20).round();
+    final heart = ref.watch(heartProvider);
+    final moods = heart.moodsOn(day);
+    final renewed = heart.renewedOn(day).length;
+    final fam = ref.watch(familyProvider);
 
     return [
       if (on(Habit.quran))
@@ -158,6 +166,36 @@ class AdultFactory implements SectionFactory {
           summary: '💧 ${data.waterIntake} / 8 ${l10n.get('glasses')}',
           build: (c) => _water(c, ref, data, 3),
         ),
+      SectionDef(
+        id: 'mood',
+        title: l10n.get('moodTracker'),
+        color: moodColor,
+        emoji: heart.lastMood(day) ?? '🙂',
+        progress: moods.length / moodSlots.length,
+        summary: moods.isEmpty
+            ? l10n.get('moodAskShort')
+            : [for (final s in moodSlots) moods[s.id] ?? '·'].join(' '),
+        build: (c) => const MoodCard(index: 0),
+      ),
+      SectionDef(
+        id: 'niyyah',
+        title: l10n.get('niyyahTitle'),
+        color: niyyahColor,
+        emoji: '🤍',
+        progress: renewed / heart.items.length,
+        summary: l10n.fmt('niyyahCount', {'n': renewed, 'm': heart.items.length}),
+        build: (c) => const NiyyahCard(index: 1),
+      ),
+      SectionDef(
+        id: 'family',
+        title: l10n.get('familyTitle'),
+        color: familyColor,
+        emoji: fam.unseen > 0 ? '💌' : '👨‍👩‍👧‍👦',
+        summary: fam.family == null
+            ? l10n.get('familyAddShort')
+            : '${fam.family!.name} · ${fam.members.length} 👤${fam.unseen > 0 ? ' · 💌 ${fam.unseen}' : ''}',
+        build: (c) => const FamilyCard(index: 2),
+      ),
       SectionDef(
         id: 'reflection',
         title: l10n.get('reflection'),

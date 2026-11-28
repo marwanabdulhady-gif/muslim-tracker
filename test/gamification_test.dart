@@ -14,6 +14,10 @@ import 'package:muslim_leader/data/docs/fitness.dart';
 import 'package:muslim_leader/data/training_plans.dart';
 import 'package:muslim_leader/screens/section_screen.dart';
 import 'package:muslim_leader/widgets/periods/period_views.dart';
+import 'package:muslim_leader/data/docs/heart.dart';
+import 'package:muslim_leader/data/family/family.dart';
+import 'package:muslim_leader/widgets/heart/heart_widgets.dart';
+import 'package:muslim_leader/widgets/family/family_widgets.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -271,8 +275,11 @@ void main() {
     expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
-  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build) => ProviderScope(
-        overrides: [userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role))],
+  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family}) => ProviderScope(
+        overrides: [
+          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
+          if (family != null) familyProvider.overrideWith((ref) => family),
+        ],
         child: MaterialApp(
           theme: AppThemes.getTheme(role, lang: 'en'),
           localizationsDelegates: const [AppLocalizations.delegate],
@@ -333,6 +340,99 @@ void main() {
       await _drain(tester);
     });
   }
+
+  test('mood check-ins: set, replace, clear, average', () {
+    final n = HeartNotifier();
+    n.setMood('2026-11-28', 'morning', '😄');
+    n.setMood('2026-11-28', 'noon', '😔');
+    expect(n.state.moodsOn('2026-11-28'), {'morning': '😄', 'noon': '😔'});
+    expect(n.state.lastMood('2026-11-28'), '😔');
+    expect(n.state.avgScore('2026-11-28'), 2.5);
+    n.setMood('2026-11-28', 'noon', '😔'); // same again clears it
+    expect(n.state.lastMood('2026-11-28'), '😄');
+    expect(currentMoodSlot(DateTime(2026, 1, 1, 13)).id, 'noon');
+    expect(currentMoodSlot(DateTime(2026, 1, 1, 22)).id, 'night');
+    expect(currentMoodSlot(DateTime(2026, 1, 1, 6)).id, 'morning');
+    n.dispose();
+  });
+
+  test('niyyah: renew, undo, custom actions survive a round trip', () {
+    final n = HeartNotifier();
+    expect(n.toggleNiyyah('d', 'prayer'), isTrue);
+    expect(n.toggleNiyyah('d', 'work'), isTrue);
+    expect(n.toggleNiyyah('d', 'work'), isFalse);
+    expect(n.state.renewedOn('d'), {'prayer'});
+    n.addCustom('السواقة', 'أوصل أهلي بأمان', '🚗');
+    final back = HeartDoc.fromJson(n.state.toJson());
+    expect(back.items.length, builtInNiyyat.length + 1);
+    expect(back.items.last.name('ar'), 'السواقة');
+    expect(back.renewedOn('d'), {'prayer'});
+    n.removeCustom(back.items.last.key);
+    expect(n.state.custom, isEmpty);
+    n.dispose();
+  });
+
+  test('family: create, members, cheers, publish (in memory)', () async {
+    final b = MemoryFamilyBackend();
+    final n = FamilyGroupNotifier(b);
+    await Future<void>.delayed(Duration.zero);
+    expect(n.state.signedIn, isTrue);
+    expect(n.state.family, isNull);
+    expect(await n.create('Home', 'Dad', '🧔'), isNull);
+    expect(n.state.family!.name, 'Home');
+    b.people.add(const FamilyMember(userId: 'mom', name: 'Mom', avatar: '👩'));
+    b.cheers.add(Cheer(id: 'x', fromUser: 'mom', toUser: 'me', emoji: '👏', message: 'Proud of you!', seen: false, at: DateTime.now()));
+    await n.load();
+    expect(n.state.members.length, 2);
+    expect(n.state.unseen, 1);
+    expect(n.state.nameOf('mom'), 'Mom');
+    expect(await n.cheer('mom', '🤲', 'May Allah accept'), isNull);
+    expect(b.cheers.where((c) => c.toUser == 'mom').single.emoji, '🤲');
+    await n.markAllSeen();
+    expect(n.state.unseen, 0);
+    expect(await n.join('WRONG', 'x', '🙂'), contains('not found'));
+    final out = await n.leave();
+    expect(out, isNull);
+    expect(n.state.family, isNull);
+    n.dispose();
+  });
+
+  testWidgets('mood, niyyah and family cards build', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final fam = FamilyGroupNotifier.seeded(
+      MemoryFamilyBackend(),
+      FamilyState(
+        signedIn: true,
+        myId: 'me',
+        family: const FamilyGroup(id: 'f', name: 'Home', code: 'A1B2C3'),
+        members: const [
+          FamilyMember(userId: 'me', name: 'Dad', avatar: '🧔'),
+          FamilyMember(userId: 'mom', name: 'Mom', avatar: '👩'),
+        ],
+        today: const {'mom': MemberDay(percent: 60, fard: 4, mood: '🙂')},
+        inbox: [Cheer(id: '1', fromUser: 'mom', toUser: 'me', emoji: '👏', message: 'Keep going!', seen: true, at: DateTime(2026))],
+      ),
+    );
+    await tester.pumpWidget(host(
+      UserRole.adultMale,
+      (c, ref) => const SingleChildScrollView(child: Column(children: [MoodCard(), NiyyahCard(), FamilyCard()])),
+      family: fam,
+    ));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mood through the day'), findsOneWidget);
+    expect(find.text('Renew your intention'), findsOneWidget);
+    expect(find.text('Mom'), findsOneWidget);
+    expect(find.text('Keep going!'), findsOneWidget);
+    // pick a mood
+    await tester.tap(find.text('😄').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Great'), findsWidgets);
+    await tester.pump(const Duration(seconds: 4));
+    await _drain(tester);
+  });
 }
 
 /// flutter_animate schedules zero-length timers when widgets mount;
