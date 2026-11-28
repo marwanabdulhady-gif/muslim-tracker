@@ -17,6 +17,7 @@ import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/change_password_sheet.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
 class SettingsScreen extends ConsumerWidget {
@@ -187,19 +188,31 @@ class SettingsScreen extends ConsumerWidget {
             Text(user?.email ?? l10n.get('guest'), style: context.text.titleLarge),
             const SizedBox(height: 14),
             if (user != null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TapScale(
-                  onTap: () => ref.read(authServiceProvider).signOut(),
-                  child: SketchBorder(
-                    color: p.margin,
-                    width: 2,
-                    seed: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Text('↩ ${l10n.get('signOut')}',
-                        style: context.text.titleMedium?.copyWith(color: p.margin)),
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  TapScale(
+                    onTap: () => showChangePasswordSheet(context, ref),
+                    child: SketchBorder(
+                      color: p.pen,
+                      width: 2,
+                      seed: 45,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Text('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                    ),
                   ),
-                ),
+                  TapScale(
+                    onTap: () => ref.read(authServiceProvider).signOut(),
+                    child: SketchBorder(
+                      color: p.margin,
+                      width: 2,
+                      seed: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Text('↩ ${l10n.get('signOut')}', style: context.text.titleMedium?.copyWith(color: p.margin)),
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
@@ -235,8 +248,7 @@ Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers
   final turningOn = (prayers ?? false) || (azkar ?? false);
   if (turningOn && !await NotificationService.requestPermission()) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
     }
     return;
   }

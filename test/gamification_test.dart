@@ -18,6 +18,7 @@ import 'package:muslim_leader/data/docs/heart.dart';
 import 'package:muslim_leader/data/family/family.dart';
 import 'package:muslim_leader/widgets/heart/heart_widgets.dart';
 import 'package:muslim_leader/widgets/family/family_widgets.dart';
+import 'package:muslim_leader/widgets/change_password_sheet.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -431,6 +432,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Great'), findsWidgets);
     await tester.pump(const Duration(seconds: 4));
+    await _drain(tester);
+  });
+
+  test('new password rules', () {
+    expect(passwordProblem('old-pass-1', 'short', 'short'), 'pwTooShort');
+    expect(passwordProblem('old-pass-1', 'new-pass-1', 'new-pass-2'), 'pwMismatch');
+    expect(passwordProblem('same-pass-1', 'same-pass-1', 'same-pass-1'), 'pwSameAsOld');
+    expect(passwordProblem('old-pass-1', 'new-pass-1', 'new-pass-1'), isNull);
+  });
+
+  testWidgets('change-password sheet checks input before calling the server', (tester) async {
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const ChangePasswordSheet()));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Save new password'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'old-pass-1');
+    await tester.enterText(fields.at(1), 'new-pass-1');
+    await tester.enterText(fields.at(2), 'new-pass-2');
+    await tester.tap(find.text('Save new password'));
+    await tester.pump();
+    expect(find.text("The two passwords don't match"), findsOneWidget);
     await _drain(tester);
   });
 }
