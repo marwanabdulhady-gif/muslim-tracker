@@ -423,7 +423,8 @@ class _WeeklyReviewCardState extends ConsumerState<WeeklyReviewCard> {
 
 // ---------------------------------------------------------------- phase 3: coach chat
 
-/// Floating "✨ coach" button for the journal page.
+/// The coach, as a small paper note taped to the page: same paper, tape,
+/// handwriting and pencil outline as the rest of the journal.
 class CoachButton extends ConsumerWidget {
   const CoachButton({super.key});
 
@@ -431,14 +432,54 @@ class CoachButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(aiReadyProvider)) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    return FloatingActionButton.extended(
-      heroTag: 'coach',
-      backgroundColor: coachColor,
-      foregroundColor: Colors.white,
-      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-      icon: const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 20, active: true),
-      label: Text(l10n.get('coachTitle')),
-    ).animate().scale(delay: 500.ms, curve: Curves.easeOutBack);
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: l10n.get('coachTitle'),
+      child: TapScale(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
+        child: Transform.rotate(
+          angle: -0.05,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.fromLTRB(12, 12, 14, 10),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(3),
+                  boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(2, 4))],
+                ),
+                child: SketchBorder(
+                  color: coachColor.withValues(alpha: 0.55),
+                  width: 1.4,
+                  seed: 17,
+                  padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 20, active: true),
+                    const SizedBox(width: 6),
+                    Text(l10n.get('coachTitle'),
+                        style: context.text.titleLarge?.copyWith(color: p.ink, fontWeight: FontWeight.w700, height: 1.1)),
+                  ]),
+                ),
+              ),
+              PositionedDirectional(
+                top: -2,
+                start: 18,
+                child: WashiTape(color: coachColor.withValues(alpha: 0.45), width: 46, height: 14, angle: 0.06, pattern: 1),
+              ),
+            ],
+          ),
+        ),
+      ),
+    )
+        .animate()
+        .fadeIn(delay: 500.ms, duration: 300.ms)
+        .slideY(begin: 0.4, curve: Curves.easeOutBack)
+        .then(delay: 1.seconds)
+        .animate(onPlay: (c) => c.repeat(reverse: true))
+        .moveY(begin: 0, end: -3, duration: 1600.ms, curve: Curves.easeInOut);
   }
 }
 
