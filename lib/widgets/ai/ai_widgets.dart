@@ -13,6 +13,7 @@ import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
+import '../../data/docs/expenses.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
@@ -565,7 +566,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     if (log == null) return;
     final l10n = AppLocalizations.of(context);
     ref.read(currentDateProvider.notifier).state = DateTime.now();
-    log.applyTo(ref.read(dailyEntryProvider.notifier), ref.read(dailyEntryProvider), l10n);
+    log.applyTo(ref.read(dailyEntryProvider.notifier), ref.read(dailyEntryProvider), l10n,
+        money: ref.read(expensesProvider.notifier), day: dayKey(DateTime.now()));
     ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'content': l10n.get('logSaved'), 'mood': CoachMood.cheer.name});
     HapticFeedback.mediumImpact();
     setState(() => _pendingLog = null);

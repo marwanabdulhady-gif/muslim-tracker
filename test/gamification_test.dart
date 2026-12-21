@@ -28,6 +28,7 @@ import 'package:muslim_leader/services/ai_coach.dart';
 import 'package:muslim_leader/logic/insights.dart';
 import 'package:muslim_leader/logic/offline_coach.dart';
 import 'package:muslim_leader/logic/day_log.dart';
+import 'package:muslim_leader/logic/bank_sms.dart';
 import 'package:muslim_leader/services/local_coach.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
@@ -808,6 +809,28 @@ void main() {
     expect(lines, contains('💸 10 في غدا'));
     expect(lines.any((l) => l.contains('{')), isFalse);
     expect(DayLog.fromJson(const {}).isEmpty, isTrue);
+    // spoken spending keeps the model's category, or guesses one
+    final s2 = DayLog.fromJson({
+      'spent': [
+        {'amount': 50, 'what': 'بنزين', 'category': 'transport'},
+        {'amount': 20, 'what': 'صدقة', 'category': 'made-up'},
+      ],
+    }).spent;
+    expect(s2.first.category, 'transport');
+    expect(s2.last.category, 'charity');
+  });
+
+  test('bank messages read by the model: only real amounts, only spending', () {
+    final m = SmsMessage('Bank', 'تم خصم ٧٥٫٥٠ من حسابك لصالح مطعم الريف', DateTime(2026, 12, 20));
+    final ok = bankTxnFromModel({
+      'is_spending': true, 'amount': 75.5, 'currency': 'SAR', 'merchant': 'مطعم الريف', 'kind': 'purchase', 'category': 'food',
+    }, m)!;
+    expect(ok.amount, 75.5);
+    expect(ok.category, 'food');
+    expect(ok.ref, smsRef(m));
+    // number not in the message → dropped
+    expect(bankTxnFromModel({'is_spending': true, 'amount': 750, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
+    expect(bankTxnFromModel({'is_spending': false, 'amount': 75.5, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
   });
 
   testWidgets('coach: ready questions work for everyone offline; typing needs the smart coach', (tester) async {

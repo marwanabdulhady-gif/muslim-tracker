@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:llamadart/llamadart.dart';
 
 import '../l10n/app_localizations.dart';
+import '../logic/bank_sms.dart';
 import '../logic/day_log.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
@@ -280,6 +281,42 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
     }
   }
 
+  /// Bank messages the fixed rules couldn't read: the model pulls out the
+  /// spending (JSON locked to [bankSmsSchema]). Loads the model if needed and
+  /// frees it again afterwards. At most [max] messages, on the phone only.
+  Future<List<BankTxn>> readSms(List<SmsMessage> messages, {int max = 12}) async {
+    final wasReady = state.stage == LocalStage.ready;
+    if (!wasReady) await open();
+    final e = _engine;
+    if (e == null || state.stage != LocalStage.ready) return const [];
+    final out = <BankTxn>[];
+    try {
+      for (final m in messages.take(max)) {
+        try {
+          final raw = await e
+              .create(
+                [
+                  LlamaChatMessage.fromText(role: LlamaChatRole.system, text: bankSmsPrompt),
+                  LlamaChatMessage.fromText(role: LlamaChatRole.user, text: m.body),
+                ],
+                params: const GenerationParams(maxTokens: 120, temp: 0),
+                responseFormat: const {
+                  'type': 'json_schema',
+                  'json_schema': {'name': 'bank_sms', 'schema': bankSmsSchema},
+                },
+                enableThinking: false,
+              )
+              .text();
+          final t = bankTxnFromModel(jsonDecode(raw) as Map<String, dynamic>, m);
+          if (t != null) out.add(t);
+        } catch (_) {}
+      }
+    } finally {
+      if (!wasReady) await release();
+    }
+    return out;
+  }
+
   /// The harness: after answering, the model picks one app action for the
   /// question, as JSON constrained to a schema (it can't invent other ones).
   Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async {
@@ -416,4 +453,53 @@ List<CoachAction> mergeActions(CoachAction? picked, List<CoachAction> keywords) 
     if (!out.any((o) => o.type == a.type && o.value == a.value)) out.add(a);
   }
   return out.take(2).toList();
+}
+
+
+// ------------------------------------------------- bank messages (model)
+
+const bankSmsSchema = {
+  'type': 'object',
+  'properties': {
+    'is_spending': {'type': 'boolean'},
+    'amount': {'type': 'number'},
+    'currency': {'type': 'string', 'enum': ['SAR', 'EGP', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'USD', 'EUR', '']},
+    'merchant': {'type': 'string'},
+    'kind': {'type': 'string', 'enum': ['purchase', 'withdrawal', 'transfer', 'bill']},
+    'category': {
+      'type': 'string',
+      'enum': ['food', 'groceries', 'transport', 'bills', 'home', 'health', 'family', 'shopping', 'learning', 'charity', 'other'],
+    },
+  },
+  'required': ['is_spending', 'amount', 'currency', 'merchant', 'kind', 'category'],
+  'additionalProperties': false,
+};
+
+const bankSmsPrompt = 'إنت بتقرا رسالة SMS من بنك. is_spending=true بس لو فيها فلوس اتخصمت من المستخدم '
+    '(شراء، سحب، تحويل لحد، سداد فاتورة). لو إيداع أو مسترد أو مرفوضة أو كود تحقق أو إعلان: is_spending=false.\n'
+    'amount: المبلغ اللي اتخصم (مش الرصيد). currency: العملة. merchant: اسم المحل أو المستفيد زي ما مكتوب. '
+    'kind ونوع العملية. category: تصنيف المصروف. رد بـ JSON بس.';
+
+/// A model answer → a suggested spending (sanitized), or null.
+BankTxn? bankTxnFromModel(Map<String, dynamic> j, SmsMessage m) {
+  if (j['is_spending'] != true) return null;
+  final amount = (j['amount'] as num?)?.toDouble() ?? 0;
+  if (amount <= 0 || amount > 1000000) return null;
+  // The amount must really be in the message (no made-up numbers).
+  final body = normalizeDigits(m.body).replaceAll(',', '');
+  final shown = amount == amount.roundToDouble() ? amount.round().toString() : amount.toString();
+  if (!body.contains(shown)) return null;
+  final kind = TxnKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => TxnKind.purchase);
+  const cats = ['food', 'groceries', 'transport', 'bills', 'home', 'health', 'family', 'shopping', 'learning', 'charity', 'other'];
+  final merchant = '${j['merchant'] ?? ''}'.trim();
+  return BankTxn(
+    amount: amount,
+    currency: '${j['currency'] ?? ''}',
+    merchant: merchant.length > 40 ? merchant.substring(0, 40) : merchant,
+    date: m.date,
+    kind: kind,
+    category: cats.contains(j['category']) ? '${j['category']}' : 'other',
+    ref: smsRef(m),
+    sender: m.sender,
+  );
 }

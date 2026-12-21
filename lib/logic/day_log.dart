@@ -1,6 +1,8 @@
 import '../l10n/app_localizations.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
+import '../data/docs/expenses.dart';
+import 'bank_sms.dart' show guessCategory;
 import 'day_score.dart';
 
 /// What the user said they did, pulled out of a sentence like
@@ -16,7 +18,7 @@ class DayLog {
   final List<String> azkar; // morning / evening
   final List<String> done;
   final List<String> todo;
-  final List<({num amount, String what})> spent;
+  final List<({num amount, String what, String category})> spent;
   final String note;
 
   const DayLog({
@@ -69,7 +71,14 @@ class DayLog {
       todo: _strs(j['todo']),
       spent: [
         for (final s in _maps(j['spent']))
-          if (s['amount'] is num && (s['amount'] as num) > 0) (amount: s['amount'] as num, what: _str(s['what'], 60)),
+          if (s['amount'] is num && (s['amount'] as num) > 0)
+            (
+              amount: s['amount'] as num,
+              what: _str(s['what'], 60),
+              category: expenseCategories.any((c) => c.id == s['category'])
+                  ? '${s['category']}'
+                  : guessCategory(_str(s['what'], 60)),
+            ),
       ],
       note: _str(j['note'], 300),
     );
@@ -93,7 +102,13 @@ class DayLog {
   }
 
   /// Writes it into today's page.
-  void applyTo(DailyEntryNotifier n, DailyEntry e, AppLocalizations l10n) {
+  /// With [money], spending goes to the spending tracker; without, to the notes.
+  void applyTo(DailyEntryNotifier n, DailyEntry e, AppLocalizations l10n, {ExpensesNotifier? money, String? day}) {
+    if (money != null && day != null) {
+      for (final s in spent) {
+        money.add(day, s.amount.toDouble(), category: s.category, note: s.what, source: 'coach');
+      }
+    }
     for (final p in prayers) {
       final old = e.prayerStatus[p.prayer];
       n.updatePrayer(
@@ -124,11 +139,12 @@ class DayLog {
     for (final t in todo) {
       n.updateRoleTask(t, false);
     }
-    // Spending, prayers without focus and feelings go to the page's notes.
+    // Prayers without focus and feelings (and spending, if no tracker) go to the notes.
     final lines = [
       for (final p in prayers)
         if (!p.focused) l10n.fmt('logNoteUnfocused', {'p': l10n.get(p.prayer)}),
-      for (final s in spent) l10n.fmt('logSpent', {'n': s.amount == s.amount.roundToDouble() ? '${s.amount.round()}' : '${s.amount}', 'w': s.what}),
+      if (money == null)
+        for (final s in spent) l10n.fmt('logSpent', {'n': s.amount == s.amount.roundToDouble() ? '${s.amount.round()}' : '${s.amount}', 'w': s.what}),
       if (note.isNotEmpty) note,
     ];
     if (lines.isNotEmpty) {
@@ -183,8 +199,12 @@ const dayLogSchema = {
         'properties': {
           'amount': {'type': 'number'},
           'what': {'type': 'string'},
+          'category': {
+            'type': 'string',
+            'enum': ['food', 'groceries', 'transport', 'bills', 'home', 'health', 'family', 'shopping', 'learning', 'charity', 'other'],
+          },
         },
-        'required': ['amount', 'what'],
+        'required': ['amount', 'what', 'category'],
         'additionalProperties': false,
       },
     },
@@ -199,5 +219,6 @@ const dayLogPrompt = 'إنت بتحوّل كلام المستخدم عن يوم�
     'quran_pages: عدد صفحات القرآن (0 لو ماقالش). water_glasses: كوبايات المية. exercise_minutes ودقايق الرياضة، و exercise_type نوعها.\n'
     'azkar: morning لو قال أذكار الصبح، evening لو أذكار المسا.\n'
     'done: حاجات تانية عملها (زي "غسلت سناني")، كل واحدة في كلمتين تلاتة. todo: حاجات ناوي يعملها بعدين.\n'
-    'spent: فلوس صرفها: amount الرقم و what صرفها في إيه. note: أي إحساس أو ملاحظة قالها.\n'
+    'spent: فلوس صرفها: amount الرقم و what صرفها في إيه و category من: food أكل، groceries بقالة، transport مواصلات وبنزين، bills فواتير، home بيت، health صحة، family عيلة، shopping تسوّق، learning تعلّم، charity صدقة، other تاني.\n'
+    'note: أي إحساس أو ملاحظة قالها.\n'
     'اكتب النصوص بالعامية زي ما قالها. لو حاجة مش موجودة سيبها فاضية أو 0. رد بـ JSON بس.';
