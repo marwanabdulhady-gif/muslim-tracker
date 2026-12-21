@@ -18,6 +18,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import 'period_views.dart';
+import '../journal/doodle_icons.dart';
 
 /// Asks what to print (day / week / month, filled or blank) and opens a
 /// preview with print and share buttons.
@@ -64,7 +65,7 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
               border: Border.all(color: sel ? p.pen : p.border, width: sel ? 2 : 1),
             ),
             child: Column(children: [
-              Text(emoji, style: const TextStyle(fontSize: 26))
+              EmojiGlyph(emoji, size: (26) * 1.1)
                   .animate(target: sel ? 1 : 0)
                   .scaleXY(end: 1.15, duration: 220.ms, curve: Curves.easeOutBack),
               const SizedBox(height: 4),
@@ -117,7 +118,7 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            icon: const Icon(Icons.print_rounded),
+            icon: const Doodle(Icons.print_rounded),
             label: Text(l10n.get('printPreview'), style: context.text.titleMedium?.copyWith(color: Colors.white)),
             onPressed: () {
               final nav = Navigator.of(context);

@@ -12,6 +12,7 @@ import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 const _c = CategoryColors.family;
 
@@ -173,7 +174,7 @@ class _PersonChip extends StatelessWidget {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: _c.withValues(alpha: 0.12), shape: BoxShape.circle),
-                child: Text(person.emoji, style: const TextStyle(fontSize: 17)),
+                child: EmojiGlyph(person.emoji, size: (17) * 1.1),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -189,7 +190,7 @@ class _PersonChip extends StatelessWidget {
               ),
               if (reached) ...[
                 const SizedBox(width: 4),
-                const Icon(Icons.favorite, size: 14, color: _c).animate().scale(curve: Curves.elasticOut, duration: 600.ms),
+                const Doodle(Icons.favorite, size: 14, color: _c).animate().scale(curve: Curves.elasticOut, duration: 600.ms),
               ],
             ]),
           ),

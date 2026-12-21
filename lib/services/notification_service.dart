@@ -10,6 +10,7 @@ import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
 import '../providers/preferences_provider.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
@@ -66,6 +67,7 @@ class NotificationService {
     final prayers = prefs.prayers, azkar = prefs.azkar;
     try {
       await _plugin.cancelAll();
+      await _scheduleAiNudge();
       if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));
       final now = DateTime.now();
@@ -137,6 +139,37 @@ class NotificationService {
       android: AndroidNotificationDetails(channel, name, importance: Importance.defaultImportance),
       iOS: const DarwinNotificationDetails(),
     );
+  }
+
+  /// Today's message from the AI coach, if one is waiting (saved by the app).
+  static Future<void> _scheduleAiNudge() async {
+    try {
+      final box = Hive.box('settings');
+      final at = DateTime.tryParse(box.get('aiNudgeAt', defaultValue: '') as String);
+      if (at == null || !at.isAfter(DateTime.now())) return;
+      await _plugin.zonedSchedule(
+        id: 1999,
+        title: box.get('aiNudgeTitle', defaultValue: '') as String,
+        body: box.get('aiNudgeBody', defaultValue: '') as String,
+        scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails('coach_nudges', 'المرشد', importance: Importance.defaultImportance),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (e) {
+      debugPrint('AI nudge scheduling failed: $e');
+    }
+  }
+
+  /// Saves today's AI message and schedules it (survives later reschedules).
+  static Future<void> setAiNudge(DateTime at, String title, String body) async {
+    final box = Hive.box('settings');
+    await box.putAll({'aiNudgeAt': at.toIso8601String(), 'aiNudgeTitle': title, 'aiNudgeBody': body});
+    if (!supported) return;
+    await init();
+    if (_ready) await _scheduleAiNudge();
   }
 
   /// Shows one nudge right away ("try it").

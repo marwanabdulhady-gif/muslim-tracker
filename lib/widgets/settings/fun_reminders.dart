@@ -16,6 +16,7 @@ import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 class _Kind {
   final Nudge nudge;
@@ -115,6 +116,7 @@ class _NudgeTile extends ConsumerWidget {
       child: StickyNote(
         color: on ? kind.note : kind.note.withValues(alpha: 0.55),
         angle: 0,
+        curl: true,
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,7 +363,7 @@ class _TimePill extends StatelessWidget {
           border: Border.all(color: color, width: 1.4),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.schedule_rounded, size: 15, color: color),
+          Doodle(Icons.schedule_rounded, size: 15, color: color),
           const SizedBox(width: 4),
           Text(formatMinutes(context, minutes),
               style: context.text.labelLarge?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),

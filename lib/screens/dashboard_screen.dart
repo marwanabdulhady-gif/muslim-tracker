@@ -17,9 +17,11 @@ import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
 import '../logic/period_summary.dart';
 import '../widgets/periods/period_views.dart';
+import '../widgets/ai/ai_widgets.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// "cards" = one-page overview (default), "full" = every section expanded.
 final overviewModeProvider = StateProvider<String>(
@@ -79,6 +81,11 @@ class DashboardScreen extends ConsumerWidget {
                         children: [
                           for (var i = 0; i < top.length; i++)
                             top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
+                          if (DateUtils.isSameDay(date, DateTime.now())) ...[
+                            const DailyNudgeCard(),
+                            const InsightsCard(),
+                            if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
+                          ],
                           _ViewHeader(title: l10n.get('dayAtGlance')),
                           if (mode == 'cards')
                             OverviewGrid(sections: defs)
@@ -129,7 +136,7 @@ class _ViewHeader extends ConsumerWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 16, color: sel ? p.pen : p.muted),
+            Doodle(icon, size: 16, color: sel ? p.pen : p.muted),
             const SizedBox(width: 3),
             Text(label, style: context.text.labelMedium?.copyWith(color: sel ? p.pen : p.muted)),
           ]),

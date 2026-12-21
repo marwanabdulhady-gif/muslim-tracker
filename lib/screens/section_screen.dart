@@ -12,6 +12,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// One section opened full-page. A notebook-style top bar takes you back to
 /// the overview, and tabs (or a swipe) move between sections.
@@ -88,7 +89,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.grid_view_rounded, size: 18, color: p.ink),
+                            Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
                             const SizedBox(width: 6),
                             Text(l10n.get('backToOverview'), style: context.text.titleSmall),
                           ],

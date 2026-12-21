@@ -15,6 +15,7 @@ import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 const moodColor = Color(0xFFEC4899);
 const niyyahColor = Color(0xFF0E7A62);
@@ -139,7 +140,7 @@ class _SlotRow extends StatelessWidget {
             SizedBox(
               width: 74,
               child: Row(children: [
-                Text(slot.emoji, style: const TextStyle(fontSize: 18)),
+                EmojiGlyph(slot.emoji, size: (18) * 1.1),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(l10n.get(slot.labelKey),
@@ -172,7 +173,7 @@ class _SlotRow extends StatelessWidget {
                             opacity: picked == null || picked == o.emoji ? 1 : 0.35,
                             child: picked == o.emoji
                                 ? AnimatedEmoji(o.emoji, motion: EmojiMotion.bounce, size: 28, active: true)
-                                : Text(o.emoji, style: const TextStyle(fontSize: 26)),
+                                : EmojiGlyph(o.emoji, size: (26) * 1.1),
                           ),
                         ),
                         if (picked == o.emoji)
@@ -303,7 +304,7 @@ class NiyyahCard extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                icon: Icon(renewed ? Icons.undo_rounded : Icons.favorite_rounded),
+                icon: Doodle(renewed ? Icons.undo_rounded : Icons.favorite_rounded),
                 label: Text(l10n.get(renewed ? 'niyyahUndo' : 'niyyahRenew'),
                     style: ctx.text.titleMedium?.copyWith(color: Colors.white)),
                 onPressed: () {
@@ -402,7 +403,7 @@ class _NiyyahChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(item.emoji, style: const TextStyle(fontSize: 17)),
+            EmojiGlyph(item.emoji, size: (17) * 1.1),
             const SizedBox(width: 5),
             Text(item.name(lang),
                 style: context.text.titleSmall?.copyWith(
@@ -411,7 +412,7 @@ class _NiyyahChip extends StatelessWidget {
                 )),
             if (renewed) ...[
               const SizedBox(width: 4),
-              const Icon(Icons.favorite_rounded, size: 14, color: niyyahColor).animate().scale(curve: Curves.elasticOut, duration: 600.ms),
+              const Doodle(Icons.favorite_rounded, size: 14, color: niyyahColor).animate().scale(curve: Curves.elasticOut, duration: 600.ms),
             ],
           ],
         ),

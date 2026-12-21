@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../journal/doodle_icons.dart';
+
 enum EmojiMotion { bounce, wiggle, float, spin, pulse, sleep, write, steam, ring }
 
 /// An emoji with a small looping motion (stronger when [active]).
@@ -41,7 +43,7 @@ class _AnimatedEmojiState extends State<AnimatedEmoji> with SingleTickerProvider
           final t = reduce ? 0.0 : _c.value;
           final k = widget.active ? 1.0 : 0.45;
           final w = math.sin(t * 2 * math.pi);
-          Widget e = Text(widget.emoji, style: TextStyle(fontSize: s, height: 1));
+          Widget e = EmojiGlyph(widget.emoji, size: s * 1.08);
           final extras = <Widget>[];
           switch (widget.motion) {
             case EmojiMotion.bounce:

@@ -25,6 +25,7 @@ import '../data/docs/synced_doc.dart';
 import '../widgets/knowledge/library_widgets.dart' show libColors, libPainter;
 import '../widgets/fitness/fitness_widgets.dart' show sportName;
 import '../widgets/illustrations/base.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// "Review" pages of the journal.
 class AnalyticsScreen extends ConsumerWidget {
@@ -205,6 +206,8 @@ class _StatNote extends StatelessWidget {
       child: StickyNote(
         color: color,
         angle: angle,
+        edge: angle > 0 ? NoteEdge.torn : NoteEdge.spiral,
+        curl: angle < 0,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -426,7 +429,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
             children: [
-              Text(emoji),
+              EmojiGlyph(emoji, size: 22),
               const SizedBox(width: 8),
               Text('$title: ', style: context.text.titleSmall),
               Expanded(
@@ -473,7 +476,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
                   duration: AppMotion.medium,
-                  child: Icon(Icons.expand_more_rounded, color: p.muted),
+                  child: Doodle(Icons.expand_more_rounded, color: p.muted),
                 ),
               ],
             ),

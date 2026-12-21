@@ -225,3 +225,290 @@ IlloPainterFn fitnessPainter(FigureStyle style) => (canvas, size, t, done, c) {
 
 /// Interpolates between two values (exposed for small painters).
 double lerpD(double a, double b, double t) => lerpDouble(a, b, t)!;
+
+// -------------------------------------------------------------------------
+// The coach: flat, no outlines, faceless, muted colours — hands together at
+// the chest in a greeting. Woman: hijab over a long dress. Man: kufi, short
+// beard and a thobe with a placket.
+// -------------------------------------------------------------------------
+
+const _skin = Color(0xFFF2CDB0);
+const _hair = Color(0xFF3B3431);
+
+/// How the coach feels right now. It has no face, so it shows it with its
+/// whole body: the tilt of the head, the hands, a hop, and little signs.
+enum CoachMood {
+  /// Breathing quietly, hands together.
+  calm,
+
+  /// Says hello: one hand up, waving.
+  wave,
+
+  /// Pleased: a happy sway, hearts float up.
+  happy,
+
+  /// Celebrating: both arms up, hopping, sparkles.
+  cheer,
+
+  /// Thinking: hand on the chin, head tilted, a thought bubble.
+  think,
+
+  /// Caring: hand on the heart, head bowed softly, a warm heart beside.
+  care,
+}
+
+IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm]) => (canvas, size, t, done, c) {
+      final woman = style == FigureStyle.woman;
+      final sleeve = woman ? const Color(0xFFB07482) : const Color(0xFF6E8569);
+
+      // body language per mood: hop, head tilt
+      final (double bob, double tilt) = switch (mood) {
+        CoachMood.calm => (wave(t) * 1.0, wave(t, 1, 0.25) * 0.03),
+        CoachMood.wave => (wave(t, 2) * 0.8, 0.08 + wave(t, 2) * 0.03),
+        CoachMood.happy => (-(wave(t, 2).abs()) * 2.2, wave(t, 2) * 0.12),
+        CoachMood.cheer => (-(wave(t, 3).abs()) * 5.0, wave(t, 3) * 0.06),
+        CoachMood.think => (wave(t) * 0.6, -0.16 + wave(t) * 0.02),
+        CoachMood.care => (wave(t) * 0.8, 0.13),
+      };
+
+      // soft round backdrop
+      canvas.drawCircle(const Offset(50, 52), 46, fillP(woman ? const Color(0xFFF1E3E1) : const Color(0xFFE3EBE2)));
+      glow(canvas, const Offset(50, 48), 46, c.accent, mood == CoachMood.cheer ? 0.6 + wave(t, 3) * 0.2 : done);
+
+      canvas.save();
+      canvas.translate(0, bob);
+      // arms behind the body for cheering, so sleeves come out of the shoulders
+      if (mood == CoachMood.cheer) {
+        final lift = wave(t, 3) * 3;
+        _arm(canvas, const Offset(35, 70), Offset(22, 40 - lift), sleeve);
+        _arm(canvas, const Offset(65, 70), Offset(78, 40 + lift), sleeve);
+      }
+      if (woman) {
+        _coachWomanBody(canvas);
+      } else {
+        _coachManBody(canvas);
+      }
+      // head turns around the neck
+      final pivot = Offset(50, woman ? 66 : 58);
+      canvas.save();
+      canvas.translate(pivot.dx, pivot.dy);
+      canvas.rotate(tilt);
+      canvas.translate(-pivot.dx, -pivot.dy);
+      if (woman) {
+        _coachWomanHead(canvas);
+      } else {
+        _coachManHead(canvas);
+      }
+      canvas.restore();
+
+      // hands
+      switch (mood) {
+        case CoachMood.calm:
+        case CoachMood.happy:
+          _clasped(canvas, Offset(50, woman ? 81 : 80), sleeve);
+        case CoachMood.wave:
+          _arm(canvas, const Offset(64, 72), Offset(76 + wave(t, 2) * 4, 46), sleeve);
+          _hand(canvas, const Offset(44, 82), sleeve);
+        case CoachMood.cheer:
+          break;
+        case CoachMood.think:
+          _arm(canvas, const Offset(62, 76), const Offset(55, 58), sleeve, bend: const Offset(66, 66));
+          _hand(canvas, const Offset(42, 82), sleeve);
+        case CoachMood.care:
+          _arm(canvas, const Offset(36, 74), const Offset(44, 72), sleeve, bend: const Offset(38, 80));
+          _hand(canvas, const Offset(58, 84), sleeve);
+      }
+      canvas.restore();
+
+      // the feeling, drawn beside the coach
+      switch (mood) {
+        case CoachMood.happy:
+          for (var i = 0; i < 2; i++) {
+            final p = (t * 2 + i * 0.5) % 1;
+            _heart(canvas, Offset(i == 0 ? 78 : 22, 40 - p * 26), 5 * (1 - p * 0.4), const Color(0xFFE07A86).withValues(alpha: 1 - p));
+          }
+        case CoachMood.cheer:
+          for (var i = 0; i < 5; i++) {
+            final p = (t * 1.5 + i / 5) % 1;
+            final x = 14.0 + i * 18;
+            sparkle(canvas, Offset(x, 30 - p * 20), 3.5 * (1 - p), [c.accent, const Color(0xFFE8B04B), const Color(0xFFE07A86)][i % 3]);
+          }
+        case CoachMood.think:
+          final dots = (t * 3).floor() % 3 + 1;
+          canvas.drawCircle(const Offset(70, 26), 2, fillP(c.ink.withValues(alpha: 0.35)));
+          canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(70, 6, 26, 14), const Radius.circular(7)), fillP(Colors.white.withValues(alpha: 0.9)));
+          for (var i = 0; i < dots; i++) {
+            canvas.drawCircle(Offset(76 + i * 7.0, 13), 1.8, fillP(c.ink.withValues(alpha: 0.7)));
+          }
+        case CoachMood.care:
+          final beat = wave(t, 2) > 0.6 ? 1.18 : 1.0;
+          _heart(canvas, const Offset(80, 30), 6 * beat, const Color(0xFFE07A86));
+        case CoachMood.wave:
+          final p = (t * 2) % 1;
+          canvas.drawArc(Rect.fromCircle(center: const Offset(80, 44), radius: 10 + p * 4), -1.2, 0.9, false, strokeP(c.ink.withValues(alpha: 0.4 * (1 - p)), 1.4));
+        case CoachMood.calm:
+          break;
+      }
+      doneSparkles(canvas, done, c.accent, center: const Offset(50, 48), radius: 44);
+    };
+
+void _clasped(Canvas canvas, Offset at, Color sleeve) {
+  // two hands pressed together, sleeves meeting under them
+  canvas.drawPath(
+      Path()
+        ..moveTo(at.dx - 13, at.dy + 12)
+        ..quadraticBezierTo(at.dx - 6, at.dy + 2, at.dx, at.dy + 4)
+        ..quadraticBezierTo(at.dx + 6, at.dy + 2, at.dx + 13, at.dy + 12)
+        ..close(),
+      fillP(sleeve));
+  canvas.drawPath(
+      Path()
+        ..moveTo(at.dx - 3.2, at.dy + 6)
+        ..quadraticBezierTo(at.dx - 3.6, at.dy - 5, at.dx, at.dy - 8)
+        ..quadraticBezierTo(at.dx + 3.6, at.dy - 5, at.dx + 3.2, at.dy + 6)
+        ..close(),
+      fillP(_skin));
+}
+
+/// A sleeve from the shoulder to a hand, optionally through an elbow.
+void _arm(Canvas canvas, Offset from, Offset to, Color sleeve, {Offset? bend}) {
+  final path = Path()..moveTo(from.dx, from.dy);
+  if (bend != null) {
+    path.quadraticBezierTo(bend.dx, bend.dy, to.dx, to.dy);
+  } else {
+    path.lineTo(to.dx, to.dy);
+  }
+  canvas.drawPath(path, strokeP(sleeve, 7.5));
+  canvas.drawCircle(to, 3.6, fillP(_skin));
+}
+
+/// One hand resting at the waist.
+void _hand(Canvas canvas, Offset at, Color sleeve) {
+  canvas.drawCircle(at + const Offset(0, -3), 4.2, fillP(sleeve));
+  canvas.drawCircle(at, 3.4, fillP(_skin));
+}
+
+void _heart(Canvas canvas, Offset c, double r, Color color) {
+  final p = Path()
+    ..moveTo(c.dx, c.dy + r * 0.9)
+    ..cubicTo(c.dx - r * 1.6, c.dy - r * 0.2, c.dx - r * 0.7, c.dy - r * 1.3, c.dx, c.dy - r * 0.45)
+    ..cubicTo(c.dx + r * 0.7, c.dy - r * 1.3, c.dx + r * 1.6, c.dy - r * 0.2, c.dx, c.dy + r * 0.9)
+    ..close();
+  canvas.drawPath(p, fillP(color));
+}
+
+void _coachManBody(Canvas canvas) {
+  const thobe = Color(0xFF8FA58A); // sage
+  const placket = Color(0xFF6E8569);
+  // body: long tunic, slightly flared
+  canvas.drawPath(
+      Path()
+        ..moveTo(26, 100)
+        ..quadraticBezierTo(25, 72, 33, 66)
+        ..quadraticBezierTo(50, 60, 67, 66)
+        ..quadraticBezierTo(75, 72, 74, 100)
+        ..close(),
+      fillP(thobe));
+  canvas.drawRect(const Rect.fromLTWH(48.6, 64, 2.8, 36), fillP(placket));
+  // neck
+  canvas.drawRect(const Rect.fromLTWH(45.5, 56, 9, 8), fillP(_skin));
+  canvas.drawPath(
+      Path()
+        ..moveTo(44, 63)
+        ..quadraticBezierTo(50, 68, 56, 63)
+        ..lineTo(56, 65)
+        ..quadraticBezierTo(50, 70, 44, 65)
+        ..close(),
+      fillP(placket));
+}
+
+void _coachManHead(Canvas canvas) {
+  const kufi = Color(0xFFEDEAE1);
+  // head (no features), ears
+  canvas.drawOval(Rect.fromCenter(center: const Offset(50, 42), width: 25, height: 29), fillP(_skin));
+  canvas.drawOval(Rect.fromCenter(center: const Offset(37.6, 44), width: 4.5, height: 7), fillP(_skin));
+  canvas.drawOval(Rect.fromCenter(center: const Offset(62.4, 44), width: 4.5, height: 7), fillP(_skin));
+  // short beard along the jaw
+  canvas.drawPath(
+      Path()
+        ..moveTo(38.6, 46)
+        ..quadraticBezierTo(39.5, 55.5, 50, 56.5)
+        ..quadraticBezierTo(60.5, 55.5, 61.4, 46)
+        ..quadraticBezierTo(58, 52.5, 50, 53.2)
+        ..quadraticBezierTo(42, 52.5, 38.6, 46)
+        ..close(),
+      fillP(_hair.withValues(alpha: 0.92)));
+  // hair showing under the cap
+  canvas.drawPath(
+      Path()
+        ..moveTo(37.6, 40)
+        ..quadraticBezierTo(38, 31, 50, 30)
+        ..quadraticBezierTo(62, 31, 62.4, 40)
+        ..lineTo(60, 36)
+        ..lineTo(40, 36)
+        ..close(),
+      fillP(_hair));
+  // kufi
+  canvas.drawPath(
+      Path()
+        ..moveTo(38, 33)
+        ..quadraticBezierTo(39, 21, 50, 20.5)
+        ..quadraticBezierTo(61, 21, 62, 33)
+        ..quadraticBezierTo(50, 30.5, 38, 33)
+        ..close(),
+      fillP(kufi));
+  canvas.drawPath(
+      Path()
+        ..moveTo(38, 33)
+        ..quadraticBezierTo(50, 30.5, 62, 33)
+        ..lineTo(62, 34.6)
+        ..quadraticBezierTo(50, 32, 38, 34.6)
+        ..close(),
+      fillP(const Color(0xFFD8D2C4)));
+}
+
+void _coachWomanBody(Canvas canvas) {
+  const dress = Color(0xFFC98A98); // dusty pink
+  // long dress
+  canvas.drawPath(
+      Path()
+        ..moveTo(24, 100)
+        ..quadraticBezierTo(26, 74, 34, 68)
+        ..quadraticBezierTo(50, 62, 66, 68)
+        ..quadraticBezierTo(74, 74, 76, 100)
+        ..close(),
+      fillP(dress));
+}
+
+void _coachWomanHead(Canvas canvas) {
+  const hijab = Color(0xFFE9D9C7); // cream
+  const hijabShade = Color(0xFFD9C6B1);
+  // hijab: round over the head, framing the face, draping onto the chest
+  canvas.drawPath(
+      Path()
+        ..moveTo(29, 70)
+        ..quadraticBezierTo(25, 48, 33, 33)
+        ..quadraticBezierTo(41, 22, 50, 22)
+        ..quadraticBezierTo(59, 22, 67, 33)
+        ..quadraticBezierTo(75, 48, 71, 70)
+        ..quadraticBezierTo(62, 78, 50, 84)
+        ..quadraticBezierTo(38, 78, 29, 70)
+        ..close(),
+      fillP(hijab));
+  // soft shade where the scarf folds under the chin
+  canvas.drawPath(
+      Path()
+        ..moveTo(37, 55)
+        ..quadraticBezierTo(50, 66, 63, 55)
+        ..quadraticBezierTo(50, 61, 37, 55)
+        ..close(),
+      fillP(hijabShade));
+  // face (no features)
+  canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25), fillP(_skin));
+  // the scarf's edge around the face
+  canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25),
+      Paint()
+        ..color = hijabShade
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6);
+}

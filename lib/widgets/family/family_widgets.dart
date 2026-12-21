@@ -13,6 +13,7 @@ import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 const familyColor = Color(0xFFEA580C);
 const familyAvatars = ['🧔', '👩', '👨', '🧕', '👦', '👧', '👴', '👵', '🧒', '🙂'];
@@ -64,7 +65,7 @@ class _FamilyCardState extends ConsumerState<FamilyCard> {
           ? null
           : IconButton(
               tooltip: l10n.get('refresh'),
-              icon: Icon(Icons.refresh_rounded, color: p.muted),
+              icon: Doodle(Icons.refresh_rounded, color: p.muted),
               onPressed: () => ref.read(familyProvider.notifier).load(),
             ),
       child: AnimatedSwitcher(duration: AppMotion.medium, child: KeyedSubtree(key: ValueKey(s.family?.id ?? s.loading), child: body)),
@@ -97,14 +98,14 @@ class _NoFamily extends ConsumerWidget {
         const SizedBox(height: 14),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: familyColor, padding: const EdgeInsets.symmetric(vertical: 12)),
-          icon: const Icon(Icons.add_home_rounded),
+          icon: const Doodle(Icons.add_home_rounded),
           label: Text(l10n.get('familyCreate')),
           onPressed: () => _familySheet(context, ref, join: false),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: familyColor, padding: const EdgeInsets.symmetric(vertical: 12)),
-          icon: const Icon(Icons.vpn_key_rounded),
+          icon: const Doodle(Icons.vpn_key_rounded),
           label: Text(l10n.get('familyJoin')),
           onPressed: () => _familySheet(context, ref, join: true),
         ),
@@ -224,7 +225,7 @@ class _FamilyBody extends ConsumerWidget {
                 fill: familyColor.withValues(alpha: 0.08),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.copy_rounded, size: 14, color: familyColor),
+                  const Doodle(Icons.copy_rounded, size: 14, color: familyColor),
                   const SizedBox(width: 4),
                   Text('${l10n.get('familyCode')}: ${fam.code}',
                       style: context.text.labelLarge?.copyWith(color: familyColor, fontWeight: FontWeight.w800, letterSpacing: 1)),
@@ -414,7 +415,7 @@ Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) a
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: familyColor, padding: const EdgeInsets.symmetric(vertical: 14)),
-                  icon: Text(emoji, style: const TextStyle(fontSize: 18)),
+                  icon: EmojiGlyph(emoji, size: (18) * 1.1),
                   label: Text(l10n.get('cheerSend'), style: ctx.text.titleMedium?.copyWith(color: Colors.white)),
                   onPressed: () async {
                     final msg = custom.text.trim().isNotEmpty ? custom.text.trim() : l10n.get(msgKey);
@@ -455,6 +456,8 @@ class _CheerNote extends StatelessWidget {
       child: StickyNote(
         color: colors[index % colors.length],
         angle: index.isEven ? -0.012 : 0.012,
+        edge: StickyNote.edgeFor(index),
+        curl: index.isOdd,
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Row(
           children: [

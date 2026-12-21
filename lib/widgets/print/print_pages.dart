@@ -17,6 +17,7 @@ import '../illustrations/scenes.dart';
 import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
+import '../journal/doodle_icons.dart';
 
 /// Logical size of one printed sheet (A4 proportions).
 const printPageSize = Size(620, 877);
@@ -201,7 +202,7 @@ class _Note extends StatelessWidget {
                   if (painter != null)
                     StillIllustration(painter: painter!, color: color, size: 34, done: (progress ?? 0) >= 1)
                   else if (emoji != null)
-                    Text(emoji!, style: const TextStyle(fontSize: 22)),
+                    EmojiGlyph(emoji!, size: (22) * 1.1),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(title,
@@ -321,6 +322,8 @@ Widget _sticky(BuildContext context, String value, String label, int i) {
     child: StickyNote(
       color: colors[i % colors.length],
       angle: const [-0.03, 0.025, -0.015, 0.03, -0.02][i % 5],
+      edge: StickyNote.edgeFor(i),
+      curl: i.isEven,
       padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
       child: Column(children: [
         FittedBox(
@@ -492,7 +495,7 @@ class DayPrintPage extends StatelessWidget {
           painter: waterDropPainter,
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (var i = 0; i < 8; i++)
-              Icon(e != null && i < e.waterIntake ? Icons.water_drop : Icons.water_drop_outlined, color: CategoryColors.water, size: 20),
+              Doodle(e != null && i < e.waterIntake ? Icons.water_drop : Icons.water_drop_outlined, color: CategoryColors.water, size: 20),
           ]),
         )),
       if (d.on('fitness'))
@@ -568,7 +571,7 @@ class DayPrintPage extends StatelessWidget {
           child: Wrap(spacing: 6, runSpacing: 3, children: [
             for (final it in builtInNiyyat)
               Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(renewed.contains(it.key) ? Icons.favorite : Icons.favorite_border, size: 13, color: const Color(0xFF0E7A62)),
+                Doodle(renewed.contains(it.key) ? Icons.favorite : Icons.favorite_border, size: 13, color: const Color(0xFF0E7A62)),
                 const SizedBox(width: 2),
                 Text(it.name(d.lang), style: context.text.labelMedium?.copyWith(color: p.ink)),
               ]),
@@ -946,7 +949,7 @@ class MonthTrackerPrintPage extends StatelessWidget {
             for (final r in rows)
               Expanded(
                 child: Column(children: [
-                  Text(r.emoji, style: const TextStyle(fontSize: 15)),
+                  EmojiGlyph(r.emoji, size: (15) * 1.1),
                   Text(d.t(r.key),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

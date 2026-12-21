@@ -170,11 +170,20 @@ class _StampPainter extends CustomPainter {
 }
 
 /// Yellow (or tinted) sticky note with a curled corner shadow.
+/// How the note's edge was cut.
+enum NoteEdge { straight, zigzag, torn, spiral }
+
+const _noteInk = Color(0xFF2E3446); // the dark pen outline of the cut-outs
+
 class StickyNote extends StatelessWidget {
   final Widget child;
   final Color color;
   final double angle;
   final EdgeInsetsGeometry padding;
+  final NoteEdge edge;
+
+  /// Lift the bottom corner like a curled page.
+  final bool curl;
 
   const StickyNote({
     super.key,
@@ -182,31 +191,138 @@ class StickyNote extends StatelessWidget {
     this.color = const Color(0xFFFFE98A),
     this.angle = 0.02,
     this.padding = const EdgeInsets.fromLTRB(14, 14, 14, 16),
-  });
+    bool cutout = false,
+    NoteEdge? edge,
+    this.curl = false,
+  }) : edge = edge ?? (cutout ? NoteEdge.zigzag : NoteEdge.straight);
+
+  /// A different cut for each note in a row, so a page of notes looks
+  /// hand-made rather than a grid.
+  static NoteEdge edgeFor(int i) => const [NoteEdge.torn, NoteEdge.straight, NoteEdge.spiral, NoteEdge.zigzag][i % 4];
 
   @override
   Widget build(BuildContext context) {
+    // earthy, slightly faded paper like the scrapbook cut-outs
+    final base = Color.lerp(color, const Color(0xFFEAD9BC), 0.32)!;
+    final pad = padding.add(EdgeInsets.only(
+      bottom: edge == NoteEdge.zigzag || edge == NoteEdge.torn ? 5 : 0,
+    )).add(EdgeInsetsDirectional.only(start: edge == NoteEdge.spiral ? 10 : 0));
     return Transform.rotate(
       angle: angle,
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [color, Color.lerp(color, Colors.orange, 0.12)!],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(2, 5)),
-          ],
-        ),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: Color(0xFF3B3320)),
-          child: child,
+      child: CustomPaint(
+        painter: _NotePainter(base, edge, curl, Directionality.of(context) == TextDirection.rtl, back: true),
+        foregroundPainter: _NotePainter(base, edge, curl, Directionality.of(context) == TextDirection.rtl, back: false),
+        child: Padding(
+          padding: pad,
+          child: DefaultTextStyle.merge(style: const TextStyle(color: Color(0xFF3B3320)), child: child),
         ),
       ),
     );
   }
+}
+
+/// Paints a memo note: shadow, paper, pattern (behind the text) and the pen
+/// outline, spiral holes and curled corner (in front).
+class _NotePainter extends CustomPainter {
+  final Color base;
+  final NoteEdge edge;
+  final bool curl;
+  final bool rtl;
+  final bool back;
+  _NotePainter(this.base, this.edge, this.curl, this.rtl, {required this.back});
+
+  Path _shape(Size s) {
+    final p = Path()..moveTo(0, 0);
+    p.lineTo(s.width, 0);
+    switch (edge) {
+      case NoteEdge.zigzag:
+        p.lineTo(s.width, s.height - 4);
+        var x = s.width;
+        var down = true;
+        while (x > 0) {
+          x -= 3.5;
+          p.lineTo(x.clamp(0.0, s.width), down ? s.height : s.height - 4);
+          down = !down;
+        }
+      case NoteEdge.torn:
+        p.lineTo(s.width, s.height - 3);
+        final r = math.Random(s.width.toInt() * 7 + s.height.toInt());
+        for (double x = s.width; x > 0; x -= 5 + r.nextDouble() * 6) {
+          p.lineTo(x, s.height - 1 - r.nextDouble() * 5);
+        }
+        p.lineTo(0, s.height - 3);
+      default:
+        final c = curl ? 12.0 : 0.0;
+        if (rtl) {
+          p.lineTo(s.width, s.height);
+          p.lineTo(c, s.height);
+          if (curl) p.lineTo(0, s.height - c);
+        } else {
+          p.lineTo(s.width, s.height - c);
+          if (curl) p.lineTo(s.width - c, s.height);
+          p.lineTo(0, s.height);
+        }
+    }
+    return p..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final shape = _shape(s);
+    if (back) {
+      canvas.drawShadow(shape, const Color(0x66000000), 3, false);
+      canvas.drawPath(shape, Paint()..color = base);
+      return;
+    }
+    // pen outline
+    canvas.drawPath(
+        shape,
+        Paint()
+          ..color = _noteInk.withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..strokeJoin = StrokeJoin.round);
+    // notebook spiral holes along the start edge
+    if (edge == NoteEdge.spiral) {
+      final x = rtl ? s.width - 5 : 5.0;
+      for (double y = 9; y < s.height - 6; y += 11) {
+        canvas.drawCircle(Offset(x, y), 2.4, Paint()..color = const Color(0xFFF7F1E6));
+        canvas.drawCircle(
+            Offset(x, y),
+            2.4,
+            Paint()
+              ..color = _noteInk.withValues(alpha: 0.6)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1);
+      }
+    }
+    // curled corner: a lighter folded triangle with a pen line
+    if (curl && (edge == NoteEdge.straight || edge == NoteEdge.spiral)) {
+      const c = 12.0;
+      final fold = rtl
+          ? (Path()
+            ..moveTo(c, s.height)
+            ..lineTo(0, s.height - c)
+            ..quadraticBezierTo(c * 0.9, s.height - c * 0.9, c, s.height)
+            ..close())
+          : (Path()
+            ..moveTo(s.width - c, s.height)
+            ..lineTo(s.width, s.height - c)
+            ..quadraticBezierTo(s.width - c * 0.9, s.height - c * 0.9, s.width - c, s.height)
+            ..close());
+      canvas.drawPath(fold, Paint()..color = Color.lerp(base, Colors.white, 0.55)!);
+      canvas.drawPath(
+          fold,
+          Paint()
+            ..color = _noteInk.withValues(alpha: 0.7)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NotePainter o) =>
+      o.base != base || o.edge != edge || o.curl != curl || o.rtl != rtl;
 }
 
 /// Polaroid frame: white border with a thicker bottom for a caption.

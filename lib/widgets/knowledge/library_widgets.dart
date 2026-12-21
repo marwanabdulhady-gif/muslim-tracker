@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 /// Ink colors to tell library items apart.
 const libColors = [
@@ -137,11 +139,15 @@ class LibraryCard extends ConsumerWidget {
                       Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleLarge),
                       if (item.author.isNotEmpty)
                         Text('✍ ${item.author}', style: context.text.labelMedium?.copyWith(color: p.muted)),
+                      if (cleanLink(item.url) case final link?) ...[
+                        const SizedBox(height: 4),
+                        LinkChip(link: link, color: color),
+                      ],
                     ],
                   ),
                 ),
                 PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert_rounded, color: p.muted),
+                  icon: Doodle(Icons.more_vert_rounded, color: p.muted),
                   onSelected: (v) {
                     final n = ref.read(libraryProvider.notifier);
                     if (v == 'finish') {
@@ -149,8 +155,10 @@ class LibraryCard extends ConsumerWidget {
                       Celebration.burst(context);
                     }
                     if (v == 'delete') n.remove(item.id);
+                    if (v == 'link') _editLink(context, ref, item);
                   },
                   itemBuilder: (_) => [
+                    PopupMenuItem(value: 'link', child: Text('🔗 ${l10n.get(item.url.isEmpty ? 'libAddLink' : 'libEditLink')}')),
                     PopupMenuItem(value: 'finish', child: Text('🏅 ${l10n.get('markFinished')}')),
                     PopupMenuItem(value: 'delete', child: Text('🗑 ${l10n.get('delete')}')),
                   ],
@@ -282,6 +290,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
   final title = TextEditingController();
   final author = TextEditingController();
   final total = TextEditingController();
+  final link = TextEditingController();
 
   await showModalBottomSheet(
     context: context,
@@ -345,6 +354,14 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                       labelText: '# ${l10n.fmt('libTotal', {'unit': l10n.get(type.unitKey)})}',
                     ),
                   ),
+                  TextField(
+                    controller: link,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    textDirection: TextDirection.ltr,
+                    style: context.text.titleMedium,
+                    decoration: InputDecoration(labelText: '🔗 ${l10n.get('libLink')}', hintText: 'youtube.com/…'),
+                  ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
@@ -374,6 +391,11 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                             .showSnackBar(SnackBar(content: Text(l10n.get('libNeedTitleTotal'))));
                         return;
                       }
+                      final url = link.text.trim();
+                      if (url.isNotEmpty && cleanLink(url) == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libBadLink'))));
+                        return;
+                      }
                       ref.read(libraryProvider.notifier).add(LibItem(
                             id: newId(),
                             type: type,
@@ -382,6 +404,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                             total: n,
                             color: color,
                             createdAt: DateTime.now(),
+                            url: url.isEmpty ? '' : cleanLink(url).toString(),
                           ));
                       Navigator.pop(context);
                     },
@@ -395,4 +418,81 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
       },
     ),
   );
+}
+
+
+/// A tappable link on a library card; opens in the browser or the right app.
+class LinkChip extends StatelessWidget {
+  final Uri link;
+  final Color color;
+  const LinkChip({super.key, required this.link, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      link: true,
+      label: link.host,
+      child: TapScale(
+        onTap: () async {
+          final ok = await launchUrl(link, mode: LaunchMode.externalApplication);
+          if (!ok && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libLinkFailed'))));
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.5)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Text('🔗', style: TextStyle(fontSize: 12)),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                link.host.replaceFirst('www.', ''),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.ltr,
+                style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _editLink(BuildContext context, WidgetRef ref, LibItem item) async {
+  final l10n = AppLocalizations.of(context);
+  final c = TextEditingController(text: item.url);
+  final saved = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text('🔗 ${l10n.get('libLink')}'),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        textDirection: TextDirection.ltr,
+        decoration: const InputDecoration(hintText: 'youtube.com/…'),
+      ),
+      actions: [
+        if (item.url.isNotEmpty) TextButton(onPressed: () => Navigator.pop(d, ''), child: Text(l10n.get('delete'))),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(l10n.get('cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text), child: Text(l10n.get('save'))),
+      ],
+    ),
+  );
+  if (saved == null) return;
+  final t = saved.trim();
+  if (t.isNotEmpty && cleanLink(t) == null) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libBadLink'))));
+    return;
+  }
+  ref.read(libraryProvider.notifier).edit(item.copyWith(url: t.isEmpty ? '' : cleanLink(t).toString()));
 }

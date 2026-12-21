@@ -15,6 +15,7 @@ import '../providers/preferences_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
+import '../widgets/ai/ai_widgets.dart';
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -22,6 +23,7 @@ import '../data/family/family.dart';
 import '../logic/day_score.dart';
 import '../logic/habit_reminders.dart';
 import '../data/docs/relatives.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -144,6 +146,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     return Scaffold(
       extendBody: true,
+      floatingActionButton: _index == 0
+          ? const Padding(padding: EdgeInsets.only(bottom: 64), child: CoachButton())
+          : null,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 520),
         switchInCurve: AppMotion.emphasized,
@@ -238,7 +243,7 @@ class _IndexTabs extends StatelessWidget {
                             AnimatedScale(
                               scale: sel ? 1.15 : 1,
                               duration: AppMotion.medium,
-                              child: Text(t.emoji, style: const TextStyle(fontSize: 18)),
+                              child: EmojiGlyph(t.emoji, size: (18) * 1.1),
                             ),
                             const SizedBox(width: 6),
                             Flexible(

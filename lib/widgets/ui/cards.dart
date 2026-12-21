@@ -5,6 +5,7 @@ import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import 'motion.dart';
+import '../journal/doodle_icons.dart';
 
 /// A dashboard section drawn as a paper note taped onto the journal page.
 ///
@@ -206,8 +207,8 @@ class IconBadge extends StatelessWidget {
         painter: _DoodleCirclePainter(color, filled, seed),
         child: Center(
           child: emoji != null
-              ? Text(emoji!, style: TextStyle(fontSize: size * 0.46))
-              : Icon(icon, color: filled ? Colors.white : color, size: size * 0.5),
+              ? EmojiGlyph(emoji!, size: (size * 0.46) * 1.1)
+              : Doodle(icon, color: filled ? Colors.white : color, size: size * 0.5),
         ),
       ),
     );
@@ -338,8 +339,8 @@ class CheckTile extends StatelessWidget {
                             scale: 1 + 0.12 * t,
                             child: art ??
                                 (emoji != null
-                                    ? Text(emoji!, style: TextStyle(fontSize: large ? 32 : 26))
-                                    : Icon(icon, size: large ? 30 : 24, color: color)),
+                                    ? EmojiGlyph(emoji!, size: (large ? 32 : 26) * 1.1)
+                                    : Doodle(icon, size: large ? 30 : 24, color: color)),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -438,10 +439,10 @@ class CheckRow extends StatelessWidget {
             SketchCheckbox(checked: checked, color: color, boxColor: p.ink.withValues(alpha: 0.7), size: 28),
             const SizedBox(width: 10),
             if (emoji != null) ...[
-              Text(emoji!, style: const TextStyle(fontSize: 20)),
+              EmojiGlyph(emoji!, size: (20) * 1.1),
               const SizedBox(width: 6),
             ] else if (icon != null) ...[
-              Icon(icon, size: 20, color: color),
+              Doodle(icon, size: 20, color: color),
               const SizedBox(width: 6),
             ],
             Expanded(
@@ -502,7 +503,7 @@ class EmptyState extends StatelessWidget {
               width: 220,
               child: Column(
                 children: [
-                  Icon(icon, size: 44, color: const Color(0xFF6B5A2E)),
+                  Doodle(icon, size: 44, color: const Color(0xFF6B5A2E)),
                   const SizedBox(height: 8),
                   Text(
                     title,

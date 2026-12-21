@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import 'ui/motion.dart';
+import 'journal/doodle_icons.dart';
 
 /// Returns an l10n key for the first problem with the new password, or null.
 String? passwordProblem(String current, String next, String confirm) {
@@ -91,7 +92,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
     InputDecoration deco(String key) => InputDecoration(
           labelText: l10n.get(key),
           suffixIcon: IconButton(
-            icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            icon: Doodle(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
             onPressed: () => setState(() => _show = !_show),
           ),
         );

@@ -19,6 +19,7 @@ import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
 import '../services/location_service.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// First-run setup, written like the first pages of a new journal:
 /// 1) who it's for  2) which habits to track (start small)  3) your city.
@@ -445,7 +446,7 @@ class _Choice extends StatelessWidget {
               scale: selected ? 1.2 : 1,
               duration: AppMotion.slow,
               curve: Curves.elasticOut,
-              child: Text(emoji, style: const TextStyle(fontSize: 30)),
+              child: EmojiGlyph(emoji, size: (30) * 1.1),
             ),
             const SizedBox(height: 4),
             Text(label,
