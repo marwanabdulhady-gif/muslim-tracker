@@ -17,6 +17,7 @@ import '../stateful_text_field.dart';
 import '../ui/cards.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 // =================================================================== Khatma
 
@@ -62,7 +63,7 @@ class KhatmaBlock extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: color),
+                  Doodle(Icons.chevron_right_rounded, color: color),
                 ],
               ),
             ),
@@ -91,7 +92,7 @@ class KhatmaBlock extends ConsumerWidget {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: l10n.get('editPlan'),
-                  icon: Icon(Icons.edit_note_rounded, color: p.muted),
+                  icon: Doodle(Icons.edit_note_rounded, color: p.muted),
                   onPressed: () => showKhatmaSheet(context, ref),
                 ),
               ],

@@ -27,6 +27,7 @@ class LibItem {
   final DateTime createdAt;
   final DateTime? finishedAt;
   final Map<String, int> log; // dayKey → units done that day
+  final String url; // optional link (course page, playlist, PDF…)
 
   const LibItem({
     required this.id,
@@ -38,6 +39,7 @@ class LibItem {
     required this.createdAt,
     this.finishedAt,
     this.log = const {},
+    this.url = '',
   });
 
   int get done => log.values.fold(0, (a, b) => a + b).clamp(0, total);
@@ -62,6 +64,7 @@ class LibItem {
     DateTime? finishedAt,
     bool clearFinished = false,
     Map<String, int>? log,
+    String? url,
   }) =>
       LibItem(
         id: id,
@@ -73,6 +76,7 @@ class LibItem {
         createdAt: createdAt,
         finishedAt: clearFinished ? null : (finishedAt ?? this.finishedAt),
         log: log ?? this.log,
+        url: url ?? this.url,
       );
 
   Map<String, dynamic> toJson() => {
@@ -85,6 +89,7 @@ class LibItem {
         'createdAt': createdAt.toIso8601String(),
         if (finishedAt != null) 'finishedAt': finishedAt!.toIso8601String(),
         'log': log,
+        if (url.isNotEmpty) 'url': url,
       };
 
   static LibItem fromJson(Map<String, dynamic> j) => LibItem(
@@ -97,7 +102,19 @@ class LibItem {
         createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
         finishedAt: DateTime.tryParse(j['finishedAt'] as String? ?? ''),
         log: (j['log'] as Map? ?? const {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
+        url: j['url'] as String? ?? '',
       );
+}
+
+/// Turns what the user typed into a web link we can open, or null.
+/// Accepts "coursera.org/x" (adds https) and http(s) links only.
+Uri? cleanLink(String raw) {
+  var t = raw.trim();
+  if (t.isEmpty || t.contains(' ')) return null;
+  if (!t.contains('://')) t = 'https://$t';
+  final u = Uri.tryParse(t);
+  if (u == null || !(u.scheme == 'https' || u.scheme == 'http') || !u.host.contains('.')) return null;
+  return u;
 }
 
 class LibraryNotifier extends SyncedDocNotifier<List<LibItem>> {

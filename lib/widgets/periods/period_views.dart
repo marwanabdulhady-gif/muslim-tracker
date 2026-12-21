@@ -22,6 +22,7 @@ import 'print_sheet.dart';
 import '../ai/ai_widgets.dart';
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
+import '../journal/doodle_icons.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -116,7 +117,7 @@ class PeriodSwitch extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(emoji, style: const TextStyle(fontSize: 15)),
+                  EmojiGlyph(emoji, size: (15) * 1.1),
                   const SizedBox(width: 4),
                   Text(label,
                       style: context.text.titleMedium?.copyWith(
@@ -151,7 +152,7 @@ class PeriodSwitch extends ConsumerWidget {
                 seed: 77,
                 fill: p.card,
                 padding: const EdgeInsets.all(7),
-                child: Icon(Icons.print_outlined, size: 20, color: p.ink),
+                child: Doodle(Icons.print_outlined, size: 20, color: p.ink),
               ),
             ),
           ),
@@ -196,7 +197,7 @@ class _PeriodNav extends ConsumerWidget {
           onTap: enabled ? () => go(by) : null,
           child: Padding(
             padding: const EdgeInsets.all(6),
-            child: Icon(pointsLeft ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 30, color: p.pen),
+            child: Doodle(pointsLeft ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 30, color: p.pen),
           ),
         ),
       );
@@ -251,7 +252,8 @@ class _Stat extends StatelessWidget {
   final String label;
   final Color color;
   final double angle;
-  const _Stat(this.value, this.label, this.color, this.angle);
+  final int index;
+  const _Stat(this.value, this.label, this.color, this.angle, [this.index = 0]);
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +262,8 @@ class _Stat extends StatelessWidget {
       child: StickyNote(
         color: color,
         angle: angle,
+        edge: StickyNote.edgeFor(index),
+        curl: index.isEven,
         padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
         child: Column(
           children: [
@@ -288,7 +292,7 @@ Widget _stats(BuildContext context, List<(String, String)> items) {
       alignment: WrapAlignment.center,
       children: [
         for (var i = 0; i < items.length; i++)
-          _Stat(items[i].$1, items[i].$2, _noteColors[i % _noteColors.length], const [-0.03, 0.025, -0.015, 0.03, -0.02, 0.015][i % 6])
+          _Stat(items[i].$1, items[i].$2, _noteColors[i % _noteColors.length], const [-0.03, 0.025, -0.015, 0.03, -0.02, 0.015][i % 6], i)
               .animate(delay: (60 * i).ms)
               .fadeIn(duration: 300.ms)
               .scaleXY(begin: 0.8, end: 1, curve: Curves.easeOutBack, duration: 420.ms),
@@ -462,7 +466,7 @@ class _WeekGrid extends ConsumerWidget {
                       width: 86,
                       child: Row(
                         children: [
-                          Text(rows[r].emoji, style: const TextStyle(fontSize: 14)),
+                          EmojiGlyph(rows[r].emoji, size: (14) * 1.1),
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(l10n.get(rows[r].key),
@@ -624,7 +628,7 @@ class _Titled extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Text(emoji, style: const TextStyle(fontSize: 18)),
+            EmojiGlyph(emoji, size: (18) * 1.1),
             const SizedBox(width: 6),
             Flexible(child: Highlight(color: p.highlighter, child: Text(title, style: context.text.titleLarge?.copyWith(color: p.ink)))),
           ]),

@@ -7,6 +7,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/journal/cover.dart';
 import 'signup_screen.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 export '../providers/app_providers.dart' show authServiceProvider;
 
@@ -85,7 +86,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               decoration: InputDecoration(
                 labelText: '🔒 ${l10n.get('password')}',
                 suffixIcon: IconButton(
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.muted),
+                  icon: Doodle(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.muted),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),

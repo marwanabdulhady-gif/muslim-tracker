@@ -36,6 +36,7 @@ import '../widgets/family/family_widgets.dart';
 import '../widgets/family/relatives_widgets.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 
 /// Journal page sections for adults. One implementation for men and women;
@@ -872,7 +873,7 @@ class StarRating extends StatelessWidget {
               angle: (1 - v.clamp(0.0, 1.0)) * (on ? 1.2 : 0),
               child: Transform.scale(
                 scale: 0.9 + 0.3 * v.clamp(0.0, 1.3),
-                child: Icon(
+                child: Doodle(
                   on ? Icons.star_rounded : Icons.star_outline_rounded,
                   size: 40,
                   color: on ? color : p.ink.withValues(alpha: 0.45),

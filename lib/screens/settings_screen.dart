@@ -20,6 +20,7 @@ import '../widgets/ui/motion.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
 class SettingsScreen extends ConsumerWidget {
@@ -319,7 +320,7 @@ class _Choice extends StatelessWidget {
                   scale: selected ? 1.2 : 1,
                   duration: AppMotion.slow,
                   curve: Curves.elasticOut,
-                  child: Text(emoji, style: const TextStyle(fontSize: 28)),
+                  child: EmojiGlyph(emoji, size: (28) * 1.1),
                 ),
                 const SizedBox(height: 4),
                 Text(

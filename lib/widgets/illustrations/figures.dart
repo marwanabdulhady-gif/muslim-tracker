@@ -225,3 +225,161 @@ IlloPainterFn fitnessPainter(FigureStyle style) => (canvas, size, t, done, c) {
 
 /// Interpolates between two values (exposed for small painters).
 double lerpD(double a, double b, double t) => lerpDouble(a, b, t)!;
+
+// -------------------------------------------------------------------------
+// The coach: flat, no outlines, faceless, muted colours — hands together at
+// the chest in a greeting. Woman: hijab over a long dress. Man: kufi, short
+// beard and a thobe with a placket.
+// -------------------------------------------------------------------------
+
+const _skin = Color(0xFFF2CDB0);
+const _hair = Color(0xFF3B3431);
+
+IlloPainterFn coachPainter(FigureStyle style) => (canvas, size, t, done, c) {
+      final woman = style == FigureStyle.woman;
+      final bob = wave(t) * 1.0;
+
+      // soft round backdrop
+      canvas.drawCircle(const Offset(50, 52), 46, fillP(woman ? const Color(0xFFF1E3E1) : const Color(0xFFE3EBE2)));
+      glow(canvas, const Offset(50, 48), 46, c.accent, done);
+
+      canvas.save();
+      canvas.translate(0, bob);
+      if (woman) {
+        _coachWoman(canvas);
+      } else {
+        _coachMan(canvas);
+      }
+      canvas.restore();
+      doneSparkles(canvas, done, c.accent, center: const Offset(50, 48), radius: 44);
+    };
+
+void _clasped(Canvas canvas, Offset at, Color sleeve) {
+  // two hands pressed together, sleeves meeting under them
+  canvas.drawPath(
+      Path()
+        ..moveTo(at.dx - 13, at.dy + 12)
+        ..quadraticBezierTo(at.dx - 6, at.dy + 2, at.dx, at.dy + 4)
+        ..quadraticBezierTo(at.dx + 6, at.dy + 2, at.dx + 13, at.dy + 12)
+        ..close(),
+      fillP(sleeve));
+  canvas.drawPath(
+      Path()
+        ..moveTo(at.dx - 3.2, at.dy + 6)
+        ..quadraticBezierTo(at.dx - 3.6, at.dy - 5, at.dx, at.dy - 8)
+        ..quadraticBezierTo(at.dx + 3.6, at.dy - 5, at.dx + 3.2, at.dy + 6)
+        ..close(),
+      fillP(_skin));
+}
+
+void _coachMan(Canvas canvas) {
+  const thobe = Color(0xFF8FA58A); // sage
+  const placket = Color(0xFF6E8569);
+  const kufi = Color(0xFFEDEAE1);
+  // body: long tunic, slightly flared
+  canvas.drawPath(
+      Path()
+        ..moveTo(26, 100)
+        ..quadraticBezierTo(25, 72, 33, 66)
+        ..quadraticBezierTo(50, 60, 67, 66)
+        ..quadraticBezierTo(75, 72, 74, 100)
+        ..close(),
+      fillP(thobe));
+  canvas.drawRect(const Rect.fromLTWH(48.6, 64, 2.8, 36), fillP(placket));
+  // neck
+  canvas.drawRect(const Rect.fromLTWH(45.5, 56, 9, 8), fillP(_skin));
+  canvas.drawPath(
+      Path()
+        ..moveTo(44, 63)
+        ..quadraticBezierTo(50, 68, 56, 63)
+        ..lineTo(56, 65)
+        ..quadraticBezierTo(50, 70, 44, 65)
+        ..close(),
+      fillP(placket));
+  // head (no features), ears
+  canvas.drawOval(Rect.fromCenter(center: const Offset(50, 42), width: 25, height: 29), fillP(_skin));
+  canvas.drawOval(Rect.fromCenter(center: const Offset(37.6, 44), width: 4.5, height: 7), fillP(_skin));
+  canvas.drawOval(Rect.fromCenter(center: const Offset(62.4, 44), width: 4.5, height: 7), fillP(_skin));
+  // short beard along the jaw
+  canvas.drawPath(
+      Path()
+        ..moveTo(38.6, 46)
+        ..quadraticBezierTo(39.5, 55.5, 50, 56.5)
+        ..quadraticBezierTo(60.5, 55.5, 61.4, 46)
+        ..quadraticBezierTo(58, 52.5, 50, 53.2)
+        ..quadraticBezierTo(42, 52.5, 38.6, 46)
+        ..close(),
+      fillP(_hair.withValues(alpha: 0.92)));
+  // hair showing under the cap
+  canvas.drawPath(
+      Path()
+        ..moveTo(37.6, 40)
+        ..quadraticBezierTo(38, 31, 50, 30)
+        ..quadraticBezierTo(62, 31, 62.4, 40)
+        ..lineTo(60, 36)
+        ..lineTo(40, 36)
+        ..close(),
+      fillP(_hair));
+  // kufi
+  canvas.drawPath(
+      Path()
+        ..moveTo(38, 33)
+        ..quadraticBezierTo(39, 21, 50, 20.5)
+        ..quadraticBezierTo(61, 21, 62, 33)
+        ..quadraticBezierTo(50, 30.5, 38, 33)
+        ..close(),
+      fillP(kufi));
+  canvas.drawPath(
+      Path()
+        ..moveTo(38, 33)
+        ..quadraticBezierTo(50, 30.5, 62, 33)
+        ..lineTo(62, 34.6)
+        ..quadraticBezierTo(50, 32, 38, 34.6)
+        ..close(),
+      fillP(const Color(0xFFD8D2C4)));
+  _clasped(canvas, const Offset(50, 80), placket);
+}
+
+void _coachWoman(Canvas canvas) {
+  const dress = Color(0xFFC98A98); // dusty pink
+  const hijab = Color(0xFFE9D9C7); // cream
+  const hijabShade = Color(0xFFD9C6B1);
+  // long dress
+  canvas.drawPath(
+      Path()
+        ..moveTo(24, 100)
+        ..quadraticBezierTo(26, 74, 34, 68)
+        ..quadraticBezierTo(50, 62, 66, 68)
+        ..quadraticBezierTo(74, 74, 76, 100)
+        ..close(),
+      fillP(dress));
+  // hijab: round over the head, framing the face, draping onto the chest
+  canvas.drawPath(
+      Path()
+        ..moveTo(29, 70)
+        ..quadraticBezierTo(25, 48, 33, 33)
+        ..quadraticBezierTo(41, 22, 50, 22)
+        ..quadraticBezierTo(59, 22, 67, 33)
+        ..quadraticBezierTo(75, 48, 71, 70)
+        ..quadraticBezierTo(62, 78, 50, 84)
+        ..quadraticBezierTo(38, 78, 29, 70)
+        ..close(),
+      fillP(hijab));
+  // soft shade where the scarf folds under the chin
+  canvas.drawPath(
+      Path()
+        ..moveTo(37, 55)
+        ..quadraticBezierTo(50, 66, 63, 55)
+        ..quadraticBezierTo(50, 61, 37, 55)
+        ..close(),
+      fillP(hijabShade));
+  // face (no features)
+  canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25), fillP(_skin));
+  // the scarf's edge around the face
+  canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25),
+      Paint()
+        ..color = hijabShade
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6);
+  _clasped(canvas, const Offset(50, 81), const Color(0xFFB07482));
+}

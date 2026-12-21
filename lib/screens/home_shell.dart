@@ -23,6 +23,7 @@ import '../data/family/family.dart';
 import '../logic/day_score.dart';
 import '../logic/habit_reminders.dart';
 import '../data/docs/relatives.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -242,7 +243,7 @@ class _IndexTabs extends StatelessWidget {
                             AnimatedScale(
                               scale: sel ? 1.15 : 1,
                               duration: AppMotion.medium,
-                              child: Text(t.emoji, style: const TextStyle(fontSize: 18)),
+                              child: EmojiGlyph(t.emoji, size: (18) * 1.1),
                             ),
                             const SizedBox(width: 6),
                             Flexible(

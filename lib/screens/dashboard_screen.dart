@@ -21,6 +21,7 @@ import '../widgets/ai/ai_widgets.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 /// "cards" = one-page overview (default), "full" = every section expanded.
 final overviewModeProvider = StateProvider<String>(
@@ -135,7 +136,7 @@ class _ViewHeader extends ConsumerWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 16, color: sel ? p.pen : p.muted),
+            Doodle(icon, size: 16, color: sel ? p.pen : p.muted),
             const SizedBox(width: 3),
             Text(label, style: context.text.labelMedium?.copyWith(color: sel ? p.pen : p.muted)),
           ]),

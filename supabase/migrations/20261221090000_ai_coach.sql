@@ -3,7 +3,7 @@
 create table public.ai_access (
   user_id uuid primary key references auth.users on delete cascade,
   enabled boolean not null default true,
-  daily_limit int not null default 40 check (daily_limit between 0 and 1000),
+  daily_limit int not null default 15 check (daily_limit between 0 and 1000),
   created_at timestamptz not null default now()
 );
 

@@ -4,6 +4,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
 import 'motion.dart';
+import '../journal/doodle_icons.dart';
 
 /// "Write a new line" field: text on a ruled line with a pen "+" button.
 class AddItemField extends StatefulWidget {
@@ -56,7 +57,7 @@ class _AddItemFieldState extends State<AddItemField> {
             seed: 12,
             fill: widget.color.withValues(alpha: 0.12),
             padding: const EdgeInsets.all(6),
-            child: Icon(Icons.add_rounded, color: widget.color, size: 22),
+            child: Doodle(Icons.add_rounded, color: widget.color, size: 22),
           ),
         ),
       ],
@@ -95,7 +96,7 @@ class TodoTile extends StatelessWidget {
       background: Container(
         alignment: AlignmentDirectional.centerStart,
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Icon(Icons.delete_outline_rounded, color: p.margin),
+        child: Doodle(Icons.delete_outline_rounded, color: p.margin),
       ),
       child: TapScale(
         onTap: onToggle,
@@ -137,12 +138,12 @@ class TodoTile extends StatelessWidget {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: '↪',
-                  icon: Icon(Icons.redo_rounded, size: 18, color: p.muted),
+                  icon: Doodle(Icons.redo_rounded, size: 18, color: p.muted),
                   onPressed: onMove,
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
+                icon: Doodle(Icons.close_rounded, size: 18, color: p.muted),
                 onPressed: onDelete,
               ),
             ],
@@ -240,7 +241,7 @@ class PickerField extends StatelessWidget {
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled, width: 1.4))),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: p.muted),
+            Doodle(icon, size: 18, color: p.muted),
             const SizedBox(width: 6),
             Expanded(
               child: Column(
@@ -256,7 +257,7 @@ class PickerField extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.expand_more_rounded, size: 20, color: p.muted),
+            Doodle(Icons.expand_more_rounded, size: 20, color: p.muted),
           ],
         ),
       ),
@@ -294,7 +295,7 @@ class NumberStepper extends StatelessWidget {
               color: color,
               seed: seed,
               padding: const EdgeInsets.all(6),
-              child: Icon(i, color: color, size: 20),
+              child: Doodle(i, color: color, size: 20),
             ),
           ),
         );

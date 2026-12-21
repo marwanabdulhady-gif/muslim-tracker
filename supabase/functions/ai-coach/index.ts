@@ -1,4 +1,4 @@
-// AI coach for Muslim Leader: weekly review, chat and a daily nudge.
+// AI coach for Muslim Leader: the free-typed chat only (everything else runs on the phone).
 // The Anthropic key lives only here (Edge Function secret ANTHROPIC_API_KEY).
 // Only users with a row in ai_access (enabled) may call it, within a daily limit.
 
@@ -64,27 +64,6 @@ const actionSchema = {
   additionalProperties: false,
 } as const;
 
-const reviewSchema = {
-  type: "object",
-  properties: {
-    title: { type: "string" },
-    wins: { type: "array", items: { type: "string" } },
-    focus: { type: "array", items: { type: "string" } },
-    goals: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { text: { type: "string" }, area: { type: "string" } },
-        required: ["text", "area"],
-        additionalProperties: false,
-      },
-    },
-    closing: { type: "string" },
-  },
-  required: ["title", "wins", "focus", "goals", "closing"],
-  additionalProperties: false,
-} as const;
-
 const chatSchema = {
   type: "object",
   properties: {
@@ -92,18 +71,6 @@ const chatSchema = {
     actions: { type: "array", items: actionSchema },
   },
   required: ["reply", "actions"],
-  additionalProperties: false,
-} as const;
-
-const nudgeSchema = {
-  type: "object",
-  properties: {
-    title: { type: "string" },
-    body: { type: "string" },
-    notify_at: { type: "string", description: "HH:MM, 24h, the best time today to send it" },
-    action: actionSchema,
-  },
-  required: ["title", "body", "notify_at", "action"],
   additionalProperties: false,
 } as const;
 
@@ -141,48 +108,37 @@ Deno.serve(async (req) => {
     return reply(400, { error: "json" });
   }
   const lang = body.lang === "en" ? "en" : "ar";
-  const context = JSON.stringify(body.context ?? {}).slice(0, 20000);
+  const context = JSON.stringify(body.context ?? {}).slice(0, 8000);
 
   let task: string;
   let schema: Parameters<typeof jsonSchemaOutputFormat>[0];
   let history: Msg[] = [];
-  let effort: "low" | "medium" = "low";
+  // Only the free-typed chat uses the model; the daily note, weekly review
+  // and ready questions are written on the phone, at no cost.
+  const effort = "low" as const;
   switch (body.action) {
-    case "weekly_review":
-      schema = reviewSchema;
-      effort = "medium";
-      task = `Write this week's review from the data. "wins": 2-3 specific things that went well. "focus": 1-2 gentle observations of what slipped, with why it might have. "goals": exactly 3 small, concrete goals for next week, each tied to an area (prayer, quran, tasks, water, fitness, family, mood, niyyah). "closing": one warm line, optionally one quote from the verified list.`;
-      break;
     case "chat":
       schema = chatSchema;
-      effort = "medium";
-      history = (body.messages ?? []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-12);
+      history = (body.messages ?? []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-6);
       while (history.length && history[0].role !== "user") history.shift();
       if (!history.length || history[history.length - 1].role !== "user") return reply(400, { error: "messages" });
       task = `Answer the user's last message as their coach, in 2-6 short sentences. When a concrete step would help, offer up to 3 "actions" the app can do after the user taps (the app always asks first). Use "none" or an empty list when no action fits. Plans: run5k, walk21, strength30, swim12, stretch14, home20. Sections: quran, prayer, tasks, knowledge, fitness, water, parents, mood, niyyah, reflection.`;
-      break;
-    case "daily_nudge":
-      schema = nudgeSchema;
-      task = `It is now ${body.now ?? "unknown"} on the user's phone. Write one short, friendly nudge for today (title up to 6 words, body up to 25 words) about the single thing that would help most, judging from the last days. Pick the best time later today to send it (notify_at). Offer one action (or type "none").`;
       break;
     default:
       return reply(400, { error: "action" });
   }
 
-  const messages: Anthropic.MessageParam[] =
-    body.action === "chat"
-      ? [
-          { role: "user", content: `My data (JSON):\n${context}\n\n${task}` },
-          { role: "assistant", content: lang === "ar" ? "تمام، شايف بياناتك. اتفضل." : "Got it, I have your data. Go ahead." },
-          ...history,
-        ]
-      : [{ role: "user", content: `My data (JSON):\n${context}\n\n${task}` }];
+  const messages: Anthropic.MessageParam[] = [
+    { role: "user", content: `My data (JSON):\n${context}\n\n${task}` },
+    { role: "assistant", content: lang === "ar" ? "تمام، شايف بياناتك. اتفضل." : "Got it, I have your data. Go ahead." },
+    ...history,
+  ];
 
   const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   try {
     const res = await client.messages.parse({
       model: MODEL,
-      max_tokens: 4000,
+      max_tokens: 1500,
       system: system(lang),
       messages,
       output_config: { effort, format: jsonSchemaOutputFormat(schema) },

@@ -17,6 +17,7 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 String sportName(Sport s, AppLocalizations l10n) => s.custom ? (s.name ?? '') : l10n.get(s.nameKey!);
 
@@ -86,7 +87,7 @@ class FitnessPanel extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Column(
                       children: [
-                        Icon(Icons.add_rounded, color: color, size: 28),
+                        Doodle(Icons.add_rounded, color: color, size: 28),
                         Text(l10n.get('newSport'),
                             textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: color)),
                       ],
@@ -308,7 +309,7 @@ class PlanCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: CategoryColors.fitness),
+              const Doodle(Icons.chevron_right_rounded, color: CategoryColors.fitness),
             ],
           ),
         ),
@@ -344,7 +345,7 @@ class PlanCard extends ConsumerWidget {
               ),
               IconButton(
                 tooltip: l10n.get('changePlan'),
-                icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF6A5C38)),
+                icon: const Doodle(Icons.swap_horiz_rounded, color: Color(0xFF6A5C38)),
                 onPressed: () => showPlanPicker(context, ref),
               ),
             ],

@@ -15,6 +15,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 String formatGregorian(DateTime date, String lang) =>
     DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(date);
@@ -133,6 +134,7 @@ class HeroHeader extends ConsumerWidget {
                         const SizedBox(height: 8),
                         StickyNote(
                           angle: 0.06,
+                          edge: NoteEdge.torn,
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           child: Text(
                             '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
@@ -311,7 +313,7 @@ class _DateButton extends ConsumerWidget {
           color: p.ink.withValues(alpha: 0.6),
           seed: 90,
           padding: const EdgeInsets.all(5),
-          child: Icon(Icons.edit_calendar_rounded, size: 18, color: p.ink),
+          child: Doodle(Icons.edit_calendar_rounded, size: 18, color: p.ink),
         ),
       ),
     );

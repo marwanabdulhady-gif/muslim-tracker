@@ -16,6 +16,8 @@ class CoachAction {
 
   bool get isNone => type == 'none' || type.isEmpty;
 
+  CoachAction withLabel(String l) => CoachAction(type, l, value);
+
   Map<String, dynamic> toJson() => {'type': type, 'label': label, 'value': value};
   factory CoachAction.fromJson(Map<String, dynamic> j) =>
       CoachAction(j['type'] as String? ?? 'none', j['label'] as String? ?? '', j['value'] as String? ?? '');

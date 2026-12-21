@@ -14,6 +14,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
 /// Static info for each prayer row.
 class PrayerSpec {
@@ -516,7 +517,7 @@ class OnTimeStar extends StatelessWidget {
             angle: (1 - v.clamp(0.0, 1.0)) * (on ? -2.4 : 0),
             child: Transform.scale(
               scale: 0.85 + 0.35 * v.clamp(0.0, 1.2),
-              child: Icon(
+              child: Doodle(
                 on ? Icons.star_rounded : Icons.star_outline_rounded,
                 size: 28,
                 color: on ? const Color(0xFFE5484D) : p.ink.withValues(alpha: 0.55),

@@ -11,6 +11,7 @@ import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/insights.dart';
+import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
@@ -21,11 +22,32 @@ import '../../services/notification_service.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
+import '../illustrations/base.dart';
+import '../illustrations/figures.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../journal/doodle_icons.dart';
 
-const coachColor = Color(0xFF7C5CFF);
+/// The coach's ink: a muted sage, like the washi tape on its note.
+const coachColor = Color(0xFF5E7D6A);
+
+/// The coach's face for this profile: a girl in a hijab for the woman's
+/// profile, a bearded man for the man's (faceless, like the journal's figures).
+class CoachAvatar extends ConsumerWidget {
+  final double size;
+  const CoachAvatar({super.key, this.size = 40});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = switch (ref.watch(userRoleProvider)) {
+      UserRole.adultFemale => FigureStyle.woman,
+      UserRole.child => FigureStyle.kid,
+      _ => FigureStyle.man,
+    };
+    return Illustration(painter: coachPainter(style), color: coachColor, size: size, period: const Duration(seconds: 3));
+  }
+}
 
 // ---------------------------------------------------------------- shared
 
@@ -54,6 +76,20 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     insights: currentInsights(ref),
+  );
+}
+
+/// Everything the offline coach reads, right now.
+CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
+  final role = ref.read(userRoleProvider);
+  return CoachData(
+    history: HistoryRepo.forRole(role),
+    role: role,
+    now: DateTime.now(),
+    l10n: l10n,
+    habits: role == UserRole.child ? null : ref.read(habitsProvider),
+    heart: ref.read(heartProvider),
+    relatives: ref.read(relativesProvider),
   );
 }
 
@@ -125,8 +161,7 @@ Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? 
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.6)),
       ),
-      child: Text('✓ ${label ?? a.label}',
-          style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w800)),
+      child: Text('✓ ${label ?? a.label}', style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w800)),
     ),
   );
 }
@@ -176,6 +211,8 @@ class _InsightsCardState extends ConsumerState<InsightsCard> {
               child: StickyNote(
                 color: n.isEven ? const Color(0xFFFFF1B8) : const Color(0xFFE5F3FF),
                 angle: n.isEven ? -0.01 : 0.01,
+                edge: n.isEven ? NoteEdge.torn : NoteEdge.spiral,
+                curl: n.isOdd,
                 padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(all[n].emoji, style: const TextStyle(fontSize: 22)),
@@ -192,7 +229,7 @@ class _InsightsCardState extends ConsumerState<InsightsCard> {
                   IconButton(
                     tooltip: l10n.get('insDismiss'),
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF8A8478)),
+                    icon: const Doodle(Icons.close_rounded, size: 18, color: Color(0xFF8A8478)),
                     onPressed: () => setState(() => box.put(_key, [...dismissed, all[n].id])),
                   ),
                 ]),
@@ -206,8 +243,9 @@ class _InsightsCardState extends ConsumerState<InsightsCard> {
 
 // ---------------------------------------------------------------- phase 4: daily message
 
-/// Today's message from the coach: fetched once a day, shown here and
-/// scheduled as a notification at the time the coach picks.
+/// Today's message from the coach, written on the phone (no AI): the most
+/// useful thing for this time of day. Also scheduled once a day as a
+/// notification for later.
 class DailyNudgeCard extends ConsumerStatefulWidget {
   const DailyNudgeCard({super.key});
 
@@ -216,75 +254,49 @@ class DailyNudgeCard extends ConsumerStatefulWidget {
 }
 
 class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
-  static final _askedFor = <String>{}; // one try per day per app run
-  bool _loading = false;
+  static final _scheduledFor = <String>{}; // one notification per day per app run
 
-  Future<void> _fetch(String day) async {
-    if (_askedFor.contains(day)) return;
-    _askedFor.add(day);
-    setState(() => _loading = true);
-    try {
-      final now = DateTime.now();
-      final data = await ref.read(aiClientProvider).call('daily_nudge', {
-        'lang': ref.read(localeProvider).languageCode,
-        'now': '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-        'context': currentCoachContext(ref),
-      });
-      final n = DailyNudge.fromJson(data);
-      ref.read(aiDocProvider.notifier).saveNudge(day, n);
-      final at = n.when(DateTime.now());
-      if (at != null) await NotificationService.setAiNudge(at, n.title, n.body);
-    } catch (e) {
-      debugPrint('daily nudge: $e');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+  void _schedule(String day, DailyNudge n) {
+    if (_scheduledFor.contains(day)) return;
+    _scheduledFor.add(day);
+    final at = n.when(DateTime.now());
+    if (at != null) NotificationService.setAiNudge(at, n.title, n.body);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ready = ref.watch(aiReadyProvider);
-    if (!ready) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    ref.watch(dailyEntryProvider);
+    ref.watch(relativesProvider);
     final day = dayKey(DateTime.now());
-    final nudge = ref.watch(aiDocProvider).nudgeOn(day);
-    if (nudge == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _fetch(day);
-      });
-      if (!_loading) return const SizedBox.shrink();
-    }
+    final data = currentCoachData(ref, l10n);
+    // The card shows the time-of-day note (the insights have their own card);
+    // the notification for later leads with the most useful insight.
+    final nudge = offlineNudge(data, useInsights: false);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _schedule(day, offlineNudge(data)));
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 0),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [coachColor.withValues(alpha: 0.14), p.card]),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: coachColor.withValues(alpha: 0.4)),
-        ),
-        child: nudge == null
-            ? Row(children: [
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: coachColor)),
-                const SizedBox(width: 10),
-                Text(AppLocalizations.of(context).get('aiThinking'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
-              ])
-            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 24, active: true),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(nudge.title, style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),
-                    if (nudge.action != null) ...[
-                      const SizedBox(height: 8),
-                      _actionChip(context, ref, nudge.action!),
-                    ],
-                  ]),
-                ),
-              ]),
+      child: StickyNote(
+        color: const Color(0xFFF4EBDD),
+        angle: -0.01,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const CoachAvatar(size: 44),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(nudge.title, style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),
+              if (nudge.action != null) ...[
+                const SizedBox(height: 8),
+                _actionChip(context, ref, nudge.action!),
+              ],
+            ]),
+          ),
+        ]),
       ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1),
     );
   }
@@ -292,45 +304,19 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
 
 // ---------------------------------------------------------------- phase 2: weekly review
 
-/// "Write my week's review" button + the saved review for the open week.
-class WeeklyReviewCard extends ConsumerStatefulWidget {
+/// The week's review, written on the phone from the week's own numbers.
+class WeeklyReviewCard extends ConsumerWidget {
   final DateTime weekStart;
   const WeeklyReviewCard({super.key, required this.weekStart});
 
   @override
-  ConsumerState<WeeklyReviewCard> createState() => _WeeklyReviewCardState();
-}
-
-class _WeeklyReviewCardState extends ConsumerState<WeeklyReviewCard> {
-  bool _loading = false;
-  String? _error;
-
-  Future<void> _write() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final data = await ref.read(aiClientProvider).call('weekly_review', {
-        'lang': ref.read(localeProvider).languageCode,
-        'context': currentCoachContext(ref),
-      });
-      ref.read(aiDocProvider.notifier).saveReview(widget.weekStart, WeeklyReview.fromJson(data));
-      if (mounted) Celebration.burst(context, count: 40, colors: const [coachColor, CategoryColors.gold, Colors.white]);
-    } catch (e) {
-      if (mounted) setState(() => _error = aiErrorText(AppLocalizations.of(context), e));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!ref.watch(aiReadyProvider)) return const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final review = ref.watch(aiDocProvider).reviewFor(widget.weekStart);
-    final isCurrent = DateUtils.isSameDay(weekStart(DateTime.now()), widget.weekStart);
+    ref.watch(dailyEntryProvider);
+    final d = currentCoachData(ref, l10n);
+    final logged = daysOf(Period.week, weekStart).where((day) => HistoryRepo.onDay(d.history, day) != null).length;
+    final review = logged < 2 ? null : offlineReview(d, weekStart);
 
     Widget list(String emoji, List<String> items) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,26 +324,27 @@ class _WeeklyReviewCardState extends ConsumerState<WeeklyReviewCard> {
             for (final t in items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text('$emoji $t', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.4)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(padding: const EdgeInsets.only(top: 2), child: EmojiGlyph(emoji, size: 18)),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(t, style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.4))),
+                ]),
               ),
           ],
         );
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 0),
-      child: Container(
+      child: SketchBorder(
+        color: coachColor,
+        seed: 88,
+        fill: p.card,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: p.card,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: coachColor.withValues(alpha: 0.35)),
-          boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, 4))],
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
-              const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 22, active: true),
+              const CoachAvatar(size: 40),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(review?.title ?? l10n.get('aiReviewTitle'),
@@ -365,24 +352,26 @@ class _WeeklyReviewCardState extends ConsumerState<WeeklyReviewCard> {
               ),
             ]),
             const SizedBox(height: 8),
-            if (review == null && !_loading)
-              Text(l10n.get(isCurrent ? 'aiReviewPitch' : 'aiReviewPitchPast'),
-                  style: context.text.bodyMedium?.copyWith(color: p.muted)),
+            if (review == null) Text(l10n.get('ocWeekEmpty'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
             if (review != null) ...[
               list('🌟', review.wins),
               const SizedBox(height: 4),
               list('🌱', review.focus),
-              const SizedBox(height: 8),
-              Text(l10n.get('aiGoals'), style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              for (final g in review.goals)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(children: [
-                    Expanded(child: Text('🎯 ${g.text}', style: context.text.bodyLarge?.copyWith(color: p.ink))),
-                    _actionChip(context, ref, CoachAction('add_todo', l10n.get('aiAddGoal'), g.text)),
-                  ]),
-                ),
+              if (review.goals.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(l10n.get('aiGoals'), style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                for (final g in review.goals)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(children: [
+                      const EmojiGlyph('🎯', size: 18),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(g.text, style: context.text.bodyLarge?.copyWith(color: p.ink))),
+                      _actionChip(context, ref, CoachAction('add_todo', l10n.get('aiAddGoal'), g.text)),
+                    ]),
+                  ),
+              ],
               if (review.closing.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -390,30 +379,6 @@ class _WeeklyReviewCardState extends ConsumerState<WeeklyReviewCard> {
                       style: context.text.titleMedium?.copyWith(color: CategoryColors.prayer, fontStyle: FontStyle.italic, height: 1.5)),
                 ),
             ],
-            if (_error != null)
-              Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: TextStyle(color: p.margin))),
-            const SizedBox(height: 10),
-            if (isCurrent || review == null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TapScale(
-                  onTap: _loading ? null : _write,
-                  child: SketchBorder(
-                    color: coachColor,
-                    seed: 88,
-                    fill: coachColor.withValues(alpha: 0.08),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    child: _loading
-                        ? Row(mainAxisSize: MainAxisSize.min, children: [
-                            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: coachColor)),
-                            const SizedBox(width: 8),
-                            Text(l10n.get('aiThinking'), style: context.text.labelLarge?.copyWith(color: coachColor)),
-                          ])
-                        : Text(review == null ? '✍️ ${l10n.get('aiWriteReview')}' : '🔄 ${l10n.get('aiRewriteReview')}',
-                            style: context.text.labelLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -430,9 +395,7 @@ class CoachButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(aiReadyProvider)) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     return Semantics(
       button: true,
       label: l10n.get('coachTitle'),
@@ -443,31 +406,25 @@ class CoachButton extends ConsumerWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.fromLTRB(12, 12, 14, 10),
-                decoration: BoxDecoration(
-                  color: p.card,
-                  borderRadius: BorderRadius.circular(3),
-                  boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(2, 4))],
-                ),
-                child: SketchBorder(
-                  color: coachColor.withValues(alpha: 0.55),
-                  width: 1.4,
-                  seed: 17,
-                  padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: StickyNote(
+                  color: const Color(0xFFF4EBDD),
+                  angle: 0,
+                  curl: true,
+                  padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 20, active: true),
+                    const CoachAvatar(size: 38),
                     const SizedBox(width: 6),
                     Text(l10n.get('coachTitle'),
-                        style: context.text.titleLarge?.copyWith(color: p.ink, fontWeight: FontWeight.w700, height: 1.1)),
+                        style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
                   ]),
                 ),
               ),
-              PositionedDirectional(
+              const PositionedDirectional(
                 top: -2,
-                start: 18,
-                child: WashiTape(color: coachColor.withValues(alpha: 0.45), width: 46, height: 14, angle: 0.06, pattern: 1),
+                start: 22,
+                child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
               ),
             ],
           ),
@@ -503,15 +460,37 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   }
 
   void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: AppMotion.medium, curve: AppMotion.emphasized);
+        if (_scroll.hasClients)
+          _scroll.animateTo(_scroll.position.maxScrollExtent, duration: AppMotion.medium, curve: AppMotion.emphasized);
       });
 
-  Future<void> _send([String? preset]) async {
-    final text = (preset ?? _input.text).trim();
+  /// A ready question: answered on the phone, no AI.
+  void _ask(String id) {
+    final l10n = AppLocalizations.of(context);
+    final doc = ref.read(aiDocProvider.notifier);
+    final r = answerPreset(id, currentCoachData(ref, l10n));
+    doc.addChat({'role': 'user', 'content': l10n.get('ocQ_$id')});
+    doc.addChat({
+      'role': 'assistant',
+      'content': r.reply,
+      'actions': [for (final a in r.actions) a.toJson()]
+    });
+    HapticFeedback.selectionClick();
+    _toEnd();
+  }
+
+  /// A typed question: only the smart coach (AI) answers these.
+  Future<void> _send() async {
+    final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
     _input.clear();
     final doc = ref.read(aiDocProvider.notifier);
     doc.addChat({'role': 'user', 'content': text});
+    if (!ref.read(aiReadyProvider)) {
+      doc.addChat({'role': 'assistant', 'content': AppLocalizations.of(context).get('ocNeedAi')});
+      _toEnd();
+      return;
+    }
     setState(() => _sending = true);
     _toEnd();
     try {
@@ -521,10 +500,14 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
         'context': currentCoachContext(ref),
-        'messages': history.length > 12 ? history.sublist(history.length - 12) : history,
+        'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });
       final r = CoachReply.fromJson(data);
-      doc.addChat({'role': 'assistant', 'content': r.reply, 'actions': [for (final a in r.actions) a.toJson()]});
+      doc.addChat({
+        'role': 'assistant',
+        'content': r.reply,
+        'actions': [for (final a in r.actions) a.toJson()]
+      });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(aiErrorText(AppLocalizations.of(context), e))));
     } finally {
@@ -538,7 +521,17 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final chat = ref.watch(aiDocProvider).chat;
-    final starters = [l10n.get('coachQ1'), l10n.get('coachQ2'), l10n.get('coachQ3')];
+    final smart = ref.watch(aiReadyProvider);
+    Widget presetChip(String id) => TapScale(
+          onTap: () => _ask(id),
+          child: SketchBorder(
+            color: coachColor,
+            seed: id.hashCode & 0xff,
+            fill: p.card,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(l10n.get('ocQ_$id'), style: context.text.bodyLarge?.copyWith(color: p.ink)),
+          ),
+        );
 
     return Scaffold(
       backgroundColor: p.paper,
@@ -546,7 +539,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         backgroundColor: p.paper,
         surfaceTintColor: Colors.transparent,
         title: Row(children: [
-          const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 22, active: true),
+          const CoachAvatar(size: 36),
           const SizedBox(width: 6),
           Text(l10n.get('coachTitle'), style: context.text.titleLarge),
         ]),
@@ -554,7 +547,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
           if (chat.isNotEmpty)
             IconButton(
               tooltip: l10n.get('coachClear'),
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const Doodle(Icons.delete_sweep_outlined),
               onPressed: () => ref.read(aiDocProvider.notifier).clearChat(),
             ),
         ],
@@ -566,28 +559,16 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 ? ListView(
                     padding: const EdgeInsets.all(20),
                     children: [
-                      const Center(child: AnimatedEmoji('🤝', motion: EmojiMotion.bounce, size: 56, active: true)),
+                      const Center(child: CoachAvatar(size: 120)),
                       const SizedBox(height: 10),
-                      Text(l10n.get('coachHello'), textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
+                      Text(l10n.get('coachHello'),
+                          textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
                       const SizedBox(height: 16),
-                      for (final s in starters)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: TapScale(
-                            onTap: () => _send(s),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: p.card,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: coachColor.withValues(alpha: 0.4)),
-                              ),
-                              child: Text('💬 $s', style: context.text.bodyLarge?.copyWith(color: p.ink)),
-                            ),
-                          ),
-                        ),
+                      for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),
                       const SizedBox(height: 8),
-                      Text(l10n.get('coachPrivacy'), textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
+                      if (smart)
+                        Text(l10n.get('coachPrivacy'),
+                            textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
                     ],
                   )
                 : ListView.builder(
@@ -609,7 +590,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       final actions = [
                         for (final a in (m['actions'] as List? ?? const [])) CoachAction.fromJson(Map<String, dynamic>.from(a as Map)),
                       ];
-                      return Align(
+                      final bubble = Align(
                         alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.82),
@@ -634,41 +615,59 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           ),
                         ).animate().fadeIn(duration: 250.ms).slideY(begin: 0.1),
                       );
+                      if (mine) return bubble;
+                      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Padding(padding: EdgeInsetsDirectional.only(end: 6, top: 2), child: CoachAvatar(size: 30)),
+                        Expanded(child: bubble),
+                      ]);
                     },
                   ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-              child: Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _input,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 600,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _send(),
-                    decoration: InputDecoration(
-                      hintText: l10n.get('coachHint'),
-                      counterText: '',
-                      filled: true,
-                      fillColor: p.card,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+          if (chat.isNotEmpty)
+            SizedBox(
+              height: 52,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                itemCount: coachPresets.length,
+                separatorBuilder: (_, i) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => presetChip(coachPresets[i]),
+              ),
+            ),
+          if (!smart) SafeArea(top: false, child: const SizedBox(height: 8)),
+          if (smart)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _input,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 600,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: l10n.get('coachHint'),
+                        counterText: '',
+                        filled: true,
+                        fillColor: p.card,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  style: IconButton.styleFrom(backgroundColor: coachColor),
-                  tooltip: l10n.get('cheerSend'),
-                  onPressed: _sending ? null : _send,
-                  icon: const Icon(Icons.send_rounded, color: Colors.white),
-                ),
-              ]),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(backgroundColor: coachColor),
+                    tooltip: l10n.get('cheerSend'),
+                    onPressed: _sending ? null : _send,
+                    icon: const Doodle(Icons.send_rounded, color: Colors.white),
+                  ),
+                ]),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -700,9 +699,11 @@ class AiSettingsCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
-              const AnimatedEmoji('✨', motion: EmojiMotion.pulse, size: 28, active: true),
+              const CoachAvatar(size: 48),
               const SizedBox(width: 10),
-              Expanded(child: Text(l10n.get('coachTitle'), style: context.text.titleLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800))),
+              Expanded(
+                  child: Text(l10n.get('coachTitle'),
+                      style: context.text.titleLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800))),
               Switch(
                 value: on,
                 activeThumbColor: coachColor,
