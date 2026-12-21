@@ -23,6 +23,7 @@ import '../ai/ai_widgets.dart';
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
+import '../money/money_widgets.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -356,6 +357,8 @@ class WeekView extends StatelessWidget {
             if (!kid) ...[
               const SizedBox(height: 22),
               _WeekTasks(sum: sum),
+              const SizedBox(height: 22),
+              SpendingSummary(days: sum.days),
             ],
             if (sum.reflections.isNotEmpty) ...[
               const SizedBox(height: 22),
@@ -678,6 +681,10 @@ class MonthView extends StatelessWidget {
                 ],
               ),
             ),
+            if (!kid) ...[
+              const SizedBox(height: 22),
+              SpendingSummary(days: sum.days),
+            ],
             if (sum.reflections.isNotEmpty) ...[
               const SizedBox(height: 22),
               _Reflections(sum: sum, max: 4),

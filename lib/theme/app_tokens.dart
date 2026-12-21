@@ -47,4 +47,5 @@ class CategoryColors {
   static const household = Color(0xFFE0558A);
   static const gold = Color(0xFFC9A227);
   static const streak = Color(0xFFF97316);
+  static const money = Color(0xFFB7791F);
 }
