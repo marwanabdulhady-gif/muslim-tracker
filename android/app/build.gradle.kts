@@ -27,7 +27,7 @@ android {
         versionName = flutter.versionName
     }
 
-    // One fixed release key (from CI secrets) so every new APK installs over
+    // One fixed release key (kept by CI) so every new APK installs over
     // the old one. Without it (local builds) the debug key is used.
     val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     signingConfigs {
