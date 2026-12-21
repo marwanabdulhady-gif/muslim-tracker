@@ -32,21 +32,84 @@ import '../journal/doodle_icons.dart';
 /// The coach's ink: a muted sage, like the washi tape on its note.
 const coachColor = Color(0xFF5E7D6A);
 
-/// The coach's face for this profile: a girl in a hijab for the woman's
-/// profile, a bearded man for the man's (faceless, like the journal's figures).
-class CoachAvatar extends ConsumerWidget {
+/// The coach for this profile: a girl in a hijab for the woman's profile,
+/// a bearded man for the man's (faceless, like the journal's figures).
+/// It shows how it feels with its body ([mood]); with [react] a tap makes it
+/// jump for joy for a moment.
+class CoachAvatar extends ConsumerStatefulWidget {
   final double size;
-  const CoachAvatar({super.key, this.size = 40});
+  final CoachMood mood;
+  final bool react;
+  const CoachAvatar({super.key, this.size = 40, this.mood = CoachMood.calm, this.react = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CoachAvatar> createState() => _CoachAvatarState();
+}
+
+class _CoachAvatarState extends ConsumerState<CoachAvatar> {
+  CoachMood? _reaction;
+  int _taps = 0;
+
+  void _poke() {
+    HapticFeedback.lightImpact();
+    final tap = ++_taps;
+    setState(() => _reaction = tap.isOdd ? CoachMood.cheer : CoachMood.happy);
+    Future.delayed(const Duration(milliseconds: 2400), () {
+      if (mounted && tap == _taps) setState(() => _reaction = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final style = switch (ref.watch(userRoleProvider)) {
       UserRole.adultFemale => FigureStyle.woman,
       UserRole.child => FigureStyle.kid,
       _ => FigureStyle.man,
     };
-    return Illustration(painter: coachPainter(style), color: coachColor, size: size, period: const Duration(seconds: 3));
+    final mood = _reaction ?? widget.mood;
+    final period = switch (mood) {
+      CoachMood.calm || CoachMood.care => const Duration(seconds: 3),
+      CoachMood.think => const Duration(milliseconds: 2400),
+      _ => const Duration(milliseconds: 1600),
+    };
+    final avatar = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      transitionBuilder: (child, a) =>
+          ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
+      child: Illustration(
+        key: ValueKey(mood),
+        painter: coachPainter(style, mood),
+        color: coachColor,
+        size: widget.size,
+        period: period,
+      ),
+    );
+    if (!widget.react) return avatar;
+    return GestureDetector(onTap: _poke, child: avatar);
   }
+}
+
+/// How the coach feels about a week's average.
+CoachMood moodForScore(int percent) => percent >= 70 ? CoachMood.cheer : (percent >= 40 ? CoachMood.happy : CoachMood.care);
+
+/// How the coach feels answering a ready question.
+CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {
+      'week' => d.last7.loggedDays < 2 ? CoachMood.wave : moodForScore(d.last7.avgPercent),
+      'busy' || 'down' => CoachMood.care,
+      'fajr' => CoachMood.think,
+      'today' => r.actions.isEmpty ? CoachMood.cheer : CoachMood.think,
+      _ => CoachMood.happy,
+    };
+
+/// The coach's everyday mood on the journal page, from today's page.
+CoachMood moodForToday(WidgetRef ref) {
+  final e = ref.watch(dailyEntryProvider);
+  final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
+  final h = DateTime.now().hour;
+  if (fard == 5 && e.quranRead) return CoachMood.cheer;
+  if (fard >= 3) return CoachMood.happy;
+  if (h < 11 && fard <= 1) return CoachMood.wave;
+  return CoachMood.calm;
 }
 
 // ---------------------------------------------------------------- shared
@@ -274,6 +337,8 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
     // The card shows the time-of-day note (the insights have their own card);
     // the notification for later leads with the most useful insight.
     final nudge = offlineNudge(data, useInsights: false);
+    final h = data.now.hour;
+    final mood = h < 12 ? CoachMood.wave : (h < 18 ? CoachMood.happy : CoachMood.calm);
     WidgetsBinding.instance.addPostFrameCallback((_) => _schedule(day, offlineNudge(data)));
 
     return Padding(
@@ -283,7 +348,7 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
         angle: -0.01,
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const CoachAvatar(size: 44),
+          CoachAvatar(size: 44, mood: mood),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -344,7 +409,11 @@ class WeeklyReviewCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
-              const CoachAvatar(size: 40),
+              CoachAvatar(
+                  size: 40,
+                  mood: review == null
+                      ? CoachMood.wave
+                      : moodForScore(PeriodSummary.of(daysOf(Period.week, weekStart), d.history, d.role, habits: d.habits).avgPercent)),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(review?.title ?? l10n.get('aiReviewTitle'),
@@ -414,7 +483,7 @@ class CoachButton extends ConsumerWidget {
                   curl: true,
                   padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const CoachAvatar(size: 38),
+                    CoachAvatar(size: 38, mood: moodForToday(ref)),
                     const SizedBox(width: 6),
                     Text(l10n.get('coachTitle'),
                         style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
@@ -465,17 +534,25 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       });
 
   /// A ready question: answered on the phone, no AI.
-  void _ask(String id) {
+  Future<void> _ask(String id) async {
+    if (_sending) return;
     final l10n = AppLocalizations.of(context);
     final doc = ref.read(aiDocProvider.notifier);
-    final r = answerPreset(id, currentCoachData(ref, l10n));
     doc.addChat({'role': 'user', 'content': l10n.get('ocQ_$id')});
+    setState(() => _sending = true); // a short "thinking" beat before it answers
+    _toEnd();
+    await Future.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    final data = currentCoachData(ref, l10n);
+    final r = answerPreset(id, data);
     doc.addChat({
       'role': 'assistant',
       'content': r.reply,
-      'actions': [for (final a in r.actions) a.toJson()]
+      'mood': moodForPreset(id, data, r).name,
+      'actions': [for (final a in r.actions) a.toJson()],
     });
     HapticFeedback.selectionClick();
+    setState(() => _sending = false);
     _toEnd();
   }
 
@@ -487,7 +564,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final doc = ref.read(aiDocProvider.notifier);
     doc.addChat({'role': 'user', 'content': text});
     if (!ref.read(aiReadyProvider)) {
-      doc.addChat({'role': 'assistant', 'content': AppLocalizations.of(context).get('ocNeedAi')});
+      doc.addChat({'role': 'assistant', 'content': AppLocalizations.of(context).get('ocNeedAi'), 'mood': CoachMood.think.name});
       _toEnd();
       return;
     }
@@ -506,6 +583,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       doc.addChat({
         'role': 'assistant',
         'content': r.reply,
+        'mood': CoachMood.happy.name,
         'actions': [for (final a in r.actions) a.toJson()]
       });
     } catch (e) {
@@ -521,6 +599,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final chat = ref.watch(aiDocProvider).chat;
+    final lastCoach = chat.lastIndexWhere((m) => m['role'] == 'assistant');
+    CoachMood moodOf(Map m) => CoachMood.values.asNameMap()[m['mood']] ?? CoachMood.calm;
+    final headMood = _sending ? CoachMood.think : (lastCoach < 0 ? CoachMood.wave : moodOf(chat[lastCoach]));
     final smart = ref.watch(aiReadyProvider);
     Widget presetChip(String id) => TapScale(
           onTap: () => _ask(id),
@@ -539,7 +620,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         backgroundColor: p.paper,
         surfaceTintColor: Colors.transparent,
         title: Row(children: [
-          const CoachAvatar(size: 36),
+          CoachAvatar(size: 36, mood: headMood, react: true),
           const SizedBox(width: 6),
           Text(l10n.get('coachTitle'), style: context.text.titleLarge),
         ]),
@@ -559,7 +640,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 ? ListView(
                     padding: const EdgeInsets.all(20),
                     children: [
-                      const Center(child: CoachAvatar(size: 120)),
+                      const Center(child: CoachAvatar(size: 120, mood: CoachMood.wave, react: true)),
                       const SizedBox(height: 10),
                       Text(l10n.get('coachHello'),
                           textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
@@ -617,7 +698,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       );
                       if (mine) return bubble;
                       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Padding(padding: EdgeInsetsDirectional.only(end: 6, top: 2), child: CoachAvatar(size: 30)),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 6, top: 2),
+                          child: CoachAvatar(size: i == lastCoach ? 40 : 30, mood: i == lastCoach ? moodOf(m) : CoachMood.calm),
+                        ),
                         Expanded(child: bubble),
                       ]);
                     },

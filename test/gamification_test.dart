@@ -27,6 +27,7 @@ import 'package:muslim_leader/services/home_widget_sync.dart';
 import 'package:muslim_leader/services/ai_coach.dart';
 import 'package:muslim_leader/logic/insights.dart';
 import 'package:muslim_leader/logic/offline_coach.dart';
+import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/logic/period_summary.dart' show weekStart;
 import 'package:muslim_leader/widgets/journal/doodle_icons.dart';
@@ -823,6 +824,7 @@ void main() {
             for (final edge in NoteEdge.values)
               StickyNote(edge: edge, curl: true, child: const SizedBox(width: 120, height: 40)),
             const CoachAvatar(size: 80),
+            for (final m in CoachMood.values) CoachAvatar(size: 60, mood: m, react: true),
             LinkChip(link: Uri.parse('https://www.youtube.com/watch?v=1'), color: Colors.blue),
           ]),
         )));
@@ -830,6 +832,11 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(Doodle), findsNWidgets(doodledIcons.length + 1));
     expect(find.text('youtube.com'), findsOneWidget);
+    // tapping the coach makes it react, then it settles back
+    await tester.tap(find.byType(CoachAvatar).last);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 3));
     await _drain(tester);
   });
 }
