@@ -62,6 +62,7 @@ const localModels = [
   LocalModelInfo('nile3b', 'NileChat 3B', 'hf://DevQuasar/UBC-NLP.NileChat-3B-GGUF/UBC-NLP.NileChat-3B.Q4_K_M.gguf', 2.1, 'lcNoteNile3'),
   // Google's newer Gemma 4 (2B effective): smarter in general, less Egyptian.
   LocalModelInfo('gemma4e2b', 'Gemma 4 E2B', 'hf://unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf', 3.1, 'lcNoteGemma'),
+  LocalModelInfo('gemma4e4b', 'Gemma 4 E4B', 'hf://unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_K_M.gguf', 5.0, 'lcNoteGemma4'),
 ];
 
 /// Built-in models plus the ones the user added.
