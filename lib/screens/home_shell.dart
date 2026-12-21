@@ -15,6 +15,7 @@ import '../providers/preferences_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
+import '../widgets/ai/ai_widgets.dart';
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -144,6 +145,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     return Scaffold(
       extendBody: true,
+      floatingActionButton: _index == 0
+          ? const Padding(padding: EdgeInsets.only(bottom: 64), child: CoachButton())
+          : null,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 520),
         switchInCurve: AppMotion.emphasized,

@@ -24,6 +24,10 @@ import 'package:muslim_leader/logic/habit_reminders.dart';
 import 'package:muslim_leader/data/docs/relatives.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/services/home_widget_sync.dart';
+import 'package:muslim_leader/services/ai_coach.dart';
+import 'package:muslim_leader/logic/insights.dart';
+import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
+import 'package:muslim_leader/logic/period_summary.dart' show weekStart;
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
@@ -37,6 +41,7 @@ import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'helpers/test_helper.dart';
 
 void main() {
@@ -282,8 +287,9 @@ void main() {
     expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
-  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family}) => ProviderScope(
+  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai}) => ProviderScope(
         overrides: [
+          if (ai != null) aiClientProvider.overrideWithValue(ai),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
           if (family != null) familyProvider.overrideWith((ref) => family),
         ],
@@ -610,6 +616,128 @@ void main() {
     expect(HomeWidgetSync.isAddWater(Uri.parse('muslimleader://open')), isFalse);
     expect(HomeWidgetSync.isAddWater(null), isFalse);
   });
+
+  DailyEntry dayOf(DateTime d, {int fard = 5, bool quran = true, int water = 8, String task = '', bool done = false, int fit = 0, String note = ''}) {
+    final e = DailyEntry.createDefault('${DateFormat('yyyy-MM-dd').format(d)}_adultMale', mainTask: task);
+    for (var i = 0; i < fard; i++) {
+      e.prayerStatus[fardPrayers[i]] = PrayerDetails(fard: true);
+    }
+    e.quranRead = quran;
+    e.waterIntake = water;
+    e.mainTaskCompleted = done;
+    e.fitnessDuration = fit;
+    e.reflection = note;
+    return e;
+  }
+
+  test('insights: missed prayer, Quran gap, low water, stuck task, quiet relative', () {
+    final now = DateTime(2026, 12, 21, 9);
+    final history = [
+      for (var i = 1; i <= 7; i++)
+        dayOf(now.subtract(Duration(days: i)), fard: i <= 4 ? 4 : 5, quran: i > 3, water: 3, task: i <= 3 ? 'Write the report' : 'Other', fit: i.isEven ? 20 : 0),
+    ];
+    const rel = RelativesDoc(people: [Relative(id: 'm', name: 'Mona', relation: 'maternalAunt'), Relative(id: 'g', name: 'Grandpa', relation: 'grandfather', passedAway: true)]);
+    final found = findInsights(history: history, now: now, relatives: rel);
+    final ids = found.map((i) => i.id).toList();
+    expect(ids, contains('prayer_isha')); // 5th prayer missed on 4 days
+    expect(found.firstWhere((i) => i.id == 'prayer_isha').args['n'], 4);
+    expect(ids, contains('quran'));
+    expect(ids, contains('water'));
+    expect(ids, contains('task_split'));
+    expect(ids, contains('relative_m')); // never the one who passed away
+    expect(ids.any((i) => i == 'relative_g'), isFalse);
+    expect(found.first.priority, greaterThanOrEqualTo(found.last.priority));
+    // reminders already on → no "turn on" action
+    final quiet = findInsights(history: history, now: now, waterRemindersOn: true, prayerRemindersOn: true);
+    expect(quiet.firstWhere((i) => i.id == 'water').action, isNull);
+    expect(quiet.firstWhere((i) => i.id.startsWith('prayer_')).action, isNull);
+    // too little data → nothing
+    expect(findInsights(history: history.take(2).toList(), now: now), isEmpty);
+    // a full streak is celebrated
+    final good = [for (var i = 1; i <= 5; i++) dayOf(now.subtract(Duration(days: i)))];
+    expect(findInsights(history: good, now: now).map((i) => i.id), contains('streak'));
+  });
+
+  test('coach context carries numbers, never reflections', () {
+    final now = DateTime(2026, 12, 21, 9);
+    final history = [dayOf(now.subtract(const Duration(days: 1)), note: 'private thoughts', task: 'Gym')];
+    final ctx = buildCoachContext(history: history, role: UserRole.adultMale, now: now);
+    final text = ctx.toString();
+    expect(text, isNot(contains('private thoughts')));
+    expect(text, contains('Gym'));
+    expect((ctx['days'] as List).length, 14);
+    expect((ctx['days'] as List).last['logged'], isFalse); // today not logged
+  });
+
+  test('AI results parse and stay safe', () {
+    final r = CoachReply.fromJson({
+      'reply': 'Try a 10-minute walk.',
+      'actions': [
+        {'type': 'add_todo', 'label': 'Add', 'value': 'Walk 10 min'},
+        {'type': 'none', 'label': '', 'value': ''},
+      ],
+    });
+    expect(r.actions.single.value, 'Walk 10 min');
+    final w = WeeklyReview.fromJson({'title': 'T', 'wins': ['a'], 'focus': [], 'goals': [{'text': 'g', 'area': 'quran'}], 'closing': 'c'});
+    expect(WeeklyReview.fromJson(w.toJson()).goals.single.area, 'quran');
+    final n = DailyNudge.fromJson({'title': 't', 'body': 'b', 'notify_at': '18:30', 'action': {'type': 'none', 'label': '', 'value': ''}});
+    expect(n.action, isNull);
+    expect(n.when(DateTime(2026, 12, 21, 9)), DateTime(2026, 12, 21, 18, 30));
+    expect(n.when(DateTime(2026, 12, 21, 19)), isNull); // already past
+    expect(DailyNudge.fromJson({'notify_at': '25:99'}).when(DateTime(2026, 12, 21)), isNull);
+  });
+
+  testWidgets('coach: hidden without access, chats and offers actions with access', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    // no access → no button, no settings card
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const Column(children: [CoachButton(), AiSettingsCard()]), ai: _FakeCoach(false)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Coach'), findsNothing);
+
+    // access + switched on → chat works
+    Hive.box('settings').put('aiEnabled', true);
+    final fake = _FakeCoach(true);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: fake));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('💬 How was my week?'), findsOneWidget);
+    await tester.tap(find.text('💬 How was my week?'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(fake.calls.single, 'chat');
+    expect(find.text('Good week! One small step:'), findsOneWidget);
+    expect(find.text('✓ Add a walk'), findsOneWidget);
+    await tester.tap(find.text('✓ Add a walk'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Added to today ✓'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    Hive.box('settings').put('aiEnabled', false);
+    Hive.box('settings').put('aiAccess', false);
+    await _drain(tester);
+  });
+
+  testWidgets('weekly review: write it, see wins and goals, add a goal', (tester) async {
+    tester.view.physicalSize = const Size(1080, 3000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    Hive.box('settings').put('aiEnabled', true);
+    Hive.box('settings').put('aiAccess', true);
+    final fake = _FakeCoach(true);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => SingleChildScrollView(child: WeeklyReviewCard(weekStart: weekStart(DateTime.now()))), ai: fake));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.textContaining('Write my week'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(fake.calls.last, 'weekly_review');
+    expect(find.text('🌟 Prayed Fajr on time 5 days'), findsOneWidget);
+    expect(find.text('🎯 A glass of water with each prayer'), findsOneWidget);
+    await tester.tap(find.text('✓ Add').first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Added to today ✓'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    Hive.box('settings').put('aiEnabled', false);
+    Hive.box('settings').put('aiAccess', false);
+    await _drain(tester);
+  });
 }
 
 /// flutter_animate schedules zero-length timers when widgets mount;
@@ -617,4 +745,35 @@ void main() {
 Future<void> _drain(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 3));
+}
+
+class _FakeCoach implements AiCoachClient {
+  final bool access;
+  final calls = <String>[];
+  _FakeCoach(this.access);
+
+  @override
+  Future<bool> hasAccess() async => access;
+
+  @override
+  Future<Map<String, dynamic>> call(String action, Map<String, dynamic> body) async {
+    calls.add(action);
+    if (action == 'weekly_review') {
+      return {
+        'title': 'A blessed week',
+        'wins': ['Prayed Fajr on time 5 days'],
+        'focus': ['Water dipped midweek'],
+        'goals': [
+          {'text': 'A glass of water with each prayer', 'area': 'water'},
+        ],
+        'closing': 'Keep going.',
+      };
+    }
+    return {
+      'reply': 'Good week! One small step:',
+      'actions': [
+        {'type': 'add_todo', 'label': 'Add a walk', 'value': 'Walk 10 minutes'},
+      ],
+    };
+  }
 }

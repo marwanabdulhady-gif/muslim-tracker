@@ -19,6 +19,7 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import 'print_sheet.dart';
+import '../ai/ai_widgets.dart';
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 
@@ -345,6 +346,7 @@ class WeekView extends StatelessWidget {
               if (!kid) ('${sum.tasksDone}/${sum.tasksSet}', l10n.get('tasksDone')),
               ('${sum.hasanat}', l10n.get('hasanat')),
             ]),
+            WeeklyReviewCard(weekStart: sum.days.first),
             const SizedBox(height: 18),
             _WeekGrid(sum: sum, rows: rows),
             if (!kid) ...[
