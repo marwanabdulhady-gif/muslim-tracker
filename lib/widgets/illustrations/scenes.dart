@@ -806,3 +806,48 @@ void runnerPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
   }
   doneSparkles(canvas, done, c.accent);
 }
+
+// ---------------------------------------------------------------- Wallet
+/// A wallet with a coin dropping in; the stack grows when the day's log is done.
+void walletPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 56), 44, c.accent, done);
+  // falling coin (spins as it drops)
+  final fall = ease((t / 0.6).clamp(0.0, 1.0));
+  if (t < 0.62) {
+    final y = 6 + fall * 34;
+    final w = 14 * (0.35 + 0.65 * (math.cos(t * math.pi * 6)).abs());
+    final coin = Rect.fromCenter(center: Offset(58, y), width: w, height: 14);
+    canvas.drawOval(coin, fillP(const Color(0xFFF2C14E)));
+    canvas.drawOval(coin, strokeP(c.ink, 1.8));
+  }
+  // wallet back flap
+  final back = RRect.fromRectAndRadius(const Rect.fromLTRB(16, 38, 84, 86), const Radius.circular(8));
+  canvas.drawRRect(back, fillP(c.soft));
+  canvas.drawRRect(back, strokeP(c.ink, 2.6));
+  // notes peeking out
+  final bump = 2 * wave(t, 1);
+  canvas.drawRect(Rect.fromLTRB(24, 32 - bump, 62, 46), fillP(c.paper));
+  canvas.drawRect(Rect.fromLTRB(24, 32 - bump, 62, 46), strokeP(c.ink, 1.8));
+  canvas.drawCircle(Offset(43, 39 - bump / 2), 3, strokeP(c.accent, 1.6));
+  // front pocket
+  final front = Path()
+    ..moveTo(16, 50)
+    ..quadraticBezierTo(50, 46, 84, 50)
+    ..lineTo(84, 78)
+    ..quadraticBezierTo(84, 86, 76, 86)
+    ..lineTo(24, 86)
+    ..quadraticBezierTo(16, 86, 16, 78)
+    ..close();
+  canvas.drawPath(front, fillP(c.accent.withValues(alpha: 0.85)));
+  canvas.drawPath(front, strokeP(c.ink, 2.6));
+  // clasp
+  final clasp = RRect.fromRectAndRadius(const Rect.fromLTRB(68, 60, 90, 74), const Radius.circular(5));
+  canvas.drawRRect(clasp, fillP(c.paper));
+  canvas.drawRRect(clasp, strokeP(c.ink, 2.2));
+  canvas.drawCircle(const Offset(76, 67), 2.6, fillP(c.ink));
+  // stitch line
+  for (double x = 22; x < 64; x += 6) {
+    canvas.drawLine(Offset(x, 80), Offset(x + 3, 80), strokeP(c.paper.withValues(alpha: 0.8), 1.4));
+  }
+  doneSparkles(canvas, done, c.accent);
+}

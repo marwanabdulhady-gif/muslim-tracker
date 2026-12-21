@@ -28,6 +28,8 @@ import '../widgets/knowledge/library_widgets.dart';
 import '../widgets/fitness/fitness_widgets.dart';
 import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
+import '../data/docs/expenses.dart';
+import '../widgets/money/money_widgets.dart';
 import '../data/docs/synced_doc.dart';
 import '../data/docs/heart.dart';
 import '../data/family/family.dart';
@@ -74,6 +76,7 @@ class AdultFactory implements SectionFactory {
     final moods = heart.moodsOn(day);
     final renewed = heart.renewedOn(day).length;
     final fam = ref.watch(familyProvider);
+    final spend = ref.watch(expensesProvider);
 
     return [
       if (on(Habit.quran))
@@ -168,6 +171,16 @@ class AdultFactory implements SectionFactory {
           progress: (data.waterIntake / 8).clamp(0.0, 1.0),
           summary: '💧 ${data.waterIntake} / 8 ${l10n.get('glasses')}',
           build: (c) => _water(c, ref, data, 3),
+        ),
+      if (on(Habit.money))
+        SectionDef(
+          id: 'money',
+          title: l10n.get('moneyZone'),
+          color: CategoryColors.money,
+          painter: walletPainter,
+          progress: spend.on(day).isEmpty ? 0 : 1,
+          summary: '💸 ${money(spend.totalOn(day))} ${l10n.get('cur_${spend.currency}')}',
+          build: (c) => _money(c, ref, 0),
         ),
       SectionDef(
         id: 'mood',
@@ -727,6 +740,22 @@ class AdultFactory implements SectionFactory {
           ],
         ],
       ),
+    );
+  }
+
+  // ---------------------------------------------------------------- Money
+
+  Widget _money(BuildContext context, WidgetRef ref, int i) {
+    final l10n = AppLocalizations.of(context);
+    final spent = ref.watch(expensesProvider).on(dayKey(ref.watch(currentDateProvider))).isNotEmpty;
+    return SectionCard(
+      index: i,
+      title: l10n.get('moneyZone'),
+      illustration: Illustration(painter: walletPainter, color: CategoryColors.money, size: 88, done: spent, period: const Duration(seconds: 4)),
+      color: CategoryColors.money,
+      progress: spent ? 1 : 0,
+      paper: PaperKind.grid,
+      child: const ExpensePanel(),
     );
   }
 
