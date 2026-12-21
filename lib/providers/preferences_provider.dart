@@ -14,8 +14,9 @@ class Habit {
   static const fitness = 'fitness';
   static const selfCare = 'selfCare';
   static const water = 'water';
+  static const money = 'money'; // adults: expense tracker
 
-  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water];
+  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money];
 
   /// Suggested light start for new users ("start small").
   static const starter = {prayer, quran, parents, water};
@@ -32,7 +33,16 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
 
   static Set<String> _load() {
     final saved = _settings.get('habits');
-    if (saved is List) return saved.cast<String>().toSet()..add(Habit.prayer);
+    if (saved is List) {
+      final set = saved.cast<String>().toSet()..add(Habit.prayer);
+      // New area added after the user chose: show it once, they can hide it.
+      if (_settings.get('habitsSeenMoney') != true) {
+        set.add(Habit.money);
+        _settings.put('habitsSeenMoney', true);
+        _settings.put('habits', set.toList());
+      }
+      return set;
+    }
     return Habit.all.toSet();
   }
 
@@ -46,6 +56,7 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
   void set(Set<String> habits) {
     state = {...habits, Habit.prayer};
     _settings.put('habits', state.toList());
+    _settings.put('habitsSeenMoney', true);
   }
 }
 

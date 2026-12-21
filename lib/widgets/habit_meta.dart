@@ -25,5 +25,6 @@ class HabitMeta {
         HabitMeta(Habit.fitness, fitnessPainter(female ? FigureStyle.woman : FigureStyle.man), CategoryColors.fitness),
         HabitMeta(Habit.selfCare, female ? hijabPainter : eyePainter, female ? CategoryColors.hijab : CategoryColors.selfCare),
         const HabitMeta(Habit.water, waterDropPainter, CategoryColors.water),
+        const HabitMeta(Habit.money, walletPainter, CategoryColors.money),
       ];
 }
