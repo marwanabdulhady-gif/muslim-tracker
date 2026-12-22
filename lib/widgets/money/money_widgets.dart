@@ -387,7 +387,7 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
 
 /// Optional extra reader for messages the rules couldn't read (the offline
 /// model build plugs in here). Returns spendings for those messages.
-typedef ExtraSmsReader = Future<List<BankTxn>> Function(List<SmsMessage> unread);
+typedef ExtraSmsReader = Future<List<BankTxn>> Function(WidgetRef ref, List<SmsMessage> unread);
 ExtraSmsReader? extraSmsReader;
 
 /// Finds new spendings in bank messages and lets the user confirm each.
@@ -451,7 +451,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
       if (extra != null) {
         final got = {for (final f in found) f.ref};
         final unread = msgs.where((m) => !seen.contains(smsRef(m)) && !got.contains(smsRef(m)) && looksLikeBank(m)).toList();
-        if (unread.isNotEmpty) found.addAll(await extra(unread));
+        if (unread.isNotEmpty) found.addAll(await extra(ref, unread));
         found.sort((a, b) => b.date.compareTo(a.date));
       }
       if (!mounted) return;

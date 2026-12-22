@@ -27,6 +27,9 @@ import 'package:muslim_leader/services/home_widget_sync.dart';
 import 'package:muslim_leader/services/ai_coach.dart';
 import 'package:muslim_leader/logic/insights.dart';
 import 'package:muslim_leader/logic/offline_coach.dart';
+import 'package:muslim_leader/logic/day_log.dart';
+import 'package:muslim_leader/logic/bank_sms.dart';
+import 'package:muslim_leader/services/local_coach.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/logic/period_summary.dart' show weekStart;
@@ -295,6 +298,7 @@ void main() {
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai}) => ProviderScope(
         overrides: [
           if (ai != null) aiClientProvider.overrideWithValue(ai),
+          localCoachProvider.overrideWith((ref) => _FakeLocal()),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
           if (family != null) familyProvider.overrideWith((ref) => family),
         ],
@@ -738,6 +742,97 @@ void main() {
     expect(coachQuotes, contains(w.closing));
   });
 
+  test('local coach: prompt carries numbers, replies are cleaned, actions fit the question', () {
+    final now = DateTime(2026, 12, 21, 9);
+    final d = CoachData(history: [dayOf(now.subtract(const Duration(days: 1)), note: 'secret')], role: UserRole.adultMale, now: now, l10n: AppLocalizations(const Locale('ar')));
+    final p = localSystemPrompt(d);
+    expect(p, contains('العامية المصرية'));
+    expect(p, contains('ممنوع تكتب أحاديث'));
+    expect(p, isNot(contains('secret')));
+    expect(cleanLocalReply('خد بالك «حديث مش موجود» (رواه البخاري) وكمّل'), isNot(contains('«')));
+    expect(cleanLocalReply('افتكر ${coachQuotes[1]}'), contains('أدومها'));
+    final en = AppLocalizations(const Locale('en'));
+    expect(localActionsFor('عايز أقرا قرآن أكتر', en).single.value, 'quran');
+    expect(localActionsFor('I feel down and tired', en).first.value, 'mood');
+    expect(localActionsFor('hello', en), isEmpty);
+    expect(soundsDown('أنا مضايق'), isTrue);
+    // any model from a link
+    final hf = parseModelLink('https://huggingface.co/mradermacher/Nile-Chat-4B-GGUF/blob/main/Nile-Chat-4B.Q4_K_M.gguf')!;
+    expect(hf.uri, 'hf://mradermacher/Nile-Chat-4B-GGUF/Nile-Chat-4B.Q4_K_M.gguf');
+    expect(hf.name, 'Nile-Chat-4B.Q4_K_M');
+    expect(hf.custom, isTrue);
+    expect(parseModelLink('https://huggingface.co/a/b/resolve/main/sub/x.gguf?download=true')!.uri, 'hf://a/b/sub/x.gguf');
+    expect(parseModelLink('hf://a/b/c.gguf')!.uri, 'hf://a/b/c.gguf');
+    expect(parseModelLink('https://example.com/m.gguf')!.uri, 'https://example.com/m.gguf');
+    expect(parseModelLink('https://huggingface.co/a/b'), isNull);
+    expect(parseModelLink('javascript:alert(1).gguf'), isNull);
+    expect(parseModelLink(''), isNull);
+    // the harness: only known actions become buttons
+    expect(actionFromJson({'action': 'add_todo', 'todo': 'أقرا صفحة'}, en)!.value, 'أقرا صفحة');
+    expect(actionFromJson({'action': 'add_todo', 'todo': ''}, en), isNull);
+    expect(actionFromJson({'action': 'open_quran', 'todo': ''}, en)!.value, 'quran');
+    expect(actionFromJson({'action': 'delete_everything', 'todo': ''}, en), isNull);
+    final merged = mergeActions(actionFromJson({'action': 'open_quran', 'todo': ''}, en), localActionsFor('قرآن ومية', en));
+    expect(merged.map((a) => a.value), ['quran', 'water']);
+    expect(parseModelLink('https://huggingface.co/a/b/blob/main/x.gguf')!.id, parseModelLink('https://huggingface.co/a/b/resolve/main/x.gguf')!.id);
+  });
+
+  test('day log: what was said becomes clean, safe data to confirm', () {
+    final log = DayLog.fromJson({
+      'prayers': [
+        {'name': 'asr', 'on_time': true, 'focused': false},
+        {'name': 'asr', 'on_time': true, 'focused': true}, // duplicate ignored
+        {'name': 'brunch', 'on_time': true, 'focused': true}, // not a prayer
+      ],
+      'quran_pages': 2,
+      'water_glasses': 999, // capped
+      'exercise_minutes': 0,
+      'exercise_type': '',
+      'azkar': ['morning', 'night'],
+      'done': ['غسلت سناني', ''],
+      'todo': [],
+      'spent': [
+        {'amount': 10, 'what': 'غدا'},
+        {'amount': -5, 'what': 'x'},
+      ],
+      'note': '',
+    });
+    expect(log.prayers.single.prayer, 'asr');
+    expect(log.prayers.single.focused, isFalse);
+    expect(log.water, 20);
+    expect(log.azkar, ['morning']);
+    expect(log.done, ['غسلت سناني']);
+    expect(log.spent.single.amount, 10);
+    final lines = log.describe(AppLocalizations(const Locale('ar')));
+    expect(lines.first, contains('العصر'));
+    expect(lines.first, contains('من غير تركيز'));
+    expect(lines, contains('💸 10 في غدا'));
+    expect(lines.any((l) => l.contains('{')), isFalse);
+    expect(DayLog.fromJson(const {}).isEmpty, isTrue);
+    // spoken spending keeps the model's category, or guesses one
+    final s2 = DayLog.fromJson({
+      'spent': [
+        {'amount': 50, 'what': 'بنزين', 'category': 'transport'},
+        {'amount': 20, 'what': 'صدقة', 'category': 'made-up'},
+      ],
+    }).spent;
+    expect(s2.first.category, 'transport');
+    expect(s2.last.category, 'charity');
+  });
+
+  test('bank messages read by the model: only real amounts, only spending', () {
+    final m = SmsMessage('Bank', 'تم خصم ٧٥٫٥٠ من حسابك لصالح مطعم الريف', DateTime(2026, 12, 20));
+    final ok = bankTxnFromModel({
+      'is_spending': true, 'amount': 75.5, 'currency': 'SAR', 'merchant': 'مطعم الريف', 'kind': 'purchase', 'category': 'food',
+    }, m)!;
+    expect(ok.amount, 75.5);
+    expect(ok.category, 'food');
+    expect(ok.ref, smsRef(m));
+    // number not in the message → dropped
+    expect(bankTxnFromModel({'is_spending': true, 'amount': 750, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
+    expect(bankTxnFromModel({'is_spending': false, 'amount': 75.5, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
+  });
+
   testWidgets('coach: ready questions work for everyone offline; typing needs the smart coach', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -751,30 +846,46 @@ void main() {
     final offline = _FakeCoach(false);
     await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: offline));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TextField), findsNothing); // no typing without the smart coach
+    await tester.scrollUntilVisible(find.text('I’m busy. What should I focus on?'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pump();
     await tester.tap(find.text('I’m busy. What should I focus on?'));
     await tester.pump(const Duration(seconds: 1));
     expect(offline.calls, isEmpty); // answered on the phone
+    await tester.scrollUntilVisible(find.text('✓ One page of Quran'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pump();
     expect(find.textContaining('keep the essentials'), findsOneWidget);
     expect(find.text('✓ One page of Quran'), findsOneWidget);
     await tester.tap(find.text('✓ One page of Quran'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Added to today ✓'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+    // local build: typing is there; without the model it points to the download
+    expect(find.textContaining('Offline coach'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'hi');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.scrollUntilVisible(find.textContaining('isn’t ready yet'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('isn’t ready yet'), findsOneWidget);
     await _drain(tester);
 
-    // access + switched on → typed questions go to the AI
+    // local build: typed questions go to the model on the phone, never the cloud
     Hive.box('settings').put('aiEnabled', true);
     Hive.box('settings').put('aiAccess', true);
     final fake = _FakeCoach(true);
     await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: fake));
     await tester.pump(const Duration(seconds: 1));
-    await tester.enterText(find.byType(TextField), 'How do I sleep earlier?');
+    final local = ProviderScope.containerOf(tester.element(find.byType(CoachScreen))).read(localCoachProvider.notifier) as _FakeLocal;
+    local.ready();
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'I want to read more Quran');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump(const Duration(seconds: 1));
-    expect(fake.calls.single, 'chat');
-    expect(find.text('Good week! One small step:'), findsOneWidget);
-    expect(find.text('✓ Add a walk'), findsOneWidget);
+    expect(fake.calls, isEmpty);
+    await tester.scrollUntilVisible(find.text('✓ Open Quran'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('One page after Fajr.'), findsOneWidget);
+    expect(find.textContaining('made up'), findsNothing); // unverified quote removed
+    expect(find.text('✓ Open Quran'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     Hive.box('settings').put('aiEnabled', false);
     Hive.box('settings').put('aiAccess', false);
@@ -846,6 +957,21 @@ void main() {
 Future<void> _drain(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 3));
+}
+
+class _FakeLocal extends LocalCoachNotifier {
+  @override
+  Future<void> open() async => state = const LocalCoachState(LocalStage.absent);
+  void ready() => state = const LocalCoachState(LocalStage.ready);
+  @override
+  Future<void> release() async {}
+  @override
+  Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
+  @override
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+    yield 'Great idea! ';
+    yield 'One page after Fajr. «made up saying» (رواه فلان)';
+  }
 }
 
 class _FakeCoach implements AiCoachClient {
