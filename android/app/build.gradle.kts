@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.marwanabdulhady.muslimleader"
+    namespace = "com.marwanabdulhady.korrasti"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         // Permanent once published on Google Play: never change it after that.
-        applicationId = "com.marwanabdulhady.muslimleader"
+        applicationId = "com.marwanabdulhady.korrasti"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

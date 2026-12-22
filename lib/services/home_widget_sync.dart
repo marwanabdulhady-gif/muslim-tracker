@@ -81,7 +81,7 @@ class WidgetSnapshot {
 class HomeWidgetSync {
   /// Full class name (the Gradle namespace), so the widget is found even in a
   /// build whose application ID has a suffix, like the offline-coach one.
-  static const androidClass = 'com.marwanabdulhady.muslimleader.JournalWidget';
+  static const androidClass = 'com.marwanabdulhady.korrasti.JournalWidget';
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static String? _last;

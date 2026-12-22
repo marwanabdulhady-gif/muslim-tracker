@@ -1,4 +1,4 @@
-package com.marwanabdulhady.muslimleader
+package com.marwanabdulhady.korrasti
 
 import android.Manifest
 import android.content.pm.PackageManager
