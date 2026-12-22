@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -10,6 +12,8 @@ import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
+import '../../logic/day_log.dart';
+import '../../data/docs/expenses.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
@@ -18,6 +22,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
+import '../../services/local_coach.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -28,6 +33,7 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import 'local_model_widgets.dart';
 
 /// The coach's ink: a muted sage, like the washi tape on its note.
 const coachColor = Color(0xFF5E7D6A);
@@ -520,12 +526,114 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   bool _sending = false;
+  String? _streaming; // the on-device coach's answer while it writes it
+  LocalCoachNotifier? _local;
+  bool _logMode = false; // "log what I did" instead of "ask"
+  DayLog? _pendingLog; // understood, waiting for the user's OK
+
+  /// Log mode: the model turns what the user did into a [DayLog]; the user
+  /// confirms before it's written into today's page.
+  Future<void> _logLocal(String text) async {
+    final l10n = AppLocalizations.of(context);
+    final doc = ref.read(aiDocProvider.notifier);
+    setState(() {
+      _sending = true;
+      _pendingLog = null;
+    });
+    _toEnd();
+    final log = await _local!.extractLog(text);
+    if (!mounted) return;
+    if (log == null || log.isEmpty) {
+      doc.addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.think.name});
+    } else {
+      doc.addChat({
+        'role': 'assistant',
+        'local': true,
+        'content': '${l10n.get('logIntro')}\n${log.describe(l10n).map((x) => '• $x').join('\n')}',
+        'mood': CoachMood.happy.name,
+      });
+      _pendingLog = log;
+    }
+    setState(() => _sending = false);
+    _toEnd();
+  }
+
+  void _saveLog() {
+    final log = _pendingLog;
+    if (log == null) return;
+    final l10n = AppLocalizations.of(context);
+    ref.read(currentDateProvider.notifier).state = DateTime.now();
+    log.applyTo(ref.read(dailyEntryProvider.notifier), ref.read(dailyEntryProvider), l10n,
+        money: ref.read(expensesProvider.notifier), day: dayKey(DateTime.now()));
+    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logSaved'), 'mood': CoachMood.cheer.name});
+    HapticFeedback.mediumImpact();
+    setState(() => _pendingLog = null);
+    _toEnd();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (localModelsSupported) {
+      _local = ref.read(localCoachProvider.notifier);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
+    }
+  }
 
   @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();
+    final local = _local;
+    if (local != null) unawaited(local.release()); // free the model's memory
     super.dispose();
+  }
+
+  /// A typed question, answered by the model on the phone.
+  Future<void> _sendLocal(String text) async {
+    final l10n = AppLocalizations.of(context);
+    final doc = ref.read(aiDocProvider.notifier);
+    final local = _local!;
+    setState(() {
+      _sending = true;
+      _streaming = '';
+    });
+    _toEnd();
+    final recent = localChatHistory(ref.read(aiDocProvider).chat);
+    final buf = StringBuffer();
+    Timer? flush;
+    try {
+      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)), chat: recent)) {
+        buf.write(piece);
+        flush ??= Timer(const Duration(milliseconds: 90), () {
+          flush = null;
+          if (mounted) setState(() => _streaming = buf.toString());
+          _toEnd();
+        });
+      }
+      final reply = cleanLocalReply(buf.toString());
+      final picked = await local.pickAction(text, reply, l10n); // the model chooses a button
+      doc.addChat({
+        'role': 'assistant',
+        'local': true,
+        'content': reply.isEmpty ? l10n.get('ocUnknown') : reply,
+        'mood': (soundsDown(text) ? CoachMood.care : CoachMood.happy).name,
+        'actions': [for (final a in mergeActions(picked, localActionsFor(text, l10n))) a.toJson()],
+      });
+      HapticFeedback.selectionClick();
+    } catch (e) {
+      debugPrint('local coach: $e');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('lcFailed'))));
+    } finally {
+      flush?.cancel();
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _streaming = null;
+        });
+      }
+      _toEnd();
+    }
   }
 
   void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -556,13 +664,22 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     _toEnd();
   }
 
-  /// A typed question: only the smart coach (AI) answers these.
+  /// A typed question: answered by the model on the phone or the smart coach.
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
     _input.clear();
     final doc = ref.read(aiDocProvider.notifier);
-    doc.addChat({'role': 'user', 'content': text});
+    // The model on the phone answers when there is one; the cloud coach otherwise.
+    final stage = ref.read(localCoachProvider).stage;
+    final onPhone = localModelsSupported && (stage == LocalStage.ready || stage == LocalStage.loading);
+    doc.addChat({'role': 'user', 'content': text, if (onPhone) 'local': true});
+    if (stage == LocalStage.ready && onPhone) return _logMode ? _logLocal(text) : _sendLocal(text);
+    if (onPhone) {
+      doc.addChat({'role': 'assistant', 'local': true, 'content': AppLocalizations.of(context).get('lcLoading'), 'mood': CoachMood.think.name});
+      _toEnd();
+      return;
+    }
     if (!ref.read(aiReadyProvider)) {
       doc.addChat({'role': 'assistant', 'content': AppLocalizations.of(context).get('ocNeedAi'), 'mood': CoachMood.think.name});
       _toEnd();
@@ -572,7 +689,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     _toEnd();
     try {
       final history = [
-        for (final m in ref.read(aiDocProvider).chat) {'role': m['role'], 'content': m['content']},
+        // what was said to the model on the phone never goes to the cloud coach
+        for (final m in ref.read(aiDocProvider).chat)
+          if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
@@ -603,6 +722,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     CoachMood moodOf(Map m) => CoachMood.values.asNameMap()[m['mood']] ?? CoachMood.calm;
     final headMood = _sending ? CoachMood.think : (lastCoach < 0 ? CoachMood.wave : moodOf(chat[lastCoach]));
     final smart = ref.watch(aiReadyProvider);
+    final local = ref.watch(localCoachProvider);
+    final onPhone = localModelsSupported && (local.stage == LocalStage.ready || local.stage == LocalStage.loading);
+    final logMode = onPhone && _logMode;
     Widget presetChip(String id) => TapScale(
           onTap: () => _ask(id),
           child: SketchBorder(
@@ -625,6 +747,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
           Text(l10n.get('coachTitle'), style: context.text.titleLarge),
         ]),
         actions: [
+          if (localModelsSupported)
+            IconButton(
+              tooltip: l10n.get('lcManage'),
+              icon: const Doodle(Icons.tune),
+              onPressed: () => showLocalModels(context),
+            ),
           if (chat.isNotEmpty)
             IconButton(
               tooltip: l10n.get('coachClear'),
@@ -635,6 +763,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       ),
       body: Column(
         children: [
+          if (localModelsSupported && local.stage != LocalStage.ready && local.stage != LocalStage.idle) const LocalModelCard(),
           Expanded(
             child: chat.isEmpty
                 ? ListView(
@@ -647,7 +776,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       const SizedBox(height: 16),
                       for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),
                       const SizedBox(height: 8),
-                      if (smart)
+                      if (onPhone)
+                        Text(l10n.get('lcPrivacy'), textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
+                      if (smart && !onPhone)
                         Text(l10n.get('coachPrivacy'),
                             textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
                     ],
@@ -657,6 +788,26 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                     itemCount: chat.length + (_sending ? 1 : 0),
                     itemBuilder: (context, i) {
+                      if (i == chat.length && (_streaming ?? '').isNotEmpty) {
+                        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Padding(
+                            padding: EdgeInsetsDirectional.only(end: 6, top: 2),
+                            child: CoachAvatar(size: 40, mood: CoachMood.think),
+                          ),
+                          Expanded(
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                              decoration: BoxDecoration(
+                                color: p.card,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Text('${_streaming!}▍', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45)),
+                            ),
+                          ),
+                        ]);
+                      }
                       if (i == chat.length) {
                         return Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -718,8 +869,46 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 itemBuilder: (_, i) => presetChip(coachPresets[i]),
               ),
             ),
-          if (!smart) SafeArea(top: false, child: const SizedBox(height: 8)),
-          if (smart)
+          if (_pendingLog != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Row(children: [
+                Expanded(
+                  child: TapScale(
+                    onTap: _saveLog,
+                    child: SketchBorder(
+                      color: CategoryColors.prayer,
+                      seed: 77,
+                      fill: CategoryColors.prayer.withValues(alpha: 0.12),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(l10n.get('logConfirm'),
+                          textAlign: TextAlign.center,
+                          style: context.text.titleSmall?.copyWith(color: CategoryColors.prayer, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(onPressed: () => setState(() => _pendingLog = null), child: Text(l10n.get('cancel'))),
+              ]),
+            ),
+          if (onPhone)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Row(children: [
+                for (final log in [false, true])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(l10n.get(log ? 'logMode' : 'askMode')),
+                      selected: _logMode == log,
+                      selectedColor: coachColor.withValues(alpha: 0.18),
+                      onSelected: (_) => setState(() => _logMode = log),
+                    ),
+                  ),
+              ]),
+            ),
+          if (!smart && !onPhone) SafeArea(top: false, child: const SizedBox(height: 8)),
+          if (smart || onPhone)
             SafeArea(
               top: false,
               child: Padding(
@@ -734,7 +923,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
-                        hintText: l10n.get('coachHint'),
+                        hintText: l10n.get(logMode ? 'logHint' : 'coachHint'),
                         counterText: '',
                         filled: true,
                         fillColor: p.card,

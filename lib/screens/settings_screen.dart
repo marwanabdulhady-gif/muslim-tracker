@@ -22,6 +22,7 @@ import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
@@ -124,6 +125,7 @@ class SettingsScreen extends ConsumerWidget {
       ),
       const SizedBox(height: 26),
       const AiSettingsCard(),
+      const LocalModelsSettingsCard(),
       const FunRemindersCard(index: 7),      const SizedBox(height: 26),
       SectionCard(
         index: 1,
