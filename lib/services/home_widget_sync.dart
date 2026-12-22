@@ -111,7 +111,7 @@ class HomeWidgetSync {
       for (final k in _keys) {
         await HomeWidget.saveWidgetData<String>(k, null);
       }
-      await HomeWidget.updateWidget(androidName: androidName);
+      await HomeWidget.updateWidget(qualifiedAndroidName: androidClass);
       _last = null;
     } catch (e) {
       debugPrint('Home widget clear failed: $e');
