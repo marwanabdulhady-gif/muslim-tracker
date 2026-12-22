@@ -15,6 +15,7 @@ class CoverStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
+      width: double.infinity,
       height: MediaQuery.paddingOf(context).top + 30,
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: p.heroGradient),
