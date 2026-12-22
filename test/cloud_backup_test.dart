@@ -117,7 +117,7 @@ void main() {
     final before = CloudBackup(uid, cloud);
     expect(await before.sync(), isFalse); // nothing to restore: this phone is the source
     expect(before.last!.days, 2);
-    expect(cloud.docRows['settings']!.content.containsKey('aiAccess'), isFalse);
+    expect(cloud.docRows[settingsDocKey]!.content.containsKey('aiAccess'), isFalse);
     expect(cloud.stats!['total_xp'], 90);
 
     await wipePhone();
@@ -134,7 +134,7 @@ void main() {
     expect(days.get(id('2026-12-01'))!.reflection, 'الحمد لله');
     expect(days.get(id('2026-12-02'))!.waterIntake, 7);
     expect(jsonDecode(docs.get('${uid}_expenses') as String)['data'], {'items': [1]});
-    expect(docs.containsKey('${uid}_settings'), isFalse);
+    expect(docs.containsKey('${uid}_$settingsDocKey'), isFalse);
   });
 
   test('days saved before the account existed are uploaded too', () async {
@@ -184,7 +184,7 @@ void main() {
   });
 
   test('an unfinished restore never overwrites the saved settings', () async {
-    cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));
+    cloud.docRows[settingsDocKey] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));
     final backup = CloudBackup(uid, cloud);
     cloud.offline = true;
     await expectLater(backup.sync(), throwsA(isA<SocketException>()));
@@ -195,7 +195,7 @@ void main() {
     cloud.offline = false;
     await settings.putAll({'onboarded': true, 'cityId': 'jeddah'});
     await backup.pushSettings();
-    expect(cloud.docRows['settings']!.content['cityId'], 'cairo');
+    expect(cloud.docRows[settingsDocKey]!.content['cityId'], 'cairo');
 
     expect(await CloudBackup(uid, cloud).sync(), isTrue);
     expect(settings.get('cityId'), 'cairo');
@@ -234,7 +234,7 @@ void main() {
   }
 
   testWidgets('a new install waits for its data, and can try again', (tester) async {
-    cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));
+    cloud.docRows[settingsDocKey] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));
     cloud.offline = true;
     await pump(
       tester,
