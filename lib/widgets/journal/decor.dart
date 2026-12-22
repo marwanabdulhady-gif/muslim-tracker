@@ -4,6 +4,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import 'paper.dart';
 import 'sketch.dart';
+import 'ink_text.dart';
 
 /// A strip of washi tape with torn ends and a printed pattern.
 class WashiTape extends StatelessWidget {
@@ -498,7 +499,7 @@ class BulletMark extends StatelessWidget {
         duration: AppMotion.fast,
         transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
         child: done
-            ? Text('✕', key: const ValueKey(1), style: TextStyle(color: color, fontWeight: FontWeight.w900))
+            ? InkText('✕', key: const ValueKey(1), style: TextStyle(color: color, fontWeight: FontWeight.w900))
             : Text('•', key: const ValueKey(0), style: TextStyle(color: color, fontSize: 22, height: 1)),
       ),
     );

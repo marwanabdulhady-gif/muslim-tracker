@@ -36,6 +36,7 @@ import '../ui/paper_motion.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import 'local_model_widgets.dart';
+import '../journal/ink_text.dart';
 
 /// The coach's ink: a muted sage, like the washi tape on its note.
 const coachColor = Color(0xFF5E7D6A);
@@ -222,7 +223,7 @@ Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? 
     onTap: () async {
       final msg = await applyCoachAction(context, ref, a);
       if (msg != null && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: InkText(msg)));
       }
     },
     child: SketchBorder(
@@ -230,7 +231,7 @@ Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? 
       seed: a.label.length + 60,
       fill: color.withValues(alpha: 0.1),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      child: Text('✓ ${label ?? a.label}', style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w800)),
+      child: InkText('✓ ${label ?? a.label}', style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w800)),
     ),
   );
 }
@@ -289,7 +290,7 @@ class WeeklyReviewCard extends ConsumerWidget {
               ),
             ]),
             const SizedBox(height: 8),
-            if (review == null) Text(l10n.get('ocWeekEmpty'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
+            if (review == null) InkText(l10n.get('ocWeekEmpty'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
             if (review != null) ...[
               list('🌟', review.wins),
               const SizedBox(height: 4),
@@ -644,7 +645,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           alignment: AlignmentDirectional.centerStart,
                           child: Padding(
                             padding: const EdgeInsets.all(8),
-                            child: Text('✨ ${l10n.get('aiThinking')}', style: context.text.bodyMedium?.copyWith(color: p.muted)),
+                            child: InkText('✨ ${l10n.get('aiThinking')}', style: context.text.bodyMedium?.copyWith(color: p.muted)),
                           ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(begin: 0.4, end: 1, duration: 700.ms),
                         );
                       }
@@ -668,7 +669,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SelectableText('${m['content']}', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45)),
+                                SelectionArea(child: InkText('${m['content']}', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45))),
                                 if (actions.isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Wrap(spacing: 6, runSpacing: 6, children: [for (final a in actions) _actionChip(context, ref, a)]),
@@ -712,7 +713,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       seed: 77,
                       fill: CategoryColors.prayer.withValues(alpha: 0.12),
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Text(l10n.get('logConfirm'),
+                      child: InkText(l10n.get('logConfirm'),
                           textAlign: TextAlign.center,
                           style: context.text.titleSmall?.copyWith(color: CategoryColors.prayer, fontWeight: FontWeight.w800)),
                     ),
@@ -730,7 +731,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
-                      label: Text(l10n.get(log ? 'logMode' : 'askMode')),
+                      label: InkText(l10n.get(log ? 'logMode' : 'askMode')),
                       selected: _logMode == log,
                       selectedColor: coachColor.withValues(alpha: 0.18),
                       onSelected: (_) => setState(() => _logMode = log),
@@ -841,7 +842,7 @@ class AiSettingsCard extends ConsumerWidget {
           children: [
             Text(l10n.get('coachSettingsSub'), style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.45)),
             const SizedBox(height: 8),
-            Text('🔒 ${l10n.get('coachPrivacy')}', style: context.text.labelMedium?.copyWith(color: p.muted, height: 1.4)),
+            InkText('🔒 ${l10n.get('coachPrivacy')}', style: context.text.labelMedium?.copyWith(color: p.muted, height: 1.4)),
           ],
         ),
       ),

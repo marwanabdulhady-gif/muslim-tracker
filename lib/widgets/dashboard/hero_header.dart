@@ -18,6 +18,7 @@ import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../ui/paper_motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 String formatGregorian(DateTime date, String lang) =>
     DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(date);
@@ -71,7 +72,7 @@ class HeroHeader extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  InkText(
                     kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(DateTime.now())),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
@@ -91,7 +92,7 @@ class HeroHeader extends ConsumerWidget {
                       _DateButton(date: date),
                     ],
                   ),
-                  Text(
+                  InkText(
                     '☾ ${formatHijri(date, lang)}',
                     style: context.text.titleMedium?.copyWith(color: p.pen),
                   ),
@@ -141,7 +142,7 @@ class HeroHeader extends ConsumerWidget {
                           angle: 0.06,
                           edge: NoteEdge.torn,
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          child: Text(
+                          child: InkText(
                             '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
                             textAlign: TextAlign.center,
                             style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),

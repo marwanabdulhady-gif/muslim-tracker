@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../journal/sketch.dart';
 
 bool _still(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -24,6 +25,7 @@ class _PaperInState extends State<PaperIn> with SingleTickerProviderStateMixin {
   late CurvedAnimation _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
   ScrollPosition? _scroll;
   bool _placed = false;
+  final _landings = ValueNotifier(0);
 
   @override
   void didChangeDependencies() {
@@ -69,6 +71,7 @@ class _PaperInState extends State<PaperIn> with SingleTickerProviderStateMixin {
   void _onScroll() {
     if (!mounted || !_onScreen) return;
     _stopListening();
+    _landings.value++;
     _c.forward(from: 0);
   }
 
@@ -80,6 +83,7 @@ class _PaperInState extends State<PaperIn> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _stopListening();
+    _landings.dispose();
     _t.dispose();
     _c.dispose();
     super.dispose();
@@ -92,7 +96,7 @@ class _PaperInState extends State<PaperIn> with SingleTickerProviderStateMixin {
       opacity: _t,
       child: AnimatedBuilder(
         animation: _t,
-        child: widget.child,
+        child: _Landing(notifier: _landings, child: widget.child),
         builder: (context, child) {
           final left = 1 - _t.value;
           return Transform.translate(
@@ -103,6 +107,48 @@ class _PaperInState extends State<PaperIn> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+class _Landing extends InheritedNotifier<ValueNotifier<int>> {
+  const _Landing({required ValueNotifier<int> super.notifier, required super.child});
+}
+
+/// Draws something onto the page: [builder] gets 0 (blank paper) to 1
+/// (finished). Inside a [PaperIn] it waits until that slip has landed.
+class DrawIn extends StatefulWidget {
+  final Duration duration;
+  final Widget Function(BuildContext context, double t) builder;
+  const DrawIn({super.key, required this.builder, this.duration = const Duration(milliseconds: 1100)});
+
+  @override
+  State<DrawIn> createState() => _DrawInState();
+}
+
+class _DrawInState extends State<DrawIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration);
+  int? _landed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final landed = context.dependOnInheritedWidgetOfExactType<_Landing>()?.notifier?.value ?? 0;
+    if (landed == _landed) return;
+    _landed = landed;
+    _still(context) ? _c.value = 1 : _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        // the first quarter is the paper landing
+        builder: (context, _) => widget.builder(context, Curves.easeInOut.transform(((_c.value - 0.25) / 0.75).clamp(0.0, 1.0))),
+      );
 }
 
 /// Writes [child] onto the page in the reading direction, with a gold pen at
@@ -164,20 +210,7 @@ class _PenPainter extends CustomPainter {
     final x = rtl ? size.width * (1 - t) : size.width * t;
     final bob = (t * 9) % 1; // the hand moves up and down while writing
     final y = size.height * (0.72 - 0.16 * (bob < 0.5 ? bob * 2 : 2 - bob * 2));
-    canvas.save();
-    canvas.translate(x, y);
-    canvas.rotate(0.5);
-    final nib = Path()
-      ..moveTo(0, 0)
-      ..lineTo(-3.4, -9)
-      ..lineTo(3.4, -9)
-      ..close();
-    canvas.drawPath(nib, Paint()..color = ink);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTRB(-3.4, -36, 3.4, -9), const Radius.circular(2.4)),
-      Paint()..color = gold,
-    );
-    canvas.restore();
+    Sketch.goldPen(canvas, Offset(x, y), gold, ink);
   }
 
   @override

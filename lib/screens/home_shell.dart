@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_themes.dart';
 import '../theme/app_tokens.dart';
 import 'analytics_screen.dart';
 import 'dashboard_screen.dart';
@@ -19,7 +18,9 @@ import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/page_curl.dart';
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -211,14 +212,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
                 if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled = n.metrics.pixels;
                 return false;
               },
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 520),
-                switchInCurve: AppMotion.emphasized,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
-                layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
-                child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
-              ),
+              child: NotebookPages(index: _index, pages: _pages),
             ),
           ),
           if (said != null)
@@ -363,7 +357,9 @@ class _Tab extends StatelessWidget {
                 scale: selected ? 1.12 : 1,
                 duration: AppMotion.medium,
                 curve: Curves.easeOutBack,
-                child: EmojiGlyph(spec.emoji, size: 22, color: selected ? p.pen : p.muted),
+                child: selected
+                    ? AnimatedEmoji(spec.emoji, motion: EmojiMotion.still, size: 24, active: true, color: p.pen)
+                    : EmojiGlyph(spec.emoji, size: 26, color: p.muted, colour: 0),
               ),
             ),
             const SizedBox(height: 2),

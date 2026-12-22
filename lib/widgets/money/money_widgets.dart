@@ -13,6 +13,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../journal/ink_text.dart';
 
 const moneyColor = CategoryColors.money;
 
@@ -103,7 +104,7 @@ class ExpensePanel extends ConsumerWidget {
                     seed: 72,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Text('🏦', style: TextStyle(fontSize: 18)),
+                      const InkText('🏦', style: TextStyle(fontSize: 18)),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(l10n.get('fromBank'),
@@ -173,7 +174,7 @@ class ExpenseTile extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            Text(cat.emoji, style: const TextStyle(fontSize: 22)),
+            EmojiGlyph(cat.emoji, size: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -181,7 +182,7 @@ class ExpenseTile extends ConsumerWidget {
                 children: [
                   Text(expense.note.isEmpty ? catLabel(cat.id, l10n) : expense.note,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
-                  Text(
+                  InkText(
                     '${catLabel(cat.id, l10n)}${expense.source == 'sms' ? ' · 🏦' : expense.source == 'coach' ? ' · 🎙️' : ''}',
                     style: context.text.labelSmall?.copyWith(color: p.muted),
                   ),
@@ -251,7 +252,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(edit == null ? '💸 ${l10n.get('addExpense')}' : '💸 ${l10n.get('editExpense')}',
+                InkText(edit == null ? '💸 ${l10n.get('addExpense')}' : '💸 ${l10n.get('editExpense')}',
                     style: context.text.headlineSmall),
                 const SizedBox(height: 8),
                 TextField(
@@ -267,7 +268,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   key: const ValueKey('expense-note'),
                   controller: note,
                   style: context.text.titleMedium,
-                  decoration: InputDecoration(labelText: '✎ ${l10n.get('spentOn')}'),
+                  decoration: InputDecoration(label: InkText('✎ ${l10n.get('spentOn')}')),
                 ),
                 const SizedBox(height: 12),
                 CategoryPicker(value: cat, onChanged: (c) => setState(() => cat = c)),
@@ -356,7 +357,7 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 10),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('🏦 ${l10n.get('bankSms')}'),
+                    title: InkText('🏦 ${l10n.get('bankSms')}'),
                     subtitle: Text(l10n.get('bankSmsPrivacy')),
                     value: d.smsOn,
                     onChanged: (v) async {
@@ -399,7 +400,7 @@ Future<void> showBankSheet(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('🏦 ${l10n.get('bankSms')}'),
+        title: InkText('🏦 ${l10n.get('bankSms')}'),
         content: Text(l10n.get('bankSmsAsk')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
@@ -493,7 +494,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('🏦 ${l10n.get('bankFound')}', style: context.text.headlineSmall),
+            InkText('🏦 ${l10n.get('bankFound')}', style: context.text.headlineSmall),
             Text(l10n.get('bankSmsPrivacy'), style: context.text.labelMedium?.copyWith(color: p.muted)),
             const SizedBox(height: 8),
             Expanded(
@@ -574,7 +575,7 @@ class SpendingSummary extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          Expanded(child: Text('💸 ${l10n.get('whereMoneyWent')}', style: context.text.titleLarge)),
+          Expanded(child: InkText('💸 ${l10n.get('whereMoneyWent')}', style: context.text.titleLarge)),
           Text('${money(total)} $cur', style: context.text.titleMedium?.copyWith(color: moneyColor, fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 8),
@@ -604,7 +605,7 @@ class SpendingSummary extends ConsumerWidget {
         if (charity > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(l10n.fmt('charityShare', {'n': money(charity), 'c': cur, 'p': (charity / total * 100).round()}),
+            child: InkText(l10n.fmt('charityShare', {'n': money(charity), 'c': cur, 'p': (charity / total * 100).round()}),
                 style: context.text.bodyMedium?.copyWith(color: CategoryColors.prayer)),
           ),
       ],

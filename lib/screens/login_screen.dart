@@ -8,6 +8,7 @@ import '../theme/app_palette.dart';
 import '../widgets/journal/cover.dart';
 import 'signup_screen.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 
 export '../providers/app_providers.dart' show authServiceProvider;
 
@@ -73,7 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
+              decoration: InputDecoration(label: InkText('✉ ${l10n.get('email')}')),
               validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterEmail') : null,
             ),
             const SizedBox(height: 8),
@@ -84,7 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               style: context.text.titleMedium,
               onFieldSubmitted: (_) => _login(),
               decoration: InputDecoration(
-                labelText: '🔒 ${l10n.get('password')}',
+                label: InkText('🔒 ${l10n.get('password')}'),
                 suffixIcon: IconButton(
                   icon: Doodle(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.muted),
                   onPressed: () => setState(() => _obscure = !_obscure),

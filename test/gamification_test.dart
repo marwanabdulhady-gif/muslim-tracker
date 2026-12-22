@@ -54,7 +54,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:muslim_leader/widgets/journal/ink_text.dart';
+import 'package:muslim_leader/widgets/ui/page_curl.dart';
 import 'helpers/test_helper.dart';
+
+/// Finds words or a mark that the journal draws with its own pen.
+Finder findDrawn(String text) =>
+    find.byWidgetPredicate((w) => (w is InkText && w.data == text) || (w is EmojiGlyph && w.emoji == text), description: 'drawn "$text"');
 
 void main() {
   setUpAll(() async {
@@ -511,7 +517,7 @@ void main() {
     expect(find.text('Friendly nudges'), findsOneWidget);
     expect(find.text('Drink water'), findsOneWidget);
     expect(find.textContaining('Try it'), findsNothing);
-    await tester.tap(find.text('😴').first);
+    await tester.tap(findDrawn('😴').first);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -595,9 +601,9 @@ void main() {
     await tester.tap(find.text('Mona'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('How will you reach them?'), findsOneWidget);
-    await tester.tap(find.text('📞'));
+    await tester.tap(findDrawn('📞'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Called ✓'), findsOneWidget);
+    expect(findDrawn('Called ✓'), findsOneWidget);
     expect(r.read(dailyEntryProvider).silatRahim, isTrue);
     expect(r.read(dailyEntryProvider).familyTiesName, 'Mona');
     await tester.pump(const Duration(seconds: 3));
@@ -867,10 +873,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(offline.calls, isEmpty); // answered on the phone
     expect(find.textContaining('keep the essentials'), findsOneWidget);
-    expect(find.text('✓ One page of Quran'), findsOneWidget);
-    await tester.tap(find.text('✓ One page of Quran'));
+    expect(findDrawn('✓ One page of Quran'), findsOneWidget);
+    await tester.tap(findDrawn('✓ One page of Quran'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Added to today ✓'), findsOneWidget);
+    expect(findDrawn('Added to today ✓'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await _drain(tester);
 
@@ -885,7 +891,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(fake.calls.single, 'chat');
     expect(find.text('Good week! One small step:'), findsOneWidget);
-    expect(find.text('✓ Add a walk'), findsOneWidget);
+    expect(findDrawn('✓ Add a walk'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     Hive.box('settings').put('aiEnabled', false);
     Hive.box('settings').put('aiAccess', false);
@@ -912,19 +918,19 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump(const Duration(seconds: 1));
     expect(fake.calls, isEmpty);
-    await tester.scrollUntilVisible(find.text('✓ Open Quran'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(findDrawn('✓ Open Quran'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('One page after Fajr.'), findsOneWidget);
     expect(find.textContaining('made up'), findsNothing); // unverified quote removed
     await tester.pump(const Duration(seconds: 5));
 
     // log mode: understood, confirmed, then written into today's page
-    await tester.tap(find.text('📝 Log what I did'));
+    await tester.tap(findDrawn('📝 Log what I did'));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'I read 2 pages');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump(const Duration(seconds: 1));
     final before = container.read(dailyEntryProvider).quranPages;
-    await tester.tap(find.text('✓ Save to today'));
+    await tester.tap(findDrawn('✓ Save to today'));
     await tester.pump(const Duration(seconds: 1));
     expect(container.read(dailyEntryProvider).quranPages, before + 2);
 
@@ -956,7 +962,7 @@ void main() {
     for (final m in localModels) {
       expect(find.text(m.name), findsOneWidget);
     }
-    await tester.tap(find.text('⬇ Download (2.1 GB)'));
+    await tester.tap(findDrawn('⬇ Download (2.1 GB)'));
     await tester.pump();
     await tester.pump();
     expect(local.model.id, 'nile3b');
@@ -964,13 +970,13 @@ void main() {
     local.onPhone.add('nile3b');
     local.idle();
     await tester.pumpAndSettle();
-    expect(find.text('✓ On your phone · 2.1 GB'), findsOneWidget);
+    expect(findDrawn('✓ On your phone · 2.1 GB'), findsOneWidget);
     await tester.tap(find.byTooltip('Delete the model'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete the model'));
     await tester.pumpAndSettle();
     expect(local.onPhone, isEmpty);
-    expect(find.text('⬇ Download (2.1 GB)'), findsOneWidget);
+    expect(findDrawn('⬇ Download (2.1 GB)'), findsOneWidget);
     Hive.box('settings').delete('localModel');
     await _drain(tester);
   });
@@ -1032,6 +1038,31 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 3));
     await _drain(tester);
+  });
+
+  testWidgets('no phone emoji: everything the app marks with an emoji has a drawing', (tester) async {
+    final emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{21A9}\u{21AA}][\u{1F3FB}-\u{1F3FF}\u{FE0F}]*(?:\u{200D}[\u{1F300}-\u{1FAFF}]\u{FE0F}?)*', unicode: true);
+    final missing = <String>{};
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart') || f.path.contains('preview_main') || f.path.contains('doodle_')) continue;
+      missing.addAll(emoji.allMatches(f.readAsStringSync()).map((m) => m[0]!).where((e) => !EmojiGlyph.has(e)));
+    }
+    expect(missing, isEmpty);
+  });
+
+  testWidgets('turning a page shows the next one and keeps the earlier page as it was', (tester) async {
+    Widget book(int i) => MaterialApp(
+          theme: AppThemes.getTheme(UserRole.adultMale, lang: 'en'),
+          home: NotebookPages(index: i, pages: const [TextField(key: Key('a')), Text('second')]),
+        );
+    await tester.pumpWidget(Material(child: book(0)));
+    await tester.pumpWidget(Material(child: book(1)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('a')), findsOneWidget); // still turning
+    expect(find.text('second'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('a')), findsNothing);
+    expect(find.text('second'), findsOneWidget);
   });
 }
 

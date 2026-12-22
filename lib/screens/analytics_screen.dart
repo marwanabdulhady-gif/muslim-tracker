@@ -27,6 +27,7 @@ import '../widgets/knowledge/library_widgets.dart' show libColors, libPainter;
 import '../widgets/fitness/fitness_widgets.dart' show sportName;
 import '../widgets/illustrations/base.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// "Review" pages of the journal.
 class AnalyticsScreen extends ConsumerWidget {
@@ -198,7 +199,7 @@ class _StatNote extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: context.text.headlineMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.1)),
+            InkText(value, style: context.text.headlineMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.1)),
             Text(label, style: context.text.labelLarge?.copyWith(color: const Color(0xFF6A5C38))),
           ],
         ),
@@ -420,7 +421,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
               const SizedBox(width: 8),
               Text('$title: ', style: context.text.titleSmall),
               Expanded(
-                child: Text(value,
+                child: InkText(value,
                     style: context.text.bodyMedium?.copyWith(color: ok ? p.success : p.muted)),
               ),
             ],
@@ -447,7 +448,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
                         DateFormat(widget.lang == 'ar' ? 'EEEE، d MMMM yyyy' : 'EEEE, d MMM yyyy', widget.lang).format(date),
                         style: context.text.titleLarge,
                       ),
-                      Text('☾ ${formatHijri(date, widget.lang)}',
+                      InkText('☾ ${formatHijri(date, widget.lang)}',
                           style: context.text.labelMedium?.copyWith(color: p.muted)),
                     ],
                   ),
@@ -508,7 +509,7 @@ class _LibraryInsights extends ConsumerWidget {
     final p = context.palette;
     final items = ref.watch(libraryProvider);
     if (items.isEmpty) {
-      return Text(l10n.get('libraryEmpty'), style: context.text.bodyMedium?.copyWith(color: p.muted));
+      return InkText(l10n.get('libraryEmpty'), style: context.text.bodyMedium?.copyWith(color: p.muted));
     }
     final now = DateTime.now();
     final finished = items.where((e) => e.finished).length;
@@ -516,7 +517,7 @@ class _LibraryInsights extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('🏅 $finished ${l10n.get('finishedItems')} · ✍ $week ${l10n.get('thisWeekUnits')}',
+        InkText('🏅 $finished ${l10n.get('finishedItems')} · ✍ $week ${l10n.get('thisWeekUnits')}',
             style: context.text.titleMedium),
         const SizedBox(height: 8),
         for (final e in items)
@@ -544,7 +545,7 @@ class _LibraryInsights extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(e.finished ? '✓' : '${(e.progress * 100).round()}%',
+                InkText(e.finished ? '✓' : '${(e.progress * 100).round()}%',
                     style: context.text.titleSmall?.copyWith(color: e.finished ? p.success : p.muted)),
               ],
             ),
@@ -577,7 +578,7 @@ class _SportsInsights extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('⏱ $sum ${l10n.get('minutes')} · ${l10n.get('weeklyProgress')}', style: context.text.titleMedium),
+        InkText('⏱ $sum ${l10n.get('minutes')} · ${l10n.get('weeklyProgress')}', style: context.text.titleMedium),
         const SizedBox(height: 8),
         for (final e in sorted)
           Padding(
@@ -641,7 +642,7 @@ class _TaskHistory extends StatelessWidget {
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
               child: Row(
                 children: [
-                  SizedBox(width: 26, child: Text(mark, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900))),
+                  SizedBox(width: 26, child: InkText(mark, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900))),
                   Expanded(child: Text(e.mainTask, style: context.text.titleMedium)),
                   Text(DateFormat('d MMM', lang).format(date), style: context.text.labelMedium?.copyWith(color: p.muted)),
                 ],

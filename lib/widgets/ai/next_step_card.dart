@@ -15,6 +15,7 @@ import '../journal/decor.dart';
 import '../ui/paper_button.dart';
 import '../illustrations/figures.dart';
 import 'ai_widgets.dart';
+import '../journal/ink_text.dart';
 
 /// The suggestion as a sentence.
 String stepText(AppLocalizations l10n, NextStep step) {
@@ -42,7 +43,7 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step) async {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(l10n.get('nsRecorded')),
+        content: InkText(l10n.get('nsRecorded')),
         duration: const Duration(seconds: 3),
         action: SnackBarAction(
           label: l10n.get('undo'),
@@ -70,7 +71,7 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step) async {
       final message = await applyCoachAction(context, ref, action);
       if (message == null) return; // opened a page; the step stays until it's done
       snooze.snooze(step, DateTime.now());
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(SnackBar(content: InkText(message)));
   }
 }
 
@@ -165,7 +166,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                             style: context.text.titleSmall?.copyWith(color: soft),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          InkText(
                             step == null ? l10n.get('nsRest') : '${step.emoji} ${stepText(l10n, step)}',
                             style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
                           ),

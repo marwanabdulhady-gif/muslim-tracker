@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../theme/app_tokens.dart';
 
+import '../illustrations/crayon_canvas.dart';
+
 /// A glass with an animated wave whose level follows [level] (0..1).
 class WaterGlass extends StatefulWidget {
   final double level;
@@ -58,7 +60,8 @@ class _GlassPainter extends CustomPainter {
   _GlassPainter(this.level, this.phase, this.color);
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas real, Size size) {
+    final canvas = CrayonCanvas(real, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF22304A), hand: (phase * 12).floor() % 3);
     final w = size.width, h = size.height;
     // Tapered glass outline
     final glass = Path()
@@ -87,14 +90,7 @@ class _GlassPainter extends CustomPainter {
         canvas.drawPath(
           path,
           Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                color.withValues(alpha: layer == 0 ? 0.55 : 0.85),
-                Color.lerp(color, Colors.blue.shade900, 0.35)!.withValues(alpha: layer == 0 ? 0.6 : 0.95),
-              ],
-            ).createShader(Offset.zero & size),
+            ..color = color.withValues(alpha: layer == 0 ? 0.55 : 0.85),
         );
       }
       // bubbles

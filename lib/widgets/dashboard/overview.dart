@@ -10,6 +10,7 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../ui/paper_motion.dart';
+import '../journal/ink_text.dart';
 
 /// The whole day on one page: every section as a small taped note.
 /// Tapping a note zooms into that section.
@@ -125,7 +126,7 @@ class OverviewTile extends StatelessWidget {
                         style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.15)),
                     Squiggle(color: def.color.withValues(alpha: 0.6), width: 50, height: 6, seed: index),
                     const SizedBox(height: 2),
-                    Text(def.summary,
+                    InkText(def.summary,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.3)),

@@ -26,6 +26,7 @@ import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
 class SettingsScreen extends ConsumerWidget {
@@ -231,7 +232,7 @@ class SettingsScreen extends ConsumerWidget {
                       width: 2,
                       seed: 45,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Text('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                      child: InkText('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
                     ),
                   ),
                   TapScale(
@@ -241,7 +242,7 @@ class SettingsScreen extends ConsumerWidget {
                       width: 2,
                       seed: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Text('↩ ${l10n.get('signOut')}', style: context.text.titleMedium?.copyWith(color: p.margin)),
+                      child: InkText('↩ ${l10n.get('signOut')}', style: context.text.titleMedium?.copyWith(color: p.margin)),
                     ),
                   ),
                 ],
