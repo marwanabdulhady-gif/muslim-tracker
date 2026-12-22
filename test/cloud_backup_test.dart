@@ -7,14 +7,18 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
+import 'package:muslim_leader/providers/gamification_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/widgets/backup_gate.dart';
+import 'package:muslim_leader/widgets/dashboard/saved_days_note.dart';
+import 'package:muslim_leader/widgets/periods/period_views.dart';
 
 import 'helpers/test_helper.dart';
 
@@ -201,6 +205,72 @@ void main() {
     expect(settings.get('cityId'), 'cairo');
   });
 
+  test('carrying on offline after a reinstall never replaces what was saved', () async {
+    final day = id('2026-12-21');
+    cloud.dayRows[day] = DailyEntry(id: day, salawatCount: 10, quranPages: 4).toJson();
+    cloud.docRows['library'] = (
+      content: {
+        'items': [
+          {'id': 'a', 'title': 'saved', 'log': {'2026-12-04': 14}},
+          {'id': 'b', 'title': 'other'},
+        ],
+      },
+      updatedAt: DateTime(2026, 12, 4),
+    );
+    final backup = CloudBackup(uid, cloud);
+    cloud.offline = true;
+    await expectLater(backup.sync(), throwsA(isA<SocketException>()));
+    await backup.skipRestore();
+    expect(CloudBackup.restorePending, isTrue);
+
+    // Newer than the saved copies, but nearly empty.
+    await days.put(day, DailyEntry(id: day, waterIntake: 2));
+    await UnsyncedDays.add(day);
+    await docs.put('${uid}_library', jsonEncode({
+      'data': {'items': [{'id': 'c', 'title': 'new'}]},
+      'updatedAt': '2026-12-22T10:00:00.000',
+    }));
+
+    cloud.offline = false;
+    expect(await backup.sync(), isTrue);
+    expect(CloudBackup.restorePending, isFalse);
+    expect(UnsyncedDays.contains(day), isFalse);
+    for (final d in [days.get(day)!, DailyEntry.fromJson(cloud.dayRows[day]!)]) {
+      expect([d.salawatCount, d.quranPages, d.waterIntake], [10, 4, 2]);
+    }
+    final local = jsonDecode(docs.get('${uid}_library') as String)['data'] as Map;
+    for (final content in [local, cloud.docRows['library']!.content]) {
+      expect((content['items'] as List).map((i) => i['id']), ['a', 'b', 'c']);
+      expect((content['items'] as List).first['log'], {'2026-12-04': 14});
+    }
+  });
+
+  test('two versions of a document: both are kept, the newer value wins', () {
+    expect(
+      mergeDocs({
+        'moods': {'2026-12-07': {'noon': 'new'}},
+        'done': ['x', 'z'],
+      }, {
+        'moods': {'2026-12-07': {'noon': 'old', 'morning': 'm'}, '2026-12-04': {}},
+        'done': ['x', 'y'],
+        'goal': 3,
+      }),
+      {
+        'moods': {'2026-12-07': {'noon': 'new', 'morning': 'm'}, '2026-12-04': {}},
+        'done': ['x', 'y', 'z'],
+        'goal': 3,
+      },
+    );
+  });
+
+  test('points earned before the saved ones were read are added to them', () {
+    final saved = GamificationStats(totalXP: 425, longestStreak: 6, badges: {'a': true});
+    final sum = addToSavedStats(saved, GamificationStats(totalXP: 10, longestStreak: 1), startXP: 0);
+    expect([sum.totalXP, sum.longestStreak, sum.hasBadge('a')], [435, 6, true]);
+    // This phone was already up to date.
+    expect(addToSavedStats(saved, GamificationStats(totalXP: 435), startXP: 425).totalXP, 435);
+  });
+
   test('a second sync with no changes writes nothing', () async {
     await settings.put('onboarded', true);
     await days.put(id('2026-12-07'), DailyEntry(id: id('2026-12-07'), waterIntake: 1));
@@ -232,6 +302,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
   }
+
+  testWidgets('after a reinstall today says the saved days are here, and opens them', (tester) async {
+    String ago(int n) => DateFormat('yyyy-MM-dd').format(DateTime.now().subtract(Duration(days: n)));
+    for (final n in [1, 9]) {
+      cloud.dayRows[id(ago(n))] = DailyEntry(id: id(ago(n)), salawatCount: 10).toJson();
+    }
+    cloud.dayRows[id(ago(3))] = DailyEntry.createDefault(id(ago(3))).toJson(); // opened, nothing written
+    await pump(
+      tester,
+      BackupGate(
+        uid: uid,
+        child: Scaffold(
+          body: Consumer(
+            builder: (_, ref, __) => Column(children: [const SavedDaysNote(), Text(ref.watch(periodProvider).name)]),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining('الأيام المتسجلة: 2'), findsOneWidget);
+    await tester.tap(find.text('شوف أيامي'));
+    await settle(tester);
+    expect(find.text('month'), findsOneWidget);
+    expect(settings.get(SavedDaysNote.seenKey), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 4)); // the changed tab is sent to the cloud
+    await settle(tester);
+  });
 
   testWidgets('a new install waits for its data, and can try again', (tester) async {
     cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));

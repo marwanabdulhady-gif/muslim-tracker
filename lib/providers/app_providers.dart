@@ -271,7 +271,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
 
   Future<void> _syncToSupabase() async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null || CloudBackup.restorePending) return; // stays marked as unsynced
 
     final sent = state;
     try {
