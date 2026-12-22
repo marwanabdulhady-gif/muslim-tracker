@@ -21,7 +21,40 @@ jobs:
         path: ~/release-key
         key: android-release-key-v1
 
+  # Must pass before anything is built or released. Never touches the signing key.
+  checks:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: 'stable'
+        cache: true
+
+    - name: Get dependencies
+      run: flutter pub get
+
+    - name: Run code generation
+      run: flutter pub run build_runner build --delete-conflicting-outputs
+
+    # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
+    # are listed but don't block a release.
+    - name: Analyze
+      run: flutter analyze --no-fatal-infos
+
+    - name: Test
+      run: flutter test
+
   build:
+    needs: checks
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
@@ -52,15 +85,18 @@ jobs:
     # One fixed signing key so each new APK installs over the old app.
     # It's made on the first build and kept in this repo's private Actions
     # cache (never in the code, never shown in logs).
+    # Pull requests skip it: their APK is signed with the debug key, so it is
+    # only for trying out and won't install over the released app.
     - name: Restore the signing key
       id: signkey
+      if: github.event_name != 'pull_request'
       uses: actions/cache/restore@v4
       with:
         path: ~/release-key
         key: android-release-key-v1
 
     - name: Create the signing key (first build only)
-      if: steps.signkey.outputs.cache-hit != 'true'
+      if: github.event_name != 'pull_request' && steps.signkey.outputs.cache-hit != 'true'
       run: |
         mkdir -p ~/release-key
         openssl rand -hex 20 | tr -d '\n' > ~/release-key/password
@@ -76,6 +112,7 @@ jobs:
         key: android-release-key-v1
 
     - name: Use the signing key
+      if: github.event_name != 'pull_request'
       run: |
         PW=$(cat ~/release-key/password)
         echo "::add-mask::$PW"

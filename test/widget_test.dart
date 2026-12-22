@@ -11,11 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:muslim_leader/main.dart';
 
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:muslim_leader/models/daily_entry.dart';
-import 'package:muslim_leader/models/user_role.dart';
-import 'package:muslim_leader/models/gamification_stats.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,18 +41,7 @@ void main() {
     // Init Intl
     await initializeDateFormatting();
 
-    // Hive Init
-    await Hive.initFlutter();
-    if (!Hive.isAdapterRegistered(0)) Hive.registerAdapter(DailyEntryAdapter()); // Check ID
-    if (!Hive.isAdapterRegistered(1)) Hive.registerAdapter(UserRoleAdapter());
-    if (!Hive.isAdapterRegistered(3)) Hive.registerAdapter(GamificationStatsAdapter());
-    if (!Hive.isAdapterRegistered(4)) Hive.registerAdapter(PrayerDetailsAdapter());
-    
-    // Open Boxes
-    await Hive.openBox<DailyEntry>('daily_entries');
-    await Hive.openBox('settings');
-    await Hive.openBox('user_docs');
-    await Hive.openBox<GamificationStats>('gamification_stats');
+    await openTestBoxes();
 
     // Supabase Fake Init
     Supabase.initialize(
