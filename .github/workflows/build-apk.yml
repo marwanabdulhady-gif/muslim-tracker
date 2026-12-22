@@ -6,9 +6,23 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:  # Allows manual trigger from GitHub UI
+  schedule:
+    - cron: '17 3 * * 1'  # weekly: keeps the signing key in the cache alive
 
 jobs:
+  # Touch the cached signing key once a week so GitHub never evicts it
+  # (unused cache entries are removed after 7 days).
+  keep-signing-key:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/cache/restore@v4
+      with:
+        path: ~/release-key
+        key: android-release-key-v1
+
   build:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to publish the APK as a GitHub Release
@@ -35,6 +49,42 @@ jobs:
     - name: Run code generation
       run: flutter pub run build_runner build --delete-conflicting-outputs
     
+    # One fixed signing key so each new APK installs over the old app.
+    # It's made on the first build and kept in this repo's private Actions
+    # cache (never in the code, never shown in logs).
+    - name: Restore the signing key
+      id: signkey
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/release-key
+        key: android-release-key-v1
+
+    - name: Create the signing key (first build only)
+      if: steps.signkey.outputs.cache-hit != 'true'
+      run: |
+        mkdir -p ~/release-key
+        openssl rand -hex 20 | tr -d '\n' > ~/release-key/password
+        PW=$(cat ~/release-key/password)
+        keytool -genkeypair -keystore ~/release-key/release.jks -alias muslimleader -keyalg RSA -keysize 2048 \
+          -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=Muslim Leader" >/dev/null 2>&1
+
+    - name: Keep the signing key
+      if: steps.signkey.outputs.cache-hit != 'true' && github.event_name == 'push'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/release-key
+        key: android-release-key-v1
+
+    - name: Use the signing key
+      run: |
+        PW=$(cat ~/release-key/password)
+        echo "::add-mask::$PW"
+        {
+          echo "ANDROID_KEYSTORE_PATH=$HOME/release-key/release.jks"
+          echo "ANDROID_KEYSTORE_PASSWORD=$PW"
+          echo "ANDROID_KEY_ALIAS=muslimleader"
+        } >> "$GITHUB_ENV"
+
     - name: Build APK
       run: flutter build apk --release
     
