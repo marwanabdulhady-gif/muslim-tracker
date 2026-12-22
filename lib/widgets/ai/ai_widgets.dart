@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/docs/fitness.dart';
 import '../../data/docs/heart.dart';
+import '../../data/docs/library.dart';
 import '../../data/docs/plans.dart';
 import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_tools.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
@@ -26,8 +29,10 @@ import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
+import '../../services/web_search.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../family/relatives_widgets.dart' show syncSilatFromRelatives;
 import '../illustrations/base.dart';
 import '../illustrations/figures.dart';
 import '../journal/page_header.dart';
@@ -168,6 +173,22 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   );
 }
 
+/// The user's journal, for the coach's tools to search.
+CoachToolbox currentToolbox(WidgetRef ref, AppLocalizations l10n) {
+  final role = ref.read(userRoleProvider);
+  return CoachToolbox(
+    history: HistoryRepo.forRole(role),
+    role: role,
+    now: DateTime.now(),
+    l10n: l10n,
+    expenses: ref.read(expensesProvider),
+    relatives: ref.read(relativesProvider),
+    heart: ref.read(heartProvider),
+    plans: ref.read(plansProvider),
+    library: ref.read(libraryProvider),
+  );
+}
+
 String aiErrorText(AppLocalizations l10n, Object e) => l10n.get(switch (e) {
       AiError(code: 'daily_limit') => 'aiErrLimit',
       AiError(code: 'no_access') => 'aiErrAccess',
@@ -191,6 +212,46 @@ Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachActio
       ref.read(currentDateProvider.notifier).state = DateTime.now();
       ref.read(dailyEntryProvider.notifier).updateRoleTask(a.value.trim(), false);
       return l10n.get('aiDoneTodo');
+    case 'add_todo_tomorrow':
+      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      await ref.read(dailyEntryProvider.notifier).addTodoTomorrow(a.value.trim());
+      return l10n.get('ctDoneTomorrow');
+    case 'finish_todo':
+      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      final page = ref.read(dailyEntryProvider);
+      final n = ref.read(dailyEntryProvider.notifier);
+      if (page.roleSpecificTasks.containsKey(a.value)) {
+        n.updateRoleTask(a.value, true);
+      } else if (page.mainTask == a.value) {
+        n.updateMainTaskCompleted(true);
+      } else {
+        return l10n.get('ctDoneGone');
+      }
+      return l10n.get('ctDoneFinish');
+    case 'remind_at': // "time|text"
+      final cut = a.value.indexOf('|');
+      final at = cut < 0 ? null : DateTime.tryParse(a.value.substring(0, cut));
+      if (at == null || !at.isAfter(DateTime.now())) return l10n.get('ctLate');
+      if (!await NotificationService.requestPermission()) return l10n.get('notifDenied');
+      await NotificationService.remindOnce(at, a.value.substring(cut + 1));
+      return l10n.get('ctDoneRemind');
+    case 'reached_relative': // "day|id|way"
+      final [day, id, way] = a.value.split('|');
+      if (ref.read(relativesProvider).doneOn(day)[id] != way) {
+        ref.read(relativesProvider.notifier).mark(day, id, TieWay.values.byName(way));
+      }
+      if (day == today) {
+        ref.read(currentDateProvider.notifier).state = DateTime.now();
+        syncSilatFromRelatives(ref, day);
+      }
+      return l10n.get('ctDoneReached');
+    case 'set_budget':
+      ref.read(expensesProvider.notifier).setBudget(double.tryParse(a.value) ?? 0);
+      return l10n.get('ctDoneBudget');
+    case 'open_link':
+      final link = Uri.tryParse(a.value);
+      if (link != null && link.scheme == 'https') await launchUrl(link, mode: LaunchMode.externalApplication);
+      return null;
     case 'enable_reminder':
       if (!await NotificationService.requestPermission()) return l10n.get('notifDenied');
       final r = ref.read(remindersProvider);
@@ -227,9 +288,9 @@ Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachActio
   }
 }
 
-Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? label, Color color = coachColor}) {
+Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? label, Color color = coachColor, VoidCallback? onTap}) {
   return TapScale(
-    onTap: () async {
+    onTap: onTap ?? () async {
       final msg = await applyCoachAction(context, ref, a);
       if (msg != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: InkText(msg)));
@@ -409,8 +470,125 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.dispose();
   }
 
+  /// The harness: when the message may need the journal or an action, the
+  /// model picks tools and the app runs them. True when that answered it;
+  /// anything that changes something is a button, done only when tapped.
+  Future<bool> _useTools(String text) async {
+    if (!maySuitTool(text)) return false;
+    final l10n = AppLocalizations.of(context);
+    final doc = ref.read(aiDocProvider.notifier);
+    final local = _local!;
+    final ar = ref.read(localeProvider).languageCode != 'en';
+    setState(() => _sending = true);
+    _toEnd();
+    try {
+      final box = currentToolbox(ref, l10n);
+      final calls = box.obvious(text) ?? await local.pickTools(text);
+      if (!mounted) return true;
+      if (calls.isEmpty) return false;
+      final found = box.run(calls, text);
+      if (found.isEmpty) return false;
+      if (found.facts.isNotEmpty || found.actions.isNotEmpty) {
+        var comment = '';
+        if (found.actions.isEmpty) {
+          // what the app found shows at once; the model adds a line under it
+          setState(() => _streaming = found.facts.join('\n'));
+          _toEnd();
+          final buf = StringBuffer();
+          try {
+            await for (final piece in local.ask(
+                system: toolCommentPrompt(found.facts, ar: ar), chat: [{'role': 'user', 'content': text}], maxTokens: 90)) {
+              buf.write(piece);
+            }
+          } catch (e) {
+            debugPrint('coach comment: $e'); // the facts are the answer
+          }
+          comment = keepTrueNumbers(cleanLocalReply(buf.toString()), [...found.facts, text]);
+        }
+        doc.addChat({
+          'role': 'assistant',
+          'local': true,
+          'content': [
+            ...found.facts,
+            if (found.actions.isNotEmpty) l10n.get('ctReady'),
+            if (comment.isNotEmpty) '\n$comment',
+          ].join('\n'),
+          'mood': CoachMood.happy.name,
+          'actions': [for (final a in found.actions) a.toJson()],
+        });
+        HapticFeedback.selectionClick();
+      }
+      if (found.logDay && mounted) await _logLocal(text);
+      return true;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _streaming = null;
+        });
+        _toEnd();
+      }
+    }
+  }
+
+  /// Shows what would be sent, and searches only after the user agrees.
+  Future<void> _web(String words) async {
+    if (_sending) return;
+    final l10n = AppLocalizations.of(context);
+    final q = await showWebSearch(context, words);
+    if (q == null || !mounted) return;
+    final doc = ref.read(aiDocProvider.notifier);
+    doc.addChat({'role': 'user', 'local': true, 'content': l10n.fmt('ctWebAsked', {'t': q})});
+    setState(() => _sending = true);
+    _toEnd();
+    final google = CoachAction('open_link', l10n.get('ctWebBrowser'), '${googleSearch(q)}');
+    void say(String text, {List<CoachAction> actions = const []}) => doc.addChat({
+          'role': 'assistant',
+          'local': true,
+          'content': text,
+          'mood': CoachMood.think.name,
+          'actions': [for (final a in actions) a.toJson()],
+        });
+    try {
+      final pages = await ref.read(webSearchProvider).find(q);
+      if (!mounted) return;
+      if (pages.isEmpty) return say(l10n.get('ctWebNone'), actions: [google]);
+      final top = pages.first;
+      final shown = '${l10n.get('ctWebFrom')} · ${top.title}\n${top.text}';
+      setState(() => _streaming = shown);
+      var answer = '';
+      final local = _local;
+      if (local != null && ref.read(localCoachProvider).stage == LocalStage.ready) {
+        final buf = StringBuffer();
+        try {
+          await for (final piece in local.ask(
+              system: webAnswerPrompt(top, ar: l10n.locale.languageCode != 'en'), chat: [{'role': 'user', 'content': q}], maxTokens: 160)) {
+            buf.write(piece);
+          }
+          answer = keepTrueNumbers(cleanLocalReply(buf.toString()), [top.text, q]);
+        } catch (e) {
+          debugPrint('web answer: $e'); // the page's own words are shown anyway
+        }
+      }
+      say([if (answer.isNotEmpty) '$answer\n', shown].join('\n'),
+          actions: [for (final p in pages) CoachAction('open_link', p.title, '${p.link}')]);
+    } catch (e) {
+      debugPrint('web search: $e');
+      say(l10n.get('ctWebFailed'), actions: [google]);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _streaming = null;
+        });
+        _toEnd();
+      }
+    }
+  }
+
   /// A typed question, answered by the model on the phone.
   Future<void> _sendLocal(String text) async {
+    if (await _useTools(text) || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final doc = ref.read(aiDocProvider.notifier);
     final local = _local!;
@@ -685,7 +863,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                                 SelectionArea(child: InkText('${m['content']}', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45))),
                                 if (actions.isNotEmpty) ...[
                                   const SizedBox(height: 8),
-                                  Wrap(spacing: 6, runSpacing: 6, children: [for (final a in actions) _actionChip(context, ref, a)]),
+                                  Wrap(spacing: 6, runSpacing: 6, children: [
+                                    for (final a in actions)
+                                      _actionChip(context, ref, a, onTap: a.type == 'web_search' ? () => _web(a.value) : null),
+                                  ]),
                                 ],
                               ],
                             ),
@@ -739,17 +920,18 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
           if (onPhone)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-              child: Row(children: [
+              child: Wrap(spacing: 8, children: [
                 for (final log in [false, true])
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      label: InkText(l10n.get(log ? 'logMode' : 'askMode')),
-                      selected: _logMode == log,
-                      selectedColor: coachColor.withValues(alpha: 0.18),
-                      onSelected: (_) => setState(() => _logMode = log),
-                    ),
+                  ChoiceChip(
+                    label: InkText(l10n.get(log ? 'logMode' : 'askMode')),
+                    selected: _logMode == log,
+                    selectedColor: coachColor.withValues(alpha: 0.18),
+                    onSelected: (_) => setState(() => _logMode = log),
                   ),
+                ActionChip(
+                  label: InkText(l10n.get('ctWeb')),
+                  onPressed: _sending ? null : () => _web(_input.text.trim()),
+                ),
               ]),
             ),
           if (!smart && !onPhone) SafeArea(top: false, child: const SizedBox(height: 8)),
@@ -789,6 +971,85 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         ],
         ),
       ),
+    );
+  }
+}
+
+/// The words to look for on the web, shown and edited before anything is sent.
+/// Null when the user changed their mind or went to Google instead.
+Future<String?> showWebSearch(BuildContext context, String words) => showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.palette.paper,
+      builder: (_) => _WebSearchSheet(words),
+    );
+
+class _WebSearchSheet extends StatefulWidget {
+  final String words;
+  const _WebSearchSheet(this.words);
+
+  @override
+  State<_WebSearchSheet> createState() => _WebSearchSheetState();
+}
+
+class _WebSearchSheetState extends State<_WebSearchSheet> {
+  late final _q = TextEditingController(text: widget.words);
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(l10n.get('ctWebTitle'), style: context.text.titleLarge?.copyWith(color: p.ink)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _q,
+          autofocus: widget.words.isEmpty,
+          maxLength: 120,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: l10n.get('ctWebHint'),
+            counterText: '',
+            filled: true,
+            fillColor: p.card,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('🔒 ${l10n.get('ctWebNote')}', style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.45)),
+        const SizedBox(height: 14),
+        Opacity(
+          opacity: _q.text.trim().isEmpty ? 0.45 : 1,
+          child: Wrap(spacing: 10, runSpacing: 10, children: [
+            PaperButton(
+              label: l10n.get('ctWebWiki'),
+              color: coachColor,
+              filled: true,
+              onTap: () {
+                if (_q.text.trim().isNotEmpty) Navigator.of(context).pop(_q.text.trim());
+              },
+            ),
+            PaperButton(
+              label: l10n.get('ctWebBrowser'),
+              color: coachColor,
+              onTap: () {
+                final q = _q.text.trim();
+                if (q.isEmpty) return;
+                Navigator.of(context).pop();
+                launchUrl(googleSearch(q), mode: LaunchMode.externalApplication);
+              },
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }

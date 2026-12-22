@@ -9,6 +9,7 @@ import 'package:llamadart/llamadart.dart';
 import '../data/docs/plans.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/bank_sms.dart';
+import '../logic/coach_tools.dart';
 import '../logic/day_log.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
@@ -297,7 +298,7 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
   }
 
   /// Streams the coach's answer, word by word.
-  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat, int maxTokens = 260}) async* {
     final e = _engine;
     if (e == null || state.stage != LocalStage.ready) throw StateError('not ready');
     state = state.copy(generating: true);
@@ -309,7 +310,7 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
     try {
       await for (final c in e.create(
         messages,
-        params: const GenerationParams(maxTokens: 260, temp: 0.6, topP: 0.9, penalty: 1.12),
+        params: GenerationParams(maxTokens: maxTokens, temp: 0.6, topP: 0.9, penalty: 1.12),
         enableThinking: false,
       )) {
         if (c.text.isNotEmpty) yield c.text;
@@ -353,12 +354,13 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
   /// True while a page is using the model (see [open] and [release]).
   bool get inUse => _wanted;
 
-  /// One question answered as JSON locked to [schema], or null. For plans.
+  /// One question answered as JSON locked to [schema], or null. For plans and tools.
   Future<Map<String, dynamic>?> askJson({
     required String system,
     required String user,
     required Map<String, dynamic> schema,
     required int maxTokens,
+    double temp = 0.4,
   }) async {
     final e = _engine;
     if (e == null || state.stage != LocalStage.ready) return null;
@@ -370,7 +372,7 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
               LlamaChatMessage.fromText(role: LlamaChatRole.system, text: system),
               LlamaChatMessage.fromText(role: LlamaChatRole.user, text: user),
             ],
-            params: GenerationParams(maxTokens: maxTokens, temp: 0.4, topP: 0.9),
+            params: GenerationParams(maxTokens: maxTokens, temp: temp, topP: 0.9),
             responseFormat: {
               'type': 'json_schema',
               'json_schema': {'name': 'answer', 'schema': schema},
@@ -385,6 +387,10 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
       if (mounted) state = state.copy(generating: false);
     }
   }
+
+  /// The tools that fit [question]; empty when it only needs an answer.
+  Future<List<ToolCall>> pickTools(String question) async =>
+      settleCalls(toolCallsFrom(await askJson(system: toolPrompt, user: question, schema: toolSchema, maxTokens: 200, temp: 0)), question);
 
   /// Bank messages the fixed rules couldn't read: the model pulls out the
   /// spending (JSON locked to [bankSmsSchema]). Loads the model if needed and

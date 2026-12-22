@@ -60,6 +60,7 @@ class _FakeLocal extends LocalCoachNotifier {
     required String user,
     required Map<String, dynamic> schema,
     required int maxTokens,
+    double temp = 0.4,
   }) =>
       _model(system: system, user: user, schema: schema, maxTokens: maxTokens);
 }

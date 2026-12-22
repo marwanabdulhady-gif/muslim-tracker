@@ -75,6 +75,7 @@ class NotificationService {
     try {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
+      await _scheduleOnce();
       if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));
       final now = DateTime.now();
@@ -177,6 +178,53 @@ class NotificationService {
     if (!supported) return;
     await init();
     if (_ready) await _scheduleAiNudge();
+  }
+
+  static const _onceKey = 'coachReminders'; // ["2026-12-23T17:00:00.000|call mum"]
+
+  /// The reminders the user asked the coach for that are still to come.
+  static List<({DateTime at, String text})> onceReminders([DateTime? now]) {
+    final out = <({DateTime at, String text})>[];
+    for (final x in List<String>.from(Hive.box('settings').get(_onceKey, defaultValue: const <String>[]) as List)) {
+      final cut = x.indexOf('|');
+      final at = cut < 0 ? null : DateTime.tryParse(x.substring(0, cut));
+      if (at != null && at.isAfter(now ?? DateTime.now())) out.add((at: at, text: x.substring(cut + 1)));
+    }
+    return out..sort((a, b) => a.at.compareTo(b.at));
+  }
+
+  /// Reminds once at [at] (survives later reschedules). At most 20 wait.
+  static Future<void> remindOnce(DateTime at, String text) async {
+    final all = [
+      for (final r in onceReminders())
+        if (r.at != at || r.text != text) r,
+      (at: at, text: text),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    await Hive.box('settings').put(_onceKey, [for (final r in all.take(20)) '${r.at.toIso8601String()}|${r.text}']);
+    if (!supported) return;
+    await init();
+    if (_ready) await _scheduleOnce();
+  }
+
+  static Future<void> _scheduleOnce() async {
+    try {
+      var id = 2000;
+      for (final r in onceReminders()) {
+        await _plugin.zonedSchedule(
+          id: ++id,
+          title: 'المرشد ⏰',
+          body: r.text,
+          scheduledDate: tz.TZDateTime.from(r.at.toUtc(), tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails('coach_reminders', 'تذكيرات المرشد', importance: Importance.high, priority: Priority.high),
+            iOS: DarwinNotificationDetails(),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Coach reminders failed: $e');
+    }
   }
 
   /// Shows one nudge right away ("try it").

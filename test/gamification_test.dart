@@ -5,10 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:muslim_leader/factories/section_factory.dart';
+import 'package:muslim_leader/logic/coach_tools.dart';
 import 'package:muslim_leader/logic/day_score.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/logic/khatma.dart';
+import 'package:muslim_leader/data/docs/expenses.dart';
+import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
 import 'package:muslim_leader/data/docs/library.dart';
 import 'package:muslim_leader/data/docs/fitness.dart';
 import 'package:muslim_leader/data/training_plans.dart';
@@ -31,6 +34,7 @@ import 'package:muslim_leader/logic/offline_coach.dart';
 import 'package:muslim_leader/logic/day_log.dart';
 import 'package:muslim_leader/logic/bank_sms.dart';
 import 'package:muslim_leader/services/local_coach.dart';
+import 'package:muslim_leader/services/web_search.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/widgets/ai/coach_orb.dart';
@@ -291,10 +295,12 @@ void main() {
     expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
+  final web = _FakeWeb();
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai}) => ProviderScope(
         overrides: [
           if (ai != null) aiClientProvider.overrideWithValue(ai),
           localCoachProvider.overrideWith((ref) => _FakeLocal()),
+          webSearchProvider.overrideWithValue(web),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
           if (family != null) familyProvider.overrideWith((ref) => family),
         ],
@@ -898,6 +904,62 @@ void main() {
     await _drain(tester);
   });
 
+  testWidgets('coach: searches the journal, and changes something only after a tap', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: _FakeCoach(false)));
+    await tester.pump(const Duration(seconds: 1));
+    final container = ProviderScope.containerOf(tester.element(find.byType(CoachScreen)));
+    container.read(aiDocProvider.notifier).clearChat();
+    container.read(expensesProvider.notifier).add(dayKey(DateTime.now()), 45, category: 'food', note: 'pizza');
+    final local = container.read(localCoachProvider.notifier) as _FakeLocal;
+    local.tools = {
+      'please set my budget to 900': [const ToolCall('set_budget')],
+      'who is Ibn al-Haytham?': [const ToolCall('web_search', text: 'Ibn al-Haytham')],
+    };
+    local.ready();
+    await tester.pump();
+    Future<void> say(String t) async {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await say('how much did I spend on pizza this month?');
+    expect(find.textContaining('45 SAR'), findsOneWidget);
+
+    await say('please set my budget to 900');
+    expect(container.read(expensesProvider).monthlyBudget, 0);
+    await tester.ensureVisible(findDrawn('✓ Month’s budget: 900 SAR'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(findDrawn('✓ Month’s budget: 900 SAR'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(expensesProvider).monthlyBudget, 900);
+    await tester.pump(const Duration(seconds: 5));
+
+    // the web: the words are shown first, and nothing is sent until agreed
+    await say('who is Ibn al-Haytham?');
+    await tester.ensureVisible(findDrawn('✓ 🌐 Search the web: Ibn al-Haytham'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(findDrawn('✓ 🌐 Search the web: Ibn al-Haytham'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Only these words leave your phone'), findsOneWidget);
+    expect(web.asked, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(findDrawn('Answer here from Wikipedia'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(web.asked, ['Ibn al-Haytham']);
+    final said = container.read(aiDocProvider).chat.last;
+    expect(said['content'], contains('A scholar of optics.'));
+    expect(said['local'], true); // never passed on to the cloud coach
+    expect(tester.takeException(), isNull);
+    container.read(aiDocProvider.notifier).clearChat();
+    await _drain(tester);
+  });
+
   testWidgets('coach: with a model on the phone, typed questions go to it and never to the cloud', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -1098,10 +1160,23 @@ class _FakeLocal extends LocalCoachNotifier {
   Future<DayLog?> extractLog(String text) async => const DayLog(quranPages: 2);
   @override
   Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
+  /// What the model picks for a message; nothing means "just talk".
+  Map<String, List<ToolCall>> tools = {};
   @override
-  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+  Future<List<ToolCall>> pickTools(String question) async => tools[question] ?? const [];
+  @override
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat, int maxTokens = 260}) async* {
     yield 'Great idea! ';
     yield 'One page after Fajr. «made up saying» (رواه فلان)';
+  }
+}
+
+class _FakeWeb extends WebSearch {
+  final asked = <String>[];
+  @override
+  Future<List<WebPage>> find(String words) async {
+    asked.add(words);
+    return [(title: 'Ibn al-Haytham', text: 'A scholar of optics.', link: Uri.parse('https://en.wikipedia.org/wiki/X'))];
   }
 }
 
