@@ -35,7 +35,7 @@ winget install EclipseAdoptium.Temurin.17.JRE
 بعد كده اعمل المفتاح. هيطلب باسورد جديد مرتين (الحروف مش هتظهر وإنت بتكتب):
 
 ```powershell
-& $kt -genkeypair -keystore "$dir\release.keystore" -storetype PKCS12 -alias muslimleader -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Muslim Leader"
+& $kt -genkeypair -keystore "$dir\release.keystore" -storetype PKCS12 -alias muslimleader -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Korrasti"
 ```
 
 استعمل باسورد طويل من حروف إنجليزي وأرقام بس.
