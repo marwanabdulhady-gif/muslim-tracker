@@ -117,6 +117,14 @@ void main() {
       }
     });
 
+    test('an example repeated from the instructions is ignored', () {
+      String settled(String q, List<ToolCall> c) => settleCalls(c, q).join(' ');
+      const spend = ToolCall('look_spending', text: 'القهوة'), aunt = ToolCall('look_family', text: 'خالتي');
+      expect(settled('يعني إيه Action Mapping؟', const [spend, aunt]), 'web_search(all, none, "Action Mapping")');
+      expect(settled('إزاي أنظم وقتي الأسبوع ده؟', const [ToolCall('look_plans')]), '');
+      expect(settled('ابحث على النت عن فوائد الشوفان', const [ToolCall('look_days'), ToolCall('web_search', text: 'فوائد الشوفان')]), 'web_search(all, none, "فوائد الشوفان")');
+    });
+
     test('plain talk skips the tools', () {
       expect(maySuitTool('أنا زهقان'), isFalse);
       expect(maySuitTool('شكرا يا مرشد'), isFalse);
@@ -222,12 +230,21 @@ void main() {
     });
   });
 
+  test('talk about the day is not a question about it', () {
+    expect(settleCalls([const ToolCall('look_days', period: 'today')], 'تعبت من الشغل النهارده'), isEmpty);
+    expect(settleCalls([const ToolCall('look_family', text: 'ابني')], 'قلت إيه عن ابني الشهر اللي فات؟').single.tool, 'look_notes');
+    expect(settleCalls([const ToolCall('open', text: 'القهوة'), const ToolCall('open', text: 'خالتي')], 'ودّيني لصفحة الكتب'), hasLength(1));
+    expect(settleCalls([const ToolCall('look_days', period: 'today')], 'عملت إيه النهارده؟'), isNotEmpty);
+  });
+
   test('plain requests need no model; anything else is left to it', () {
     final box = _box();
     String? got(String q) => box.obvious(q)?.join(' ');
     for (final (q, want) in [
       ('صرفت كام على البنزين الشهر اللي فات؟', 'look_spending(all, none, "بنزين")'),
       ('صرفت كام على المواصلات في نوفمبر؟', 'look_spending(all, none, "مواصلات")'),
+      ('المواصلات كلفتني كام آخر 30 يوم؟', 'look_spending(all, none, "مواصلات")'),
+      ('هو أنا بصلي العصر كام مرة؟', 'look_days(prayer, none, "")'),
       ('مصاريفي كام الأسبوع ده؟', 'look_spending(all, none, "")'),
       ('صليت الفجر كام مرة الأسبوع اللي فات؟', 'look_days(prayer, none, "")'),
       ('آخر مرة اتمرنت امتى؟', 'look_days(exercise, none, "")'),
@@ -236,6 +253,11 @@ void main() {
       ('فكرني بعد نص ساعة أطفي الفرن', 'remind(all, none, "أطفي الفرن")'),
       ('remind me tomorrow at 7 to call dad', 'remind(all, none, "call dad")'),
       ('ضيفلي بكره أشتري لبن', 'add_todo(all, none, "أشتري لبن")'),
+      ('زود في المهام أكلم الكهربائي', 'add_todo(all, none, "أكلم الكهربائي")'),
+      ('لخصلي أسبوعي', 'look_days(all, none, "")'),
+      ('حط في مهامي أراجع الإيميلات', 'add_todo(all, none, "أراجع الإيميلات")'),
+      ('خلصت تصحيح الكراسات', 'finish_todo(all, none, "خلصت تصحيح الكراسات")'),
+      ('كتبت إيه عن المدرسة؟', 'look_notes(all, none, "المدرسة")'),
     ]) {
       expect(got(q), want, reason: q);
     }
@@ -249,7 +271,10 @@ void main() {
       'أعمل إيه عشان أصحى للفجر؟',
       'المفروض أشرب كام كوباية مية؟',
       'أنا زهقان',
+      'خلصت يومي وأنا مبسوط', // no such task
+      'زود الميزانية 200',
     ]) {
+
       expect(got(q), isNull, reason: q);
     }
   });

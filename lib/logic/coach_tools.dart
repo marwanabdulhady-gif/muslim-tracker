@@ -168,7 +168,7 @@ bool maySuitTool(String q) {
   return const [
     'كام', 'قد ايه', 'اد ايه', 'امتي', 'اخر مره', 'اول مره', 'امبارح', 'بكره', 'بكرا', 'الاسبوع', 'الشهر', 'النهارده', 'الساعه', //
     'فكرني', 'ذكرني', 'نبهني', 'دور', 'ابحث', 'هات', 'وريني', 'لخص', 'قارن', 'ايه اللي', 'عملت', 'كتبت', 'ميزاني', 'مصاريف', 'مصروف',
-    'مشروع', 'خطه', 'خطط', 'هدف', 'اهداف', 'الخطوه', 'مين من', 'بقالي', 'كتاب', 'كورس', 'علي النت', 'جوجل', 'مين هو', 'مين هي', 'يعني ايه', 'معلومات', 'معلومه',
+    'مشروع', 'خطه', 'خطط', 'خطوات', 'هدف', 'اهداف', 'الخطوه', 'صحيني', 'تنسني', 'وديني', 'مين من', 'بقالي', 'كتاب', 'كورس', 'علي النت', 'جوجل', 'مين هو', 'مين هي', 'يعني ايه', 'معلومات', 'معلومه',
     'how many', 'how much', 'when', 'last time', 'yesterday', 'tomorrow', 'today', 'week', 'month', 'remind', 'search', 'find', 'look up', 'show me',
     'add ', 'open ', 'budget', 'spent', 'spend', 'compare', 'project', 'plan', 'book', 'course', 'who is', 'what is',
   ].any(t.contains) ||
@@ -181,17 +181,21 @@ bool maySuitTool(String q) {
 
 const _areaWords = {
   'prayer': ['صلا', 'صلي', 'فرض', 'فروض', 'الفجر', 'الضهر', 'العصر', 'المغرب', 'العشا', 'pray', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
-  'quran': ['قران', 'الورد', 'مصحف', 'quran'],
+  'quran': ['قران', 'الورد', 'مصحف', 'ختم', 'quran'],
   'azkar': ['اذكار', 'azkar'],
   'water': ['ميه', 'مايه', 'مياه', 'water'],
-  'exercise': ['رياض', 'تمرن', 'تمرين', 'مشيت', 'جريت', 'جيم', 'exercis', 'workout', 'gym'],
+  'exercise': ['رياض', 'تمرن', 'اتمرن', 'تمرين', 'تمارين', 'مشيت', 'جريت', 'جيم', 'exercis', 'workout', 'gym'],
   'mood': ['مزاج', 'mood'],
   'tasks': ['مهام', 'مهمه', 'مهمات', 'task', 'to-do', 'todo'],
 };
 
 /// The one area a question names, or null when it names none or several.
 String? _areaIn(String t) {
-  final hit = [for (final e in _areaWords.entries) if (e.value.any(t.contains)) e.key];
+  // by the start of a word: "مواصلات" is not about "صلا"
+  final words = [
+    for (final w in _words(t)) ...[w, _stem(w), if (w.length > 3 && 'بوهلن'.contains(w[0])) w.substring(1)],
+  ];
+  final hit = [for (final e in _areaWords.entries) if (e.value.any((k) => words.any((w) => w.startsWith(k)))) e.key];
   return hit.length == 1 ? hit.first : null;
 }
 
@@ -217,32 +221,45 @@ List<ToolCall> settleCalls(List<ToolCall> calls, String question) {
     if (tool == 'finish_todo' && asks) tool = 'look_days';
     if (tool == 'reached_relative' && asks) tool = 'look_family';
     if (tool == 'look_family' && !asks && has(['كلمت', 'زرت', 'زورت', 'رحت', 'called', 'visited'])) tool = 'reached_relative';
+    if (tool == 'look_family' && t.contains(RegExp(r'(?:قلت|كتبت)\s+(?:\S+\s+)?عن\s'))) tool = 'look_notes';
     if (tool == 'look_family' && !kin) tool = area != null ? 'look_days' : (has(['مين هو', 'مين هي', 'who is']) ? 'web_search' : tool);
     if (tool == 'look_library' && !book) tool = area != null ? 'look_days' : 'look_notes';
     if (tool == 'look_days' && area == null && has(['مشروع', 'هدف', 'اهداف', 'خطط', 'خطتي', 'project', 'goal'])) tool = 'look_plans';
     if (tool == 'web_search' && book && has(['وصلت', 'فاضل', 'خلصت', 'قريت'])) tool = 'look_library';
     final asked = switch (tool) {
-      'remind' => has(['فكر', 'ذكر', 'نبه', 'remind']),
-      'make_plan' => has(['خطه', 'خطط', 'مشروع', 'هدف', 'plan', 'project', 'goal', 'road']),
+      'remind' => has(['فكر', 'ذكر', 'نبه', 'صحيني', 'تنسني', 'remind', 'wake me']),
+      'make_plan' => has(['خطه', 'خطط', 'خطوات', 'قسم', 'مشروع', 'هدف', 'plan', 'project', 'goal', 'road']),
       'open' => has(['افتح', 'وديني', 'open', 'go to']),
       'set_budget' => has(['ميزاني', 'budget']),
       'web_search' => !has(['صرفت', 'مصاريف', 'صليت', 'قريت كام']),
       'finish_todo' => has(['خلص', 'علم', 'شطب', 'عملت', 'done', 'finish', 'tick']),
       'reached_relative' => has(['كلمت', 'زرت', 'زورت', 'رحت', 'بعت', 'called', 'visited', 'messaged', 'talked']),
       'log_day' => !has(['فكرني', 'ضيف']),
+      // a tiny model may repeat an example from its instructions: look only for
+      // what the message is about
+      'look_spending' => t.contains(RegExp(r'\d')) || has(['صرف', 'خد مني', 'خدت مني', 'مصاريف', 'فلوس', 'دفع', 'ميزاني', 'كلف', 'اشتري', 'جبت', 'بكام', 'ريال', 'جنيه', 'spen', 'paid', 'cost', 'money', 'budget', 'bought']),
+      'look_family' => kin,
+      'look_plans' => has(['مشروع', 'مشاريع', 'هدف', 'اهداف', 'خطه', 'خطط', 'خطتي', 'الخطوه', 'project', 'goal', 'plan', 'step']),
+      'look_library' => book,
+      // "تعبت من الشغل النهارده" is talk, not a question about the day
+      'look_days' => (asks || has(['شوف', 'هات', 'اعرض', 'راجع', 'قول', 'tell', 'show', 'did i'])) && (area != null || rangeInText(question, DateTime.now()) != null || has(['عملت', 'انجز', 'ماشي', 'يومي', 'did i', 'my day', 'اسبوعي', 'شهري'])),
+      'look_notes' => has(['كتب', 'قلت', 'خواطر', 'خاطر', 'دفتر', 'دور', 'ابحث', 'فين', 'لاقي', 'هات', 'ملاحظ', 'مذكر', 'wrote', 'note', 'find', 'search', 'look']),
       _ => true,
     };
     if (!asked) continue;
     final next = ToolCall(tool, area: area ?? c.area, period: c.period, text: c.text);
     if (!out.any((o) => o.tool == next.tool && (o.text == next.text || tool == 'log_day' || tool == 'look_days'))) out.add(next);
   }
+  if (has(['علي النت', 'جوجل', 'search the web', 'google'])) out.removeWhere((c) => c.tool == 'look_days' || c.tool == 'look_notes');
+  if (out.any((c) => c.tool == 'open')) return [out.firstWhere((c) => c.tool == 'open')];
   if (out.length > 1) {
     // the extra guesses of a small model: the web, or plans when making one
     if (!has(['النت', 'جوجل', 'مين هو', 'مين هي', 'يعني ايه', 'ابحث', 'web', 'google', 'search', 'online'])) out.removeWhere((c) => c.tool == 'web_search');
     if (out.any((c) => c.tool == 'make_plan')) out.removeWhere((c) => c.tool == 'look_plans');
   }
+  if (out.isEmpty && asks && area == 'tasks') out.add(const ToolCall('look_days', area: 'tasks'));
   if (out.isEmpty && has(['يعني ايه', 'مين هو', 'مين هي', 'علي النت', 'who is', 'what is a', 'search the web'])) {
-    out.add(ToolCall('web_search', text: question.replaceAll(RegExp('[؟?]'), '').replaceFirst(RegExp(r'^\s*يعني\s+(?:إيه|ايه)\s+'), '').trim()));
+    out.add(ToolCall('web_search', text: question.replaceAll(RegExp('[؟?]'), '').replaceFirst(RegExp(r'^\s*(?:يعني\s+(?:إيه|ايه)|مين\s+(?:هو|هي)|(?:دور|ابحث)\S*\s+(?:على|علي)\s+النت\s+(?:عن|على|علي))\s+'), '').trim()));
   }
   return out;
 }
@@ -535,9 +552,9 @@ class CoachToolbox {
     final how = words.contains('كام') || has(['قد ايه', 'اد ايه', 'how many', 'how much']);
     final when = has(['امتي', 'اخر مره', 'last time']);
     final compare = _asksCompare(question);
-    final spend = has(['صرفت', 'مصاريف', 'دفعت', 'اشتريت', 'spent', 'spend']);
+    final spend = has(['صرفت', 'مصاريف', 'دفعت', 'اشتريت', 'كلفت', 'كلفني', 'spent', 'spend']);
     final remind = has(['فكرني', 'ذكرني', 'نبهني', 'remind me']);
-    final add = const ['ضيف', 'ضيفلي', 'حطلي', 'add'].contains(words.firstOrNull);
+    final add = const ['ضيف', 'ضيفلي', 'حطلي', 'add'].contains(words.firstOrNull) || t.startsWith(RegExp(r'(?:زود|حط|سجل)(?:لي)?\s+(?:في|علي|ع)\s+(?:المهام|مهامي)\s'));
     final met = has(['كلمت', 'زرت']) && _who(question).isNotEmpty;
     final area = _areaIn(t);
     if ([remind, add, spend, met].where((x) => x).length > 1) return null;
@@ -554,12 +571,18 @@ class CoachToolbox {
     if (spend && (how || compare || has(['مصاريف']))) {
       final what = [
         for (final w in _keywords(question))
-          if (!_timeWords.contains(w) && !w.startsWith('مصاريف') && !w.startsWith('مصروف') && !w.startsWith(RegExp(r'\d')) && !_months.values.any((m) => m.contains(w))) w,
+          if (!_timeWords.contains(w) && !w.startsWith('مصاريف') && !w.startsWith('مصروف') && !w.startsWith('كلفت') && !w.startsWith(RegExp(r'\d')) && !_months.values.any((m) => m.contains(w))) w,
       ];
       if (what.isEmpty) return [const ToolCall('look_spending')];
       final known = expenseCategories.any((c) => _keywords(_t(c.labelKey)).any(what.contains)) || expenses.items.any((e) => _holds(e.note, what));
       return known ? [ToolCall('look_spending', text: what.join(' '))] : null;
     }
+    if (t.startsWith(RegExp(r'(?:انا\s+)?(?:خلصت|شطبت|finished|i finished)\s')) && !question.contains(RegExp('[؟?]')) && _openTodo(question) != null) {
+      return [ToolCall('finish_todo', text: question.trim())];
+    }
+    final about = RegExp(r'(?:كتبت|كتبته|كتبتها)\s+(?:\S+\s+)?عن\s+(.+)$').firstMatch(question.replaceAll(RegExp('[؟?.]'), '').trim());
+    if (about != null && !has(['النت', 'جوجل']) && _keywords(about.group(1)!).isNotEmpty) return [ToolCall('look_notes', text: about.group(1)!)];
+    if (t.startsWith(RegExp(r'لخص(?:لي)?\s+(?:ال)?(?:اسبوع|شهر|يوم)'))) return [const ToolCall('look_days')];
     if (met && (when || how)) return [const ToolCall('look_family')];
     if (area != null && area != 'tasks' && !spend && !met && (how || when || compare)) return [ToolCall('look_days', area: area)];
     return null;
@@ -878,20 +901,13 @@ class CoachToolbox {
         if (text.isEmpty) return (null, _t('ctWhatTask'));
         return (button('set_main_task', 'ctMainTask', text), null);
       case 'finish_todo':
-        final page = _pages(DayRange(_today, _today, '')).firstOrNull?.$2;
-        final open = [
-          if (page != null && page.mainTask.trim().isNotEmpty && !page.mainTaskCompleted) page.mainTask,
-          ...?page?.roleSpecificTasks.entries.where((x) => !x.value && isCustomTodoKey(x.key)).map((x) => x.key),
-        ];
-        final words = _keywords(text).toSet();
-        int score(String s) => _keywords(s).where(words.contains).length;
-        final best = open.where((s) => score(s) > 0).fold<String?>(null, (a, s) => a == null || score(s) > score(a) ? s : a);
+        final best = _openTodo(text);
         return best == null ? (null, _t('ctNoSuchTask', {'t': text})) : (button('finish_todo', 'ctFinish', best), null);
       case 'remind':
         final at = timeInText(question, now);
         if (at == null) {
           // no time: the app's own daily reminders, or a plain to-do
-          final kind = _reminderKind(c, t);
+          final kind = _reminderKind(t);
           if (kind != null) return (CoachAction('enable_reminder', _t('ctDaily', {'w': _t('ctArea_$kind')}), kind == 'prayer' ? 'prayers' : kind), null);
           return text.isEmpty ? (null, _t('ctWhen')) : (button('add_todo', 'ctAddToday', text), _t('ctWhen'));
         }
@@ -926,18 +942,27 @@ class CoachToolbox {
     return (null, null);
   }
 
-  String? _reminderKind(ToolCall c, String t) {
-    if (['صلا', 'صلي', 'prayer'].any(t.contains)) return 'prayer';
-    if (['مايه', 'ميه', 'اشرب', 'water'].any(t.contains)) return 'water';
-    if (['اذكار', 'azkar'].any(t.contains)) return 'azkar';
-    if (['تمرين', 'رياض', 'اتمرن', 'exercise'].any(t.contains)) return 'exercise';
-    return null;
+  String? _reminderKind(String t) {
+    final area = _areaIn(t);
+    return const ['prayer', 'water', 'azkar', 'exercise'].contains(area) ? area : null;
   }
 
   /// A short task, without the "remind me to" and the time around it.
+  /// Today's unfinished task that shares the most words with [text].
+  String? _openTodo(String text) {
+    final page = _pages(DayRange(_today, _today, '')).firstOrNull?.$2;
+    final open = [
+      if (page != null && page.mainTask.trim().isNotEmpty && !page.mainTaskCompleted) page.mainTask,
+      ...?page?.roleSpecificTasks.entries.where((x) => !x.value && isCustomTodoKey(x.key)).map((x) => x.key),
+    ];
+    final words = _keywords(text).toSet();
+    int score(String s) => _keywords(s).where(words.contains).length;
+    return open.where((s) => score(s) > 0).fold<String?>(null, (a, s) => a == null || score(s) > score(a) ? s : a);
+  }
+
   String _task(String s) {
     var x = s.trim();
-    x = x.replaceFirst(RegExp(r'^(?:فكرني|ذكرني|نبهني|ضيف(?:لي)?|حط(?:لي)?|remind me(?: to)?|add)\s+(?:مهمة\s+|إني\s+|اني\s+)?', caseSensitive: false), '');
+    x = x.replaceFirst(RegExp(r'^(?:فكرني|ذكرني|نبهني|ضيف(?:لي)?|حط(?:لي)?|زود(?:لي)?|سجل(?:لي)?|remind me(?: to)?|add)\s+(?:(?:في|على|ع)\s+(?:المهام|مهامي)\s+)?(?:مهمة\s+|إني\s+|اني\s+)?', caseSensitive: false), '');
     x = x.replaceAll(RegExp(r'\s*(?:^|\s)(?:النهارده|النهاردة|بكره|بكرة|بكرا|tomorrow|today)(?=\s|$)', caseSensitive: false), '');
     x = x.replaceAll(RegExp(r'\s*(?:بعد|كمان|in)\s+(?:\S+\s+)?(?:دقيقة|دقيقه|دقايق|دقائق|ساعة|ساعه|ساعتين|ساعات|minutes?|hours?)(?=\s|$)', caseSensitive: false), '').trim();
     x = x.replaceAll(RegExp(r'\s*(?:الساعة|الساعه|\bat(?=\s+\d))\s+\S+(?:\s+و\s?(?:نص|ربع|تلت))?', caseSensitive: false), '').trim();
@@ -946,16 +971,7 @@ class CoachToolbox {
   }
 }
 
-// ---------------------------------------------------------------- the comment
-
-/// Asks for a line about what the app found. The facts are already on screen.
-String toolCommentPrompt(List<String> facts, {required bool ar}) => ar
-    ? 'إنت «المرشد» في دفتر يومي. التطبيق وراه المستخدم المعلومات دي من دفتره:\n${facts.join('\n')}\n'
-        'علّق بجملة واحدة أو اتنين قصيرين بالعامية المصرية: ملاحظة لطيفة أو خطوة صغيرة. '
-        'ما تكررش الأرقام وما تخترعش أي رقم أو معلومة مش مكتوبة فوق. ما تلومش. ممنوع آيات أو أحاديث أو فتاوى.'
-    : 'You are "the Coach" in a daily journal. The app just showed the user this from their journal:\n${facts.join('\n')}\n'
-        'Comment in one or two short sentences: a kind remark or one small step. '
-        "Don't repeat the numbers and never invent a number or fact that isn't above. Don't blame. No verses, hadith or rulings.";
+// ---------------------------------------------------------------- checks
 
 final _number = RegExp(r'\d+(?:[.,]\d+)*');
 

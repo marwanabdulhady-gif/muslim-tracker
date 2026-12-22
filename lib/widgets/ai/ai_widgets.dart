@@ -478,7 +478,6 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final l10n = AppLocalizations.of(context);
     final doc = ref.read(aiDocProvider.notifier);
     final local = _local!;
-    final ar = ref.read(localeProvider).languageCode != 'en';
     setState(() => _sending = true);
     _toEnd();
     try {
@@ -489,29 +488,14 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       final found = box.run(calls, text);
       if (found.isEmpty) return false;
       if (found.facts.isNotEmpty || found.actions.isNotEmpty) {
-        var comment = '';
-        if (found.actions.isEmpty) {
-          // what the app found shows at once; the model adds a line under it
-          setState(() => _streaming = found.facts.join('\n'));
-          _toEnd();
-          final buf = StringBuffer();
-          try {
-            await for (final piece in local.ask(
-                system: toolCommentPrompt(found.facts, ar: ar), chat: [{'role': 'user', 'content': text}], maxTokens: 90)) {
-              buf.write(piece);
-            }
-          } catch (e) {
-            debugPrint('coach comment: $e'); // the facts are the answer
-          }
-          comment = keepTrueNumbers(cleanLocalReply(buf.toString()), [...found.facts, text]);
-        }
+        // no line from the model here: a small one invents ("you pray less than
+        // last year"), and the facts are the answer
         doc.addChat({
           'role': 'assistant',
           'local': true,
           'content': [
             ...found.facts,
             if (found.actions.isNotEmpty) l10n.get('ctReady'),
-            if (comment.isNotEmpty) '\n$comment',
           ].join('\n'),
           'mood': CoachMood.happy.name,
           'actions': [for (final a in found.actions) a.toJson()],
@@ -826,7 +810,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                                 borderRadius: BorderRadius.circular(AppRadius.sm),
                                 border: Border.all(color: p.border),
                               ),
-                              child: Text('${_streaming!}▍', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45)),
+                              child: InkText('${_streaming!}▍', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45)),
                             ),
                           ),
                         ]);
@@ -1024,7 +1008,7 @@ class _WebSearchSheetState extends State<_WebSearchSheet> {
           ),
         ),
         const SizedBox(height: 8),
-        Text('🔒 ${l10n.get('ctWebNote')}', style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.45)),
+        InkText('🔒 ${l10n.get('ctWebNote')}', style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.45)),
         const SizedBox(height: 14),
         Opacity(
           opacity: _q.text.trim().isEmpty ? 0.45 : 1,
