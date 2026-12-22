@@ -53,6 +53,8 @@ hooks:
         platforms:
           android-arm64:
             backends: [cpu]
+          android-x64:
+            backends: [cpu]
 
 
 flutter_launcher_icons:

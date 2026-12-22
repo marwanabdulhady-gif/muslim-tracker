@@ -57,6 +57,14 @@ android {
         }
     }
 
+    // The libraries that run the offline coach are large. Compressed, they
+    // keep the download small; Android unpacks them when it installs the app.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
