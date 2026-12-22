@@ -13,6 +13,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
+import '../widgets/dashboard/saved_days_note.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
 import '../logic/period_summary.dart';
@@ -74,6 +75,7 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const WeekStrip(),
+                      if (DateUtils.isSameDay(date, DateTime.now())) const SavedDaysNote(),
                       const SizedBox(height: 10),
                       Column(
                         key: ValueKey('$dayKey$mode'),
