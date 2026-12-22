@@ -11,8 +11,6 @@ import 'package:muslim_leader/data/docs/expenses.dart';
 import 'package:muslim_leader/data/docs/synced_doc.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/bank_sms.dart';
-import 'package:muslim_leader/models/daily_entry.dart';
-import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -28,21 +26,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = true;
     await initializeDateFormatting();
-    final tempDir = await Directory.systemTemp.createTemp();
-    Hive.init(tempDir.path);
-    if (!Hive.isAdapterRegistered(0)) Hive.registerAdapter(UserRoleAdapter());
-    if (!Hive.isAdapterRegistered(1)) Hive.registerAdapter(PrayerDetailsAdapter());
-    if (!Hive.isAdapterRegistered(2)) Hive.registerAdapter(DailyEntryAdapter());
-    if (!Hive.isAdapterRegistered(3)) Hive.registerAdapter(GamificationStatsAdapter());
-    await Hive.openBox('settings');
-    await Hive.openBox('user_docs');
-    await Hive.openBox<DailyEntry>('daily_entries');
-    await Hive.openBox<GamificationStats>('gamification_stats');
+    await openTestBoxes();
     Supabase.initialize(url: 'https://example.supabase.co', anonKey: 'fake-anon-key', debug: false);
   });
 
   tearDownAll(() async {
-    await Hive.deleteFromDisk();
+    await Hive.close();
   });
 
   group('bank messages', () {

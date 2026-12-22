@@ -8,7 +8,39 @@ on:
   workflow_dispatch:  # Allows manual trigger from GitHub UI
 
 jobs:
+  # Must pass before anything is built or released. Never touches the signing key.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: 'stable'
+        cache: true
+
+    - name: Get dependencies
+      run: flutter pub get
+
+    - name: Run code generation
+      run: flutter pub run build_runner build --delete-conflicting-outputs
+
+    # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
+    # are listed but don't block a release.
+    - name: Analyze
+      run: flutter analyze --no-fatal-infos
+
+    - name: Test
+      run: flutter test
+
   build:
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to publish the APK as a GitHub Release
