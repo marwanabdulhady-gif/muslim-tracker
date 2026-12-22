@@ -86,7 +86,13 @@ jobs:
         } >> "$GITHUB_ENV"
 
     - name: Build APK
-      run: flutter build apk --release
+      run: |
+        if [ "$GITHUB_REF" = "refs/heads/local-coach" ]; then
+          # Offline-coach app: phones only (arm64), and a rising build number.
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
+        else
+          flutter build apk --release
+        fi
     
     - name: Name the APK
       run: |

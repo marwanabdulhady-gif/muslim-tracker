@@ -41,6 +41,14 @@ android {
         }
     }
 
+    // The on-device model libraries are large; store them compressed and let
+    // Android extract them at install (some phones reject the uncompressed form).
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
