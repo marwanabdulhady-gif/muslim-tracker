@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
@@ -317,7 +318,10 @@ class CheckTile extends StatelessWidget {
       checked: checked,
       label: label,
       child: TapScale(
-        onTap: onTap,
+        onTap: () {
+          if (!checked) PaperSounds.play(PaperSound.check);
+          onTap();
+        },
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: checked ? 1 : 0),
           duration: AppMotion.medium,
@@ -430,7 +434,10 @@ class CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return TapScale(
-      onTap: onTap,
+      onTap: () {
+        if (!checked) PaperSounds.play(PaperSound.check);
+        onTap();
+      },
       scale: 0.98,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),

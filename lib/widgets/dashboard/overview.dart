@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../factories/section_factory.dart';
 import '../../screens/section_screen.dart';
@@ -10,6 +8,8 @@ import '../illustrations/animated_emoji.dart';
 import '../illustrations/base.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
+import '../ui/motion.dart';
+import '../ui/paper_motion.dart';
 
 /// The whole day on one page: every section as a small taped note.
 /// Tapping a note zooms into that section.
@@ -31,10 +31,7 @@ class OverviewGrid extends StatelessWidget {
             for (var i = 0; i < sections.length; i++)
               SizedBox(
                 width: sections[i].wide ? c.maxWidth : half,
-                child: OverviewTile(def: sections[i], index: i, all: sections)
-                    .animate(delay: (55 * i).ms)
-                    .fadeIn(duration: 320.ms)
-                    .scaleXY(begin: 0.92, end: 1, duration: 380.ms, curve: Curves.easeOutBack),
+                child: PaperIn(index: i, child: OverviewTile(def: sections[i], index: i, all: sections)),
               ),
           ],
         );
@@ -50,7 +47,6 @@ class OverviewTile extends StatelessWidget {
   const OverviewTile({super.key, required this.def, required this.index, required this.all});
 
   void _open(BuildContext context) {
-    HapticFeedback.lightImpact();
     final box = context.findRenderObject() as RenderBox?;
     final origin = box == null ? Rect.zero : box.localToGlobal(Offset.zero) & box.size;
     Navigator.of(context).push(ZoomRoute(
@@ -69,8 +65,9 @@ class OverviewTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${def.title}: ${def.summary}',
-      child: GestureDetector(
+      child: TapScale(
         onTap: () => _open(context),
+        scale: 0.96,
         child: Transform.rotate(
           angle: tilt,
           child: Stack(

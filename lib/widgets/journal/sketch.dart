@@ -20,18 +20,26 @@ class Sketch {
     }
   }
 
-  /// A hand-drawn rectangle; corners slightly overshoot like real pen strokes.
+  /// A hand-drawn rectangle: one closed pen stroke with soft corners and
+  /// sides that bow a little. [amp] is how far the sides may bow.
   static Path rect(Rect r, int seed, {double amp = 1.2}) {
     final rnd = math.Random(seed);
-    final path = Path();
-    final o = 2.0;
-    wobblyLine(path, r.topLeft + Offset(-o, rnd.nextDouble()), r.topRight + Offset(o, 0), rnd, amp: amp);
-    // One continuous stroke (so the shape can also be filled).
-    wobblyLine(path, r.topRight, r.bottomRight + Offset(0, o), rnd, amp: amp, moveTo: false);
-    wobblyLine(path, r.bottomRight, r.bottomLeft + Offset(-o, 0), rnd, amp: amp, moveTo: false);
-    wobblyLine(path, r.bottomLeft, r.topLeft + Offset(0, -o), rnd, amp: amp, moveTo: false);
-    path.close();
-    return path;
+    final c = math.min(9.0, r.shortestSide * 0.26);
+    double bow() => (rnd.nextDouble() - 0.5) * 2 * amp;
+    double corner() => c * (0.8 + rnd.nextDouble() * 0.4);
+    final tl = corner(), tr = corner(), br = corner(), bl = corner();
+    final mid = r.center;
+    return Path()
+      ..moveTo(r.left + tl, r.top)
+      ..quadraticBezierTo(mid.dx, r.top + bow(), r.right - tr, r.top)
+      ..quadraticBezierTo(r.right, r.top, r.right, r.top + tr)
+      ..quadraticBezierTo(r.right + bow(), mid.dy, r.right, r.bottom - br)
+      ..quadraticBezierTo(r.right, r.bottom, r.right - br, r.bottom)
+      ..quadraticBezierTo(mid.dx, r.bottom + bow(), r.left + bl, r.bottom)
+      ..quadraticBezierTo(r.left, r.bottom, r.left, r.bottom - bl)
+      ..quadraticBezierTo(r.left + bow(), mid.dy, r.left, r.top + tl)
+      ..quadraticBezierTo(r.left, r.top, r.left + tl, r.top)
+      ..close();
   }
 
   /// A slightly irregular circle, open a little at the end like a quick pen loop.

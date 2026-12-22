@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../data/docs/fitness.dart';
 import '../../data/docs/heart.dart';
@@ -21,10 +20,8 @@ import '../../services/ai_coach.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../illustrations/animated_emoji.dart';
 import '../illustrations/base.dart';
 import '../illustrations/figures.dart';
-import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
@@ -229,144 +226,6 @@ Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? 
   );
 }
 
-// ---------------------------------------------------------------- phase 1: insights
-
-/// "Noticed today": up to two observations from your own numbers.
-class InsightsCard extends ConsumerStatefulWidget {
-  const InsightsCard({super.key});
-
-  @override
-  ConsumerState<InsightsCard> createState() => _InsightsCardState();
-}
-
-class _InsightsCardState extends ConsumerState<InsightsCard> {
-  String get _key => 'insDismissed_${dayKey(DateTime.now())}';
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    final box = Hive.box('settings');
-    final dismissed = List<String>.from(box.get(_key, defaultValue: const <String>[]) as List);
-    final all = currentInsights(ref).where((i) => !dismissed.contains(i.id)).take(2).toList();
-    if (all.isEmpty) return const SizedBox.shrink();
-
-    String text(Insight i) {
-      final args = {...i.args};
-      if (args['p'] is String) args['p'] = l10n.get(args['p'] as String);
-      return l10n.fmt(i.key, args);
-    }
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 16, AppSpace.page, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            const AnimatedEmoji('👀', motion: EmojiMotion.wiggle, size: 20, active: true),
-            const SizedBox(width: 6),
-            Highlight(color: p.highlighter, child: Text(l10n.get('insTitle'), style: context.text.titleLarge?.copyWith(color: p.ink))),
-          ]),
-          const SizedBox(height: 8),
-          for (var n = 0; n < all.length; n++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: StickyNote(
-                color: n.isEven ? const Color(0xFFFFF1B8) : const Color(0xFFE5F3FF),
-                angle: n.isEven ? -0.01 : 0.01,
-                edge: n.isEven ? NoteEdge.torn : NoteEdge.spiral,
-                curl: n.isOdd,
-                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(all[n].emoji, style: const TextStyle(fontSize: 22)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(text(all[n]), style: context.text.bodyLarge?.copyWith(color: const Color(0xFF2B2B2B), height: 1.4)),
-                      if (all[n].action != null) ...[
-                        const SizedBox(height: 6),
-                        _actionChip(context, ref, all[n].action!, label: l10n.get(all[n].action!.label), color: CategoryColors.tasks),
-                      ],
-                    ]),
-                  ),
-                  IconButton(
-                    tooltip: l10n.get('insDismiss'),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Doodle(Icons.close_rounded, size: 18, color: Color(0xFF8A8478)),
-                    onPressed: () => setState(() => box.put(_key, [...dismissed, all[n].id])),
-                  ),
-                ]),
-              ).animate(delay: (100 * n).ms).fadeIn(duration: 300.ms).slideX(begin: 0.06),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- phase 4: daily message
-
-/// Today's message from the coach, written on the phone (no AI): the most
-/// useful thing for this time of day. Also scheduled once a day as a
-/// notification for later.
-class DailyNudgeCard extends ConsumerStatefulWidget {
-  const DailyNudgeCard({super.key});
-
-  @override
-  ConsumerState<DailyNudgeCard> createState() => _DailyNudgeCardState();
-}
-
-class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
-  static final _scheduledFor = <String>{}; // one notification per day per app run
-
-  void _schedule(String day, DailyNudge n) {
-    if (_scheduledFor.contains(day)) return;
-    _scheduledFor.add(day);
-    final at = n.when(DateTime.now());
-    if (at != null) NotificationService.setAiNudge(at, n.title, n.body);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    ref.watch(dailyEntryProvider);
-    ref.watch(relativesProvider);
-    final day = dayKey(DateTime.now());
-    final data = currentCoachData(ref, l10n);
-    // The card shows the time-of-day note (the insights have their own card);
-    // the notification for later leads with the most useful insight.
-    final nudge = offlineNudge(data, useInsights: false);
-    final h = data.now.hour;
-    final mood = h < 12 ? CoachMood.wave : (h < 18 ? CoachMood.happy : CoachMood.calm);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _schedule(day, offlineNudge(data)));
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 0),
-      child: StickyNote(
-        color: const Color(0xFFF4EBDD),
-        angle: -0.01,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CoachAvatar(size: 44, mood: mood),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(nudge.title, style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),
-              if (nudge.action != null) ...[
-                const SizedBox(height: 8),
-                _actionChip(context, ref, nudge.action!),
-              ],
-            ]),
-          ),
-        ]),
-      ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- phase 2: weekly review
 
 /// The week's review, written on the phone from the week's own numbers.
@@ -456,58 +315,6 @@ class WeeklyReviewCard extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------- phase 3: coach chat
-
-/// The coach, as a small paper note taped to the page: same paper, tape,
-/// handwriting and pencil outline as the rest of the journal.
-class CoachButton extends ConsumerWidget {
-  const CoachButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    return Semantics(
-      button: true,
-      label: l10n.get('coachTitle'),
-      child: TapScale(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-        child: Transform.rotate(
-          angle: -0.05,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: StickyNote(
-                  color: const Color(0xFFF4EBDD),
-                  angle: 0,
-                  curl: true,
-                  padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    CoachAvatar(size: 38, mood: moodForToday(ref)),
-                    const SizedBox(width: 6),
-                    Text(l10n.get('coachTitle'),
-                        style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
-                  ]),
-                ),
-              ),
-              const PositionedDirectional(
-                top: -2,
-                start: 22,
-                child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
-              ),
-            ],
-          ),
-        ),
-      ),
-    )
-        .animate()
-        .fadeIn(delay: 500.ms, duration: 300.ms)
-        .slideY(begin: 0.4, curve: Curves.easeOutBack)
-        .then(delay: 1.seconds)
-        .animate(onPlay: (c) => c.repeat(reverse: true))
-        .moveY(begin: 0, end: -3, duration: 1600.ms, curve: Curves.easeInOut);
-  }
-}
 
 class CoachScreen extends ConsumerStatefulWidget {
   const CoachScreen({super.key});

@@ -9,11 +9,13 @@ import '../../models/daily_entry.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import '../../logic/prayer_schedule.dart';
 import '../../providers/app_providers.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../ui/paper_button.dart';
 import '../journal/doodle_icons.dart';
 
 /// Static info for each prayer row.
@@ -64,6 +66,7 @@ void setFard(BuildContext context, WidgetRef ref, String key, bool value, {bool?
         key,
         status.copyWith(fard: value, onTime: value ? (onTime ?? (auto || status.onTime)) : false),
       );
+  if (value) PaperSounds.play(PaperSound.check);
   if (value && fardPrayers.contains(key) && before == fardPrayers.length - 1) {
     Celebration.burst(context);
   }
@@ -97,6 +100,7 @@ void logPending(BuildContext context, WidgetRef ref) {
     notifier.updatePrayer(k, previous[k]!.copyWith(fard: true));
   }
   HapticFeedback.mediumImpact();
+  PaperSounds.play(PaperSound.check);
   if (before + keys.length == fardPrayers.length) Celebration.burst(context);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -153,9 +157,10 @@ class NextPrayerCard extends ConsumerWidget {
         label = l10n.get('timeNow');
         title = l10n.get(current);
         sub = '${l10n.get('timeLeft')} ${fmtLeft(end.difference(now), l10n)}';
-        action = _StampButton(
+        action = PaperButton(
           label: '✓ ${l10n.get('prayedIt')}',
-          color: p.pen,
+          color: const Color(0xFF3F6350),
+          filled: true,
           onTap: () => setFard(context, ref, current, true),
         );
       } else if (next != null) {
@@ -208,7 +213,7 @@ class NextPrayerCard extends ConsumerWidget {
                       style: context.text.titleSmall?.copyWith(color: const Color(0xFF9A3B3B)),
                     ),
                   ),
-                  _StampButton(
+                  PaperButton(
                     label: l10n.get('logPending'),
                     color: const Color(0xFF9A3B3B),
                     onTap: () => logPending(context, ref),
@@ -230,31 +235,6 @@ class NextPrayerCard extends ConsumerWidget {
           child: RotationTransition(turns: Tween(begin: 0.02, end: 0.0).animate(a), child: child),
         ),
         child: KeyedSubtree(key: ValueKey(key), child: content),
-      ),
-    );
-  }
-}
-
-class _StampButton extends StatelessWidget {
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _StampButton({required this.label, required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return TapScale(
-      onTap: onTap,
-      child: Transform.rotate(
-        angle: -0.05,
-        child: SketchBorder(
-          color: color,
-          width: 2.2,
-          seed: label.length + 60,
-          fill: color.withValues(alpha: 0.12),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(label, style: context.text.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800)),
-        ),
       ),
     );
   }

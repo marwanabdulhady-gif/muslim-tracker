@@ -122,7 +122,7 @@ class PeriodSwitch extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Text(label,
                       style: context.text.titleMedium?.copyWith(
-                        color: const Color(0xFF2B2B2B),
+                        color: p.ink,
                         fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
                       )),
                 ],

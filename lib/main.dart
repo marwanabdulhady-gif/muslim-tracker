@@ -14,6 +14,7 @@ import 'providers/theme_mode_provider.dart';
 import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
 import 'package:muslim_leader/services/notification_service.dart';
+import 'package:muslim_leader/services/paper_sounds.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,6 +58,8 @@ class MuslimLeaderApp extends ConsumerWidget {
       darkTheme: AppThemes.getTheme(userRole, brightness: Brightness.dark, lang: lang),
       themeMode: themeMode,
       themeAnimationDuration: const Duration(milliseconds: 450),
+      navigatorObservers: [paperRoutes],
+      builder: (context, child) => WritingSounds(child: child!),
       locale: locale,
       supportedLocales: const [
         Locale('en'),

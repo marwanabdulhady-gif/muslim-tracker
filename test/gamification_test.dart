@@ -30,6 +30,8 @@ import 'package:muslim_leader/logic/insights.dart';
 import 'package:muslim_leader/logic/offline_coach.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
+import 'package:muslim_leader/widgets/ai/coach_orb.dart';
+import 'package:muslim_leader/widgets/ai/next_step_card.dart';
 import 'package:muslim_leader/logic/period_summary.dart' show weekStart;
 import 'package:muslim_leader/widgets/journal/doodle_icons.dart';
 import 'package:muslim_leader/widgets/journal/decor.dart';
@@ -739,9 +741,9 @@ void main() {
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     // no AI access → coach still there, settings card hidden
-    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const Column(children: [CoachButton(), AiSettingsCard()]), ai: _FakeCoach(false)));
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const Column(children: [CoachOrb(), AiSettingsCard()]), ai: _FakeCoach(false)));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Coach'), findsOneWidget);
+    expect(find.bySemanticsLabel('Coach'), findsOneWidget);
     expect(find.text('Smart coach (AI)'), findsNothing);
 
     final offline = _FakeCoach(false);
@@ -777,7 +779,7 @@ void main() {
     await _drain(tester);
   });
 
-  testWidgets('weekly review and daily note draw with no AI', (tester) async {
+  testWidgets('weekly review and next step draw with no AI', (tester) async {
     tester.view.physicalSize = const Size(1080, 3000);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -785,7 +787,7 @@ void main() {
     await tester.pumpWidget(host(
         UserRole.adultMale,
         (c, ref) => SingleChildScrollView(
-              child: Column(children: [const DailyNudgeCard(), WeeklyReviewCard(weekStart: weekStart(DateTime.now()))]),
+              child: Column(children: [const NextStepCard(), WeeklyReviewCard(weekStart: weekStart(DateTime.now()))]),
             ),
         ai: fake));
     await tester.pump(const Duration(seconds: 1));

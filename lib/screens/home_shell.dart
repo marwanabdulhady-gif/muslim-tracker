@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
@@ -15,7 +14,12 @@ import '../providers/preferences_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
-import '../widgets/ai/ai_widgets.dart';
+import '../logic/next_step.dart';
+import '../providers/next_step_provider.dart';
+import '../services/paper_sounds.dart';
+import '../widgets/ai/coach_orb.dart';
+import '../widgets/journal/sketch.dart';
+import '../widgets/ui/motion.dart';
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -34,11 +38,61 @@ class HomeShell extends ConsumerStatefulWidget {
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends ConsumerState<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   int _index = 0;
   Timer? _debounce;
 
   StreamSubscription<Uri?>? _widgetTaps;
+
+  double _scrolled = 0; // how far down the open tab is
+  NextStep? _said; // what the coach's bubble is showing
+  Timer? _hushTimer;
+  bool _speakOnReturn = false;
+
+  /// The day moved on (something was logged, or a new time of day began), so
+  /// there's a new next step. The coach says it from its circle, unless its
+  /// note on the Today page is in view or the user just answered one.
+  void _onNextStep(String? before, String? after) {
+    if (after == null) {
+      _hush();
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _speakOnReturn = true;
+      return;
+    }
+    _speak();
+  }
+
+  void _speak() {
+    _speakOnReturn = false;
+    final step = ref.read(nextStepsProvider).firstOrNull;
+    if (!mounted || step == null) return;
+    if (_index == 0 && _scrolled < 420) return;
+    final answered = ref.read(stepSnoozeProvider.notifier).lastAnswered;
+    if (answered != null && DateTime.now().difference(answered) < const Duration(seconds: 5)) return;
+    PaperSounds.play(PaperSound.crinkle);
+    setState(() => _said = step);
+    _hushTimer?.cancel();
+    _hushTimer = Timer(const Duration(seconds: 9), _hush);
+  }
+
+  void _hush() {
+    _hushTimer?.cancel();
+    if (mounted && _said != null) setState(() => _said = null);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null) paperRoutes.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    if (_speakOnReturn) _speak();
+  }
 
   @override
   void initState() {
@@ -66,6 +120,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   void dispose() {
+    paperRoutes.unsubscribe(this);
+    _hushTimer?.cancel();
     _debounce?.cancel();
     _widgetTaps?.cancel();
     super.dispose();
@@ -137,33 +193,55 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listen(heartProvider, (_, __) => _shareWithFamily());
     ref.listen(familyProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
+    ref.listen<String?>(nextStepsProvider.select((s) => s.firstOrNull?.id), _onNextStep);
     final tabs = [
-      _TabSpec('📔', l10n.get('today'), p.tapes[0]),
-      _TabSpec('📊', l10n.get('insights'), p.tapes[1]),
-      _TabSpec('⚙️', l10n.get('settings'), p.tapes[2]),
+      _TabSpec('📔', l10n.get('today')),
+      _TabSpec('📊', l10n.get('insights')),
+      _TabSpec('⚙️', l10n.get('settings')),
     ];
+    final said = _said;
 
     return Scaffold(
       extendBody: true,
-      floatingActionButton: _index == 0
-          ? const Padding(padding: EdgeInsets.only(bottom: 64), child: CoachButton())
-          : null,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 520),
-        switchInCurve: AppMotion.emphasized,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
-        layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
-        child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled = n.metrics.pixels;
+                return false;
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 520),
+                switchInCurve: AppMotion.emphasized,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
+                layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
+                child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+              ),
+            ),
+          ),
+          if (said != null)
+            PositionedDirectional(
+              start: 56,
+              end: AppSpace.page,
+              bottom: _BottomBar.height + MediaQuery.viewPaddingOf(context).bottom - 2,
+              child: CoachBubble(key: ValueKey(said.id), step: said, onClose: _hush),
+            ),
+        ],
       ),
-      bottomNavigationBar: _IndexTabs(
+      bottomNavigationBar: _BottomBar(
         tabs: tabs,
         index: _index,
         onTap: (i) {
           if (i == _index) return;
-          HapticFeedback.selectionClick();
-          setState(() => _index = i);
+          PaperSounds.play(PaperSound.page);
+          _hushTimer?.cancel();
+          setState(() {
+            _index = i;
+            _scrolled = 0;
+            _said = null;
+          });
         },
       ),
     );
@@ -173,100 +251,134 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 class _TabSpec {
   final String emoji;
   final String label;
-  final Color color;
-  const _TabSpec(this.emoji, this.label, this.color);
+  const _TabSpec(this.emoji, this.label);
 }
 
-/// Colored paper index tabs sticking up from the bottom edge.
-class _IndexTabs extends StatelessWidget {
+/// The bottom of the notebook: a slip of paper with the three tabs, and the
+/// coach in its own circle beside it.
+class _BottomBar extends StatelessWidget {
+  static const height = 88.0;
+
   final List<_TabSpec> tabs;
   final int index;
   final ValueChanged<int> onTap;
 
-  const _IndexTabs({required this.tabs, required this.index, required this.onTap});
+  const _BottomBar({required this.tabs, required this.index, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return SizedBox(
-      height: 70 + bottom,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          // the book's bottom edge
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 18 + bottom,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: p.heroGradient),
-                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, -2))],
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.only(bottom: 10 + bottom, left: 16, right: 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(tabs.length, (i) {
-                final sel = i == index;
-                final t = tabs[i];
-                return Expanded(
-                  child: Semantics(
-                    selected: sel,
-                    button: true,
-                    label: t.label,
-                    child: GestureDetector(
-                      onTap: () => onTap(i),
-                      child: AnimatedContainer(
-                        duration: AppMotion.medium,
-                        curve: AppMotion.emphasized,
-                        height: sel ? 56 : 44,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(
-                          color: Color.alphaBlend(t.color, p.card),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: p.shadow,
-                              blurRadius: sel ? 8 : 3,
-                              offset: const Offset(0, -2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AnimatedScale(
-                              scale: sel ? 1.15 : 1,
-                              duration: AppMotion.medium,
-                              child: EmojiGlyph(t.emoji, size: (18) * 1.1),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                t.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.text.titleSmall?.copyWith(
-                                  color: const Color(0xFF2B2B2B),
-                                  fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
-                                ),
+    return DecoratedBox(
+      // The page fades out behind the bar, so nothing reads through it.
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [p.paper.withValues(alpha: 0), p.paper.withValues(alpha: 0.94), p.paper],
+          stops: const [0, 0.45, 1],
+        ),
+      ),
+      child: SizedBox(
+        height: height + bottom,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 12 + bottom),
+          child: Row(
+            children: [
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    boxShadow: [BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 4))],
+                  ),
+                  child: SketchBorder(
+                    color: p.border,
+                    width: 1.3,
+                    seed: 31,
+                    fill: p.card,
+                    child: Stack(
+                      children: [
+                        // the marker stroke under the open tab slides across
+                        AnimatedAlign(
+                          duration: const Duration(milliseconds: 380),
+                          curve: AppMotion.emphasized,
+                          alignment: AlignmentDirectional(tabs.length == 1 ? 0 : -1 + 2 * index / (tabs.length - 1), 0),
+                          child: FractionallySizedBox(
+                            widthFactor: 1 / tabs.length,
+                            heightFactor: 1,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: SketchBorder(
+                                color: Colors.transparent,
+                                fill: p.highlighter,
+                                seed: 40,
+                                child: const SizedBox.expand(),
                               ),
                             ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (var i = 0; i < tabs.length; i++)
+                              Expanded(child: _Tab(spec: tabs[i], selected: i == index, onTap: () => onTap(i))),
                           ],
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                );
-              }),
-            ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const CoachOrb(),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  final _TabSpec spec;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Tab({required this.spec, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: TapScale(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedSlide(
+              offset: Offset(0, selected ? -0.06 : 0),
+              duration: AppMotion.medium,
+              curve: Curves.easeOutBack,
+              child: AnimatedScale(
+                scale: selected ? 1.12 : 1,
+                duration: AppMotion.medium,
+                curve: Curves.easeOutBack,
+                child: EmojiGlyph(spec.emoji, size: 22, color: selected ? p.pen : p.muted),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              spec.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium?.copyWith(
+                color: selected ? p.pen : p.muted,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

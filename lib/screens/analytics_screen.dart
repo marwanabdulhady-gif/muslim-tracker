@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
@@ -16,7 +15,9 @@ import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart' show formatHijri;
 import '../widgets/journal/decor.dart';
+import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
+import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
 import '../data/docs/library.dart';
@@ -41,12 +42,8 @@ class AnalyticsScreen extends ConsumerWidget {
         final history = HistoryRepo.forRole(role);
         return SingleChildScrollView(
           child: PaperBackground(
-            kind: PaperKind.grid,
-            margin: true,
-            child: SafeArea(
-              bottom: false,
-              child: _Body(history: history, role: role),
-            ),
+            spacing: 30,
+            child: _Body(history: history, role: role),
           ),
         );
       },
@@ -69,19 +66,9 @@ class _Body extends ConsumerWidget {
     final today = DateUtils.dateOnly(DateTime.now());
     final week = List.generate(7, (i) => today.subtract(Duration(days: 6 - i)));
 
-    final title = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 24, AppSpace.page, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.get('insights'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 120),
-          Text(
-            '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
-            style: context.text.titleMedium?.copyWith(color: p.muted),
-          ),
-        ],
-      ),
+    final title = PageHeader(
+      title: l10n.get('insights'),
+      subtitle: '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
     );
 
     if (history.isEmpty) {
@@ -184,7 +171,7 @@ class _Body extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < sections.length; i++)
-          sections[i].animate(delay: AppMotion.stagger * math.min(i, 8)).fadeIn(duration: 350.ms).slideY(begin: 0.05),
+          i == 0 || sections[i] is SizedBox ? sections[i] : PaperIn(index: i, child: sections[i]),
         const SizedBox(height: 120),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
@@ -25,6 +26,7 @@ class _AddItemFieldState extends State<AddItemField> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     HapticFeedback.selectionClick();
+    PaperSounds.play(PaperSound.check);
     widget.onSubmitted(text);
     _controller.clear();
   }
@@ -99,7 +101,10 @@ class TodoTile extends StatelessWidget {
         child: Doodle(Icons.delete_outline_rounded, color: p.margin),
       ),
       child: TapScale(
-        onTap: onToggle,
+        onTap: () {
+          if (!done) PaperSounds.play(PaperSound.check);
+          onToggle();
+        },
         scale: 0.98,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 4),

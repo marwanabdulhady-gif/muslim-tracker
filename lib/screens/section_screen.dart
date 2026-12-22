@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
+import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
+import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/doodle_icons.dart';
 
 /// One section opened full-page. A notebook-style top bar takes you back to
@@ -70,106 +73,104 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
       backgroundColor: p.paper,
       body: PaperBackground(
         kind: PaperKind.ruled,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // ---- top bar: back to the overview + section title
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Row(
-                  children: [
-                    TapScale(
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: SketchBorder(
-                        color: p.ink.withValues(alpha: 0.7),
-                        seed: 501,
-                        fill: p.card,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
-                            const SizedBox(width: 6),
-                            Text(l10n.get('backToOverview'), style: context.text.titleSmall),
-                          ],
-                        ),
+        child: Column(
+          children: [
+            const CoverStrip(),
+            // ---- top bar: back to the overview + section title
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Row(
+                children: [
+                  TapScale(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: SketchBorder(
+                      color: p.ink.withValues(alpha: 0.7),
+                      seed: 501,
+                      fill: p.card,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
+                          const SizedBox(width: 6),
+                          Text(l10n.get('backToOverview'), style: context.text.titleSmall),
+                        ],
                       ),
                     ),
-                    const Spacer(),
-                    AnimatedSwitcher(
-                      duration: AppMotion.medium,
-                      child: Text(
-                        l10n.fmt('xOfY', {'x': index + 1, 'y': defs.length}),
-                        key: ValueKey(index),
-                        style: context.text.titleMedium?.copyWith(color: p.muted),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // ---- section tabs
-              SizedBox(
-                height: 62,
-                child: ListView.separated(
-                  controller: _tabs,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  itemCount: defs.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final d = defs[i];
-                    final sel = i == index;
-                    return TapScale(
-                      key: _tabKeys.putIfAbsent(d.id, GlobalKey.new),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        _pages!.animateToPage(i, duration: AppMotion.slow, curve: AppMotion.emphasized);
-                      },
-                      child: AnimatedContainer(
-                        duration: AppMotion.medium,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: sel ? d.color.withValues(alpha: 0.16) : p.card,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: sel ? d.color : p.border, width: sel ? 2 : 1),
-                        ),
-                        child: Row(
-                          children: [
-                            d.painter != null
-                                ? Illustration(painter: d.painter!, color: d.color, size: 34, done: (d.progress ?? 0) >= 1)
-                                : AnimatedEmoji(d.emoji ?? '📝', size: 18, motion: EmojiMotion.float),
-                            const SizedBox(width: 4),
-                            Text(d.title,
-                                style: context.text.titleSmall?.copyWith(
-                                  color: sel ? d.color : p.ink,
-                                  fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
-                                )),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Container(height: 3, color: cur.color.withValues(alpha: 0.35)),
-              // ---- the sections themselves (swipe between them)
-              Expanded(
-                child: PageView.builder(
-                  controller: _pages,
-                  itemCount: defs.length,
-                  onPageChanged: (i) {
-                    setState(() => _current = defs[i].id);
-                    HapticFeedback.selectionClick();
-                  },
-                  itemBuilder: (context, i) => SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(0, 22, 0, 40 + MediaQuery.paddingOf(context).bottom),
-                    child: defs[i].build(context),
                   ),
+                  const Spacer(),
+                  AnimatedSwitcher(
+                    duration: AppMotion.medium,
+                    child: Text(
+                      l10n.fmt('xOfY', {'x': index + 1, 'y': defs.length}),
+                      key: ValueKey(index),
+                      style: context.text.titleMedium?.copyWith(color: p.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // ---- section tabs
+            SizedBox(
+              height: 62,
+              child: ListView.separated(
+                controller: _tabs,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                itemCount: defs.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final d = defs[i];
+                  final sel = i == index;
+                  return TapScale(
+                    key: _tabKeys.putIfAbsent(d.id, GlobalKey.new),
+                    onTap: () {
+                      _pages!.animateToPage(i, duration: AppMotion.slow, curve: AppMotion.emphasized);
+                    },
+                    child: AnimatedContainer(
+                      duration: AppMotion.medium,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: sel ? d.color.withValues(alpha: 0.16) : p.card,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: sel ? d.color : p.border, width: sel ? 2 : 1),
+                      ),
+                      child: Row(
+                        children: [
+                          d.painter != null
+                              ? Illustration(painter: d.painter!, color: d.color, size: 34, done: (d.progress ?? 0) >= 1)
+                              : AnimatedEmoji(d.emoji ?? '📝', size: 18, motion: EmojiMotion.float),
+                          const SizedBox(width: 4),
+                          Text(d.title,
+                              style: context.text.titleSmall?.copyWith(
+                                color: sel ? d.color : p.ink,
+                                fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
+                              )),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Container(height: 3, color: cur.color.withValues(alpha: 0.35)),
+            // ---- the sections themselves (swipe between them)
+            Expanded(
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: defs.length,
+                onPageChanged: (i) {
+                  setState(() => _current = defs[i].id);
+                  HapticFeedback.selectionClick();
+                  PaperSounds.play(PaperSound.page);
+                },
+                itemBuilder: (context, i) => SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(0, 22, 0, 40 + MediaQuery.paddingOf(context).bottom),
+                  child: PaperIn(child: defs[i].build(context)),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

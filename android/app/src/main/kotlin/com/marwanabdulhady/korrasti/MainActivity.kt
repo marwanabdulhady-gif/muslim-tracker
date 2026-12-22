@@ -16,9 +16,11 @@ class MainActivity : FlutterActivity() {
     private val channel = "muslim_leader/sms"
     private val requestCode = 4207
     private var pending: MethodChannel.Result? = null
+    private var sounds: PaperSounds? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasPermission" -> result.success(granted())
@@ -52,6 +54,12 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        sounds?.release()
+        sounds = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun granted(): Boolean =
