@@ -6,12 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:llamadart/llamadart.dart';
 
+import '../data/docs/plans.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/bank_sms.dart';
+import '../logic/coach_tools.dart';
 import '../logic/day_log.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
 import '../logic/offline_coach.dart';
+import '../logic/plan_draft.dart' show soundsLikePlan;
 import 'local_model/platform.dart';
 
 export 'local_model/platform.dart' show localModelsSupported;
@@ -295,7 +298,7 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
   }
 
   /// Streams the coach's answer, word by word.
-  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat, int maxTokens = 260}) async* {
     final e = _engine;
     if (e == null || state.stage != LocalStage.ready) throw StateError('not ready');
     state = state.copy(generating: true);
@@ -307,7 +310,7 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
     try {
       await for (final c in e.create(
         messages,
-        params: const GenerationParams(maxTokens: 260, temp: 0.6, topP: 0.9, penalty: 1.12),
+        params: GenerationParams(maxTokens: maxTokens, temp: 0.6, topP: 0.9, penalty: 1.12),
         enableThinking: false,
       )) {
         if (c.text.isNotEmpty) yield c.text;
@@ -347,6 +350,47 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
       if (mounted) state = state.copy(generating: false);
     }
   }
+
+  /// True while a page is using the model (see [open] and [release]).
+  bool get inUse => _wanted;
+
+  /// One question answered as JSON locked to [schema], or null. For plans and tools.
+  Future<Map<String, dynamic>?> askJson({
+    required String system,
+    required String user,
+    required Map<String, dynamic> schema,
+    required int maxTokens,
+    double temp = 0.4,
+  }) async {
+    final e = _engine;
+    if (e == null || state.stage != LocalStage.ready) return null;
+    state = state.copy(generating: true);
+    try {
+      final raw = await e
+          .create(
+            [
+              LlamaChatMessage.fromText(role: LlamaChatRole.system, text: system),
+              LlamaChatMessage.fromText(role: LlamaChatRole.user, text: user),
+            ],
+            params: GenerationParams(maxTokens: maxTokens, temp: temp, topP: 0.9),
+            responseFormat: {
+              'type': 'json_schema',
+              'json_schema': {'name': 'answer', 'schema': schema},
+            },
+            enableThinking: false,
+          )
+          .text();
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    } finally {
+      if (mounted) state = state.copy(generating: false);
+    }
+  }
+
+  /// The tools that fit [question]; empty when it only needs an answer.
+  Future<List<ToolCall>> pickTools(String question) async =>
+      settleCalls(toolCallsFrom(await askJson(system: toolPrompt, user: question, schema: toolSchema, maxTokens: 200, temp: 0)), question);
 
   /// Bank messages the fixed rules couldn't read: the model pulls out the
   /// spending (JSON locked to [bankSmsSchema]). Loads the model if needed and
@@ -428,7 +472,7 @@ final localCoachProvider = StateNotifierProvider<LocalCoachNotifier, LocalCoachS
 
 /// The coach's instructions plus a short, plain summary of the user's own
 /// numbers (a small model does better with short text than with JSON).
-String localSystemPrompt(CoachData d) {
+String localSystemPrompt(CoachData d, {Plan? plan}) {
   final ar = d.l10n.locale.languageCode != 'en';
   final s = d.last7;
   final e = d.todayEntry;
@@ -438,18 +482,26 @@ String localSystemPrompt(CoachData d) {
     if (args['p'] is String) args['p'] = d.t(args['p'] as String);
     return d.l10n.fmt(i.key, args);
   }).join(' ');
+  final step = plan?.next;
+  final planLine = step == null
+      ? ''
+      : ar
+          ? ' خطته الحالية: ${plan!.title}، والخطوة الجاية فيها: ${step.text}.'
+          : ' Current plan: ${plan!.title}; its next step: ${step.text}.';
   if (!ar) {
     return '''You are "the Coach" in Korrasti, a journal app where a Muslim tracks prayers, Quran, water, exercise, tasks, family and mood.
 Answer in warm, simple English, 2-5 short sentences. Encourage, never blame. Suggest one small concrete step.
 Never quote hadith or Quran verses (the app adds verified ones). No religious rulings: kindly suggest asking a scholar. No medical advice.
+Never say you saved, added or will remind: here you only talk. The app shows a button for those.
 If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust and to call local emergency help.
-The user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}. $ins''';
+The user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}.$planLine $ins''';
   }
   return '''إنت «المرشد» جوه تطبيق «كُرّاستي»، دفتر يومي بيتابع فيه المسلم صلاته وقرآنه ومياهه ورياضته ومهامه وأهله ومزاجه.
 رد بالعامية المصرية، بأسلوب أخ كبير طيب، في 2 لـ 5 جمل قصيرة. شجّع وما تلومش وما تقارنش. اقترح خطوة صغيرة واحدة واضحة.
 ممنوع تكتب أحاديث أو آيات خالص (التطبيق بيضيف الموثّق منها). ما تفتيش في حلال وحرام، قول بلطف يسأل شيخ. ما تديش نصايح طبية.
+ما تقولش إنك سجّلت أو ضفت أو هتفكّره: إنت هنا بتتكلم بس، والتطبيق بيطلّع زرار للحاجات دي.
 لو الكلام فيه أذية للنفس أو أزمة كبيرة، رد بحنية وانصحه يكلّم حد بيثق فيه دلوقتي ويتصل بالطوارئ.
-أرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}. $ins''';
+أرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}.$planLine $ins''';
 }
 
 /// The last few messages, in the shape chat models insist on: starting with
@@ -492,6 +544,7 @@ List<CoachAction> localActionsFor(String question, AppLocalizations l10n) {
   final q = question.toLowerCase();
   bool has(List<String> words) => words.any(q.contains);
   return [
+    if (soundsLikePlan(question)) CoachAction('make_plan', l10n.get('plMake'), question),
     if (has(['قرآن', 'قران', 'ورد', 'مصحف', 'quran'])) CoachAction('open_section', l10n.get('insActOpenQuran'), 'quran'),
     if (has(['فجر', 'صلا', 'صلي', 'prayer', 'fajr'])) CoachAction('enable_reminder', l10n.get('insActRemindMe'), 'prayers'),
     if (has(['مية', 'مياه', 'مايه', 'اشرب', 'water'])) CoachAction('enable_reminder', l10n.get('insActWaterNudges'), 'water'),
@@ -542,8 +595,9 @@ CoachAction? actionFromJson(Map<String, dynamic> j, AppLocalizations l10n) {
 }
 
 /// The model's pick first, then keyword matches; no duplicates, at most two.
+/// Asking for a plan always keeps its button.
 List<CoachAction> mergeActions(CoachAction? picked, List<CoachAction> keywords) {
-  final out = <CoachAction>[if (picked != null) picked];
+  final out = <CoachAction>[...keywords.where((a) => a.type == 'make_plan'), if (picked != null) picked];
   for (final a in keywords) {
     if (!out.any((o) => o.type == a.type && o.value == a.value)) out.add(a);
   }

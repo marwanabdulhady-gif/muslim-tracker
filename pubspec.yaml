@@ -30,6 +30,7 @@ dependencies:
   url_launcher: ^6.3.3
   # The offline coach: runs a GGUF model on the phone (llama.cpp).
   llamadart: 0.26.2
+  http: ^1.2.0
   path_provider: ^2.1.6
 
 dev_dependencies:
