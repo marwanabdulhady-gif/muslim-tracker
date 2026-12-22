@@ -4,21 +4,37 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Reads bank text messages for the expense tracker. Only runs when the user
+ * Bridges to the phone. Reads bank text messages for the expense tracker. Only runs when the user
  * turns it on in the app and allows the permission; nothing leaves the phone.
  */
 class MainActivity : FlutterActivity() {
     private val channel = "muslim_leader/sms"
     private val requestCode = 4207
     private var pending: MethodChannel.Result? = null
+    private var sounds: PaperSounds? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        // Keeps the screen on while a model for the offline coach downloads.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/screen").setMethodCallHandler { call, result ->
+            if (call.method == "keepOn") {
+                if (call.arguments == true) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasPermission" -> result.success(granted())
@@ -52,6 +68,12 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        sounds?.release()
+        sounds = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun granted(): Boolean =

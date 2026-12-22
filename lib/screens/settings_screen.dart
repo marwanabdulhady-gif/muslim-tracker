@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
@@ -9,20 +8,25 @@ import '../providers/theme_mode_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
+import '../services/paper_sounds.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/journal/decor.dart';
+import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/paper_motion.dart';
 import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
 class SettingsScreen extends ConsumerWidget {
@@ -38,7 +42,7 @@ class SettingsScreen extends ConsumerWidget {
     final user = ref.watch(authServiceProvider).currentUser;
 
     final sections = <Widget>[
-      _Title(l10n.get('settings')),
+      PageHeader(title: l10n.get('settings')),
       SectionCard(
         index: 0,
         title: l10n.get('profileType'),
@@ -124,7 +128,25 @@ class SettingsScreen extends ConsumerWidget {
       ),
       const SizedBox(height: 26),
       const AiSettingsCard(),
-      const FunRemindersCard(index: 7),      const SizedBox(height: 26),
+      const LocalModelsSettingsCard(),
+      const FunRemindersCard(index: 7),
+      const SizedBox(height: 26),
+      if (PaperSounds.supported) ...[
+        SectionCard(
+          index: 9,
+          title: l10n.get('paperSounds'),
+          emoji: '✍️',
+          color: p.pen,
+          child: CheckRow(
+            label: l10n.get('paperSoundsOn'),
+            subtitle: l10n.get('paperSoundsSub'),
+            color: p.pen,
+            checked: ref.watch(paperSoundsProvider),
+            onTap: () => ref.read(paperSoundsProvider.notifier).set(!ref.read(paperSoundsProvider)),
+          ),
+        ),
+        const SizedBox(height: 26),
+      ],
       SectionCard(
         index: 1,
         title: l10n.get('language'),
@@ -210,7 +232,7 @@ class SettingsScreen extends ConsumerWidget {
                       width: 2,
                       seed: 45,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Text('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                      child: InkText('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
                     ),
                   ),
                   TapScale(
@@ -220,7 +242,7 @@ class SettingsScreen extends ConsumerWidget {
                       width: 2,
                       seed: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Text('↩ ${l10n.get('signOut')}', style: context.text.titleMedium?.copyWith(color: p.margin)),
+                      child: InkText('↩ ${l10n.get('signOut')}', style: context.text.titleMedium?.copyWith(color: p.margin)),
                     ),
                   ),
                 ],
@@ -246,18 +268,14 @@ class SettingsScreen extends ConsumerWidget {
 
     return SingleChildScrollView(
       child: PaperBackground(
-        kind: PaperKind.dots,
-        margin: true,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < sections.length; i++)
-                sections[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.05),
-              const SizedBox(height: 120),
-            ],
-          ),
+        spacing: 30,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < sections.length; i++)
+              i == 0 || sections[i] is SizedBox ? sections[i] : PaperIn(index: i ~/ 2, child: sections[i]),
+            const SizedBox(height: 120),
+          ],
         ),
       ),
     );
@@ -275,26 +293,6 @@ Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers
   }
   final cur = ref.read(remindersProvider);
   ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, azkar: azkar));
-}
-
-class _Title extends StatelessWidget {
-  final String text;
-  const _Title(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 24, AppSpace.page, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: context.text.displaySmall?.copyWith(color: p.ink)),
-          Squiggle(color: p.margin, width: 120),
-        ],
-      ),
-    );
-  }
 }
 
 /// Option drawn as a box on paper; the chosen one is circled and highlighted.

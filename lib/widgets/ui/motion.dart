@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_tokens.dart';
 
 /// Counts up (or down) to [value] whenever it changes.
@@ -53,7 +54,7 @@ class _TapScaleState extends State<TapScale> {
           ? null
           : () {
               if (widget.haptic) HapticFeedback.lightImpact();
-              widget.onTap!();
+              PaperSounds.tap(widget.onTap!);
             },
       child: AnimatedScale(
         scale: _down ? widget.scale : 1,

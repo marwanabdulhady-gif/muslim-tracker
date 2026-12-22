@@ -1,6 +1,7 @@
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'base.dart';
+import 'crayon_canvas.dart';
 
 /// Who the figure represents.
 enum FigureStyle { man, woman, kid }
@@ -258,6 +259,8 @@ enum CoachMood {
 }
 
 IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm]) => (canvas, size, t, done, c) {
+      // The coach sits on its own light disc, also at night.
+      if (canvas is CrayonCanvas) canvas = canvas.onLightPaper();
       final woman = style == FigureStyle.woman;
       final sleeve = woman ? const Color(0xFFB07482) : const Color(0xFF6E8569);
 

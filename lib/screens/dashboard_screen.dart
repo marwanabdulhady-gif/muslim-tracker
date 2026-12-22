@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
@@ -19,9 +18,11 @@ import '../widgets/dashboard/worship_extras.dart';
 import '../logic/period_summary.dart';
 import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/ai/next_step_card.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/doodle_icons.dart';
 
 /// "cards" = one-page overview (default), "full" = every section expanded.
@@ -82,10 +83,9 @@ class DashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var i = 0; i < top.length; i++)
-                            top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
+                            PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
-                            const DailyNudgeCard(),
-                            const InsightsCard(),
+                            PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
                           _ViewHeader(title: l10n.get('dayAtGlance')),
@@ -94,10 +94,7 @@ class DashboardScreen extends ConsumerWidget {
                           else
                             for (var i = 0; i < defs.length; i++) ...[
                               if (i > 0) const SizedBox(height: 26),
-                              Builder(builder: defs[i].build)
-                                  .animate(delay: AppMotion.stagger * i)
-                                  .fadeIn(duration: 380.ms)
-                                  .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
+                              PaperIn(index: i, child: Builder(builder: defs[i].build)),
                             ],
                         ],
                       ),
@@ -150,14 +147,20 @@ class _ViewHeader extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 22, AppSpace.page, 16),
       child: Row(
         children: [
-          Highlight(
-            color: p.highlighter,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Highlight(
+                color: p.highlighter,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink)),
+                ),
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
           opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
         ],

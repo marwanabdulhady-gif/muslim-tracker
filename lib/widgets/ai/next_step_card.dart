@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/docs/synced_doc.dart';
+import '../../l10n/app_localizations.dart';
+import '../../logic/next_step.dart';
+import '../../logic/offline_coach.dart';
+import '../../providers/app_providers.dart';
+import '../../providers/next_step_provider.dart';
+import '../../services/notification_service.dart';
+import '../../services/paper_sounds.dart';
+import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
+import '../journal/decor.dart';
+import '../ui/paper_button.dart';
+import '../illustrations/figures.dart';
+import 'ai_widgets.dart';
+import '../journal/ink_text.dart';
+
+/// The suggestion as a sentence.
+String stepText(AppLocalizations l10n, NextStep step) {
+  final args = {...step.args};
+  if (args['p'] case final String prayer) args['p'] = l10n.get(prayer);
+  return l10n.fmt(step.key, args);
+}
+
+/// Does what the suggestion offers, right from the note.
+Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step) async {
+  final action = step.action;
+  if (action == null) return;
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final snooze = ref.read(stepSnoozeProvider.notifier);
+  snooze.lastAnswered = DateTime.now();
+
+  void record(void Function(DailyEntryNotifier day, bool done) write) {
+    if (!DateUtils.isSameDay(ref.read(currentDateProvider), DateTime.now())) {
+      ref.read(currentDateProvider.notifier).state = DateTime.now();
+    }
+    final day = ref.read(dailyEntryProvider.notifier);
+    write(day, true);
+    PaperSounds.play(PaperSound.check);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: InkText(l10n.get('nsRecorded')),
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(
+          label: l10n.get('undo'),
+          onPressed: () {
+            if (day.mounted) write(day, false);
+          },
+        ),
+      ));
+  }
+
+  switch (action.type) {
+    case StepAction.addWater:
+      if (!DateUtils.isSameDay(ref.read(currentDateProvider), DateTime.now())) {
+        ref.read(currentDateProvider.notifier).state = DateTime.now();
+      }
+      final cups = ref.read(dailyEntryProvider).waterIntake;
+      record((day, done) => day.updateWaterIntake(done ? cups + 1 : cups));
+    case StepAction.morningAzkar:
+      record((day, done) => day.updateAzkar('morning', done));
+    case StepAction.eveningAzkar:
+      record((day, done) => day.updateAzkar('evening', done));
+    case StepAction.finishTask:
+      record((day, done) => day.updateMainTaskCompleted(done));
+    default:
+      final message = await applyCoachAction(context, ref, action);
+      if (message == null) return; // opened a page; the step stays until it's done
+      snooze.snooze(step, DateTime.now());
+      messenger.showSnackBar(SnackBar(content: InkText(message)));
+  }
+}
+
+/// One note with the most useful next step, on top of the ones after it.
+/// Answering it slides the next one up.
+class NextStepCard extends ConsumerStatefulWidget {
+  const NextStepCard({super.key});
+
+  @override
+  ConsumerState<NextStepCard> createState() => _NextStepCardState();
+}
+
+class _NextStepCardState extends ConsumerState<NextStepCard> {
+  static final _scheduledFor = <String>{}; // one notification per day per app run
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleNote());
+  }
+
+  /// The day's one notification from the coach, for later today.
+  void _scheduleNote() {
+    if (!mounted || !_scheduledFor.add(dayKey(DateTime.now()))) return;
+    final note = offlineNudge(currentCoachData(ref, AppLocalizations.of(context)));
+    final at = note.when(DateTime.now());
+    if (at != null) NotificationService.setAiNudge(at, note.title, note.body);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final steps = ref.watch(nextStepsProvider);
+    final step = steps.firstOrNull;
+    const ink = Color(0xFF2E2614);
+    const soft = Color(0xFF6B5C33);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page + 10, 0),
+      child: Stack(
+        children: [
+          if (steps.length > 1)
+            Positioned.fill(
+              child: Transform.rotate(
+                angle: 0.028,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.cardAlt,
+                    boxShadow: [BoxShadow(color: p.shadow, blurRadius: 5, offset: const Offset(0, 2))],
+                  ),
+                ),
+              ),
+            ),
+          AnimatedSize(
+            duration: AppMotion.medium,
+            curve: AppMotion.emphasized,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 420),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (current, previous) => Stack(
+                children: [
+                  for (final old in previous) Positioned(top: 0, left: 0, right: 0, child: old),
+                  if (current != null) current,
+                ],
+              ),
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(
+                  position: Tween(begin: const Offset(0, 0.12), end: Offset.zero).animate(a),
+                  child: RotationTransition(turns: Tween(begin: -0.012, end: 0.0).animate(a), child: child),
+                ),
+              ),
+              child: StickyNote(
+                key: ValueKey(step == null ? 'rest' : '${step.id}${step.args}'),
+                color: const Color(0xFFE9F0DF),
+                angle: 0,
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CoachAvatar(size: 50, mood: step == null ? CoachMood.happy : moodForToday(ref)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.get(step == null ? 'nsRestTitle' : (step.isInsight ? 'insTitle' : 'nsTitle')),
+                            style: context.text.titleSmall?.copyWith(color: soft),
+                          ),
+                          const SizedBox(height: 2),
+                          InkText(
+                            step == null ? l10n.get('nsRest') : '${step.emoji} ${stepText(l10n, step)}',
+                            style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
+                          ),
+                          if (step != null) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (step.action != null)
+                                  PaperButton(
+                                    label: l10n.get(step.action!.label),
+                                    color: const Color(0xFF3F6350),
+                                    filled: true,
+                                    onTap: () => runStep(context, ref, step),
+                                  ),
+                                TextButton(
+                                  style: TextButton.styleFrom(foregroundColor: soft),
+                                  onPressed: () {
+                                    PaperSounds.play(PaperSound.crinkle);
+                                    ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now());
+                                  },
+                                  child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

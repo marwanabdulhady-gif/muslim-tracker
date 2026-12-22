@@ -28,8 +28,15 @@ import 'package:muslim_leader/services/home_widget_sync.dart';
 import 'package:muslim_leader/services/ai_coach.dart';
 import 'package:muslim_leader/logic/insights.dart';
 import 'package:muslim_leader/logic/offline_coach.dart';
+import 'package:muslim_leader/logic/day_log.dart';
+import 'package:muslim_leader/logic/bank_sms.dart';
+import 'package:muslim_leader/services/local_coach.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
+import 'package:muslim_leader/widgets/ai/coach_orb.dart';
+import 'package:muslim_leader/widgets/ai/next_step_card.dart';
+import 'package:muslim_leader/widgets/ai/local_model_widgets.dart';
+import 'package:llamadart/llamadart.dart' show ModelCacheEntry;
 import 'package:muslim_leader/logic/period_summary.dart' show weekStart;
 import 'package:muslim_leader/widgets/journal/doodle_icons.dart';
 import 'package:muslim_leader/widgets/journal/decor.dart';
@@ -47,7 +54,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:muslim_leader/widgets/journal/ink_text.dart';
+import 'package:muslim_leader/widgets/ui/page_curl.dart';
 import 'helpers/test_helper.dart';
+
+/// Finds words or a mark that the journal draws with its own pen.
+Finder findDrawn(String text) =>
+    find.byWidgetPredicate((w) => (w is InkText && w.data == text) || (w is EmojiGlyph && w.emoji == text), description: 'drawn "$text"');
 
 void main() {
   setUpAll(() async {
@@ -281,6 +294,7 @@ void main() {
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai}) => ProviderScope(
         overrides: [
           if (ai != null) aiClientProvider.overrideWithValue(ai),
+          localCoachProvider.overrideWith((ref) => _FakeLocal()),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
           if (family != null) familyProvider.overrideWith((ref) => family),
         ],
@@ -503,7 +517,7 @@ void main() {
     expect(find.text('Friendly nudges'), findsOneWidget);
     expect(find.text('Drink water'), findsOneWidget);
     expect(find.textContaining('Try it'), findsNothing);
-    await tester.tap(find.text('😴').first);
+    await tester.tap(findDrawn('😴').first);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -587,9 +601,9 @@ void main() {
     await tester.tap(find.text('Mona'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('How will you reach them?'), findsOneWidget);
-    await tester.tap(find.text('📞'));
+    await tester.tap(findDrawn('📞'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Called ✓'), findsOneWidget);
+    expect(findDrawn('Called ✓'), findsOneWidget);
     expect(r.read(dailyEntryProvider).silatRahim, isTrue);
     expect(r.read(dailyEntryProvider).familyTiesName, 'Mona');
     await tester.pump(const Duration(seconds: 3));
@@ -734,14 +748,121 @@ void main() {
     expect(coachQuotes, contains(w.closing));
   });
 
+  test('local coach: prompt carries numbers, replies are cleaned, actions fit the question', () {
+    final now = DateTime(2026, 12, 21, 9);
+    final d = CoachData(history: [dayOf(now.subtract(const Duration(days: 1)), note: 'secret')], role: UserRole.adultMale, now: now, l10n: AppLocalizations(const Locale('ar')));
+    final p = localSystemPrompt(d);
+    expect(p, contains('العامية المصرية'));
+    expect(p, contains('ممنوع تكتب أحاديث'));
+    expect(p, isNot(contains('secret')));
+    expect(cleanLocalReply('خد بالك «حديث مش موجود» (رواه البخاري) وكمّل'), isNot(contains('«')));
+    expect(cleanLocalReply('افتكر ${coachQuotes[1]}'), contains('أدومها'));
+    final en = AppLocalizations(const Locale('en'));
+    expect(localActionsFor('عايز أقرا قرآن أكتر', en).single.value, 'quran');
+    expect(localActionsFor('I feel down and tired', en).first.value, 'mood');
+    expect(localActionsFor('hello', en), isEmpty);
+    expect(soundsDown('أنا مضايق'), isTrue);
+    // any model from a link
+    final hf = parseModelLink('https://huggingface.co/mradermacher/Nile-Chat-4B-GGUF/blob/main/Nile-Chat-4B.Q4_K_M.gguf')!;
+    expect(hf.uri, 'hf://mradermacher/Nile-Chat-4B-GGUF/Nile-Chat-4B.Q4_K_M.gguf');
+    expect(hf.name, 'Nile-Chat-4B.Q4_K_M');
+    expect(hf.custom, isTrue);
+    expect(parseModelLink('https://huggingface.co/a/b/resolve/main/sub/x.gguf?download=true')!.uri, 'hf://a/b/sub/x.gguf');
+    expect(parseModelLink('hf://a/b/c.gguf')!.uri, 'hf://a/b/c.gguf');
+    expect(parseModelLink('https://example.com/m.gguf')!.uri, 'https://example.com/m.gguf');
+    expect(parseModelLink('https://huggingface.co/a/b'), isNull);
+    expect(parseModelLink('javascript:alert(1).gguf'), isNull);
+    expect(parseModelLink(''), isNull);
+    // the harness: only known actions become buttons
+    expect(actionFromJson({'action': 'add_todo', 'todo': 'أقرا صفحة'}, en)!.value, 'أقرا صفحة');
+    expect(actionFromJson({'action': 'add_todo', 'todo': ''}, en), isNull);
+    expect(actionFromJson({'action': 'open_quran', 'todo': ''}, en)!.value, 'quran');
+    expect(actionFromJson({'action': 'delete_everything', 'todo': ''}, en), isNull);
+    final merged = mergeActions(actionFromJson({'action': 'open_quran', 'todo': ''}, en), localActionsFor('قرآن ومية', en));
+    expect(merged.map((a) => a.value), ['quran', 'water']);
+    expect(parseModelLink('https://huggingface.co/a/b/blob/main/x.gguf')!.id, parseModelLink('https://huggingface.co/a/b/resolve/main/x.gguf')!.id);
+  });
+
+  test('local coach: the chat it reads takes turns and starts with the user', () {
+    final h = localChatHistory([
+      {'role': 'user', 'content': 'old'},
+      {'role': 'assistant', 'content': 'a1'},
+      {'role': 'assistant', 'content': 'a2'},
+      {'role': 'user', 'content': 'q1'},
+      {'role': 'assistant', 'content': 'b1'},
+      {'role': 'assistant', 'content': 'b2'},
+      {'role': 'user', 'content': 'q2'},
+    ]);
+    expect(h.map((m) => m['role']), ['user', 'assistant', 'user', 'assistant', 'user']);
+    expect(h[3]['content'], 'b1\nb2');
+    final long = localChatHistory([{'role': 'user', 'content': 'x' * 1300}, {'role': 'assistant', 'content': 'y' * 1300}, {'role': 'user', 'content': 'q'}]);
+    expect(long.single['content'], 'q');
+  });
+
+  test('day log: what was said becomes clean, safe data to confirm', () {
+    final log = DayLog.fromJson({
+      'prayers': [
+        {'name': 'asr', 'on_time': true, 'focused': false},
+        {'name': 'asr', 'on_time': true, 'focused': true}, // duplicate ignored
+        {'name': 'brunch', 'on_time': true, 'focused': true}, // not a prayer
+      ],
+      'quran_pages': 2,
+      'water_glasses': 999, // capped
+      'exercise_minutes': 0,
+      'exercise_type': '',
+      'azkar': ['morning', 'night'],
+      'done': ['غسلت سناني', ''],
+      'todo': [],
+      'spent': [
+        {'amount': 10, 'what': 'غدا'},
+        {'amount': -5, 'what': 'x'},
+      ],
+      'note': '',
+    });
+    expect(log.prayers.single.prayer, 'asr');
+    expect(log.prayers.single.focused, isFalse);
+    expect(log.water, 20);
+    expect(log.azkar, ['morning']);
+    expect(log.done, ['غسلت سناني']);
+    expect(log.spent.single.amount, 10);
+    final lines = log.describe(AppLocalizations(const Locale('ar')));
+    expect(lines.first, contains('العصر'));
+    expect(lines.first, contains('من غير تركيز'));
+    expect(lines, contains('💸 10 في غدا'));
+    expect(lines.any((l) => l.contains('{')), isFalse);
+    expect(DayLog.fromJson(const {}).isEmpty, isTrue);
+    // spoken spending keeps the model's category, or guesses one
+    final s2 = DayLog.fromJson({
+      'spent': [
+        {'amount': 50, 'what': 'بنزين', 'category': 'transport'},
+        {'amount': 20, 'what': 'صدقة', 'category': 'made-up'},
+      ],
+    }).spent;
+    expect(s2.first.category, 'transport');
+    expect(s2.last.category, 'charity');
+  });
+
+  test('bank messages read by the model: only real amounts, only spending', () {
+    final m = SmsMessage('Bank', 'تم خصم ٧٥٫٥٠ من حسابك لصالح مطعم الريف', DateTime(2026, 12, 20));
+    final ok = bankTxnFromModel({
+      'is_spending': true, 'amount': 75.5, 'currency': 'SAR', 'merchant': 'مطعم الريف', 'kind': 'purchase', 'category': 'food',
+    }, m)!;
+    expect(ok.amount, 75.5);
+    expect(ok.category, 'food');
+    expect(ok.ref, smsRef(m));
+    // number not in the message → dropped
+    expect(bankTxnFromModel({'is_spending': true, 'amount': 750, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
+    expect(bankTxnFromModel({'is_spending': false, 'amount': 75.5, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
+  });
+
   testWidgets('coach: ready questions work for everyone offline; typing needs the smart coach', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     // no AI access → coach still there, settings card hidden
-    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const Column(children: [CoachButton(), AiSettingsCard()]), ai: _FakeCoach(false)));
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const Column(children: [CoachOrb(), AiSettingsCard()]), ai: _FakeCoach(false)));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Coach'), findsOneWidget);
+    expect(find.bySemanticsLabel('Coach'), findsOneWidget);
     expect(find.text('Smart coach (AI)'), findsNothing);
 
     final offline = _FakeCoach(false);
@@ -752,10 +873,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(offline.calls, isEmpty); // answered on the phone
     expect(find.textContaining('keep the essentials'), findsOneWidget);
-    expect(find.text('✓ One page of Quran'), findsOneWidget);
-    await tester.tap(find.text('✓ One page of Quran'));
+    expect(findDrawn('✓ One page of Quran'), findsOneWidget);
+    await tester.tap(findDrawn('✓ One page of Quran'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Added to today ✓'), findsOneWidget);
+    expect(findDrawn('Added to today ✓'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await _drain(tester);
 
@@ -770,14 +891,97 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(fake.calls.single, 'chat');
     expect(find.text('Good week! One small step:'), findsOneWidget);
-    expect(find.text('✓ Add a walk'), findsOneWidget);
+    expect(findDrawn('✓ Add a walk'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     Hive.box('settings').put('aiEnabled', false);
     Hive.box('settings').put('aiAccess', false);
     await _drain(tester);
   });
 
-  testWidgets('weekly review and daily note draw with no AI', (tester) async {
+  testWidgets('coach: with a model on the phone, typed questions go to it and never to the cloud', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    Hive.box('settings').put('aiEnabled', true);
+    Hive.box('settings').put('aiAccess', true);
+    final fake = _FakeCoach(true);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: fake));
+    await tester.pump(const Duration(seconds: 1));
+    final container = ProviderScope.containerOf(tester.element(find.byType(CoachScreen)));
+    container.read(aiDocProvider.notifier).clearChat();
+    await tester.pump();
+    expect(find.text('Offline coach'), findsOneWidget); // the note that offers the download
+    (container.read(localCoachProvider.notifier) as _FakeLocal).ready();
+    await tester.pump();
+    expect(find.text('Offline coach'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'I want to read more Quran');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    expect(fake.calls, isEmpty);
+    await tester.scrollUntilVisible(findDrawn('✓ Open Quran'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('One page after Fajr.'), findsOneWidget);
+    expect(find.textContaining('made up'), findsNothing); // unverified quote removed
+    await tester.pump(const Duration(seconds: 5));
+
+    // log mode: understood, confirmed, then written into today's page
+    await tester.tap(findDrawn('📝 Log what I did'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'I read 2 pages');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    final before = container.read(dailyEntryProvider).quranPages;
+    await tester.tap(findDrawn('✓ Save to today'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(dailyEntryProvider).quranPages, before + 2);
+
+    // the model is gone: the cloud coach answers, without seeing that chat
+    (container.read(localCoachProvider.notifier) as _FakeLocal).absent();
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'How do I sleep earlier?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    expect(fake.calls.single, 'chat');
+    expect((fake.payloads.single['messages'] as List).map((m) => m['content']), ['How do I sleep earlier?']);
+    await tester.pump(const Duration(seconds: 5));
+    container.read(aiDocProvider.notifier).clearChat();
+    Hive.box('settings').put('aiEnabled', false);
+    Hive.box('settings').put('aiAccess', false);
+    await _drain(tester);
+  });
+
+  testWidgets('offline models: the list offers a download, a pick and a delete', (tester) async {
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SingleChildScrollView(child: LocalModelsSettingsCard())));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.tap(find.text('Choose a model to download'));
+    await tester.pumpAndSettle();
+    final local = ProviderScope.containerOf(tester.element(find.byType(LocalModelsSheet))).read(localCoachProvider.notifier) as _FakeLocal;
+    for (final m in localModels) {
+      expect(find.text(m.name), findsOneWidget);
+    }
+    await tester.tap(findDrawn('⬇ Download (2.1 GB)'));
+    await tester.pump();
+    await tester.pump();
+    expect(local.model.id, 'nile3b');
+    expect(find.descendant(of: find.byType(LocalModelsSheet), matching: find.textContaining('40%')), findsOneWidget);
+    local.onPhone.add('nile3b');
+    local.idle();
+    await tester.pumpAndSettle();
+    expect(findDrawn('✓ On your phone · 2.1 GB'), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete the model'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete the model'));
+    await tester.pumpAndSettle();
+    expect(local.onPhone, isEmpty);
+    expect(findDrawn('⬇ Download (2.1 GB)'), findsOneWidget);
+    Hive.box('settings').delete('localModel');
+    await _drain(tester);
+  });
+
+  testWidgets('weekly review and next step draw with no AI', (tester) async {
     tester.view.physicalSize = const Size(1080, 3000);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -785,7 +989,7 @@ void main() {
     await tester.pumpWidget(host(
         UserRole.adultMale,
         (c, ref) => SingleChildScrollView(
-              child: Column(children: [const DailyNudgeCard(), WeeklyReviewCard(weekStart: weekStart(DateTime.now()))]),
+              child: Column(children: [const NextStepCard(), WeeklyReviewCard(weekStart: weekStart(DateTime.now()))]),
             ),
         ai: fake));
     await tester.pump(const Duration(seconds: 1));
@@ -835,6 +1039,31 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await _drain(tester);
   });
+
+  testWidgets('no phone emoji: everything the app marks with an emoji has a drawing', (tester) async {
+    final emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{21A9}\u{21AA}][\u{1F3FB}-\u{1F3FF}\u{FE0F}]*(?:\u{200D}[\u{1F300}-\u{1FAFF}]\u{FE0F}?)*', unicode: true);
+    final missing = <String>{};
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart') || f.path.contains('preview_main') || f.path.contains('doodle_')) continue;
+      missing.addAll(emoji.allMatches(f.readAsStringSync()).map((m) => m[0]!).where((e) => !EmojiGlyph.has(e)));
+    }
+    expect(missing, isEmpty);
+  });
+
+  testWidgets('turning a page shows the next one and keeps the earlier page as it was', (tester) async {
+    Widget book(int i) => MaterialApp(
+          theme: AppThemes.getTheme(UserRole.adultMale, lang: 'en'),
+          home: NotebookPages(index: i, pages: const [TextField(key: Key('a')), Text('second')]),
+        );
+    await tester.pumpWidget(Material(child: book(0)));
+    await tester.pumpWidget(Material(child: book(1)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('a')), findsOneWidget); // still turning
+    expect(find.text('second'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('a')), findsNothing);
+    expect(find.text('second'), findsOneWidget);
+  });
 }
 
 /// flutter_animate schedules zero-length timers when widgets mount;
@@ -844,9 +1073,42 @@ Future<void> _drain(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 3));
 }
 
+class _FakeLocal extends LocalCoachNotifier {
+  final onPhone = <String>{};
+  void ready() => state = const LocalCoachState(LocalStage.ready);
+  void absent() => state = const LocalCoachState(LocalStage.absent);
+  void idle() => state = const LocalCoachState(LocalStage.idle);
+  @override
+  Future<void> open() async => absent();
+  @override
+  Future<ModelCacheEntry?> check() async {
+    if (!onPhone.contains(model.id)) absent();
+    return null;
+  }
+
+  @override
+  Future<int?> downloadedBytes(LocalModelInfo m) async => onPhone.contains(m.id) ? (m.gb * 1e9).round() : null;
+  @override
+  Future<void> download() async => state = const LocalCoachState(LocalStage.downloading, fraction: 0.4);
+  @override
+  Future<void> remove([LocalModelInfo? which]) async => onPhone.remove((which ?? model).id);
+  @override
+  Future<void> release() async {}
+  @override
+  Future<DayLog?> extractLog(String text) async => const DayLog(quranPages: 2);
+  @override
+  Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
+  @override
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+    yield 'Great idea! ';
+    yield 'One page after Fajr. «made up saying» (رواه فلان)';
+  }
+}
+
 class _FakeCoach implements AiCoachClient {
   final bool access;
   final calls = <String>[];
+  final payloads = <Map<String, dynamic>>[];
   _FakeCoach(this.access);
 
   @override
@@ -855,6 +1117,7 @@ class _FakeCoach implements AiCoachClient {
   @override
   Future<Map<String, dynamic>> call(String action, Map<String, dynamic> body) async {
     calls.add(action);
+    payloads.add(body);
     return {
       'reply': 'Good week! One small step:',
       'actions': [

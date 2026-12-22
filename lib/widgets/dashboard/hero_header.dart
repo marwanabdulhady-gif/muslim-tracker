@@ -13,9 +13,12 @@ import '../../providers/gamification_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
+import '../journal/page_header.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../ui/paper_motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 String formatGregorian(DateTime date, String lang) =>
     DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(date);
@@ -63,13 +66,13 @@ class HeroHeader extends ConsumerWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _CoverStrip(),
+            const CoverStrip(),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  InkText(
                     kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(DateTime.now())),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
@@ -77,16 +80,19 @@ class HeroHeader extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Flexible(
-                        child: Text(
-                          formatGregorian(date, lang),
-                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                        child: InkWrite(
+                          key: ValueKey(DateUtils.dateOnly(date)),
+                          child: Text(
+                            formatGregorian(date, lang),
+                            style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       _DateButton(date: date),
                     ],
                   ),
-                  Text(
+                  InkText(
                     '☾ ${formatHijri(date, lang)}',
                     style: context.text.titleMedium?.copyWith(color: p.pen),
                   ),
@@ -136,7 +142,7 @@ class HeroHeader extends ConsumerWidget {
                           angle: 0.06,
                           edge: NoteEdge.torn,
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          child: Text(
+                          child: InkText(
                             '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
                             textAlign: TextAlign.center,
                             style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
@@ -154,49 +160,11 @@ class HeroHeader extends ConsumerWidget {
         PositionedDirectional(
           top: 0,
           end: 26,
-          child: RibbonBookmark(color: kid ? const Color(0xFFFF6B8B) : p.margin, height: 96)
-              .animate()
-              .slideY(begin: -1, end: 0, duration: 600.ms, curve: Curves.easeOutBack),
+          child: PageRibbon(color: kid ? const Color(0xFFFF6B8B) : null),
         ),
       ],
     );
   }
-}
-
-/// Kraft / leather cover band with stitching, like the top of a planner.
-class _CoverStrip extends StatelessWidget {
-  const _CoverStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      height: top + 30,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: p.heroGradient),
-        boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, 3))],
-      ),
-      child: CustomPaint(painter: _StitchPainter(Colors.white.withValues(alpha: 0.45))),
-    );
-  }
-}
-
-class _StitchPainter extends CustomPainter {
-  final Color color;
-  _StitchPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Sketch.pen(color, width: 1.3);
-    final y = size.height - 8;
-    for (double x = 6; x < size.width; x += 12) {
-      canvas.drawLine(Offset(x, y), Offset(x + 6, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StitchPainter old) => false;
 }
 
 class _ScoreRing extends StatelessWidget {

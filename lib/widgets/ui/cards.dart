@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import 'motion.dart';
+import 'paper_motion.dart';
 import '../journal/doodle_icons.dart';
 
 /// A dashboard section drawn as a paper note taped onto the journal page.
@@ -203,12 +205,14 @@ class IconBadge extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _DoodleCirclePainter(color, filled, seed),
-        child: Center(
-          child: emoji != null
-              ? EmojiGlyph(emoji!, size: (size * 0.46) * 1.1)
-              : Doodle(icon, color: filled ? Colors.white : color, size: size * 0.5),
+      child: DrawIn(
+        builder: (context, t) => CustomPaint(
+          painter: _DoodleCirclePainter(color, filled, seed, t),
+          child: Center(
+            child: emoji != null
+                ? EmojiGlyph(emoji!, size: size * 0.56, t: t)
+                : Doodle(icon, color: filled ? Colors.white : color, size: size * 0.54, t: t),
+          ),
         ),
       ),
     );
@@ -219,19 +223,20 @@ class _DoodleCirclePainter extends CustomPainter {
   final Color color;
   final bool filled;
   final int seed;
-  _DoodleCirclePainter(this.color, this.filled, this.seed);
+  final double t;
+  _DoodleCirclePainter(this.color, this.filled, this.seed, this.t);
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.width / 2 - 2;
     final path = Sketch.circle(c, r, seed + 40, overshoot: 0.1);
-    if (filled) canvas.drawPath(path, Paint()..color = color);
-    canvas.drawPath(path, Sketch.pen(color.withValues(alpha: 0.85), width: 1.6));
+    if (filled) canvas.drawPath(path, Paint()..color = color.withValues(alpha: color.a * t));
+    Sketch.ink(canvas, path, color.withValues(alpha: 0.85), width: 1.9, t: t);
   }
 
   @override
-  bool shouldRepaint(_DoodleCirclePainter old) => old.color != color || old.filled != filled;
+  bool shouldRepaint(_DoodleCirclePainter old) => old.color != color || old.filled != filled || old.t != t;
 }
 
 /// Journal-style group heading: highlighted handwritten word between dashes.
@@ -317,7 +322,10 @@ class CheckTile extends StatelessWidget {
       checked: checked,
       label: label,
       child: TapScale(
-        onTap: onTap,
+        onTap: () {
+          if (!checked) PaperSounds.play(PaperSound.check);
+          onTap();
+        },
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: checked ? 1 : 0),
           duration: AppMotion.medium,
@@ -339,7 +347,7 @@ class CheckTile extends StatelessWidget {
                             scale: 1 + 0.12 * t,
                             child: art ??
                                 (emoji != null
-                                    ? EmojiGlyph(emoji!, size: (large ? 32 : 26) * 1.1)
+                                    ? EmojiGlyph(emoji!, size: (large ? 32 : 26) * 1.2, colour: t)
                                     : Doodle(icon, size: large ? 30 : 24, color: color)),
                           ),
                         ),
@@ -430,7 +438,10 @@ class CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return TapScale(
-      onTap: onTap,
+      onTap: () {
+        if (!checked) PaperSounds.play(PaperSound.check);
+        onTap();
+      },
       scale: 0.98,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),

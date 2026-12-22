@@ -24,6 +24,7 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
+import '../journal/ink_text.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -122,7 +123,7 @@ class PeriodSwitch extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Text(label,
                       style: context.text.titleMedium?.copyWith(
-                        color: const Color(0xFF2B2B2B),
+                        color: p.ink,
                         fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
                       )),
                 ],
@@ -226,7 +227,7 @@ class _PeriodNav extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text('☾ ${hijriMonthLabel(days, lang)}',
+                InkText('☾ ${hijriMonthLabel(days, lang)}',
                     style: context.text.titleSmall?.copyWith(color: p.pen), textAlign: TextAlign.center),
                 if (!isCurrent)
                   TapScale(
@@ -269,7 +270,7 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             FittedBox(
-              child: Text(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+              child: InkText(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
             ),
             Text(label,
                 maxLines: 2,
@@ -491,7 +492,7 @@ class _WeekGrid extends ConsumerWidget {
                 children: [
                   SizedBox(
                     width: 86,
-                    child: Text('🙂 ${l10n.get('moodRow')}',
+                    child: InkText('🙂 ${l10n.get('moodRow')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.labelLarge?.copyWith(color: const Color(0xFFEC4899), fontWeight: FontWeight.w700)),
@@ -752,7 +753,7 @@ class _MonthCalendar extends ConsumerWidget {
                 ),
               ),
               if (best != null && DateUtils.isSameDay(best, d))
-                const PositionedDirectional(top: -4, end: -2, child: Text('⭐', style: TextStyle(fontSize: 13))),
+                const PositionedDirectional(top: -4, end: -2, child: InkText('⭐', style: TextStyle(fontSize: 13))),
             ],
           ),
         ),
@@ -807,7 +808,7 @@ class _MonthCalendar extends ConsumerWidget {
                 ],
                 const SizedBox(width: 4),
                 Flexible(
-                  child: Text('${l10n.get('legendLess')} → ${l10n.get('legendMore')}  ·  ⭐ ${l10n.get('bestDay')}',
+                  child: InkText('${l10n.get('legendLess')} → ${l10n.get('legendMore')}  ·  ⭐ ${l10n.get('bestDay')}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelSmall?.copyWith(color: p.muted)),
                 ),
               ],
