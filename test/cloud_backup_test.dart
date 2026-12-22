@@ -1,0 +1,274 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/models/daily_entry.dart';
+import 'package:muslim_leader/models/gamification_stats.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/services/cloud_backup.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/models/user_role.dart';
+import 'package:muslim_leader/widgets/backup_gate.dart';
+
+import 'helpers/test_helper.dart';
+
+/// The cloud, in memory. Rows go through JSON like the real one.
+class FakeRemote implements BackupRemote {
+  final Map<String, Map<String, dynamic>> dayRows = {};
+  final Map<String, CloudDoc> docRows = {};
+  Map<String, dynamic>? stats;
+  bool offline = false;
+  int dayWrites = 0, docWrites = 0;
+
+  T _json<T>(T v) => jsonDecode(jsonEncode(v)) as T;
+  void _check() {
+    if (offline) throw const SocketException('offline');
+  }
+
+  @override
+  Future<Set<String>> dayIds() async {
+    _check();
+    return dayRows.keys.toSet();
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> days() async => {for (final e in dayRows.entries) e.key: _json(e.value)};
+
+  @override
+  Future<void> putDays(Map<String, Map<String, dynamic>> days) async {
+    _check();
+    dayWrites += days.length;
+    days.forEach((k, v) => dayRows[k] = _json(v));
+  }
+
+  @override
+  Future<Map<String, CloudDoc>> docs() async {
+    _check();
+    return {...docRows};
+  }
+
+  @override
+  Future<void> putDoc(String key, CloudDoc doc) async {
+    _check();
+    docWrites++;
+    docRows[key] = (content: _json(doc.content), updatedAt: doc.updatedAt);
+  }
+
+  @override
+  Future<int?> totalXp() async => stats?['total_xp'] as int?;
+
+  @override
+  Future<void> putStats(Map<String, dynamic> s) async => stats = _json(s);
+}
+
+const uid = 'user-1';
+String id(String day) => '${day}_adultMale_$uid';
+
+Future<void> wipePhone() async {
+  await Hive.box('settings').clear();
+  await Hive.box('user_docs').clear();
+  await Hive.box<DailyEntry>('daily_entries').clear();
+  await Hive.box<GamificationStats>('gamification_stats').clear();
+}
+
+void main() {
+  late Box settings, docs;
+  late Box<DailyEntry> days;
+  late FakeRemote cloud;
+
+  setUpAll(() async {
+    HttpOverrides.global = TestHttpOverrides(); // fonts
+    // Boxes in memory: nothing on disk for the widget tests to wait for.
+    Hive.registerAdapter(PrayerDetailsAdapter());
+    Hive.registerAdapter(DailyEntryAdapter());
+    Hive.registerAdapter(GamificationStatsAdapter());
+    settings = await Hive.openBox('settings', bytes: Uint8List(0));
+    docs = await Hive.openBox('user_docs', bytes: Uint8List(0));
+    days = await Hive.openBox<DailyEntry>('daily_entries', bytes: Uint8List(0));
+    await Hive.openBox<GamificationStats>('gamification_stats', bytes: Uint8List(0));
+  });
+  setUp(() async {
+    await wipePhone();
+    cloud = FakeRemote();
+  });
+  tearDownAll(Hive.close);
+
+  test('everything comes back after a reinstall', () async {
+    await settings.putAll({
+      'onboarded': true,
+      'userRole': 1,
+      'cityId': 'jeddah',
+      'habits': ['prayer', 'water'],
+      'remindWater': true,
+      'khatma': {'start': '2026-12-01T00:00:00.000', 'days': 30, 'startPage': 1},
+      'aiAccess': true,
+    });
+    await days.put(id('2026-12-01'), DailyEntry(id: id('2026-12-01'), quranPages: 5, reflection: 'الحمد لله'));
+    await days.put(id('2026-12-02'), DailyEntry(id: id('2026-12-02'), waterIntake: 7));
+    await docs.put('${uid}_expenses', jsonEncode({'data': {'items': [1]}, 'updatedAt': '2026-12-02T10:00:00.000'}));
+    await Hive.box<GamificationStats>('gamification_stats').put('user_stats', GamificationStats(totalXP: 90));
+
+    final before = CloudBackup(uid, cloud);
+    expect(await before.sync(), isFalse); // nothing to restore: this phone is the source
+    expect(before.last!.days, 2);
+    expect(cloud.docRows['settings']!.content.containsKey('aiAccess'), isFalse);
+    expect(cloud.stats!['total_xp'], 90);
+
+    await wipePhone();
+    final after = CloudBackup(uid, cloud);
+    expect(after.ready, isFalse);
+    expect(await after.sync(), isTrue);
+    expect(settings.get('onboarded'), isTrue);
+    expect(settings.get('userRole'), 1);
+    expect(settings.get('cityId'), 'jeddah');
+    expect(settings.get('habits'), ['prayer', 'water']);
+    expect(settings.get('remindWater'), isTrue);
+    expect((settings.get('khatma') as Map)['days'], 30);
+    expect(days.get(id('2026-12-01'))!.quranPages, 5);
+    expect(days.get(id('2026-12-01'))!.reflection, 'الحمد لله');
+    expect(days.get(id('2026-12-02'))!.waterIntake, 7);
+    expect(jsonDecode(docs.get('${uid}_expenses') as String)['data'], {'items': [1]});
+    expect(docs.containsKey('${uid}_settings'), isFalse);
+  });
+
+  test('days saved before the account existed are uploaded too', () async {
+    await days.put('2026-11-01_adultMale', DailyEntry(id: '2026-11-01_adultMale', quranPages: 2));
+    await days.put('2026-11-02_adultMale_guest', DailyEntry(id: '2026-11-02_adultMale_guest', quranPages: 3));
+    await days.put('2026-11-03_adultMale_someone-else', DailyEntry(id: 'x', quranPages: 9));
+    await CloudBackup(uid, cloud).sync();
+    expect(cloud.dayRows.keys.toSet(), {id('2026-11-01'), id('2026-11-02')});
+  });
+
+  test('first sync combines two versions of a day', () async {
+    await settings.put('onboarded', true);
+    final day = id('2026-12-05');
+    await days.put(day, DailyEntry(id: day, waterIntake: 8, mainTask: 'phone task', reflection: 'phone'));
+    final theirs = DailyEntry(id: day, waterIntake: 3, quranPages: 4, mainTask: 'cloud task', reflection: 'cloud');
+    theirs.prayerStatus['fajr'] = PrayerDetails(fard: true);
+    cloud.dayRows[day] = theirs.toJson();
+
+    await CloudBackup(uid, cloud).sync();
+    for (final d in [days.get(day)!, DailyEntry.fromJson(jsonDecode(jsonEncode(cloud.dayRows[day])))]) {
+      expect(d.waterIntake, 8);
+      expect(d.quranPages, 4);
+      expect(d.prayerStatus['fajr']!.fard, isTrue);
+      expect(d.mainTask, 'cloud task');
+      expect(d.roleSpecificTasks['phone task'], isFalse);
+      expect(d.reflection, 'cloud\nphone');
+    }
+  });
+
+  test('a day changed offline replaces the cloud copy later, unticks included', () async {
+    final day = id('2026-12-06');
+    await days.put(day, DailyEntry(id: day, quranRead: true));
+    final backup = CloudBackup(uid, cloud);
+    await backup.sync();
+
+    await days.put(day, DailyEntry(id: day, quranRead: false, waterIntake: 2));
+    await UnsyncedDays.add(day);
+    cloud.offline = true;
+    await expectLater(backup.sync(), throwsA(isA<SocketException>()));
+    expect(UnsyncedDays.contains(day), isTrue);
+
+    cloud.offline = false;
+    await backup.sync();
+    expect(cloud.dayRows[day]!['quranRead'], isFalse);
+    expect(cloud.dayRows[day]!['waterIntake'], 2);
+    expect(UnsyncedDays.contains(day), isFalse);
+  });
+
+  test('an unfinished restore never overwrites the saved settings', () async {
+    cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));
+    final backup = CloudBackup(uid, cloud);
+    cloud.offline = true;
+    await expectLater(backup.sync(), throwsA(isA<SocketException>()));
+    expect(backup.last, isNull);
+
+    // The user carries on and sets the app up again by hand.
+    await backup.skipRestore();
+    cloud.offline = false;
+    await settings.putAll({'onboarded': true, 'cityId': 'jeddah'});
+    await backup.pushSettings();
+    expect(cloud.docRows['settings']!.content['cityId'], 'cairo');
+
+    expect(await CloudBackup(uid, cloud).sync(), isTrue);
+    expect(settings.get('cityId'), 'cairo');
+  });
+
+  test('a second sync with no changes writes nothing', () async {
+    await settings.put('onboarded', true);
+    await days.put(id('2026-12-07'), DailyEntry(id: id('2026-12-07'), waterIntake: 1));
+    final backup = CloudBackup(uid, cloud);
+    await backup.sync();
+    final d = cloud.dayWrites, s = cloud.docWrites;
+    await backup.sync();
+    expect([cloud.dayWrites, cloud.docWrites], [d, s]);
+  });
+
+  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(ProviderScope(
+        overrides: [cloudBackupProvider.overrideWith((ref, uid) => CloudBackup(uid, cloud))],
+        child: MaterialApp(
+          theme: AppThemes.getTheme(UserRole.adultMale, lang: 'ar'),
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar')],
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: child,
+        ),
+      ));
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  testWidgets('a new install waits for its data, and can try again', (tester) async {
+    cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'cairo'}, updatedAt: DateTime(2026, 12, 1));
+    cloud.offline = true;
+    await pump(
+      tester,
+      BackupGate(uid: uid, child: Consumer(builder: (_, ref, __) => Text('open ${ref.watch(onboardedProvider)}'))),
+    );
+    await settle(tester);
+    expect(find.text('جرّب تاني'), findsOneWidget);
+    expect(find.textContaining('open'), findsNothing);
+
+    cloud.offline = false;
+    await tester.tap(find.text('جرّب تاني'));
+    await settle(tester);
+    expect(find.text('open true'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('settings show whether everything is saved', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2000);
+    addTearDown(tester.view.reset);
+    await days.put(id('2026-12-08'), DailyEntry(id: id('2026-12-08'), waterIntake: 1));
+    await pump(tester, const Scaffold(body: BackupCard(uid: uid, index: 0)));
+    await settle(tester);
+    expect(find.textContaining('لسه مش كله محفوظ'), findsOneWidget);
+
+    await tester.tap(find.text('احفظ دلوقتي'));
+    await settle(tester);
+    expect(find.textContaining('كله محفوظ: 1 يوم'), findsOneWidget);
+
+    cloud.offline = true;
+    await tester.tap(find.text('احفظ دلوقتي'));
+    await settle(tester);
+    expect(find.textContaining('ماقدرناش نحفظ'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+}

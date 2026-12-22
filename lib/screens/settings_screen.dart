@@ -17,6 +17,7 @@ import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -180,6 +181,10 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (user != null) ...[
+        const SizedBox(height: 26),
+        BackupCard(uid: user.id, index: 8),
+      ],
       const SizedBox(height: 26),
       SectionCard(
         index: 3,
