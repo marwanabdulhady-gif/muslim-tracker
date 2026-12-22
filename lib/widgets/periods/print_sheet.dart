@@ -19,6 +19,7 @@ import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import 'period_views.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 /// Asks what to print (day / week / month, filled or blank) and opens a
 /// preview with print and share buttons.
@@ -88,7 +89,7 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
           Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: p.border, borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 12),
           Row(children: [
-            const Text('🖨️', style: TextStyle(fontSize: 24)),
+            const InkText('🖨️', style: TextStyle(fontSize: 24)),
             const SizedBox(width: 8),
             Highlight(color: p.highlighter, child: Text(l10n.get('printTitle'), style: context.text.headlineSmall?.copyWith(color: p.ink))),
           ]),

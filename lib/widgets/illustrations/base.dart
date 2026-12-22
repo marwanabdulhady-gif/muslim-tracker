@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../theme/app_palette.dart';
+import 'crayon_canvas.dart';
 
 /// Colors handed to every illustration painter.
 class IlloColors {
@@ -73,6 +74,9 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
     }
   }
 
+  /// Drawn like a flip book: about ten pictures a second.
+  int get _frames => math.max(1, (widget.period.inMilliseconds / 95).round());
+
   @override
   void dispose() {
     _loop.dispose();
@@ -91,7 +95,8 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
           size: Size.square(widget.size),
           painter: _IlloPainter(
             widget.painter,
-            reduce ? 0.0 : _loop.value,
+            reduce ? 0 : (_loop.value * _frames).floor(),
+            _frames,
             Curves.easeOutBack.transform(_done.value).clamp(0.0, 1.2),
             colors,
           ),
@@ -103,20 +108,21 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
 
 class _IlloPainter extends CustomPainter {
   final IlloPainterFn fn;
-  final double t, done;
+  final int frame, frames;
+  final double done;
   final IlloColors c;
-  _IlloPainter(this.fn, this.t, this.done, this.c);
+  _IlloPainter(this.fn, this.frame, this.frames, this.done, this.c);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 100, size.height / 100);
-    fn(canvas, const Size(100, 100), t, done, c);
+    fn(CrayonCanvas(canvas, paper: c.paper, ink: c.ink, hand: (frame ~/ 2) % 3), const Size(100, 100), frame / frames, done, c);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_IlloPainter old) => old.t != t || old.done != done || old.c.accent != c.accent || old.c.ink != c.ink;
+  bool shouldRepaint(_IlloPainter old) => old.frame != frame || old.done != done || old.c.accent != c.accent || old.c.ink != c.ink;
 }
 
 // ------------------------------------------------------------------ helpers

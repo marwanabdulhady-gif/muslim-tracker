@@ -13,6 +13,7 @@ import '../illustrations/animated_emoji.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 const _c = CategoryColors.family;
 
@@ -48,7 +49,7 @@ class RelativesPanel extends ConsumerWidget {
       children: [
         Row(children: [
           Expanded(
-            child: Text('💞 ${l10n.get('relativesTitle')}', style: context.text.titleLarge?.copyWith(color: p.ink)),
+            child: InkText('💞 ${l10n.get('relativesTitle')}', style: context.text.titleLarge?.copyWith(color: p.ink)),
           ),
           TapScale(
             onTap: () => showRelativeSheet(context, ref),
@@ -99,12 +100,12 @@ class RelativesPanel extends ConsumerWidget {
           if (plan.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(l10n.get('tapToPlan'), style: context.text.labelMedium?.copyWith(color: p.muted)),
+              child: InkText(l10n.get('tapToPlan'), style: context.text.labelMedium?.copyWith(color: p.muted)),
             ),
         ],
         if (remembered.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text('🤲 ${l10n.get('rememberInDuaa')}', style: context.text.titleSmall?.copyWith(color: p.muted)),
+          InkText('🤲 ${l10n.get('rememberInDuaa')}', style: context.text.titleSmall?.copyWith(color: p.muted)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final r in remembered)
@@ -125,7 +126,7 @@ class RelativesPanel extends ConsumerWidget {
                       border: Border.all(color: reached[r.id] == TieWay.duaa.name ? CategoryColors.prayer : p.border),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(reached[r.id] == TieWay.duaa.name ? '🤲' : '🤍', style: const TextStyle(fontSize: 15)),
+                      InkText(reached[r.id] == TieWay.duaa.name ? '🤲' : '🤍', style: const TextStyle(fontSize: 15)),
                       const SizedBox(width: 5),
                       Flexible(child: Text('${r.name} — ${l10n.get('rahimahullah')}', maxLines: 2, style: context.text.labelLarge?.copyWith(color: p.ink))),
                     ]),
@@ -231,7 +232,7 @@ class _TodayRow extends ConsumerWidget {
                   decoration: done ? TextDecoration.lineThrough : null,
                   decorationColor: _c,
                 )),
-            Text(done ? l10n.get('tieDone_$way') : l10n.get('howWillYouReach'), style: context.text.labelSmall?.copyWith(color: done ? _c : p.muted)),
+            InkText(done ? l10n.get('tieDone_$way') : l10n.get('howWillYouReach'), style: context.text.labelSmall?.copyWith(color: done ? _c : p.muted)),
           ]),
         ),
         for (final w in const [TieWay.call, TieWay.visit, TieWay.message])
@@ -263,7 +264,7 @@ class _TodayRow extends ConsumerWidget {
                     scale: way == w.name ? 1.15 : 1,
                     duration: AppMotion.medium,
                     curve: Curves.elasticOut,
-                    child: Text(tieWayEmoji[w]!, style: const TextStyle(fontSize: 17)),
+                    child: EmojiGlyph(tieWayEmoji[w]!, size: 20),
                   ),
                 ),
               ),
@@ -294,7 +295,7 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(existing == null ? '💞 ${l10n.get('addRelative')}' : '✎ ${existing.name}', style: ctx.text.headlineSmall),
+                InkText(existing == null ? '💞 ${l10n.get('addRelative')}' : '✎ ${existing.name}', style: ctx.text.headlineSmall),
                 const SizedBox(height: 8),
                 TextField(controller: name, autofocus: existing == null, decoration: InputDecoration(labelText: l10n.get('relativeName'))),
                 const SizedBox(height: 12),
@@ -303,7 +304,7 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final r in relations)
                     ChoiceChip(
-                      avatar: Text(r.$2),
+                      avatar: EmojiGlyph(r.$2, size: 20),
                       label: Text(l10n.get('rel_${r.$1}')),
                       selected: relation == r.$1,
                       selectedColor: _c.withValues(alpha: 0.18),
@@ -315,7 +316,7 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                   contentPadding: EdgeInsets.zero,
                   value: passed,
                   activeThumbColor: CategoryColors.prayer,
-                  title: Text('🤍 ${l10n.get('passedAway')}', style: ctx.text.titleSmall),
+                  title: InkText('🤍 ${l10n.get('passedAway')}', style: ctx.text.titleSmall),
                   subtitle: Text(l10n.get('passedAwaySub'), style: ctx.text.labelSmall?.copyWith(color: p.muted)),
                   onChanged: (v) => setState(() => passed = v),
                 ),

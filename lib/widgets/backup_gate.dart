@@ -25,6 +25,7 @@ import '../theme/app_tokens.dart';
 import 'journal/cover.dart';
 import 'periods/period_views.dart' show periodProvider;
 import 'ui/cards.dart';
+import 'journal/ink_text.dart';
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -216,7 +217,7 @@ class _BackupCardState extends ConsumerState<BackupCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          InkText(
             status,
             style: context.text.titleMedium?.copyWith(color: _failed ? context.palette.margin : null),
           ),
