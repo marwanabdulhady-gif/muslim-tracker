@@ -162,22 +162,31 @@ class CloudBackup {
 
   /// The user carried on without their cloud data (no connection). Remember
   /// it, so the next sync restores the settings instead of overwriting them.
-  Future<void> skipRestore() => _settings.put(_skippedKey, true);
+  Future<void> skipRestore() async {
+    if (!ready) await _settings.put(_skippedKey, true);
+  }
+
+  /// The journal is open but the saved data hasn't been brought back yet.
+  /// Until [sync] has combined the two, nothing may be sent to the cloud: this
+  /// phone's nearly empty copy would replace what is saved there.
+  static bool get restorePending => _settings.get(_skippedKey, defaultValue: false) == true;
 
   Future<bool>? _running;
 
   /// Brings phone and cloud in line. Throws if anything could not be saved.
-  /// Returns true if settings were restored from the cloud.
+  /// Returns true if this was a new install, so saved data was brought back and
+  /// anything already on screen has to be read again.
   Future<bool> sync() => _running ??= _sync().whenComplete(() => _running = null);
 
   Future<bool> _sync() async {
     final first = !ready;
     await _adoptOldIds();
-    final count = await _syncDays(full: first);
+    final count = await _syncDays(full: first, combine: restorePending);
     final cloudDocs = await remote.docs();
-    await _syncDocs(cloudDocs, download: first);
+    await _syncDocs(cloudDocs, download: first, combine: restorePending);
     await _syncStats();
-    final restored = first && freshInstall && await _restoreSettings(cloudDocs[settingsDocKey]);
+    final restored = first && freshInstall;
+    if (restored) await _restoreSettings(cloudDocs[settingsDocKey]);
     await _settings.put(_readyKey, true);
     await _settings.delete(_skippedKey);
     await pushSettings();
@@ -204,7 +213,7 @@ class CloudBackup {
     }
   }
 
-  Future<int> _syncDays({required bool full}) async {
+  Future<int> _syncDays({required bool full, required bool combine}) async {
     final ids = await remote.dayIds();
     final mine = _myDays;
     final changed = UnsyncedDays.all;
@@ -221,10 +230,14 @@ class CloudBackup {
         if (ours == null) {
           // Opened while we were downloading? Then leave it alone.
           if (!_days.containsKey(e.key)) await _days.put(e.key, theirs);
-        } else if (full && !changed.contains(e.key)) {
-          final both = mergeDays(ours, theirs);
+        } else if (full && (combine || !changed.contains(e.key))) {
+          var both = mergeDays(ours, theirs);
           final json = jsonEncode(both.toJson());
-          if (json != jsonEncode(ours.toJson())) await _days.put(e.key, both);
+          if (json == jsonEncode(ours.toJson())) {
+            both = ours;
+          } else {
+            await _days.put(e.key, both);
+          }
           if (json != jsonEncode(theirs.toJson())) upload[e.key] = both;
         }
       }
@@ -242,7 +255,7 @@ class CloudBackup {
 
   // ---------------------------------------------------------------- documents
 
-  Future<void> _syncDocs(Map<String, CloudDoc> cloud, {required bool download}) async {
+  Future<void> _syncDocs(Map<String, CloudDoc> cloud, {required bool download, required bool combine}) async {
     final prefix = '${uid}_';
     final local = <String, CloudDoc>{};
     for (final k in _docs.keys.whereType<String>().where((k) => k.startsWith(prefix))) {
@@ -256,9 +269,21 @@ class CloudBackup {
         debugPrint('backup: unreadable document $k: $e');
       }
     }
-    for (final e in local.entries) {
+    for (final e in local.entries.toList()) {
       final theirs = cloud[e.key];
-      if (theirs == null || e.value.updatedAt.isAfter(theirs.updatedAt)) await remote.putDoc(e.key, e.value);
+      if (combine && theirs != null) {
+        final oursIsNewer = e.value.updatedAt.isAfter(theirs.updatedAt);
+        final both = (
+          content: oursIsNewer
+              ? mergeDocs(e.value.content, theirs.content)
+              : mergeDocs(theirs.content, e.value.content),
+          updatedAt: DateTime.now(),
+        );
+        await remote.putDoc(e.key, both);
+        await _docs.put('$prefix${e.key}',
+            jsonEncode({'data': both.content, 'updatedAt': both.updatedAt.toIso8601String()}));
+        local[e.key] = both;
+      } else if (theirs == null || e.value.updatedAt.isAfter(theirs.updatedAt)) await remote.putDoc(e.key, e.value);
     }
     if (!download) return;
     for (final e in cloud.entries) {
@@ -294,13 +319,12 @@ class CloudBackup {
     return {for (final k in keys) k: _settings.get(k)};
   }
 
-  Future<bool> _restoreSettings(CloudDoc? doc) async {
-    if (doc == null) return false;
+  Future<void> _restoreSettings(CloudDoc? doc) async {
+    if (doc == null) return;
     await _settings.putAll({
       for (final e in doc.content.entries)
         if (isBackedUp(e.key)) e.key: e.value,
     });
-    return true;
   }
 
   /// Sends the settings if they changed. Does nothing before the first full
@@ -330,6 +354,28 @@ class CloudBackup {
     _debounce?.cancel();
     _changes?.cancel();
   }
+}
+
+/// Combines two versions of a document so that nothing in either is lost.
+/// Where both have a different value for the same thing, [newer] wins.
+Map<String, dynamic> mergeDocs(Map<String, dynamic> newer, Map<String, dynamic> older) =>
+    Map<String, dynamic>.from(_mergeJson(newer, older) as Map);
+
+Object? _mergeJson(Object? newer, Object? older) {
+  if (newer == null) return older;
+  if (newer is Map && older is Map) {
+    return {for (final k in {...older.keys, ...newer.keys}) k: _mergeJson(newer[k], older[k])};
+  }
+  if (newer is List && older is List) {
+    // List items are the same item if they share an id, or are equal.
+    Object key(Object? v) => v is Map && v['id'] != null ? 'id:${v['id']}' : jsonEncode(v);
+    final items = {for (final v in older) key(v): v};
+    for (final v in newer) {
+      items[key(v)] = _mergeJson(v, items[key(v)]);
+    }
+    return items.values.toList();
+  }
+  return newer;
 }
 
 /// Combines two versions of one day without dropping anything recorded:

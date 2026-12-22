@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../services/cloud_backup.dart' show CloudBackup;
+
 /// Hive box holding long-lived user documents (library, sports, plans…).
 const userDocsBox = 'user_docs';
 
@@ -57,6 +59,8 @@ abstract class SyncedDocNotifier<T> extends StateNotifier<T> {
     final client = _client;
     final uid = client?.auth.currentUser?.id;
     if (client == null || uid == null) return;
+    // CloudBackup will combine the two copies; don't let one replace the other.
+    if (CloudBackup.restorePending && _box.containsKey(_localKey)) return;
     try {
       final row = await client.from('user_docs').select().eq('user_id', uid).eq('key', key).maybeSingle();
       if (row == null) {
@@ -83,7 +87,7 @@ abstract class SyncedDocNotifier<T> extends StateNotifier<T> {
   Future<void> _push() async {
     final client = _client;
     final uid = client?.auth.currentUser?.id;
-    if (client == null || uid == null) return;
+    if (client == null || uid == null || CloudBackup.restorePending) return;
     try {
       await client.from('user_docs').upsert({
         'user_id': uid,

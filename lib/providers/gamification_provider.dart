@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' show max;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/gamification_stats.dart';
+import '../services/cloud_backup.dart' show CloudBackup;
 import 'package:flutter/material.dart';
 
 // Gamification Provider
@@ -10,9 +12,29 @@ final gamificationProvider = StateNotifierProvider<GamificationNotifier, Gamific
   return GamificationNotifier();
 });
 
+/// The points saved in the cloud plus what was earned on this phone since it
+/// opened with [startXP] points, without having seen the saved ones.
+GamificationStats addToSavedStats(GamificationStats saved, GamificationStats phone, {required int startXP}) {
+  if (saved.totalXP <= startXP) return phone;
+  return GamificationStats(
+    totalXP: saved.totalXP + phone.totalXP - startXP,
+    currentStreak: max(saved.currentStreak, phone.currentStreak),
+    longestStreak: max(saved.longestStreak, phone.longestStreak),
+    badges: {...saved.badges, ...phone.badges},
+    lastActiveDate: phone.lastActiveDate,
+  );
+}
+
 class GamificationNotifier extends StateNotifier<GamificationStats> {
   Timer? _debounce;
   final _client = Supabase.instance.client;
+
+  /// Points on this phone when the app opened.
+  int _startXP = 0;
+
+  /// Whether the saved points have been read. Until then this phone may be
+  /// behind, so it must not overwrite them.
+  bool _cloudRead = false;
 
   GamificationNotifier() : super(GamificationStats()) {
     _load();
@@ -25,6 +47,7 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
     // 1. Load local first
     if (localStats != null) {
       state = localStats;
+      _startXP = localStats.totalXP;
     }
 
     // 2. Fetch from Supabase if logged in
@@ -36,6 +59,7 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
             .select()
             .eq('user_id', userId)
             .maybeSingle();
+        _cloudRead = true;
 
         if (response != null) {
           // Cloud data exists - use it
@@ -74,9 +98,17 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
 
   Future<void> _syncToSupabase() async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null || CloudBackup.restorePending) return;
 
     try {
+      if (!_cloudRead) {
+        final row = await _client.from('gamification_stats').select().eq('user_id', user.id).maybeSingle();
+        if (row != null) {
+          state = addToSavedStats(GamificationStats.fromJson(row), state, startXP: _startXP);
+          _saveLocal();
+        }
+        _cloudRead = true;
+      }
       await _client.from('gamification_stats').upsert({
         'user_id': user.id,
         'total_xp': state.totalXP,

@@ -5,16 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/docs/expenses.dart';
+import '../data/docs/fitness.dart';
+import '../data/docs/heart.dart';
+import '../data/docs/library.dart';
+import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
+import '../providers/gamification_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/theme_mode_provider.dart';
+import '../screens/dashboard_screen.dart' show overviewModeProvider;
+import '../services/ai_coach.dart' show aiDocProvider;
 import '../services/cloud_backup.dart';
 import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import 'journal/cover.dart';
+import 'periods/period_views.dart' show periodProvider;
 import 'ui/cards.dart';
 
 /// The signed-in user's backup.
@@ -23,6 +32,31 @@ final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
   ref.onDispose(backup.dispose);
   return backup;
 });
+
+/// Reads everything again after saved data was brought back to this phone, so
+/// no screen keeps (and later saves) the empty version it started with.
+void reloadRestored(WidgetRef ref) {
+  ref.invalidate(localeProvider);
+  ref.invalidate(userRoleProvider);
+  ref.invalidate(themeModeProvider);
+  ref.invalidate(habitsProvider);
+  ref.invalidate(cityProvider);
+  ref.invalidate(remindersProvider);
+  ref.invalidate(onboardedProvider);
+  ref.invalidate(khatmaPlanProvider);
+  ref.invalidate(periodProvider);
+  ref.invalidate(overviewModeProvider);
+  ref.invalidate(dailyEntryProvider);
+  ref.invalidate(gamificationProvider);
+  ref.invalidate(libraryProvider);
+  ref.invalidate(fitnessProvider);
+  ref.invalidate(relativesProvider);
+  ref.invalidate(heartProvider);
+  ref.invalidate(expensesProvider);
+  ref.invalidate(aiDocProvider);
+  // A new install has to ask again before reminders can show.
+  if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
+}
 
 /// Runs the first full sync before the journal opens, so a new install starts
 /// with all its days and settings. Afterwards it syncs quietly in the background.
@@ -61,7 +95,7 @@ class _BackupGateState extends ConsumerState<BackupGate> {
     try {
       final restored = await _backup.sync().timeout(widget.timeout);
       if (!mounted) return;
-      if (restored) _reloadSettings();
+      if (restored) reloadRestored(ref);
       _backup.watchSettings();
       setState(() => _stage = _Stage.open);
     } catch (e) {
@@ -72,17 +106,19 @@ class _BackupGateState extends ConsumerState<BackupGate> {
     }
   }
 
-  void _reloadSettings() {
-    ref.invalidate(localeProvider);
-    ref.invalidate(userRoleProvider);
-    ref.invalidate(themeModeProvider);
-    ref.invalidate(habitsProvider);
-    ref.invalidate(cityProvider);
-    ref.invalidate(remindersProvider);
-    ref.invalidate(onboardedProvider);
-    ref.invalidate(khatmaPlanProvider);
-    // A new install has to ask again before reminders can show.
-    if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
+  /// Opens the journal now and keeps trying to bring the saved data back.
+  Future<void> _continueWithout() async {
+    await _backup.skipRestore();
+    if (!mounted) return;
+    setState(() => _stage = _Stage.open);
+    try {
+      final restored = await _backup.sync();
+      if (!mounted) return;
+      if (restored) reloadRestored(ref);
+      _backup.watchSettings();
+    } catch (e) {
+      debugPrint('backup: $e');
+    }
   }
 
   @override
@@ -116,10 +152,7 @@ class _BackupGateState extends ConsumerState<BackupGate> {
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed: () async {
-                      await _backup.skipRestore();
-                      if (mounted) setState(() => _stage = _Stage.open);
-                    },
+                    onPressed: _continueWithout,
                     child: Text(l10n.get('backupSkip')),
                   ),
                 ],
@@ -150,7 +183,8 @@ class _BackupCardState extends ConsumerState<BackupCard> {
     setState(() => _busy = true);
     var failed = false;
     try {
-      await ref.read(cloudBackupProvider(widget.uid)).sync().timeout(const Duration(seconds: 40));
+      final restored = await ref.read(cloudBackupProvider(widget.uid)).sync().timeout(const Duration(seconds: 40));
+      if (restored && mounted) reloadRestored(ref);
     } catch (e) {
       debugPrint('backup: $e');
       failed = true;
