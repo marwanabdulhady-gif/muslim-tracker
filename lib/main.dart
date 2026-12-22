@@ -15,6 +15,8 @@ import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
+import 'package:muslim_leader/services/local_coach.dart';
+import 'package:muslim_leader/widgets/money/money_widgets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +39,9 @@ void main() async {
   
   // Local reminders (no-op on web / desktop)
   await NotificationService.init();
+
+  // Bank messages the rules can't read go to the model on the phone, if there is one.
+  if (localModelsSupported) extraSmsReader = (ref, msgs) => ref.read(localCoachProvider.notifier).readSms(msgs);
 
   runApp(const ProviderScope(child: MuslimLeaderApp()));
 }

@@ -385,9 +385,9 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Optional extra reader for messages the rules couldn't read (the offline
-/// model build plugs in here). Returns spendings for those messages.
-typedef ExtraSmsReader = Future<List<BankTxn>> Function(List<SmsMessage> unread);
+/// Optional extra reader for messages the rules couldn't read (the model
+/// on the phone plugs in here). Returns spendings for those messages.
+typedef ExtraSmsReader = Future<List<BankTxn>> Function(WidgetRef ref, List<SmsMessage> unread);
 ExtraSmsReader? extraSmsReader;
 
 /// Finds new spendings in bank messages and lets the user confirm each.
@@ -447,17 +447,22 @@ class _BankImportListState extends ConsumerState<BankImportList> {
       final msgs = widget.messages ?? await SmsReader.read(since);
       final seen = doc.smsSeen.toSet();
       final found = findSpendings(msgs, seen: seen);
-      final extra = extraSmsReader;
-      if (extra != null) {
-        final got = {for (final f in found) f.ref};
-        final unread = msgs.where((m) => !seen.contains(smsRef(m)) && !got.contains(smsRef(m)) && looksLikeBank(m)).toList();
-        if (unread.isNotEmpty) found.addAll(await extra(unread));
-        found.sort((a, b) => b.date.compareTo(a.date));
-      }
       if (!mounted) return;
       setState(() {
         _found = found;
         _picked.addAll(found.map((f) => f.ref));
+      });
+      // The model takes a while: what it finds is added to the list when ready.
+      final extra = extraSmsReader;
+      if (extra == null) return;
+      final got = {for (final f in found) f.ref};
+      final unread = msgs.where((m) => !seen.contains(smsRef(m)) && !got.contains(smsRef(m)) && looksLikeBank(m)).toList();
+      if (unread.isEmpty) return;
+      final more = await extra(ref, unread);
+      if (!mounted || more.isEmpty) return;
+      setState(() {
+        _found = [...found, ...more]..sort((a, b) => b.date.compareTo(a.date));
+        _picked.addAll(more.map((f) => f.ref));
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
