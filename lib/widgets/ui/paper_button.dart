@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_palette.dart';
 import '../journal/sketch.dart';
 import 'motion.dart';
+import '../journal/ink_text.dart';
 
 /// The app's small button: a pen-drawn box, inked in when [filled].
 class PaperButton extends StatelessWidget {
@@ -25,7 +26,7 @@ class PaperButton extends StatelessWidget {
           seed: label.length + 60,
           fill: filled ? c : c.withValues(alpha: 0.1),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
+          child: InkText(
             label,
             style: context.text.titleSmall?.copyWith(color: filled ? Colors.white : c, fontWeight: FontWeight.w800, height: 1.25),
           ),

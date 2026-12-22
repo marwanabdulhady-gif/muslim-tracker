@@ -17,6 +17,8 @@ import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
+import '../illustrations/animated_emoji.dart';
 
 /// Static info for each prayer row.
 class PrayerSpec {
@@ -184,7 +186,7 @@ class NextPrayerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(doodle, style: const TextStyle(fontSize: 34))
+                AnimatedEmoji(doodle, motion: EmojiMotion.still, size: 32, active: true, color: const Color(0xFF2E2614))
                     .animate(onPlay: (c) => c.repeat(reverse: true))
                     .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
                 const SizedBox(width: 12),
@@ -192,7 +194,7 @@ class NextPrayerCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: context.text.labelLarge?.copyWith(color: soft)),
+                      InkText(label, style: context.text.labelLarge?.copyWith(color: soft)),
                       Text(title, style: context.text.headlineMedium?.copyWith(color: ink, height: 1.1)),
                       if (sub != null) Text(sub, style: context.text.labelMedium?.copyWith(color: soft)),
                     ],
@@ -260,7 +262,7 @@ class _AllDone extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.get('allPrayersDone'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
-              Text(l10n.get('allPrayersDoneSub'), style: context.text.titleMedium?.copyWith(color: p.pen)),
+              InkText(l10n.get('allPrayersDoneSub'), style: context.text.titleMedium?.copyWith(color: p.pen)),
             ],
           ),
         ),
@@ -290,7 +292,7 @@ class PrayerTimeline extends ConsumerWidget {
           child: Row(
             children: [
               const Expanded(child: SizedBox()),
-              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
+              SizedBox(width: 40, child: InkText('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahBefore'), style: head, textAlign: TextAlign.center)),
               _col(Text(l10n.get('fard'), style: head?.copyWith(color: color, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahAfter'), style: head, textAlign: TextAlign.center)),
@@ -343,7 +345,7 @@ class _PrayerRow extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Text(spec.doodle, style: const TextStyle(fontSize: 18)),
+          EmojiGlyph(spec.doodle, size: 22),
           const SizedBox(width: 8),
           Expanded(
             child: Align(

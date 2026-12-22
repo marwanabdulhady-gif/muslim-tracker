@@ -41,6 +41,7 @@ import '../widgets/family/relatives_widgets.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 
 
 /// Journal page sections for adults. One implementation for men and women;
@@ -388,7 +389,7 @@ class AdultFactory implements SectionFactory {
     bool todoCarried(String k) => yesterday?.roleSpecificTasks[k] == false;
     void moved() => ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('↪ ${l10n.get('movedToTomorrow')}')));
+      ..showSnackBar(SnackBar(content: InkText('↪ ${l10n.get('movedToTomorrow')}')));
     final done = (data.mainTaskCompleted ? 1 : 0) + custom.where((e) => e.value).length;
     final total = 1 + custom.length;
 
@@ -420,7 +421,7 @@ class AdultFactory implements SectionFactory {
                         color: const Color(0x22E5484D),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text('↪ ${l10n.get('fromYesterday')}',
+                      child: InkText('↪ ${l10n.get('fromYesterday')}',
                           style: context.text.labelMedium?.copyWith(color: const Color(0xFFB4383C))),
                     ),
                   ),
@@ -442,7 +443,7 @@ class AdultFactory implements SectionFactory {
                         initialValue: data.mainTask,
                         style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)),
                         decoration: InputDecoration(
-                          labelText: '★ ${l10n.get('focusOfDay')}',
+                          label: InkText('★ ${l10n.get('focusOfDay')}'),
                           labelStyle: context.text.titleMedium?.copyWith(color: const Color(0xFF7A6A3A)),
                           enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0x553B3320))),
                         ),
@@ -451,7 +452,7 @@ class AdultFactory implements SectionFactory {
                     ),
                     IconButton(
                       tooltip: l10n.get('suggestedIdeas'),
-                      icon: const Text('💡', style: TextStyle(fontSize: 22)),
+                      icon: const InkText('💡', style: TextStyle(fontSize: 22)),
                       onPressed: () => _suggestions(context, ref),
                     ),
                   ],
@@ -464,7 +465,7 @@ class AdultFactory implements SectionFactory {
                         await notifier.moveMainTaskToTomorrow();
                         moved();
                       },
-                      icon: const Text('↪'),
+                      icon: const InkText('↪'),
                       label: Text(l10n.get('moveToTomorrow'),
                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF7A6A3A))),
                     ),
@@ -526,7 +527,7 @@ class AdultFactory implements SectionFactory {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             children: [
-              Text('💡 ${l10n.get('suggestedIdeas')}', style: context.text.headlineSmall),
+              InkText('💡 ${l10n.get('suggestedIdeas')}', style: context.text.headlineSmall),
               const SizedBox(height: 8),
               ...list.map((t) => TapScale(
                     onTap: () {
@@ -644,7 +645,7 @@ class AdultFactory implements SectionFactory {
             StatefulTextField(
               key: ValueKey('familyTies_${data.id}'),
               initialValue: data.familyTiesName,
-              decoration: InputDecoration(hintText: '✎ ${l10n.get('whoDidYouConnect')}'),
+              decoration: InputDecoration(hint: InkText('✎ ${l10n.get('whoDidYouConnect')}')),
               onChanged: notifier.updateFamilyTiesName,
             ),
           const SizedBox(height: 14),

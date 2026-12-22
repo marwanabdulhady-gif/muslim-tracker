@@ -18,6 +18,7 @@ import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 /// Logical size of one printed sheet (A4 proportions).
 const printPageSize = Size(620, 877);
@@ -134,7 +135,7 @@ class _Sheet extends StatelessWidget {
                             child: Text(title, style: context.text.headlineMedium?.copyWith(color: p.ink, height: 1.1)),
                           ),
                           const SizedBox(height: 2),
-                          Text('☾ $subtitle', style: context.text.titleSmall?.copyWith(color: p.pen)),
+                          InkText('☾ $subtitle', style: context.text.titleSmall?.copyWith(color: p.pen)),
                         ],
                       ),
                     ),
@@ -281,7 +282,7 @@ Widget _check(BuildContext context, bool? done, String label, Color color, {doub
     children: [
       SketchCheckbox(checked: done == true, color: color, boxColor: p.muted.withValues(alpha: 0.8), size: size, seed: seed),
       const SizedBox(width: 5),
-      Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style ?? context.text.bodyMedium?.copyWith(color: p.ink))),
+      Flexible(child: InkText(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style ?? context.text.bodyMedium?.copyWith(color: p.ink))),
     ],
   );
 }
@@ -327,7 +328,7 @@ Widget _sticky(BuildContext context, String value, String label, int i) {
       padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
       child: Column(children: [
         FittedBox(
-          child: Text(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+          child: InkText(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
         ),
         Text(label,
             maxLines: 2,
@@ -463,7 +464,7 @@ class DayPrintPage extends StatelessWidget {
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.border))),
-                  child: Text(e?.mainTask.trim().isNotEmpty == true ? '★ ${e!.mainTask}' : ' ',
+                  child: InkText(e?.mainTask.trim().isNotEmpty == true ? '★ ${e!.mainTask}' : ' ',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: p.ink)),
                 ),
               ),
@@ -594,7 +595,7 @@ class DayPrintPage extends StatelessWidget {
           Wrap(spacing: 12, runSpacing: 10, children: notes),
           const SizedBox(height: 10),
           Row(children: [
-            const Text('🖋️', style: TextStyle(fontSize: 18)),
+            const InkText('🖋️', style: TextStyle(fontSize: 18)),
             const SizedBox(width: 6),
             Highlight(color: p.highlighter, child: Text(d.t('reflection'), style: context.text.titleLarge?.copyWith(color: p.ink))),
           ]),
@@ -704,7 +705,7 @@ class WeekPrintPage extends StatelessWidget {
                 child: Row(children: [
                   SizedBox(
                     width: 92,
-                    child: Text('🙂 ${d.t('moodRow')}',
+                    child: InkText('🙂 ${d.t('moodRow')}',
                         style: context.text.labelLarge?.copyWith(color: const Color(0xFFEC4899), fontWeight: FontWeight.w700)),
                   ),
                   for (final day in days)
@@ -760,7 +761,7 @@ class WeekPrintPage extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Row(children: [
-            const Text('✍️', style: TextStyle(fontSize: 18)),
+            const InkText('✍️', style: TextStyle(fontSize: 18)),
             const SizedBox(width: 6),
             Highlight(color: p.highlighter, child: Text(d.t('weekReview'), style: context.text.titleLarge?.copyWith(color: p.ink))),
           ]),
@@ -822,7 +823,7 @@ class MonthPrintPage extends StatelessWidget {
           ),
         ),
         if (!d.blank && best != null && DateUtils.isSameDay(best, day))
-          const PositionedDirectional(top: -2, end: 0, child: Text('⭐', style: TextStyle(fontSize: 13))),
+          const PositionedDirectional(top: -2, end: 0, child: InkText('⭐', style: TextStyle(fontSize: 13))),
       ]);
     }
 
@@ -908,7 +909,7 @@ class MonthPrintPage extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Row(children: [
-            const Text('✍️', style: TextStyle(fontSize: 18)),
+            const InkText('✍️', style: TextStyle(fontSize: 18)),
             const SizedBox(width: 6),
             Highlight(color: p.highlighter, child: Text(d.t('monthReview'), style: context.text.titleLarge?.copyWith(color: p.ink))),
           ]),
@@ -957,7 +958,7 @@ class MonthTrackerPrintPage extends StatelessWidget {
                       style: context.text.labelSmall?.copyWith(color: _rowColor(r.key), fontWeight: FontWeight.w800)),
                 ]),
               ),
-            SizedBox(width: 36, child: Text('🙂', textAlign: TextAlign.center, style: context.text.labelLarge)),
+            SizedBox(width: 36, child: InkText('🙂', textAlign: TextAlign.center, style: context.text.labelLarge)),
           ]),
           const SizedBox(height: 2),
           Expanded(

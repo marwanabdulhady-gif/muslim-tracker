@@ -17,6 +17,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 class _Kind {
   final Nudge nudge;
@@ -61,7 +62,7 @@ class FunRemindersCard extends ConsumerWidget {
                   .fadeIn(duration: 350.ms)
                   .slideX(begin: i.isEven ? -0.08 : 0.08, curve: Curves.easeOutBack),
             ),
-          Text(l10n.get('funRemindersNote'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
+          InkText(l10n.get('funRemindersNote'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
         ],
       ),
     );
@@ -188,7 +189,7 @@ class _NudgeTile extends ConsumerWidget {
                                     seed: index + 70,
                                     fill: kind.color.withValues(alpha: 0.12),
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    child: Text('👀 ${l10n.get('tryIt')}',
+                                    child: InkText('👀 ${l10n.get('tryIt')}',
                                         style: context.text.labelLarge?.copyWith(color: kind.color, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
@@ -297,7 +298,7 @@ class _MoodToggle extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: AppMotion.fast,
                   transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                  child: Text(on ? '😄' : '😴', key: ValueKey(on), style: const TextStyle(fontSize: 17)),
+                  child: InkText(on ? '😄' : '😴', key: ValueKey(on), style: const TextStyle(fontSize: 17)),
                 ),
               ),
             ),
@@ -327,7 +328,7 @@ class _Pill extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: color.withValues(alpha: selected ? 1 : 0.4)),
         ),
-        child: Text(label,
+        child: InkText(label,
             style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : const Color(0xFF2B2B2B), fontWeight: FontWeight.w700)),
       ),
     );

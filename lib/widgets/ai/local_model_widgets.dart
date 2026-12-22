@@ -11,6 +11,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart' show coachColor;
+import '../journal/ink_text.dart';
 
 /// What the offline coach is doing now: progress, waking up, or an error.
 /// Empty when there is nothing to say.
@@ -201,7 +202,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
       await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          content: Text(text),
+          content: InkText(text),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text(AppLocalizations.of(c).get('cancel'))),
             TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
@@ -242,7 +243,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
                       Text(m.name, style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
                       Text(l10n.get(m.custom ? 'lcCustom' : m.noteKey), style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.35)),
                       if (bytes != null)
-                        Text(l10n.fmt('lcOnPhone', {'gb': (bytes / 1e9).toStringAsFixed(1)}),
+                        InkText(l10n.fmt('lcOnPhone', {'gb': (bytes / 1e9).toStringAsFixed(1)}),
                             style: context.text.labelMedium?.copyWith(color: CategoryColors.prayer)),
                     ]),
                   ),
@@ -322,7 +323,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
           const SizedBox(height: 6),
           Text(l10n.get('lcAddWarn'), style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35)),
           const SizedBox(height: 6),
-          Text('🔒 ${l10n.get('lcPrivacy')}', style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35)),
+          InkText('🔒 ${l10n.get('lcPrivacy')}', style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35)),
         ]),
       ),
     );

@@ -22,6 +22,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
 import 'section_factory.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// The children's journal: a sticker book with big tiles, marker colors,
 /// a mood picker and a treasure chest that fills with stars.
@@ -230,7 +231,7 @@ class ChildFactory implements SectionFactory {
             angle: -0.015,
             child: Row(
               children: [
-                const Text('⭐', style: TextStyle(fontSize: 22)),
+                const InkText('⭐', style: TextStyle(fontSize: 22)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: StatefulTextField(
@@ -246,14 +247,14 @@ class ChildFactory implements SectionFactory {
                   ),
                 ),
                 IconButton(
-                  icon: const Text('💡', style: TextStyle(fontSize: 22)),
+                  icon: const InkText('💡', style: TextStyle(fontSize: 22)),
                   onPressed: () => showModalBottomSheet(
                     context: context,
                     builder: (context) => ListView(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       children: SuggestedTasks.childTasks
                           .map((t) => ListTile(
-                                leading: const Text('⭐'),
+                                leading: const InkText('⭐'),
                                 title: Text(t, style: context.text.titleMedium),
                                 onTap: () {
                                   notifier.updateMainTask(t);
@@ -350,7 +351,7 @@ class ChildFactory implements SectionFactory {
                   scale: CurvedAnimation(parent: a, curve: Curves.elasticOut),
                   child: c,
                 ),
-                child: Text(
+                child: InkText(
                   on ? '⭐' : '☆',
                   key: ValueKey(on),
                   style: TextStyle(fontSize: 28, color: on ? null : p.border),
@@ -405,7 +406,7 @@ class ChildFactory implements SectionFactory {
                     curve: Curves.elasticOut,
                     child: Opacity(
                       opacity: filled ? 1 : 0.35,
-                      child: const Text('💧', style: TextStyle(fontSize: 30)),
+                      child: const InkText('💧', style: TextStyle(fontSize: 30)),
                     ),
                   ),
                 );

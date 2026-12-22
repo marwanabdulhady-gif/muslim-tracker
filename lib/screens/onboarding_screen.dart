@@ -20,6 +20,7 @@ import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
 import '../services/location_service.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// First-run setup, written like the first pages of a new journal:
 /// 1) who it's for  2) which habits to track (start small)  3) your city.
@@ -353,7 +354,7 @@ class CityPicker extends ConsumerWidget {
             seed: 3,
             fill: current.isCustom ? p.highlighter : CategoryColors.knowledge.withValues(alpha: 0.08),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            child: Text(
+            child: InkText(
               current.isCustom ? '📍 ${l10n.get('myLocation')}' : '📍 ${l10n.get('useMyLocation')}',
               style: context.text.titleSmall?.copyWith(color: current.isCustom ? p.pen : CategoryColors.knowledge),
             ),
@@ -402,7 +403,7 @@ class PrayerTimesPreview extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('🕌 ${city.name(lang)}', style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614))),
+          InkText('🕌 ${city.name(lang)}', style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614))),
           const SizedBox(height: 6),
           for (final r in rows)
             Padding(

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 
 /// Helpers that make shapes look drawn by hand with a pen.
@@ -73,6 +74,68 @@ class Sketch {
       remain -= len;
     }
     return out;
+  }
+
+  /// Draws [path] in ink that lands heavy, thins out and lifts at the end.
+  /// Returns where the nib is after the first [t] of it.
+  static Offset? ink(Canvas canvas, Path path, Color color, {double width = 2, double t = 1}) {
+    final metrics = path.computeMetrics().toList();
+    var left = metrics.fold<double>(0, (s, m) => s + m.length) * t.clamp(0.0, 1.0);
+    final paint = Paint()..color = color;
+    Offset? tip;
+    for (final m in metrics) {
+      if (left <= 0) break;
+      final len = math.min(left, m.length);
+      left -= len;
+      final n = math.max(2, (len / 2.5).ceil());
+      final a = <Offset>[], b = <Offset>[];
+      double w(double d) {
+        final u = d / m.length;
+        final lift = 1 - 0.55 * math.pow(math.max(0, (u - 0.6) / 0.4), 1.5);
+        return width * (1.12 - 0.2 * math.min(1, u * 6)) * lift * (1 + 0.1 * math.sin(d * 0.23));
+      }
+
+      for (var i = 0; i <= n; i++) {
+        final d = len * i / n;
+        final p = m.getTangentForOffset(d);
+        if (p == null) continue;
+        final nrm = Offset(-p.vector.dy, p.vector.dx) * (w(d) / 2);
+        a.add(p.position - nrm);
+        b.add(p.position + nrm);
+        tip = p.position;
+      }
+      if (a.isEmpty) continue;
+      final start = m.getTangentForOffset(0)!.position;
+      canvas.drawPath(
+        Path()
+          ..addPolygon([...a, ...b.reversed], true)
+          ..addOval(Rect.fromCircle(center: start, radius: w(0) / 2))
+          ..addOval(Rect.fromCircle(center: tip!, radius: w(len) / 2)),
+        paint,
+      );
+    }
+    return tip;
+  }
+
+  /// The notebook's gold pen, with its nib at [tip].
+  static void goldPen(Canvas canvas, Offset tip, Color gold, Color ink, {double scale = 1}) {
+    canvas.save();
+    canvas.translate(tip.dx, tip.dy);
+    canvas.rotate(0.5);
+    canvas.scale(scale);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 0)
+        ..lineTo(-3.4, -9)
+        ..lineTo(3.4, -9)
+        ..close(),
+      Paint()..color = ink,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTRB(-3.4, -36, 3.4, -9), const Radius.circular(2.4)),
+      Paint()..color = gold,
+    );
+    canvas.restore();
   }
 
   static Paint pen(Color c, {double width = 2}) => Paint()
@@ -154,11 +217,11 @@ class SketchCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: checked ? 1 : 0),
-      duration: checked ? const Duration(milliseconds: 420) : AppMotion.fast,
-      curve: Curves.easeOutCubic,
+      duration: checked ? const Duration(milliseconds: 520) : AppMotion.fast,
+      curve: Curves.easeInOut,
       builder: (context, t, _) => CustomPaint(
         size: Size.square(size),
-        painter: _CheckPainter(t, color, boxColor, seed, cross),
+        painter: _CheckPainter(t, color, boxColor, seed, cross, checked ? context.palette.accent : null, context.palette.ink),
       ),
     );
   }
@@ -169,7 +232,9 @@ class _CheckPainter extends CustomPainter {
   final Color color, box;
   final int seed;
   final bool cross;
-  _CheckPainter(this.t, this.color, this.box, this.seed, this.cross);
+  final Color? gold; // set while a hand is writing the mark
+  final Color ink;
+  _CheckPainter(this.t, this.color, this.box, this.seed, this.cross, this.gold, this.ink);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -185,7 +250,8 @@ class _CheckPainter extends CustomPainter {
       Sketch.wobblyLine(tick, Offset(s * 0.12, s * 0.5), Offset(s * 0.42, s * 0.8), rnd, amp: 0.6);
       Sketch.wobblyLine(tick, Offset(s * 0.42, s * 0.8), Offset(s * 1.0, s * 0.0), rnd, amp: 0.9, moveTo: false);
     }
-    canvas.drawPath(Sketch.partial(tick, t), Sketch.pen(color, width: s * 0.11));
+    final tip = Sketch.ink(canvas, tick, color, width: s * 0.13, t: t);
+    if (gold != null && t < 1 && tip != null) Sketch.goldPen(canvas, tip, gold!, ink);
   }
 
   @override
@@ -387,7 +453,7 @@ class _StrikePainter extends CustomPainter {
     final a = Offset(rtl ? size.width : 0, y + 1);
     final b = Offset(rtl ? 0 : size.width, y - 1);
     Sketch.wobblyLine(path, a, b, rnd, amp: 1.0);
-    canvas.drawPath(Sketch.partial(path, t), Sketch.pen(color, width: 1.8));
+    Sketch.ink(canvas, path, color, width: 2.1, t: t);
   }
 
   @override
