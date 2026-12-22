@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 import 'home_shell.dart';
+import '../widgets/backup_gate.dart';
 import '../providers/app_providers.dart';
 
 
@@ -22,7 +23,7 @@ class AuthWrapper extends ConsumerWidget {
 
         final session = snapshot.data?.session;
         if (session != null) {
-          return const HomeShell();
+          return BackupGate(key: ValueKey(session.user.id), uid: session.user.id, child: const HomeShell());
         } else {
           return const LoginScreen();
         }

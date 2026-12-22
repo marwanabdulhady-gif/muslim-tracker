@@ -1,4 +1,4 @@
-package com.example.muslim_leader
+package com.marwanabdulhady.korrasti
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -25,7 +25,7 @@ class JournalWidget : HomeWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_journal)
             val ar = widgetData.getString("w_lang", "ar") == "ar"
 
-            views.setTextViewText(R.id.w_date, widgetData.getString("w_date", "☾ القائد المسلم"))
+            views.setTextViewText(R.id.w_date, widgetData.getString("w_date", "☾ كُرّاستي"))
             views.setTextViewText(R.id.w_hijri, widgetData.getString("w_hijri", ""))
 
             val percent = widgetData.getInt("w_percent", 0).coerceIn(0, 100)

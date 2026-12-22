@@ -19,6 +19,7 @@ import 'package:muslim_leader/data/family/family.dart';
 import 'package:muslim_leader/widgets/heart/heart_widgets.dart';
 import 'package:muslim_leader/widgets/family/family_widgets.dart';
 import 'package:muslim_leader/widgets/change_password_sheet.dart';
+import 'package:muslim_leader/widgets/delete_account_sheet.dart';
 import 'package:muslim_leader/widgets/settings/fun_reminders.dart';
 import 'package:muslim_leader/logic/habit_reminders.dart';
 import 'package:muslim_leader/data/docs/relatives.dart';
@@ -39,7 +40,6 @@ import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/dashboard/hero_header.dart';
 import 'package:muslim_leader/widgets/journal/sketch.dart';
-import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
@@ -65,21 +65,7 @@ void main() {
     // Init Intl
     await initializeDateFormatting();
 
-    // Initialize Hive for testing
-    final tempDir = await Directory.systemTemp.createTemp();
-    Hive.init(tempDir.path);
-
-    // Register Adapters
-    if (!Hive.isAdapterRegistered(0)) Hive.registerAdapter(UserRoleAdapter());
-    if (!Hive.isAdapterRegistered(1)) Hive.registerAdapter(PrayerDetailsAdapter());
-    if (!Hive.isAdapterRegistered(2)) Hive.registerAdapter(DailyEntryAdapter());
-    if (!Hive.isAdapterRegistered(3)) Hive.registerAdapter(GamificationStatsAdapter());
-    
-    // Open Boxes
-    await Hive.openBox('settings');
-    await Hive.openBox('user_docs');
-    await Hive.openBox<DailyEntry>('daily_entries');
-    await Hive.openBox<GamificationStats>('gamification_stats');
+    await openTestBoxes();
 
     // Supabase Fake Init
     Supabase.initialize(
@@ -90,7 +76,7 @@ void main() {
   });
 
   tearDownAll(() async {
-    await Hive.deleteFromDisk();
+    await Hive.close();
   });
 
   group('DayScore', () {
@@ -470,6 +456,16 @@ void main() {
     await tester.tap(find.text('Save new password'));
     await tester.pump();
     expect(find.text("The two passwords don't match"), findsOneWidget);
+    await _drain(tester);
+  });
+
+  testWidgets('delete-account sheet explains, and needs the password', (tester) async {
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const DeleteAccountSheet()));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('cannot be undone'), findsOneWidget);
+    await tester.tap(find.text('Delete for good'));
+    await tester.pump();
+    expect(find.text('The current password is wrong'), findsOneWidget);
     await _drain(tester);
   });
 

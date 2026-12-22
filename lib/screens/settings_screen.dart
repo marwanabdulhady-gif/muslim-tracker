@@ -17,7 +17,9 @@ import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
+import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -180,6 +182,10 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (user != null) ...[
+        const SizedBox(height: 26),
+        BackupCard(uid: user.id, index: 8),
+      ],
       const SizedBox(height: 26),
       SectionCard(
         index: 3,
@@ -219,6 +225,16 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            if (user != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => showDeleteAccountSheet(context),
+                  child: Text(l10n.get('deleteAccount'), style: context.text.titleSmall?.copyWith(color: p.margin)),
+                ),
+              ),
+            ],
           ],
         ),
       ),
