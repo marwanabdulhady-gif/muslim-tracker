@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
 import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
@@ -18,6 +18,17 @@ Future<void> showDeleteAccountSheet(BuildContext context) => showModalBottomShee
       isScrollControlled: true,
       builder: (_) => const DeleteAccountSheet(),
     );
+
+/// The text to show when deleting failed.
+String deleteAccountErrorKey(Object error) {
+  if (error is AuthException) {
+    final m = error.message.toLowerCase();
+    if (m.contains('invalid') && m.contains('credential')) return 'pwWrongCurrent';
+  }
+  // PGRST202: the server doesn't have the delete function yet, so trying again won't help.
+  if (error is PostgrestException && error.code == 'PGRST202') return 'deleteAccountNotYet';
+  return 'deleteAccountFailed';
+}
 
 /// Explains what is deleted, asks for the password, then deletes the account.
 class DeleteAccountSheet extends ConsumerStatefulWidget {
@@ -54,13 +65,9 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     });
     try {
       await ref.read(authServiceProvider).deleteAccount(password: _password.text);
-    } on AuthException catch (e) {
-      final m = e.message.toLowerCase();
-      _fail(l10n.get(m.contains('invalid') && m.contains('credential') ? 'pwWrongCurrent' : 'deleteAccountFailed'));
-      return;
     } catch (e) {
       debugPrint('delete account: $e');
-      _fail(l10n.get('deleteAccountFailed'));
+      _fail(l10n.get(deleteAccountErrorKey(e)));
       return;
     }
     if (navigator.mounted) navigator.pop();

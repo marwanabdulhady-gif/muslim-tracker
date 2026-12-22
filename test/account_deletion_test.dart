@@ -3,6 +3,8 @@ import 'package:hive/hive.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/services/account_deletion.dart';
+import 'package:muslim_leader/widgets/delete_account_sheet.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
 import 'helpers/test_helper.dart';
 
@@ -33,5 +35,12 @@ void main() {
     expect(Hive.box<GamificationStats>('gamification_stats').isEmpty, isTrue);
     expect(settings.keys.toSet(), {'locale', 'themeMode', 'backupReady_other', 'unsyncedDays'});
     expect(settings.get('unsyncedDays'), ['2026-12-21_adultMale_other']);
+  });
+
+  test('says why deleting failed', () {
+    expect(deleteAccountErrorKey(const AuthException('Invalid login credentials')), 'pwWrongCurrent');
+    expect(deleteAccountErrorKey(const PostgrestException(message: 'Could not find the function', code: 'PGRST202')), 'deleteAccountNotYet');
+    expect(deleteAccountErrorKey(const PostgrestException(message: 'boom', code: 'P0001')), 'deleteAccountFailed');
+    expect(deleteAccountErrorKey(Exception('offline')), 'deleteAccountFailed');
   });
 }

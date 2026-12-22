@@ -142,7 +142,7 @@ jobs:
       uses: softprops/action-gh-release@v2
       with:
         tag_name: build-${{ github.run_number }}
-        name: Muslim Leader — build ${{ github.run_number }}
+        name: Korrasti — build ${{ github.run_number }}
         body: |
           Android APK built from ${{ github.sha }}.
           Download `muslim-leader.apk` on your phone and open it to install
