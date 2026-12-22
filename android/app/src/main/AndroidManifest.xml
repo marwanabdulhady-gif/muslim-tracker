@@ -5,8 +5,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <!-- Expense tracker: read bank messages on the phone, only if the user turns it on -->
-    <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- No READ_SMS here: Play Protect blocks APKs installed from a browser or
+         a chat app when they ask for SMS access. See SmsReader.enabled. -->
     <!-- Approximate location is enough for prayer times -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application

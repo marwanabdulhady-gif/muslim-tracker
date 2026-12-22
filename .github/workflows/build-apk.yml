@@ -88,6 +88,19 @@ jobs:
     - name: Build APK
       run: flutter build apk --release
     
+    # Play Protect blocks APKs installed from a browser or chat app when they
+    # ask for any of these. A plugin can add one too, so check the built APK.
+    - name: Check the APK can be installed outside the Play Store
+      run: |
+        APK=build/app/outputs/flutter-apk/app-release.apk
+        TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        "$TOOLS/apksigner" verify --print-certs "$APK"
+        MANIFEST=$("$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml)
+        if echo "$MANIFEST" | grep -E 'permission\.(READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE)"'; then
+          echo "::error::The APK asks for a permission that Play Protect blocks on sideloaded apps"
+          exit 1
+        fi
+
     - name: Name the APK
       run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
 

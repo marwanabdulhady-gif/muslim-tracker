@@ -8,7 +8,13 @@ import '../logic/bank_sms.dart';
 class SmsReader {
   static const _ch = MethodChannel('muslim_leader/sms');
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  /// Off by default: the READ_SMS permission it needs makes Play Protect block
+  /// the APK when it's installed from a browser or a chat app. To bring it
+  /// back (e.g. for a Play Store build), add READ_SMS to AndroidManifest.xml
+  /// and build with --dart-define=BANK_SMS=true.
+  static const enabled = bool.fromEnvironment('BANK_SMS');
+
+  static bool get supported => enabled && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static Future<bool> hasPermission() async {
     if (!supported) return false;
