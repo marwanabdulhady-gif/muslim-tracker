@@ -9,6 +9,7 @@ import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../services/auth_service.dart';
+import '../services/cloud_backup.dart';
 import 'gamification_provider.dart';
 
 // Auth Service Provider
@@ -134,6 +135,13 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
       state = localEntry;
     } 
 
+    // Changes that never reached the cloud (made offline): this phone has the
+    // latest version, so send it instead of replacing it with the old one.
+    if (localEntry != null && UnsyncedDays.contains(id) && _client.auth.currentUser != null) {
+      await _syncToSupabase();
+      return;
+    }
+
     // 2. Fetch Remote (only if logged in)
     if (_client.auth.currentUser != null) {
       try {
@@ -233,6 +241,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
         t[k] = false;
       }
       await _box.put(tomorrowId, existing.copyWith(mainTask: m, roleSpecificTasks: t));
+      await UnsyncedDays.add(tomorrowId);
       return;
     }
     final settings = Hive.box('settings');
@@ -252,7 +261,8 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
 
   Future<void> _save({bool sync = true}) async {
     await _box.put(state.id, state);
-    
+    if (sync) await UnsyncedDays.add(state.id);
+
     if (sync && _client.auth.currentUser != null) {
       if (_debounce?.isActive ?? false) _debounce!.cancel();
       _debounce = Timer(const Duration(seconds: 2), _syncToSupabase);
@@ -263,13 +273,16 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     final user = _client.auth.currentUser;
     if (user == null) return;
 
+    final sent = state;
     try {
       await _client.from('daily_entries').upsert({
         'user_id': user.id,
-        'date': state.id,
-        'content': state.toJson(),
-        'updated_at': DateTime.now().toIso8601String(),
+        'date': sent.id,
+        'content': sent.toJson(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id, date'); 
+      // Edited again while sending? Then the next push clears it.
+      if (identical(_box.get(sent.id), sent)) await UnsyncedDays.remove(sent.id);
     } catch (e) {
       debugPrint('Error syncing to Supabase: $e');
     }
