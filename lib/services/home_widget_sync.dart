@@ -79,7 +79,9 @@ class WidgetSnapshot {
 
 /// Keeps the Android home-screen widget up to date.
 class HomeWidgetSync {
-  static const androidName = 'JournalWidget';
+  /// Full class name (the Gradle namespace), so the widget is found even in a
+  /// build whose application ID has a suffix, like the offline-coach one.
+  static const androidClass = 'com.marwanabdulhady.korrasti.JournalWidget';
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static String? _last;
@@ -94,7 +96,7 @@ class HomeWidgetSync {
       for (final e in data.entries) {
         await HomeWidget.saveWidgetData(e.key, e.value);
       }
-      await HomeWidget.updateWidget(androidName: androidName);
+      await HomeWidget.updateWidget(qualifiedAndroidName: androidClass);
       _last = key;
       _keys = data.keys.toList();
     } catch (e) {

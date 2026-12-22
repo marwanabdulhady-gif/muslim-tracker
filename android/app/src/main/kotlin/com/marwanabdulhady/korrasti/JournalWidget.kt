@@ -1,4 +1,4 @@
-package com.example.muslim_leader
+package com.marwanabdulhady.korrasti
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
