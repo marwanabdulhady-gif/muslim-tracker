@@ -12,6 +12,7 @@ import '../../services/voice/voice_files.dart';
 import '../../theme/app_palette.dart';
 import '../ai/ai_widgets.dart' show CoachScreen;
 import '../ai/local_model_widgets.dart' show showLocalModels;
+import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
@@ -219,7 +220,7 @@ class _NoteRow extends ConsumerWidget {
           else if (text == null && onWrite != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(onPressed: onWrite, child: Text('✎ ${l10n.get('voiceWrite')}')),
+              child: TextButton(onPressed: onWrite, child: InkText('✏ ${l10n.get('voiceWrite')}')),
             )
           else if (text != null) ...[
             Padding(
@@ -231,8 +232,8 @@ class _NoteRow extends ConsumerWidget {
             ),
             if (text.isNotEmpty)
               Wrap(children: [
-                TextButton(onPressed: onFix, child: Text('✎ ${l10n.get('voiceFix')}')),
-                if (onLog != null) TextButton(onPressed: onLog, child: Text('✓ ${l10n.get('voiceLog')}')),
+                TextButton(onPressed: onFix, child: InkText('✏ ${l10n.get('voiceFix')}')),
+                if (onLog != null) TextButton(onPressed: onLog, child: InkText('✓ ${l10n.get('voiceLog')}')),
               ]),
           ],
         ]),

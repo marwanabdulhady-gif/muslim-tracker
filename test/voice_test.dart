@@ -211,19 +211,19 @@ void main() {
     expect(files.notes, hasLength(1));
 
     // no model yet: the button offers the download
-    await tester.tap(find.text('✎ Write it out'));
+    await tester.tap(find.textContaining('Write it out'));
     await tester.pumpAndSettle();
-    expect(find.text('⬇ Download (160 MB)'), findsOneWidget);
+    expect(find.textContaining('Download (160 MB)'), findsOneWidget);
     speech.there();
     await tester.pump();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('✎ Write it out'));
+    await tester.tap(find.textContaining('Write it out'));
     await tester.pumpAndSettle();
     expect(find.text('قريت صفحتين'), findsOneWidget);
 
     // a misheard word can be put right
-    await tester.tap(find.text('✎ Fix the words'));
+    await tester.tap(find.textContaining('Fix the words'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'قريت تلات صفحات');
     await tester.tap(find.text('Save'));
@@ -276,13 +276,13 @@ void main() {
     talk(30);
     await container.read(voiceProvider.notifier).finishNote();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('✓ Log it in my day')); // written out by itself
+    await tester.tap(find.textContaining('Log it in my day')); // written out by itself
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
     expect(coach.logged, 'قريت صفحتين');
     expect(container.read(dailyEntryProvider).quranPages, before);
-    await tester.tap(find.text('✓ Save to today'));
+    await tester.tap(find.textContaining('Save to today'));
     await tester.pump(const Duration(seconds: 1));
     expect(container.read(dailyEntryProvider).quranPages, before + 2);
     await close(tester);

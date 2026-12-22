@@ -7,6 +7,7 @@ import '../../providers/voice_provider.dart';
 import '../../services/voice/speech_model.dart';
 import '../../services/voice/voice_device.dart';
 import '../../theme/app_palette.dart';
+import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 import '../ui/paper_button.dart';
@@ -102,7 +103,7 @@ class SpeechModelSheet extends ConsumerWidget {
               PaperButton(label: l10n.get('cancel'), onTap: n.cancelDownload),
             ],
           SpeechStage.ready => [
-              Text(l10n.get('speechReady'), style: body),
+              InkText(l10n.get('speechReady'), style: body),
               const SizedBox(height: 10),
               Wrap(spacing: 10, children: [
                 PaperButton(label: l10n.get('ok'), filled: true, onTap: () => Navigator.pop(context)),

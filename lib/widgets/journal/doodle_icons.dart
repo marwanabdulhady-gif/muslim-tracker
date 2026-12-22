@@ -616,19 +616,6 @@ final Map<String, _Glyph> _emojiGlyphs = {
     p.path(nib);
     p.line(const [Offset(13, 21), Offset(20.5, 21)]);
   }),
-  '🎙': _Glyph(_wPurple, (p, w) {
-    final head = Path()..addRRect(RRect.fromLTRBR(8, 2.5, 16, 14, const Radius.circular(4)));
-    _wash(p, head, w);
-    p.path(head);
-    p.line(const [Offset(8.5, 7), Offset(12, 7)]);
-    p.line(const [Offset(8.5, 10), Offset(12, 10)]);
-    p.path(Path()
-      ..moveTo(5, 11)
-      ..quadraticBezierTo(5, 17.5, 12, 17.5)
-      ..quadraticBezierTo(19, 17.5, 19, 11));
-    p.line(const [Offset(12, 17.5), Offset(12, 21.5)]);
-    p.line(const [Offset(8, 21.5), Offset(16, 21.5)]);
-  }),
   '🔔': _Glyph(_wGold, (p, w) {
     final b = Path()
       ..moveTo(5, 17.5)
