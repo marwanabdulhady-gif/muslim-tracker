@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/heart.dart';
+import '../data/docs/plans.dart';
 import '../data/docs/relatives.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
@@ -65,6 +66,7 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     schedule: PrayerSchedule.of(ref.watch(cityProvider), now),
     now: now,
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),
+    plan: activePlan(ref.watch(plansProvider)),
     insights: findInsights(
       history: history,
       now: now,

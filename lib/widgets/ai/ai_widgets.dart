@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/fitness.dart';
 import '../../data/docs/heart.dart';
+import '../../data/docs/plans.dart';
 import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
@@ -19,6 +20,7 @@ import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../screens/plan_screens.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
@@ -32,6 +34,7 @@ import '../journal/page_header.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../ui/cards.dart';
+import '../ui/paper_button.dart';
 import '../ui/paper_motion.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
@@ -207,6 +210,12 @@ Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachActio
         ref.read(relativesProvider.notifier).togglePlan(today, a.value);
       }
       return l10n.get('aiDoneRelative');
+    case 'plan_today': // "planId/stepId"
+      final [planId, stepId] = a.value.split('/');
+      return sendStepToToday(ref, planId, stepId) ? l10n.get('plSentToday') : null;
+    case 'make_plan':
+      if (context.mounted) openPlanMaker(context, idea: a.value);
+      return null;
     case 'open_section':
       if (context.mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => SectionScreen(initialId: a.value)));
@@ -413,7 +422,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final buf = StringBuffer();
     Timer? flush;
     try {
-      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)), chat: recent)) {
+      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n), plan: activePlan(ref.read(plansProvider))), chat: recent)) {
         buf.write(piece);
         flush ??= Timer(const Duration(milliseconds: 90), () {
           flush = null;
@@ -547,6 +556,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
           ),
         );
 
+    final planChip = PaperButton(label: '🗺️ ${l10n.get('plWithCoach')}', color: coachColor, onTap: () => openPlans(context));
+
     return Scaffold(
       backgroundColor: p.paper,
       body: PaperBackground(
@@ -605,6 +616,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       Text(l10n.get('coachHello'),
                           textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
                       const SizedBox(height: 16),
+                      Align(alignment: AlignmentDirectional.centerStart, child: planChip),
+                      const SizedBox(height: 8),
                       for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),
                       const SizedBox(height: 8),
                       if (onPhone)
@@ -695,9 +708,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                itemCount: coachPresets.length,
+                itemCount: coachPresets.length + 1,
                 separatorBuilder: (_, i) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => presetChip(coachPresets[i]),
+                itemBuilder: (_, i) => i == 0 ? planChip : presetChip(coachPresets[i - 1]),
               ),
             ),
           if (_pendingLog != null)
