@@ -84,6 +84,12 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
     if (!await _voice.write(n, day) && mounted) _say('voiceWriteFailed');
   }
 
+  /// The model mishears some words, so they can be put right.
+  Future<void> _fix(VoiceNote n, String day) async {
+    final text = await showDialog<String>(context: context, builder: (_) => _FixText(n.text!));
+    if (text != null) await _voice.fixText(n, text, day);
+  }
+
   /// The coach's model turns the words into prayers, spending and the rest,
   /// and asks before anything is saved.
   void _log(String text) {
@@ -124,6 +130,7 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
               onPause: _voice.stopPlaying,
               onDelete: () => _delete(n, day),
               onWrite: speechSupported ? () => _write(n, day) : null,
+              onFix: () => _fix(n, day),
               onLog: localModelsSupported && DateUtils.isSameDay(date, DateTime.now()) ? () => _log(n.text!) : null,
             ),
           const SizedBox(height: 12),
@@ -145,9 +152,9 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
 class _NoteRow extends ConsumerWidget {
   final VoiceNote note;
   final VoidCallback onPlay, onPause, onDelete;
-  final VoidCallback? onWrite, onLog;
+  final VoidCallback? onWrite, onFix, onLog;
   const _NoteRow(
-      {super.key, required this.note, required this.onPlay, required this.onPause, required this.onDelete, this.onWrite, this.onLog});
+      {super.key, required this.note, required this.onPlay, required this.onPause, required this.onDelete, this.onWrite, this.onFix, this.onLog});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -222,14 +229,45 @@ class _NoteRow extends ConsumerWidget {
                   : SelectableText(text,
                       textDirection: TextDirection.rtl, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.6)),
             ),
-            if (text.isNotEmpty && onLog != null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(onPressed: onLog, child: Text('✓ ${l10n.get('voiceLog')}')),
-              ),
+            if (text.isNotEmpty)
+              Wrap(children: [
+                TextButton(onPressed: onFix, child: Text('✎ ${l10n.get('voiceFix')}')),
+                if (onLog != null) TextButton(onPressed: onLog, child: Text('✓ ${l10n.get('voiceLog')}')),
+              ]),
           ],
         ]),
       ),
+    );
+  }
+}
+
+class _FixText extends StatefulWidget {
+  final String text;
+  const _FixText(this.text);
+
+  @override
+  State<_FixText> createState() => _FixTextState();
+}
+
+class _FixTextState extends State<_FixText> {
+  late final _text = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.get('voiceFix')),
+      content: TextField(controller: _text, autofocus: true, minLines: 3, maxLines: 8, textDirection: TextDirection.rtl),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.get('cancel'))),
+        TextButton(onPressed: () => Navigator.pop(context, _text.text.trim()), child: Text(l10n.get('save'))),
+      ],
     );
   }
 }

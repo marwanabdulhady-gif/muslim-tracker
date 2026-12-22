@@ -186,6 +186,12 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
     return ok;
   }
 
+  /// Keeps the words as the person put them right.
+  Future<void> fixText(VoiceNote note, String text, String day) async {
+    await _files.saveText(note, text);
+    if (mounted) _ref.invalidate(voiceNotesProvider(day));
+  }
+
   Future<void> delete(VoiceNote note, String day) async {
     if (state.playing == note.path) stopPlaying();
     _paused.remove(note.path);

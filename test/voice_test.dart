@@ -222,6 +222,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('قريت صفحتين'), findsOneWidget);
 
+    // a misheard word can be put right
+    await tester.tap(find.text('✎ Fix the words'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'قريت تلات صفحات');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('قريت تلات صفحات'), findsOneWidget);
+
     await tester.tap(find.bySemanticsLabel('Play'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(device.calls.last, 'play 0');
