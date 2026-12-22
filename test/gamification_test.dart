@@ -861,7 +861,7 @@ void main() {
     expect(bankTxnFromModel({'is_spending': false, 'amount': 75.5, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
   });
 
-  testWidgets('coach: ready questions work for everyone offline; typing needs the smart coach', (tester) async {
+  testWidgets('coach: ready questions work for everyone offline; typing searches the journal and the web without a model', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -874,7 +874,21 @@ void main() {
     final offline = _FakeCoach(false);
     await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: offline));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TextField), findsNothing); // no typing without the smart coach
+    expect(findDrawn('🌐 The web'), findsOneWidget);
+    Future<void> say(String t) async {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await say('remind me tomorrow at 7 to call dad');
+    expect(find.byWidgetPredicate((w) => w is InkText && w.data.contains('⏰') && w.data.contains('call dad')), findsOneWidget);
+    expect(find.textContaining('I need the model'), findsNothing);
+    await say('How do I sleep earlier?');
+    expect(find.textContaining('I need the model'), findsOneWidget);
+    expect(offline.calls, isEmpty); // nothing left the phone
+    ProviderScope.containerOf(tester.element(find.byType(CoachScreen))).read(aiDocProvider.notifier).clearChat();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('I’m busy. What should I focus on?'));
     await tester.pump(const Duration(seconds: 1));
     expect(offline.calls, isEmpty); // answered on the phone

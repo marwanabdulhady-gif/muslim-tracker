@@ -476,7 +476,6 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   Future<bool> _useTools(String text) async {
     if (!maySuitTool(text)) return false;
     final l10n = AppLocalizations.of(context);
-    final doc = ref.read(aiDocProvider.notifier);
     final local = _local!;
     setState(() => _sending = true);
     _toEnd();
@@ -487,21 +486,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       if (calls.isEmpty) return false;
       final found = box.run(calls, text);
       if (found.isEmpty) return false;
-      if (found.facts.isNotEmpty || found.actions.isNotEmpty) {
-        // no line from the model here: a small one invents ("you pray less than
-        // last year"), and the facts are the answer
-        doc.addChat({
-          'role': 'assistant',
-          'local': true,
-          'content': [
-            ...found.facts,
-            if (found.actions.isNotEmpty) l10n.get('ctReady'),
-          ].join('\n'),
-          'mood': CoachMood.happy.name,
-          'actions': [for (final a in found.actions) a.toJson()],
-        });
-        HapticFeedback.selectionClick();
-      }
+      _showFound(found);
       if (found.logDay && mounted) await _logLocal(text);
       return true;
     } finally {
@@ -513,6 +498,34 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         _toEnd();
       }
     }
+  }
+
+  void _showFound(ToolResult found) {
+    if (found.facts.isEmpty && found.actions.isEmpty) return;
+    // no line from the model here: a small one invents ("you pray less than
+    // last year"), and the facts are the answer
+    ref.read(aiDocProvider.notifier).addChat({
+      'role': 'assistant',
+      'local': true,
+      'content': [
+        ...found.facts,
+        if (found.actions.isNotEmpty) AppLocalizations.of(context).get('ctReady'),
+      ].join('\n'),
+      'mood': CoachMood.happy.name,
+      'actions': [for (final a in found.actions) a.toJson()],
+    });
+    HapticFeedback.selectionClick();
+    _toEnd();
+  }
+
+  /// What the app can answer or prepare with no model at all, or null.
+  ToolResult? _withoutModel(String text) {
+    if (!maySuitTool(text)) return null;
+    final box = currentToolbox(ref, AppLocalizations.of(context));
+    final calls = box.obvious(text) ?? settleCalls(const [], text);
+    if (calls.isEmpty) return null;
+    final found = box.run(calls, text);
+    return found.facts.isEmpty && found.actions.isEmpty ? null : found;
   }
 
   /// Shows what would be sent, and searches only after the user agrees.
@@ -656,7 +669,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     // The model on the phone answers when there is one; the cloud coach otherwise.
     final stage = ref.read(localCoachProvider).stage;
     final onPhone = localModelsSupported && (stage == LocalStage.ready || stage == LocalStage.loading);
-    doc.addChat({'role': 'user', 'content': text, if (onPhone) 'local': true});
+    final found = stage == LocalStage.ready && onPhone ? null : _withoutModel(text);
+    doc.addChat({'role': 'user', 'content': text, if (onPhone || found != null) 'local': true});
+    if (found != null) return _showFound(found);
     if (stage == LocalStage.ready && onPhone) return _logMode ? _logLocal(text) : _sendLocal(text);
     if (onPhone) {
       doc.addChat({'role': 'assistant', 'local': true, 'content': AppLocalizations.of(context).get('lcLoading'), 'mood': CoachMood.think.name});
@@ -664,7 +679,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       return;
     }
     if (!ref.read(aiReadyProvider)) {
-      doc.addChat({'role': 'assistant', 'content': AppLocalizations.of(context).get('ocNeedAi'), 'mood': CoachMood.think.name});
+      final l10n = AppLocalizations.of(context);
+      doc.addChat({
+        'role': 'assistant',
+        'content': l10n.get(localModelsSupported ? 'ctNeedModel' : 'ocNeedAi'),
+        'mood': CoachMood.think.name,
+        'actions': [CoachAction('web_search', l10n.fmt('ctWebFor', {'t': text}), text).toJson()],
+      });
       _toEnd();
       return;
     }
@@ -901,12 +922,14 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 TextButton(onPressed: () => setState(() => _pendingLog = null), child: Text(l10n.get('cancel'))),
               ]),
             ),
-          if (onPhone)
-            Padding(
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
               child: Wrap(spacing: 8, children: [
-                for (final log in [false, true])
-                  ChoiceChip(
+                if (onPhone)
+                  for (final log in [false, true])
+                    ChoiceChip(
                     label: InkText(l10n.get(log ? 'logMode' : 'askMode')),
                     selected: _logMode == log,
                     selectedColor: coachColor.withValues(alpha: 0.18),
@@ -918,9 +941,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 ),
               ]),
             ),
-          if (!smart && !onPhone) SafeArea(top: false, child: const SizedBox(height: 8)),
-          if (smart || onPhone)
-            SafeArea(
+          ),
+          // always there: the journal and the web can be searched with no model
+          SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
@@ -934,7 +957,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
-                        hintText: l10n.get(logMode ? 'logHint' : 'coachHint'),
+                        hintText: l10n.get(logMode ? 'logHint' : (smart || onPhone ? 'coachHint' : 'ctHint')),
                         counterText: '',
                         filled: true,
                         fillColor: p.card,
