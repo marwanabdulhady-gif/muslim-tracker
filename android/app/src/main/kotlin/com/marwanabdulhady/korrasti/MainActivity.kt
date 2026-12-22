@@ -1,4 +1,4 @@
-package com.example.muslim_leader
+package com.marwanabdulhady.korrasti
 
 import android.Manifest
 import android.content.pm.PackageManager
