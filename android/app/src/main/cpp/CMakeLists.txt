@@ -4,6 +4,8 @@ cmake_minimum_required(VERSION 3.18)
 project(korrasti_speech LANGUAGES C CXX)
 include(FetchContent)
 
+# Static, or its libggml*.so would clash with the ones of llama.cpp.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(PARAKEET_WITH_CED OFF CACHE BOOL "" FORCE)
 set(PARAKEET_WITH_VOICEDETECT OFF CACHE BOOL "" FORCE)
 set(PARAKEET_BUILD_CLI OFF CACHE BOOL "" FORCE)
