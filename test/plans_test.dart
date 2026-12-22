@@ -19,6 +19,7 @@ import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/screens/plan_screens.dart';
 import 'package:muslim_leader/services/local_coach.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/journal/ink_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -205,7 +206,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text(l10n.get(model ? 'plReview' : 'plTemplate')), findsOneWidget);
         // the default model is weak at Arabic plans, and the page says which is better
-        expect(find.text('💡 ${l10n.get('plBetter')}'), model && lang == 'ar' ? findsOneWidget : findsNothing);
+        expect(find.byWidgetPredicate((w) => w is InkText && w.data == '💡 ${l10n.get('plBetter')}'), model && lang == 'ar' ? findsOneWidget : findsNothing);
         expect(c.read(plansProvider), isEmpty); // only a draft so far
         final save = find.text(l10n.get('plSave'));
         await tester.ensureVisible(save);

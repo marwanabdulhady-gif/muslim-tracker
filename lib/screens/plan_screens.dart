@@ -18,6 +18,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/ai/ai_widgets.dart' show CoachAvatar, coachColor;
 import '../widgets/illustrations/figures.dart' show CoachMood;
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
 import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
@@ -158,12 +159,12 @@ class PlansScreen extends ConsumerWidget {
                   fill: p.card,
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('${plan.kind == PlanKind.goal ? '🎯' : '🧩'} ${plan.title}',
+                    InkText('${plan.kind == PlanKind.goal ? '🎯' : '🧩'} ${plan.title}',
                         style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 8),
                     _Bar(plan.progress),
                     const SizedBox(height: 6),
-                    Text(
+                    InkText(
                       plan.next == null
                           ? l10n.get(plan.finished ? 'plFinished' : 'plAddStep')
                           : l10n.fmt('plNext', {'t': plan.next!.text}),
@@ -243,7 +244,7 @@ class PlanScreen extends ConsumerWidget {
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               const CoachAvatar(size: 64, mood: CoachMood.cheer, react: true),
               const SizedBox(width: 10),
-              Text(l10n.get('plFinished'), style: context.text.titleLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
+              InkText(l10n.get('plFinished'), style: context.text.titleLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
             ]),
           ),
         for (final (i, g) in plan.stages.indexed)
@@ -275,7 +276,7 @@ class PlanScreen extends ConsumerWidget {
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: s.sentOn == today
-                            ? Text('✓ ${l10n.get('plOnToday')}', style: context.text.titleSmall?.copyWith(color: coachColor))
+                            ? InkText('✓ ${l10n.get('plOnToday')}', style: context.text.titleSmall?.copyWith(color: coachColor))
                             : PaperButton(
                                 label: l10n.get('plToday'),
                                 color: coachColor,
@@ -475,7 +476,7 @@ class _PlanMakerScreenState extends ConsumerState<PlanMakerScreen> {
   Widget _choices<T>(List<(T, String)> options, T selected, ValueChanged<T> pick) => Wrap(spacing: 8, runSpacing: 4, children: [
         for (final (v, label) in options)
           ChoiceChip(
-            label: Text(label),
+            label: InkText(label),
             selected: v == selected,
             selectedColor: coachColor.withValues(alpha: 0.18),
             onSelected: (_) {
@@ -549,7 +550,7 @@ class _PlanMakerScreenState extends ConsumerState<PlanMakerScreen> {
       if (canRetry && _ar && !plansWell(_local!.model.id))
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('💡 ${l10n.get('plBetter')}', style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4)),
+          child: InkText('💡 ${l10n.get('plBetter')}', style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4)),
         ),
       const SizedBox(height: 14),
       if (d == null) const _Bar(0),
