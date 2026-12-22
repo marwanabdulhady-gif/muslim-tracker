@@ -83,6 +83,7 @@ class HomeWidgetSync {
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static String? _last;
+  static Iterable<String> _keys = const [];
 
   static Future<void> push(WidgetSnapshot snap) async {
     if (!supported) return;
@@ -95,8 +96,23 @@ class HomeWidgetSync {
       }
       await HomeWidget.updateWidget(androidName: androidName);
       _last = key;
+      _keys = data.keys.toList();
     } catch (e) {
       debugPrint('Home widget update failed: $e');
+    }
+  }
+
+  /// Empties the widget (after the account is deleted).
+  static Future<void> clear() async {
+    if (!supported) return;
+    try {
+      for (final k in _keys) {
+        await HomeWidget.saveWidgetData<String>(k, null);
+      }
+      await HomeWidget.updateWidget(androidName: androidName);
+      _last = null;
+    } catch (e) {
+      debugPrint('Home widget clear failed: $e');
     }
   }
 

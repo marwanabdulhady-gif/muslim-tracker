@@ -8,7 +8,11 @@ import '../logic/bank_sms.dart';
 class SmsReader {
   static const _ch = MethodChannel('muslim_leader/sms');
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  /// The Google Play build is made without this feature (and without the
+  /// READ_SMS permission): `--dart-define=BANK_SMS=false`.
+  static const _included = bool.fromEnvironment('BANK_SMS', defaultValue: true);
+
+  static bool get supported => _included && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static Future<bool> hasPermission() async {
     if (!supported) return false;

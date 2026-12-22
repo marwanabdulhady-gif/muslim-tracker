@@ -19,6 +19,7 @@ import 'package:muslim_leader/data/family/family.dart';
 import 'package:muslim_leader/widgets/heart/heart_widgets.dart';
 import 'package:muslim_leader/widgets/family/family_widgets.dart';
 import 'package:muslim_leader/widgets/change_password_sheet.dart';
+import 'package:muslim_leader/widgets/delete_account_sheet.dart';
 import 'package:muslim_leader/widgets/settings/fun_reminders.dart';
 import 'package:muslim_leader/logic/habit_reminders.dart';
 import 'package:muslim_leader/data/docs/relatives.dart';
@@ -455,6 +456,16 @@ void main() {
     await tester.tap(find.text('Save new password'));
     await tester.pump();
     expect(find.text("The two passwords don't match"), findsOneWidget);
+    await _drain(tester);
+  });
+
+  testWidgets('delete-account sheet explains, and needs the password', (tester) async {
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const DeleteAccountSheet()));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('cannot be undone'), findsOneWidget);
+    await tester.tap(find.text('Delete for good'));
+    await tester.pump();
+    expect(find.text('The current password is wrong'), findsOneWidget);
     await _drain(tester);
   });
 

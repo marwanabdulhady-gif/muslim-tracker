@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>حذف حساب كُرّاستي · Delete your Korrasti account</title><link rel="stylesheet" href="style.css">
+</head>
+<body><main>
+<section>
+<h1>حذف حساب كُرّاستي</h1>
+<p>من هنا تقدر تحذف حسابك وكل بياناته من غير ما تفتح التطبيق: أيامك، مصاريفك، خططك، نقاطك، محادثات المرشد، وعضويتك في العيلة. الحذف فوري ونهائي. البيانات المحفوظة على الموبايل بتتمسح لما تمسح التطبيق منه.</p>
+<p>من جوه التطبيق: الإعدادات، ثم الحساب، ثم «امسح حسابي».</p>
+</section>
+<section lang="en" dir="ltr">
+<h1>Delete your Korrasti account</h1>
+<p>Delete your account and all its data without opening the app: days, spending, plans, points, coach chats and family membership. It happens at once and can't be undone. Data kept on a phone goes when you uninstall the app.</p>
+<p>In the app: Settings, Account, “Delete my account”.</p>
+</section>
+<section>
+<form id="form">
+<label for="email">الإيميل · Email</label><input id="email" type="email" autocomplete="username" required dir="ltr">
+<label for="password">الباسورد · Password</label><input id="password" type="password" autocomplete="current-password" required dir="ltr">
+<label class="check"><input id="sure" type="checkbox" required><span>فاهم إن الحذف نهائي · I understand this is permanent</span></label>
+<button id="go">احذف حسابي · Delete my account</button>
+<p id="status" role="status"></p>
+</form>
+<p class="muted">نسيت الباسورد؟ ابعت من إيميل حسابك لإيميل المطوّر الموجود في صفحة التطبيق على Google Play. · Forgot your password? Write from your account's email to the developer address on the app's Google Play page.</p>
+<p class="muted"><a href="privacy.html">سياسة الخصوصية · Privacy policy</a></p>
+</section>
+</main>
+<script>
+// Public project address and key, the same ones the app ships with. Row Level
+// Security and delete_my_account() only ever touch the signed-in user's data.
+const URL_ = 'https://bakhswdvsuxbuivhtkmh.supabase.co';
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJha2hzd2R2c3V4YnVpdmh0a21oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDg0NzMsImV4cCI6MjExMTM4NDQ3M30.-zM6nzzEwcmxGFDruK-2VF1HJaMGnQ5tpYN1lcGbOew';
+const $ = (id) => document.getElementById(id);
+const post = (path, body, token) => fetch(URL_ + path, {
+  method: 'POST',
+  headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY), 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('go').disabled = true;
+  $('status').textContent = '…';
+  try {
+    const login = await post('/auth/v1/token?grant_type=password', { email: $('email').value.trim(), password: $('password').value });
+    if (login.status === 400) { $('status').textContent = 'الإيميل أو الباسورد غلط · Wrong email or password'; return; }
+    if (!login.ok) throw new Error('login ' + login.status);
+    const { access_token } = await login.json();
+    const gone = await post('/rest/v1/rpc/delete_my_account', {}, access_token);
+    if (!gone.ok) throw new Error('delete ' + gone.status);
+    $('form').reset();
+    $('status').textContent = 'حسابك وبياناته اتحذفوا · Your account and its data were deleted';
+  } catch (err) {
+    console.error(err);
+    $('status').textContent = 'ماقدرناش نحذف الحساب، جرّب تاني · Something went wrong, nothing was deleted. Please try again';
+  } finally {
+    $('go').disabled = false;
+  }
+});
+</script>
+</body></html>

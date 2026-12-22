@@ -10,7 +10,7 @@
     <!-- Approximate location is enough for prayer times -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
-        android:label="القائد المسلم"
+        android:label="كُرّاستي"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
