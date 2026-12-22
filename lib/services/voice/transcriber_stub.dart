@@ -1,1 +1,1 @@
-Future<String> transcribeWav(String model, String wav) => throw UnsupportedError('speech');
+Future<String> transcribeWav(String model, String wav, Duration limit) => throw UnsupportedError('speech');

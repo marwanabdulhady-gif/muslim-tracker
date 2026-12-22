@@ -102,19 +102,26 @@ class SpeechNotifier extends StateNotifier<SpeechState> {
   }
 
   @visibleForTesting
-  static Future<String> write(String model, String wav) => transcribeWav(model, wav);
+  static Future<String> write(String model, String wav, Duration limit) => transcribeWav(model, wav, limit);
 
   Future<void> _queue = Future.value();
+  DateTime _due = DateTime(0); // when everything asked for so far should be done
 
-  /// The words in a recording, one recording at a time.
-  Future<String> transcribe(String wav) {
+  /// How long a recording may take. Phones need a fraction of its [length].
+  static Duration limit(Duration length) => const Duration(seconds: 30) + length * 2;
+
+  /// The words in a recording of this [length], one recording at a time.
+  /// A [TimeoutException] if the phone is too slow for it.
+  Future<String> transcribe(String wav, Duration length) {
+    final now = DateTime.now(), most = limit(length);
+    _due = (_due.isAfter(now) ? _due : now).add(most);
     final done = _queue.then((_) async {
       final model = await _path();
       if (model == null) throw StateError('no speech model');
-      return write(model, wav);
+      return write(model, wav, most);
     });
     _queue = done.then((_) {}, onError: (_) {});
-    return done;
+    return done.timeout(_due.difference(now));
   }
 
   @override

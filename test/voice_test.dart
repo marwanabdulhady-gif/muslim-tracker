@@ -146,7 +146,7 @@ void main() {
   // The real engine and model, where both are present (see docs in android/app/src/main/cpp).
   final model = Platform.environment['KORRASTI_SPEECH_MODEL'], clip = Platform.environment['KORRASTI_SPEECH_CLIP'];
   test('writes out a real recording', () async {
-    final words = await SpeechNotifier.write(model!, clip!);
+    final words = await SpeechNotifier.write(model!, clip!, const Duration(minutes: 1));
     expect(words, contains(Platform.environment['KORRASTI_SPEECH_EXPECT']!));
   }, skip: model == null || clip == null ? 'needs the speech engine and model' : false);
 
@@ -218,6 +218,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    speech.slow = true;
+    await tester.tap(find.textContaining('Write it out'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('taking too long'), findsOneWidget);
+    speech.slow = false;
     await tester.tap(find.textContaining('Write it out'));
     await tester.pumpAndSettle();
     expect(find.text('قريت صفحتين'), findsOneWidget);
@@ -315,6 +320,17 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump(const Duration(seconds: 1));
     expect(device.calls.where((c) => c.startsWith('speak')), isEmpty);
+
+    // a phone that is too slow says so
+    speech.slow = true;
+    await tester.tap(find.byTooltip('Talk to the coach'));
+    await tester.pump();
+    talk(20);
+    talk(20, -60);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.textContaining('taking too long'), findsOneWidget);
     await close(tester);
   });
 }
@@ -382,7 +398,8 @@ class _Speech extends SpeechNotifier {
   Future<void> check() async => state = const SpeechState(SpeechStage.absent);
   void there() => state = const SpeechState(SpeechStage.ready);
   @override
-  Future<String> transcribe(String wav) async => 'قريت صفحتين';
+  Future<String> transcribe(String wav, Duration length) async => slow ? throw TimeoutException('slow') : 'قريت صفحتين';
+  bool slow = false;
 }
 
 class _Coach extends LocalCoachNotifier {

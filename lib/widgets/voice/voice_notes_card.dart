@@ -82,7 +82,8 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
       if (mounted) await showSpeechModel(context);
       return;
     }
-    if (!await _voice.write(n, day) && mounted) _say('voiceWriteFailed');
+    final problem = await _voice.write(n, day);
+    if (problem != null && mounted) _say(problem);
   }
 
   /// The model mishears some words, so they can be put right.
