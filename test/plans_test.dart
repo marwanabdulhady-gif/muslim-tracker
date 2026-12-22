@@ -121,6 +121,7 @@ void main() {
       expect(cleanLine('3 books to read'), '3 books to read');
       expect(cleanLine('word ' * 40).length, lessThanOrEqualTo(91));
       expect(cleanLine(5), '');
+      expect(cleanLine('خطط للدراسة ورتب أولوياتك،'), 'خطط للدراسة ورتب أولوياتك');
     });
 
     test('spots a plan in a question', () {
@@ -203,6 +204,8 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull);
         expect(find.text(l10n.get(model ? 'plReview' : 'plTemplate')), findsOneWidget);
+        // the default model is weak at Arabic plans, and the page says which is better
+        expect(find.text('💡 ${l10n.get('plBetter')}'), model && lang == 'ar' ? findsOneWidget : findsNothing);
         expect(c.read(plansProvider), isEmpty); // only a draft so far
         final save = find.text(l10n.get('plSave'));
         await tester.ensureVisible(save);

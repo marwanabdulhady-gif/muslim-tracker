@@ -546,6 +546,11 @@ class _PlanMakerScreenState extends ConsumerState<PlanMakerScreen> {
           child: Text(l10n.get(_busy ? 'plDrafting' : _noteKey), style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45)),
         ),
       ]),
+      if (canRetry && _ar && !plansWell(_local!.model.id))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('💡 ${l10n.get('plBetter')}', style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4)),
+        ),
       const SizedBox(height: 14),
       if (d == null) const _Bar(0),
       if (d != null) ...[

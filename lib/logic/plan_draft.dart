@@ -86,12 +86,13 @@ String _stepsPrompt(bool ar) => ar
         'Plain English. Answer with JSON only.';
 
 final _bullet = RegExp(r'^\s*(?:[-•*–]+|[\d٠-٩]+\s*[.)\-:])\s*');
+final _tail = RegExp(r'[\s.,،؛;:]+$');
 String _key(String s) => s.replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim().toLowerCase();
 
 /// One line of the model's text: no numbering, one line, not too long.
 String cleanLine(Object? v, [int max = 90]) {
   if (v is! String) return '';
-  final s = v.replaceAll(RegExp(r'\s+'), ' ').replaceFirst(_bullet, '').trim();
+  final s = v.replaceAll(RegExp(r'\s+'), ' ').replaceFirst(_bullet, '').replaceFirst(_tail, '').trim();
   if (s.length <= max) return s;
   final cut = s.lastIndexOf(' ', max);
   return '${s.substring(0, cut > 0 ? cut : max)}…';
@@ -160,6 +161,11 @@ PlanDraft templatePlan(PlanRequest r, AppLocalizations l10n) {
     ],
   );
 }
+
+/// Whether [modelId] writes good plans in Arabic. Tried on the same four
+/// ideas (2026-12-22): Gemma 4 E2B gave specific, ordered steps; Nile-Chat 4B
+/// and NileChat 3B repeated themselves and stayed vague.
+bool plansWell(String modelId) => modelId.startsWith('gemma4');
 
 /// True when a question to the coach is really a project or a goal.
 bool soundsLikePlan(String q) {
