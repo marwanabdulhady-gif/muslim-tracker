@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'account_deletion.dart';
+
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
@@ -37,5 +39,24 @@ class AuthService {
     if (email == null) throw const AuthException('not signed in');
     await _client.auth.signInWithPassword(email: email, password: current);
     await _client.auth.updateUser(UserAttributes(password: next));
+  }
+
+  /// Checks the password, deletes the account with everything saved online,
+  /// then signs out and clears this phone.
+  /// Throws, leaving everything as it was, if the password is wrong or the
+  /// server could not delete the account.
+  Future<void> deleteAccount({required String password}) async {
+    final user = _client.auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) throw const AuthException('not signed in');
+    await _client.auth.signInWithPassword(email: email, password: password);
+    await _client.rpc('delete_my_account');
+    try {
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {
+      // The account is already gone; the session on this phone is dropped anyway.
+    }
+    // Last, so nothing still open writes the old data back.
+    await wipePhoneData(user.id);
   }
 }

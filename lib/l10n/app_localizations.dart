@@ -13,7 +13,7 @@ class AppLocalizations {
 
   static final Map<String, Map<String, String>> _localizedValues = {
     'en': {
-      'appTitle': 'Muslim Leader',
+      'appTitle': 'Korrasti',
       'appTitleKids': 'My Beautiful Day ⭐',
       'greeting': 'Assalamu Alaikum',
       'selectRole': 'Select Role',
@@ -119,6 +119,12 @@ class AppLocalizations {
       'profileType': 'Profile',
       'account': 'Account',
       'signOut': 'Sign out',
+      'deleteAccount': 'Delete my account',
+      'deleteAccountWarning': 'This deletes your account and everything saved in it: your days, spending, plans, points and family membership, online and on this phone. If you use the offline app with the same account, its online copy goes too. It cannot be undone.',
+      'deleteAccountConfirm': 'Delete for good',
+      'deleteAccountDone': 'Your account and its data were deleted.',
+      'deleteAccountFailed': "Couldn't delete the account. Check your connection and try again.",
+      'deleteAccountNotYet': "Deleting the account isn't available yet. Nothing was deleted.",
       'signedInAs': 'Signed in as',
       'guest': 'Guest',
       'addNew': 'Add new…',
@@ -654,7 +660,7 @@ class AppLocalizations {
       'myNotes': 'Notes',
     },
     'ar': {
-      'appTitle': 'القائد المسلم',
+      'appTitle': 'كُرّاستي',
       'appTitleKids': 'يومي الجميل ⭐',
       'greeting': 'السلام عليكم',
       'selectRole': 'اختر الدور',
@@ -760,6 +766,12 @@ class AppLocalizations {
       'profileType': 'نوع الملف',
       'account': 'الحساب',
       'signOut': 'تسجيل الخروج',
+      'deleteAccount': 'امسح حسابي',
+      'deleteAccountWarning': 'ده هيمسح حسابك وكل اللي محفوظ فيه: أيامك ومصاريفك وخططك ونقاطك وعضويتك في العيلة، من على النت ومن الموبايل ده. لو بتستخدم التطبيق المحلي بنفس الحساب، نسخته اللي على النت هتتمسح كمان. ومفيش رجوع بعدها.',
+      'deleteAccountConfirm': 'امسح نهائي',
+      'deleteAccountDone': 'حسابك وبياناته اتمسحوا.',
+      'deleteAccountFailed': 'ماقدرناش نمسح الحساب. اتأكد من النت وجرّب تاني.',
+      'deleteAccountNotYet': 'حذف الحساب لسه مش متاح. مفيش حاجة اتمسحت.',
       'signedInAs': 'مسجّل باسم',
       'guest': 'زائر',
       'addNew': 'أضف جديد…',

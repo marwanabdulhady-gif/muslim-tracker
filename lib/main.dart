@@ -51,7 +51,7 @@ class MuslimLeaderApp extends ConsumerWidget {
     final lang = locale.languageCode;
 
     return MaterialApp(
-      title: 'Muslim Leader',
+      title: 'Korrasti',
       debugShowCheckedModeBanner: false,
       theme: AppThemes.getTheme(userRole, lang: lang),
       darkTheme: AppThemes.getTheme(userRole, brightness: Brightness.dark, lang: lang),

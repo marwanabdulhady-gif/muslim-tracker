@@ -54,6 +54,13 @@ class NotificationService {
     return true;
   }
 
+  /// Removes every planned reminder.
+  static Future<void> cancelAll() async {
+    if (!supported) return;
+    await init();
+    if (_ready) await _plugin.cancelAll();
+  }
+
   static Future<void> reschedule({
     required City city,
     required ReminderPrefs prefs,
