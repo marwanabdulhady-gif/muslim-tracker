@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, local-coach ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:  # Allows manual trigger from GitHub UI
@@ -123,10 +123,18 @@ jobs:
         } >> "$GITHUB_ENV"
 
     - name: Build APK
-      run: flutter build apk --release
+      run: |
+        if [ "$GITHUB_REF" = "refs/heads/local-coach" ]; then
+          # Offline-coach app: phones only (arm64), and a rising build number.
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
+        else
+          flutter build apk --release
+        fi
     
     - name: Name the APK
-      run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
+      run: |
+        cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
+        cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader-local.apk
 
     - name: Upload APK artifact
       uses: actions/upload-artifact@v4
@@ -149,3 +157,18 @@ jobs:
           (allow "Install unknown apps" for your browser if asked).
         files: build/app/outputs/flutter-apk/muslim-leader.apk
         make_latest: true
+
+    # The offline-coach build (branch local-coach): its own pre-release, so
+    # the main app's "latest" release stays as it is.
+    - name: Publish the offline-coach APK
+      if: github.event_name == 'push' && github.ref == 'refs/heads/local-coach'
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: local-${{ github.run_number }}
+        name: Muslim Leader (offline coach) — build ${{ github.run_number }}
+        body: |
+          Offline-coach build from ${{ github.sha }}. Installs beside the main app.
+          Download `muslim-leader-local.apk` on your phone and open it to install.
+        files: build/app/outputs/flutter-apk/muslim-leader-local.apk
+        prerelease: true
+        make_latest: false

@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.muslim_leader"
+        applicationId = "com.example.muslim_leader.local" // offline-coach build installs beside the main app
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -38,6 +38,14 @@ android {
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
+        }
+    }
+
+    // The on-device model libraries are large; store them compressed and let
+    // Android extract them at install (some phones reject the uncompressed form).
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 

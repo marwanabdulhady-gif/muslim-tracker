@@ -9,10 +9,10 @@ import '../data/docs/synced_doc.dart' show userDocsBox;
 import '../models/daily_entry.dart';
 import '../models/gamification_stats.dart';
 
-/// `user_docs` key that holds the phone's settings. The offline-coach app
-/// (branch local-coach) must use its own key, because both apps can be
-/// installed with the same account.
-const settingsDocKey = 'settings';
+/// `user_docs` key that holds the phone's settings. The offline-coach app has
+/// its own (the main app uses 'settings'), because both apps can be installed
+/// with the same account.
+const settingsDocKey = 'settings_local';
 
 /// Days changed on this phone that haven't reached the cloud yet.
 class UnsyncedDays {
@@ -262,7 +262,7 @@ class CloudBackup {
     }
     if (!download) return;
     for (final e in cloud.entries) {
-      if (e.key == settingsDocKey) continue;
+      if (e.key.startsWith('settings')) continue; // either app's settings
       final ours = local[e.key];
       if (ours == null || e.value.updatedAt.isAfter(ours.updatedAt)) {
         await _docs.put('$prefix${e.key}',
