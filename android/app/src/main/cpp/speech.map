@@ -1,0 +1,5 @@
+{
+  global: parakeet_capi_load; parakeet_capi_free; parakeet_capi_free_string;
+          parakeet_capi_transcribe_pcm; parakeet_capi_last_error;
+  local: *;
+};
