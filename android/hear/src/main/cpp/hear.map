@@ -1,0 +1,4 @@
+{
+  global: hear_supported; hear_load; hear_free; hear_free_string; hear_pcm;
+  local: *;
+};

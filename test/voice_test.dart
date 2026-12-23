@@ -26,6 +26,7 @@ import 'package:muslim_leader/services/voice/voice_files.dart';
 import 'package:muslim_leader/services/voice/voice_files_io.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
+import 'package:muslim_leader/widgets/voice/speech_widgets.dart';
 import 'package:muslim_leader/widgets/voice/voice_notes_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -144,11 +145,35 @@ void main() {
   });
 
   // The real engine and model, where both are present (see docs in android/app/src/main/cpp).
-  final model = Platform.environment['KORRASTI_SPEECH_MODEL'], clip = Platform.environment['KORRASTI_SPEECH_CLIP'];
-  test('writes out a real recording', () async {
-    final words = await SpeechNotifier.write(model!, clip!, const Duration(minutes: 1));
-    expect(words, contains(Platform.environment['KORRASTI_SPEECH_EXPECT']!));
-  }, skip: model == null || clip == null ? 'needs the speech engine and model' : false);
+  final clip = Platform.environment['KORRASTI_SPEECH_CLIP'];
+  for (final (kind, model) in [
+    (SpeechModel.light, Platform.environment['KORRASTI_SPEECH_MODEL']),
+    (SpeechModel.accurate, Platform.environment['KORRASTI_HEAR_MODEL']),
+  ]) {
+    test('writes out a real recording: ${kind.name}', () async {
+      final words = await SpeechNotifier.write(kind, model!, clip!, const Duration(minutes: 1));
+      expect(words, contains(Platform.environment['KORRASTI_SPEECH_EXPECT']!));
+    }, skip: model == null || clip == null ? 'needs the speech engine and model' : false);
+  }
+
+  test('the accurate model is used when it is there, and gets more time', () {
+    const both = SpeechState(SpeechStage.ready, has: {SpeechModel.light, SpeechModel.accurate});
+    expect(both.best, SpeechModel.accurate);
+    expect(const SpeechState(SpeechStage.downloading, has: {SpeechModel.light}).best, SpeechModel.light);
+    expect(const SpeechState(SpeechStage.absent).best, isNull);
+    const minute = Duration(minutes: 1);
+    expect(SpeechModel.accurate.limit(minute), greaterThan(SpeechModel.light.limit(minute)));
+  });
+
+  test('a man hears the man and a woman the woman, until they pick', () async {
+    final box = Hive.box('settings');
+    await box.delete('coachVoiceWoman');
+    expect(CoachWomanNotifier(UserRole.adultMale).state, isFalse);
+    expect(CoachWomanNotifier(UserRole.adultFemale).state, isTrue);
+    CoachWomanNotifier(UserRole.adultMale).set(true);
+    expect(CoachWomanNotifier(UserRole.adultMale).state, isTrue);
+    await box.delete('coachVoiceWoman');
+  });
 
   late _Device device;
   late _Files files;
@@ -213,7 +238,8 @@ void main() {
     // no model yet: the button offers the download
     await tester.tap(find.textContaining('Write it out'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Download (160 MB)'), findsOneWidget);
+    expect(find.textContaining('160 MB'), findsOneWidget);
+    expect(find.textContaining('1.3 GB'), findsNothing); // not on this machine
     speech.there();
     await tester.pump();
     await tester.tap(find.text('OK'));
@@ -333,6 +359,43 @@ void main() {
     expect(find.textContaining('taking too long'), findsOneWidget);
     await close(tester);
   });
+
+  testWidgets('tapping a voice picks it and lets it be heard', (tester) async {
+    await show(tester, const Scaffold(body: CoachVoiceCard(index: 0)));
+    await tester.tap(find.text('Woman'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(device.calls.last, 'as a woman to a man');
+    await tester.tap(find.text('Man'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(device.calls.last, 'as a man to a man');
+    await Hive.box('settings').delete('coachVoiceWoman');
+    await close(tester);
+  });
+
+  testWidgets('someone with the light model is told once about the accurate one', (tester) async {
+    await show(tester, const CoachScreen());
+    coach.ready();
+    speech.there();
+    speech.better = true;
+    await tester.pump();
+    await tester.tap(find.byTooltip('Talk to the coach'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('1.3 GB'), findsOneWidget);
+    expect(device.calls, isEmpty);
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Talk to the coach'));
+    await tester.pump();
+    expect(find.textContaining('listening'), findsOneWidget);
+    talk(20);
+    talk(20, -60);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await close(tester);
+  });
 }
 
 class _Device extends VoiceDevice {
@@ -355,8 +418,9 @@ class _Device extends VoiceDevice {
   @override
   Future<void> stopPlaying() async => calls.add('stopPlaying');
   @override
-  Future<VoiceStart> speak(String text, String lang) async {
+  Future<VoiceStart> speak(String text, String lang, {bool? woman, bool toWoman = false}) async {
     calls.add('speak $text');
+    if (woman != null) calls.add('as a ${woman ? 'woman' : 'man'} to a ${toWoman ? 'woman' : 'man'}');
     return VoiceStart.ok;
   }
 
@@ -396,7 +460,10 @@ class _Speech extends SpeechNotifier {
   _Speech(super.device);
   @override
   Future<void> check() async => state = const SpeechState(SpeechStage.absent);
-  void there() => state = const SpeechState(SpeechStage.ready);
+  void there() => state = const SpeechState(SpeechStage.ready, has: {SpeechModel.light});
+  bool better = false; // a phone that can run the accurate model
+  @override
+  bool get canBeAccurate => better;
   @override
   Future<String> transcribe(String wav, Duration length) async => slow ? throw TimeoutException('slow') : 'قريت صفحتين';
   bool slow = false;

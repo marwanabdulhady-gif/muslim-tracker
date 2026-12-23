@@ -9,6 +9,7 @@ import '../providers/preferences_provider.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
 import '../services/paper_sounds.dart';
+import '../services/voice/voice_device.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -27,6 +28,7 @@ import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
+import '../widgets/voice/speech_widgets.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
 class SettingsScreen extends ConsumerWidget {
@@ -129,6 +131,10 @@ class SettingsScreen extends ConsumerWidget {
       const SizedBox(height: 26),
       const AiSettingsCard(),
       const LocalModelsSettingsCard(),
+      if (role != UserRole.child && VoiceDevice.supported) ...[
+        const CoachVoiceCard(index: 10),
+        const SizedBox(height: 26),
+      ],
       const FunRemindersCard(index: 7),
       const SizedBox(height: 26),
       if (PaperSounds.supported) ...[

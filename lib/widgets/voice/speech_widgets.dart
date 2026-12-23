@@ -10,6 +10,7 @@ import '../../theme/app_palette.dart';
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
+import '../ui/cards.dart';
 import '../ui/paper_button.dart';
 
 /// Says why the microphone or the reading voice didn't start, with the way out.
@@ -68,10 +69,11 @@ class RecordingBar extends ConsumerWidget {
   }
 }
 
-/// Offers the speech model: a small one-time download.
+/// Offers the speech models: one-time downloads.
 Future<void> showSpeechModel(BuildContext context) => showModalBottomSheet(
       context: context,
       useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: context.palette.paper,
       builder: (_) => const SpeechModelSheet(),
     );
@@ -85,42 +87,105 @@ class SpeechModelSheet extends ConsumerWidget {
     final p = context.palette;
     final s = ref.watch(speechProvider);
     final n = ref.read(speechProvider.notifier);
-    const mb = {'mb': speechModelMb};
     final body = context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45);
-    return Padding(
+    final small = context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4);
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(l10n.get('speechTitle'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
         const SizedBox(height: 8),
-        Text(l10n.fmt('speechPitch', mb), style: body),
-        const SizedBox(height: 14),
-        ...switch (s.stage) {
-          SpeechStage.downloading => [
-              Text(l10n.fmt('speechDownloading', {'p': ((s.fraction ?? 0) * 100).floor()}), style: body),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: s.fraction, minHeight: 8, color: p.pen, backgroundColor: p.border),
-              const SizedBox(height: 10),
-              PaperButton(label: l10n.get('cancel'), onTap: n.cancelDownload),
-            ],
-          SpeechStage.ready => [
-              InkText(l10n.get('speechReady'), style: body),
-              const SizedBox(height: 10),
-              Wrap(spacing: 10, children: [
-                PaperButton(label: l10n.get('ok'), filled: true, onTap: () => Navigator.pop(context)),
-                PaperButton(label: l10n.get('voiceDeleteYes'), color: p.margin, onTap: n.remove),
-              ]),
-            ],
-          _ => [
-              if (s.stage == SpeechStage.error)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(l10n.get('speechError'), style: body?.copyWith(color: p.margin)),
+        Text(l10n.get('speechPitch'), style: body),
+        if (s.stage == SpeechStage.error)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(l10n.get('speechError'), style: body?.copyWith(color: p.margin)),
+          ),
+        if (s.stage == SpeechStage.downloading) ...[
+          const SizedBox(height: 14),
+          Text(l10n.fmt('speechDownloading', {'p': ((s.fraction ?? 0) * 100).floor()}), style: body),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: s.fraction, minHeight: 8, color: p.pen, backgroundColor: p.border),
+          const SizedBox(height: 10),
+          PaperButton(label: l10n.get('cancel'), onTap: n.cancelDownload),
+        ] else
+          for (final m in SpeechModel.values)
+            if (m == SpeechModel.light || n.canBeAccurate) ...[
+              const SizedBox(height: 16),
+              Text(l10n.fmt(m == SpeechModel.accurate ? 'speechAccurate' : 'speechLight', {'size': _size(l10n, m.mb)}),
+                  style: context.text.titleMedium?.copyWith(color: p.ink)),
+              Text(l10n.get(m == SpeechModel.accurate ? 'speechAccurateSub' : 'speechLightSub'), style: small),
+              const SizedBox(height: 8),
+              if (s.has.contains(m))
+                Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  InkText(l10n.get('speechReady'), style: body),
+                  PaperButton(label: l10n.get('voiceDeleteYes'), color: p.margin, onTap: () => n.remove(m)),
+                ])
+              else
+                PaperButton(
+                  label: l10n.get('speechGet'),
+                  filled: m == SpeechModel.accurate || !n.canBeAccurate,
+                  onTap: () => n.download(m),
                 ),
-              PaperButton(label: l10n.fmt('speechGet', mb), filled: true, onTap: n.download),
             ],
-        },
+        if (s.has.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          PaperButton(label: l10n.get('ok'), filled: true, onTap: () => Navigator.pop(context)),
+        ],
         const SizedBox(height: 14),
         Text(l10n.get('speechCredit'), style: context.text.labelSmall?.copyWith(color: p.muted)),
+      ]),
+    );
+  }
+}
+
+String _size(AppLocalizations l10n, int mb) {
+  final ar = l10n.locale.languageCode == 'ar';
+  return mb >= 1000 ? '${(mb / 1000).toStringAsFixed(1)} ${ar ? 'جيجا' : 'GB'}' : '$mb ${ar ? 'ميجا' : 'MB'}';
+}
+
+/// Before writing out speech: false if there is no model for it yet, or the
+/// first time a better one could be had. The sheet that offers it is shown.
+Future<bool> speechReady(BuildContext context, WidgetRef ref) async {
+  final n = ref.read(speechProvider.notifier);
+  if (await n.ready && !n.offerAccurate()) return true;
+  if (context.mounted) await showSpeechModel(context);
+  return false;
+}
+
+/// The coach's voice, a woman's or a man's. Tapping one lets it be heard.
+class CoachVoiceCard extends ConsumerWidget {
+  final int index;
+  const CoachVoiceCard({super.key, required this.index});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final woman = ref.watch(coachWomanProvider);
+    final voice = ref.read(voiceProvider.notifier);
+    return SectionCard(
+      index: index,
+      title: l10n.get('coachVoice'),
+      subtitle: l10n.get('coachVoiceSub'),
+      emoji: '👤',
+      color: p.pen,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final w in const [false, true])
+          CheckRow(
+            label: l10n.get(w ? 'woman' : 'man'),
+            color: p.pen,
+            checked: woman == w,
+            onTap: () {
+              ref.read(coachWomanProvider.notifier).set(w);
+              voice.speak(l10n.get('coachVoiceTry'), 'ar');
+            },
+          ),
+        const SizedBox(height: 6),
+        Text(l10n.get('coachVoiceWait'), style: context.text.bodySmall?.copyWith(color: p.muted)),
+        const SizedBox(height: 10),
+        PaperButton(label: l10n.get('speechTitle'), onTap: () => showSpeechModel(context)),
+        const SizedBox(height: 10),
+        Text(l10n.get('coachVoiceCredit'), style: context.text.labelSmall?.copyWith(color: p.muted)),
       ]),
     );
   }

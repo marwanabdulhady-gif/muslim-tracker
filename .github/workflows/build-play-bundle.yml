@@ -61,6 +61,13 @@ jobs:
         flutter analyze --no-fatal-infos
         flutter test
 
+    # The coach's voices are downloaded and prepared once (see build_voice.sh).
+    - name: Keep the coach's voices
+      uses: actions/cache@v4
+      with:
+        path: build/coach-voice
+        key: coach-voice-${{ hashFiles('android/voice/tool/*') }}
+
     - name: Build the bundle
       env:
         ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
