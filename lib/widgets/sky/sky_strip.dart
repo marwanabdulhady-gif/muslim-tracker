@@ -20,6 +20,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
+import '../illustrations/coach_pose.dart';
 import '../illustrations/figures.dart';
 import '../journal/ink_text.dart';
 import '../ui/motion.dart';
@@ -178,7 +179,7 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
   void _poke() {
     HapticFeedback.lightImpact();
     setState(() => _greeted = true);
-    Future.delayed(const Duration(milliseconds: 2400), () {
+    Future.delayed(coachLoop * 0.8, () {
       if (mounted) setState(() => _greeted = false);
     });
   }
@@ -214,10 +215,12 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
                     onTap: _poke,
                     child: Illustration(
                       key: ValueKey(_greeted),
-                      painter: _cutOut(coachPainter(roof.coach, _greeted ? CoachMood.wave : roof.mood, const Color(0x00000000), roof.look)),
+                      painter: _cutOut(coachPainter(roof.coach, mood: _greeted ? CoachMood.wave : roof.mood, sky: const Color(0x00000000), look: roof.look)),
                       color: coachColor,
                       size: 124,
-                      period: Duration(milliseconds: _greeted ? 1600 : 3200),
+                      period: coachLoop,
+                      smooth: true,
+                      still: coachStill,
                     ),
                   ),
                 ),

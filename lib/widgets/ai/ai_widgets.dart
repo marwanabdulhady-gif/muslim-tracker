@@ -35,6 +35,7 @@ import '../../services/voice/speech_model.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/base.dart';
+import '../illustrations/coach_pose.dart';
 import '../illustrations/figures.dart';
 import '../journal/page_header.dart';
 import '../journal/paper.dart';
@@ -80,8 +81,8 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
   void _poke() {
     HapticFeedback.lightImpact();
     final tap = ++_taps;
-    setState(() => _reaction = tap.isOdd ? CoachMood.cheer : CoachMood.happy);
-    Future.delayed(const Duration(milliseconds: 2400), () {
+    setState(() => _reaction = tap.isOdd ? CoachMood.hug : CoachMood.cheer);
+    Future.delayed(coachLoop * 0.9, () {
       if (mounted && tap == _taps) setState(() => _reaction = null);
     });
   }
@@ -94,23 +95,19 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
       _ => FigureStyle.man,
     };
     final mood = _reaction ?? widget.mood;
-    final period = switch (mood) {
-      CoachMood.calm || CoachMood.care || CoachMood.dua || CoachMood.read || CoachMood.tea => const Duration(seconds: 3),
-      CoachMood.write => const Duration(milliseconds: 3600),
-      CoachMood.sleepy => const Duration(seconds: 4),
-      CoachMood.think => const Duration(milliseconds: 2400),
-      _ => const Duration(milliseconds: 1600),
-    };
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood, ref.watch(coachSkyProvider), ref.watch(coachLookProvider)),
+        painter: coachPainter(style,
+            mood: mood, sky: ref.watch(coachSkyProvider), look: ref.watch(coachLookProvider), close: widget.size < 60),
         color: coachColor,
         size: widget.size,
-        period: period,
+        period: coachLoop,
+        smooth: true,
+        still: coachStill,
       ),
     );
     if (!widget.react) return avatar;

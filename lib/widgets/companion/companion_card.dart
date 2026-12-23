@@ -225,7 +225,7 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
     final now = DateTime.now(), day = dayKey(now);
     if (ref.read(heartProvider).moodsOn(day)['night'] != m.emoji) ref.read(heartProvider.notifier).setMood(day, 'night', m.emoji);
     ref.read(momentsProvider.notifier).add(now, kind: 'mood_${m.score}', emoji: m.emoji);
-    _answered(visit, replyToMood(m.score, morning: false), mood: m.score >= 3 ? CoachMood.happy : CoachMood.care, talk: m.score == 1);
+    _answered(visit, replyToMood(m.score, morning: false), mood: m.score >= 3 ? CoachMood.happy : (m.score == 1 ? CoachMood.hug : CoachMood.care), talk: m.score == 1);
   }
 
   void _write(Visit? visit) {

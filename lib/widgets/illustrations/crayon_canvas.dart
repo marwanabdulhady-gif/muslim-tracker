@@ -19,6 +19,12 @@ class CrayonCanvas implements Canvas {
   /// The same hand on light paper, for a drawing that brings its own.
   CrayonCanvas onLightPaper() => CrayonCanvas(_c, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF22304A), hand: hand);
 
+  /// The canvas itself, for what isn't drawn with a crayon.
+  Canvas get plain => _c;
+
+  /// The same hand on another canvas.
+  CrayonCanvas on(Canvas other) => CrayonCanvas(other, paper: paper, ink: ink, hand: hand);
+
   double get _phase => hand * 2.1 + (_n * 1.7) % 6;
 
   // ---------------------------------------------------------------- shapes

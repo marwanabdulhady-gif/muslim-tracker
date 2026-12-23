@@ -28,49 +28,59 @@ enum CoachScene {
 
 const _wood = Color(0xFFB98A5C), _woodDark = Color(0xFF8E633C);
 
-IlloPainterFn coachScenePainter(CoachScene scene, FigureStyle style, CoachLook look, [Color? sky]) => (canvas, size, t, done, c) {
-      if (canvas is CrayonCanvas) canvas = canvas.onLightPaper();
-      final mood = switch (scene) {
-        CoachScene.rest => CoachMood.tea,
-        CoachScene.desk => CoachMood.write,
-        CoachScene.door => CoachMood.key,
-        CoachScene.hello => CoachMood.wave,
-        CoachScene.proud => CoachMood.cheer,
-      };
-      void coach(double scale, Offset at) {
-        canvas.save();
-        canvas.translate(at.dx, at.dy);
-        canvas.scale(scale);
-        coachPainter(style, mood, const Color(0x00000000), look)(canvas, size, t, done, c);
-        canvas.restore();
-      }
-
-      final light = sky ?? const Color(0xFFE6E7D6);
+IlloPainterFn coachScenePainter(CoachScene scene, FigureStyle style, CoachLook look, [Color? sky]) {
+  final mood = switch (scene) {
+    CoachScene.rest => CoachMood.tea,
+    CoachScene.desk => CoachMood.write,
+    CoachScene.door => CoachMood.key,
+    CoachScene.hello => CoachMood.wave,
+    CoachScene.proud => CoachMood.cheer,
+  };
+  final figure = coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look);
+  final behind = CrayonPage(), before = CrayonPage();
+  final light = sky ?? const Color(0xFFE6E7D6);
+  const disc = Rect.fromLTWH(6, 8, 88, 82);
+  // the coach's size and place, and where its body ends
+  final (double scale, Offset at, double end) = switch (scene) {
+    CoachScene.rest => (0.8, const Offset(10, 3), 82),
+    CoachScene.desk => (0.86, const Offset(8, 2), 90),
+    CoachScene.door => (0.8, const Offset(12, 14), 98),
+    CoachScene.hello || CoachScene.proud => (0.88, const Offset(6, 6), 0), // with the disc
+  };
+  return (canvas, size, t, done, c) {
+    if (canvas is CrayonCanvas) canvas = canvas.onLightPaper();
+    behind.paint(canvas, t, (canvas) {
+      if (scene == CoachScene.door) return _doorway(canvas, t);
+      canvas.drawOval(disc, fillP(light));
+      if (scene == CoachScene.rest) _plant(canvas, const Offset(87, 80), t);
+      if (scene == CoachScene.desk) _lamp(canvas, const Offset(12, 88), t);
+    });
+    canvas.save();
+    canvas.clipPath(end > 0
+        ? (Path()..addRect(Rect.fromLTRB(-20, -20, 120, end)))
+        : (Path()
+          ..addRect(const Rect.fromLTRB(-20, -20, 120, 50))
+          ..addOval(disc)));
+    canvas.translate(at.dx, at.dy);
+    canvas.scale(scale);
+    figure(canvas, size, t, done, c);
+    canvas.restore();
+    before.paint(canvas, t, (canvas) {
       switch (scene) {
         case CoachScene.rest:
-          canvas.drawOval(const Rect.fromLTWH(6, 8, 88, 82), fillP(light));
-          coach(0.78, const Offset(8, 8));
-          _plant(canvas, const Offset(85, 80), t);
           _table(canvas, 80);
-          _teapot(canvas, const Offset(27, 76), t);
+          _teapot(canvas, const Offset(22, 76), t);
         case CoachScene.desk:
-          canvas.drawOval(const Rect.fromLTWH(6, 8, 88, 82), fillP(light));
-          _lamp(canvas, const Offset(15, 84), t);
-          coach(0.86, const Offset(12, 4));
           _table(canvas, 88);
-          _books(canvas, const Offset(87, 86), 2);
-        case CoachScene.door:
-          _doorway(canvas, t);
-          coach(0.82, const Offset(7, 14));
+          _books(canvas, const Offset(88, 88), 2);
         case CoachScene.hello:
-          canvas.drawOval(const Rect.fromLTWH(6, 8, 88, 82), fillP(light));
-          coach(0.88, const Offset(2, 8));
-          _books(canvas, const Offset(84, 94), 3);
-        case CoachScene.proud:
-          canvas.drawOval(const Rect.fromLTWH(6, 8, 88, 82), fillP(light));
-          coach(0.9, const Offset(5, 8));
+          _books(canvas, const Offset(86, 96), 3);
+        case CoachScene.door || CoachScene.proud:
+          break;
       }
-    };
+    });
+  };
+}
 
 void _table(Canvas canvas, double y) {
   canvas.drawRect(Rect.fromLTWH(16, y + 4, 4, 98 - y - 4), fillP(_woodDark));

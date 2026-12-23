@@ -8,6 +8,7 @@ import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
+import '../illustrations/coach_pose.dart';
 import '../illustrations/coach_scenes.dart';
 import '../illustrations/figures.dart';
 import '../journal/cover.dart';
@@ -31,7 +32,9 @@ class CoachPicture extends ConsumerWidget {
         painter: coachScenePainter(scene, style, look ?? ref.watch(coachLookProvider), ref.watch(coachSkyProvider)),
         color: coachColor,
         size: size,
-        period: const Duration(milliseconds: 3600),
+        period: coachLoop,
+        smooth: true,
+        still: coachStill,
       ),
     );
   }
