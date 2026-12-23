@@ -16,6 +16,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/illustrations/figures.dart';
+import '../widgets/journal/cover.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
 import '../widgets/journal/page_header.dart';
@@ -24,6 +25,7 @@ import '../widgets/journal/sketch.dart';
 import '../widgets/sky/sky_strip.dart';
 import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/paper_motion.dart';
+import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 
 /// The first page of the day: the coach says good morning, asks how the user
@@ -98,6 +100,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     final asksTasks = ref.watch(habitsProvider).contains(Habit.tasks);
     final slept = _slept;
     final head = context.text.titleLarge?.copyWith(color: p.ink);
+    final adhkar = entry.azkar['morning'] != true && ref.watch(habitsProvider).contains(Habit.quran);
     var i = 0;
 
     return Scaffold(
@@ -110,7 +113,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
             const SkyStrip(low: true),
             Expanded(
               child: ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 24 + MediaQuery.paddingOf(context).bottom),
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 16),
                 children: [
                   Row(
                     children: [
@@ -187,19 +190,22 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 28),
-                  Wrap(spacing: 12, runSpacing: 10, children: [
-                    if (entry.azkar['morning'] != true && ref.watch(habitsProvider).contains(Habit.quran))
-                      PaperButton(
-                        label: '🌅 ${l10n.get('morningAzkar')}',
-                        filled: true,
-                        onTap: () => Navigator.of(context)
-                            .pushReplacement(MaterialPageRoute<void>(builder: (_) => const AdhkarScreen(morning: true))),
-                      ),
-                    PaperButton(label: l10n.get('morningOpen'), onTap: () => Navigator.of(context).maybePop()),
-                  ]),
                 ],
               ),
+            ),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 8, AppSpace.page, 12 + MediaQuery.paddingOf(context).bottom),
+              child: Column(children: [
+                if (adhkar) ...[
+                  InkButton(
+                    label: l10n.get('morningAzkar'),
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacement(MaterialPageRoute<void>(builder: (_) => const AdhkarScreen(AdhkarTime.morning))),
+                  ),
+                  TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l10n.get('morningOpen'))),
+                ] else
+                  InkButton(label: l10n.get('morningOpen'), onPressed: () => Navigator.of(context).maybePop()),
+              ]),
             ),
           ],
         ),

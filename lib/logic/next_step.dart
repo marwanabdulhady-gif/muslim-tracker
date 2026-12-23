@@ -9,8 +9,9 @@ class StepAction {
   static const addWater = 'add_water';
   static const morningAzkar = 'morning_azkar';
   static const eveningAzkar = 'evening_azkar';
+  static const sleepAzkar = 'sleep_azkar';
   static const finishTask = 'finish_task';
-  static const readAzkar = 'read_azkar'; // value: morning or evening
+  static const readAzkar = 'read_azkar'; // value: morning, evening or sleep
 }
 
 /// The most useful thing to do now, offered before the user asks.
@@ -72,6 +73,11 @@ List<NextStep> findNextSteps({
       out.add(const NextStep('azkar_pm', '🌇', 'nsEveningAzkar',
           lead: CoachAction(StepAction.readAzkar, 'nsReadAzkar', 'evening'),
           action: CoachAction(StepAction.eveningAzkar, 'nsDidIt', ''), weight: 85));
+    }
+    if (!now.isBefore(schedule.bedtime) && today.azkar['sleep'] != true) {
+      out.add(const NextStep('azkar_sleep', '🌙', 'nsSleepAzkar',
+          lead: CoachAction(StepAction.readAzkar, 'nsReadAzkar', 'sleep'),
+          action: CoachAction(StepAction.sleepAzkar, 'nsDidIt', ''), weight: 81));
     }
     if (!today.quranRead && !now.isBefore(schedule.dhuhr) && !insights.any((i) => i.id == 'quran')) {
       out.add(NextStep('quran', '📖', 'nsQuran',

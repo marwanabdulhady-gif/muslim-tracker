@@ -17,8 +17,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
-///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, until
-///    they're ticked; tapping one opens the adhkar
+///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, sleep
+///    azkar at bedtime, until they're ticked; tapping one opens the adhkar
 ///  • the coach's messages through the day, as many as the user chose
 /// Scheduled three days ahead and rebuilt whenever the day's log changes.
 class NotificationService {
@@ -26,7 +26,7 @@ class NotificationService {
   static bool _ready = false;
 
   /// What the tapped notification is about: 'morning', 'talk', 'step:' and a
-  /// suggestion's id, 'azkar_morning', 'azkar_evening', or [less] when its
+  /// suggestion's id, 'azkar_morning', 'azkar_evening', 'azkar_sleep', or [less] when its
   /// "talk to me less" button was tapped. Whoever handles it clears it.
   static final opened = ValueNotifier<String?>(null);
 
@@ -148,6 +148,7 @@ class NotificationService {
           for (final (part, time, title) in [
             ('morning', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
             ('evening', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
+            ('sleep', s.bedtime, 'notifSleep'),
           ]) {
             if (offset == 0 && azkarToday.contains(part)) {
               id++;
@@ -165,7 +166,7 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm'], if (prefs.water) 'water'},
+            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water) 'water'},
             name: name,
           );
           for (final t in touches) {

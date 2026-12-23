@@ -8,6 +8,7 @@ import '../logic/voice_audio.dart' show clock;
 import '../providers/voice_provider.dart';
 import '../services/voice/voice_device.dart';
 import '../widgets/companion/companion_card.dart';
+import '../data/adhkar.dart';
 import '../screens/adhkar_screen.dart';
 import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
@@ -368,9 +369,20 @@ class AdultFactory implements SectionFactory {
             ],
           ),
           Row(children: [
-            Expanded(child: ReadAdhkarButton(morning: true, color: CategoryColors.morning)),
+            Expanded(child: ReadAdhkarButton(AdhkarTime.morning, color: CategoryColors.morning)),
             const SizedBox(width: 12),
-            Expanded(child: ReadAdhkarButton(morning: false, color: CategoryColors.evening)),
+            Expanded(child: ReadAdhkarButton(AdhkarTime.evening, color: CategoryColors.evening)),
+          ]),
+          Row(children: [
+            Expanded(
+              child: CheckRow(
+                label: l10n.get('sleepAzkar'),
+                color: CategoryColors.evening,
+                checked: data.azkar['sleep'] ?? false,
+                onTap: () => notifier.updateAzkar('sleep', !(data.azkar['sleep'] ?? false)),
+              ),
+            ),
+            ReadAdhkarButton(AdhkarTime.sleep, color: CategoryColors.evening),
           ]),
           const SizedBox(height: 16),
           SalawatCounter(color: c),

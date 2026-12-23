@@ -20,8 +20,10 @@ import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
+import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/photos.dart';
+import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 import 'morning_screen.dart';
 import 'welcome_back_screen.dart';
@@ -157,9 +159,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     // Whatever it was about, the day starts with good morning.
     if (about != 'morning' && !about.startsWith('azkar_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
-      case 'azkar_morning' || 'azkar_evening':
+      case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
-        nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(morning: about == 'azkar_morning')));
+        nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
       case 'morning' when ref.read(userRoleProvider) != UserRole.child:
         if (_greeting) return;
         openToday(ref);
@@ -191,6 +193,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       content: Text(quiet
           ? l10n.get('companionOffDone', her: ref.read(speaksToHerProvider))
           : l10n.fmt('companionLessDone', {'n': after.talk.perDay})),
+      persist: false,
       action: SnackBarAction(label: l10n.get('undo'), onPressed: () => reminders.set(before)),
     ));
   }
@@ -297,6 +300,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
     ref.listen(localeProvider, (_, __) => _scheduleReminders());
     ref.listen(dailyEntryProvider, (_, __) => _shareWithFamily());
+    ref.listen(dailyEntryProvider, (before, after) {
+      if (before == null || ref.read(userRoleProvider) == UserRole.child) return; // children have their own
+      if (!DateUtils.isSameDay(ref.read(currentDateProvider), DateTime.now())) return;
+      final finished = finishedNow(before, after);
+      if (finished == null) return;
+      cheerFor(context, finished,
+          lang: ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider), name: ref.read(companionPrefsProvider).name);
+    });
     ref.listen(heartProvider, (_, __) => _shareWithFamily());
     ref.listen(familyProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
     final l10n = AppLocalizations.of(context);

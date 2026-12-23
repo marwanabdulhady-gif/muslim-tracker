@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
+import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
@@ -50,6 +51,7 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       ..showSnackBar(SnackBar(
         content: InkText(l10n.get('nsRecorded')),
         duration: const Duration(seconds: 3),
+        persist: false, // a bar with a button stays until it's closed otherwise
         action: SnackBarAction(
           label: l10n.get('undo'),
           onPressed: () {
@@ -70,8 +72,10 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       record((day, done) => day.updateAzkar('morning', done));
     case StepAction.eveningAzkar:
       record((day, done) => day.updateAzkar('evening', done));
+    case StepAction.sleepAzkar:
+      record((day, done) => day.updateAzkar('sleep', done));
     case StepAction.readAzkar:
-      await AdhkarScreen.open(context, morning: action.value == 'morning');
+      await AdhkarScreen.open(context, AdhkarTime.values.byName(action.value));
     case StepAction.finishTask:
       record((day, done) => day.updateMainTaskCompleted(done));
     default:

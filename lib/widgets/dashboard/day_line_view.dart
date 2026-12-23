@@ -11,6 +11,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
 import '../../screens/section_screen.dart';
 import '../../theme/app_palette.dart';
@@ -232,7 +233,7 @@ class _Stop extends ConsumerWidget {
       if (missed) {
         setFard(context, ref, stop.id, true);
       } else if (stop.kind == StopKind.azkar && !stop.done) {
-        AdhkarScreen.open(context, morning: stop.id == 'morning');
+        AdhkarScreen.open(context, AdhkarTime.values.byName(stop.id));
       } else {
         _open(
           context,

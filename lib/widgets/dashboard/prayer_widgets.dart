@@ -111,6 +111,7 @@ void logPending(BuildContext context, WidgetRef ref) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(l10n.fmt('loggedN', {'n': keys.length})),
+      persist: false,
       action: SnackBarAction(
         label: l10n.get('undo'),
         onPressed: () => previous.forEach(notifier.updatePrayer),

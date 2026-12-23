@@ -1,5 +1,6 @@
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'day_score.dart' show fardPrayers;
 import 'next_step.dart';
 import 'prayer_schedule.dart';
 
@@ -269,6 +270,7 @@ const _bodies = {
 const _stepLines = {
   'azkar_am': (Say('لسه وقت أذكار الصبح{n}', 'Still time for morning adhkar{n}'), Say('دقايق قليلة، نقولها سوا؟', 'A few minutes. Shall we say them together?')),
   'azkar_pm': (Say('مساء الفل{n}', 'Good evening{n}'), Say('قلت أذكار المسا؟ نقولها سوا؟', 'Have you said the evening adhkar? Together?', 'قلتِ أذكار المسا؟ نقولها سوا؟')),
+  'azkar_sleep': (Say('تصبح على خير{n}', 'Good night{n}', 'تصبحي على خير{n}'), Say('نقول أذكار النوم سوا قبل ما تنام؟', 'Shall we say the sleep adhkar together first?', 'نقول أذكار النوم سوا قبل ما تنامي؟')),
   'quran': (Say('وردك مستنيك{n}', 'Your Quran is waiting{n}', 'وردك مستنيكِ{n}'), Say('ولو صفحة واحدة النهارده.', 'Even one page today.')),
   'task_set': (
     Say('إيه أهم حاجة النهارده{n}؟', 'What matters most today{n}?'),
@@ -358,3 +360,37 @@ int daysAway(DateTime last, DateTime now) =>
 /// Back after some days: glad to see them, and never a word about what was missed.
 const welcomeBack = Say('وحشتني{n}', 'I missed you{n}', 'وحشتيني{n}');
 const welcomeBackLine = Say('كُرّاستك زي ما سبتها. نبدأ بحاجة واحدة صغيرة؟', 'Your journal is just as you left it. Shall we start with one small thing?', 'كُرّاستك زي ما سبتيها. نبدأ بحاجة واحدة صغيرة؟');
+
+/// Things worth a small celebration.
+enum Finished { prayers, quran, task, water }
+
+/// What [after] finished that [before], the same day's page, hadn't.
+Finished? finishedNow(DailyEntry before, DailyEntry after) {
+  if (before.id != after.id) return null;
+  bool five(DailyEntry e) => fardPrayers.every((k) => e.prayerStatus[k]?.fard == true);
+  if (!five(before) && five(after)) return Finished.prayers;
+  if (!before.quranRead && after.quranRead) return Finished.quran;
+  if (!before.mainTaskCompleted && after.mainTaskCompleted && after.mainTask.trim().isNotEmpty) return Finished.task;
+  if (before.waterIntake < 8 && after.waterIntake >= 8) return Finished.water;
+  return null;
+}
+
+Say cheerLine(Finished f, DateTime day) => pickDaily(_cheers[f]!, day);
+
+const _cheers = {
+  Finished.prayers: [
+    Say('الخمس صلوات كملوا. تقبّل الله{n}', 'All five prayers. May Allah accept them{n}'),
+    Say('يومك اتبارك بصلاتك{n}. تقبّل الله.', 'Five out of five{n}. May Allah accept them.'),
+  ],
+  Finished.quran: [
+    Say('خلّصت وردك{n}! ربنا يتقبّل.', 'Your reading is done{n}! May Allah accept it.', 'خلّصتي وردك{n}! ربنا يتقبّل.'),
+    Say('نوّرت يومك بالقرآن{n}.', 'You lit up your day with Quran{n}.', 'نوّرتي يومك بالقرآن{n}.'),
+  ],
+  Finished.task: [
+    Say('خلّصتها! عاش{n}.', 'Done! Well played{n}.', 'خلّصتيها! عاش{n}.'),
+    Say('أهم حاجة النهارده خلصت{n}. ارتاح شوية.', "Today's main thing is done{n}. Take a break.", 'أهم حاجة النهارده خلصت{n}. ارتاحي شوية.'),
+  ],
+  Finished.water: [
+    Say('8 كوبايات! جسمك بيشكرك{n}.', 'Eight glasses! Your body thanks you{n}.'),
+  ],
+};
