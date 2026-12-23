@@ -5,6 +5,7 @@ import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/day_light.dart';
 import '../../logic/day_score.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
@@ -15,6 +16,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/page_header.dart';
 import '../journal/sketch.dart';
+import '../sky/sky_strip.dart';
 import '../ui/motion.dart';
 import '../ui/paper_motion.dart';
 import '../journal/doodle_icons.dart';
@@ -29,12 +31,11 @@ String formatHijri(DateTime date, String lang) {
   return '${h.hDay} ${h.longMonthName} ${h.hYear}';
 }
 
-String greetingKey(DateTime now) {
-  final hr = now.hour;
-  if (hr < 12) return 'greetingMorning';
-  if (hr < 17) return 'greetingAfternoon';
-  return 'greetingEvening';
-}
+String greetingKey(DayPart part) => switch (part) {
+      DayPart.fajr || DayPart.duha => 'greetingMorning',
+      DayPart.dhuhr || DayPart.asr => 'greetingAfternoon',
+      DayPart.maghrib || DayPart.isha || DayPart.night => 'greetingEvening',
+    };
 
 String encouragementKey(double p) {
   if (p >= 1) return 'encourage4';
@@ -67,13 +68,14 @@ class HeroHeader extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const CoverStrip(),
+            const SkyStrip(),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   InkText(
-                    kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(DateTime.now())),
+                    kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(ref.watch(dayLightProvider).part)),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
                   Row(

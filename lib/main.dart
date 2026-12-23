@@ -59,10 +59,10 @@ class MuslimLeaderApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Korrasti',
       debugShowCheckedModeBanner: false,
-      theme: AppThemes.getTheme(userRole, lang: lang),
+      theme: AppThemes.getTheme(userRole, lang: lang, light: ref.watch(paperTintProvider)),
       darkTheme: AppThemes.getTheme(userRole, brightness: Brightness.dark, lang: lang),
       themeMode: themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 450),
+      themeAnimationDuration: const Duration(milliseconds: 900),
       navigatorObservers: [paperRoutes],
       builder: (context, child) => WritingSounds(child: child!),
       locale: locale,

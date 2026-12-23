@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'base.dart';
@@ -256,9 +257,22 @@ enum CoachMood {
 
   /// Caring: hand on the heart, head bowed softly, a warm heart beside.
   care,
+
+  /// Making dua: both palms raised.
+  dua,
+
+  /// Reading: an open book in both hands, a page turning now and then.
+  read,
+
+  /// Resting: a glass of tea, steaming.
+  tea,
+
+  /// Nodding off beside a lantern.
+  sleepy,
 }
 
-IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm]) => (canvas, size, t, done, c) {
+/// [sky] is the light behind the coach, when it follows the time of day.
+IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, Color? sky]) => (canvas, size, t, done, c) {
       // The coach sits on its own light disc, also at night.
       if (canvas is CrayonCanvas) canvas = canvas.onLightPaper();
       final woman = style == FigureStyle.woman;
@@ -272,10 +286,14 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm])
         CoachMood.cheer => (-(wave(t, 3).abs()) * 5.0, wave(t, 3) * 0.06),
         CoachMood.think => (wave(t) * 0.6, -0.16 + wave(t) * 0.02),
         CoachMood.care => (wave(t) * 0.8, 0.13),
+        CoachMood.dua => (wave(t) * 0.7, -0.04 + wave(t) * 0.015),
+        CoachMood.read => (wave(t) * 0.6, 0.1 + wave(t) * 0.02),
+        CoachMood.tea => (wave(t) * 0.8, wave(t, 1, 0.25) * 0.04),
+        CoachMood.sleepy => (wave(t) * 1.2, 0.17 + math.max(0, wave(t)) * 0.09),
       };
 
       // soft round backdrop
-      canvas.drawCircle(const Offset(50, 52), 46, fillP(woman ? const Color(0xFFF1E3E1) : const Color(0xFFE3EBE2)));
+      canvas.drawCircle(const Offset(50, 52), 46, fillP(sky ?? (woman ? const Color(0xFFF1E3E1) : const Color(0xFFE3EBE2))));
       glow(canvas, const Offset(50, 48), 46, c.accent, mood == CoachMood.cheer ? 0.6 + wave(t, 3) * 0.2 : done);
 
       canvas.save();
@@ -320,6 +338,22 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm])
         case CoachMood.care:
           _arm(canvas, const Offset(36, 74), const Offset(44, 72), sleeve, bend: const Offset(38, 80));
           _hand(canvas, const Offset(58, 84), sleeve);
+        case CoachMood.dua:
+          _arm(canvas, const Offset(31, 74), const Offset(41, 73), sleeve, bend: const Offset(29, 90));
+          _arm(canvas, const Offset(69, 74), const Offset(59, 73), sleeve, bend: const Offset(71, 90));
+          _palm(canvas, const Offset(43, 72), 0.35);
+          _palm(canvas, const Offset(57, 72), -0.35);
+        case CoachMood.read:
+          _arm(canvas, const Offset(31, 74), const Offset(36, 84), sleeve, bend: const Offset(27, 86));
+          _arm(canvas, const Offset(69, 74), const Offset(64, 84), sleeve, bend: const Offset(73, 86));
+          _book(canvas, const Offset(50, 80), t);
+        case CoachMood.tea:
+          _hand(canvas, const Offset(41, 84), sleeve);
+          _arm(canvas, const Offset(66, 74), const Offset(62, 73), sleeve, bend: const Offset(74, 86));
+          _teaGlass(canvas, const Offset(60, 70), t);
+        case CoachMood.sleepy:
+          _clasped(canvas, Offset(50, woman ? 83 : 82), sleeve);
+          _lantern(canvas, const Offset(83, 76), t);
       }
       canvas.restore();
 
@@ -349,7 +383,26 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm])
         case CoachMood.wave:
           final p = (t * 2) % 1;
           canvas.drawArc(Rect.fromCircle(center: const Offset(80, 44), radius: 10 + p * 4), -1.2, 0.9, false, strokeP(c.ink.withValues(alpha: 0.4 * (1 - p)), 1.4));
+        case CoachMood.sleepy:
+          for (var i = 0; i < 2; i++) {
+            final p = (t + i * 0.5) % 1;
+            final at = Offset(68 + p * 12, 30 - p * 20), r = 2.6 + p * 2.6;
+            canvas.drawPath(
+                Path()
+                  ..moveTo(at.dx - r, at.dy - r)
+                  ..lineTo(at.dx + r, at.dy - r)
+                  ..lineTo(at.dx - r, at.dy + r)
+                  ..lineTo(at.dx + r, at.dy + r),
+                strokeP((sky != null && sky.computeLuminance() < 0.4 ? const Color(0xFFFFF0C8) : c.ink).withValues(alpha: 1 - p), 1.8));
+          }
+        case CoachMood.dua:
+          for (var i = 0; i < 3; i++) {
+            final p = (t + i / 3) % 1;
+            sparkle(canvas, Offset(36.0 + i * 14, 62 - p * 14), 2.6 * (1 - p), const Color(0xFFE8B04B));
+          }
         case CoachMood.calm:
+        case CoachMood.read:
+        case CoachMood.tea:
           break;
       }
       doneSparkles(canvas, done, c.accent, center: const Offset(50, 48), radius: 44);
@@ -389,6 +442,78 @@ void _arm(Canvas canvas, Offset from, Offset to, Color sleeve, {Offset? bend}) {
 void _hand(Canvas canvas, Offset at, Color sleeve) {
   canvas.drawCircle(at + const Offset(0, -3), 4.2, fillP(sleeve));
   canvas.drawCircle(at, 3.4, fillP(_skin));
+}
+
+/// An open palm facing up, leaning by [turn].
+void _palm(Canvas canvas, Offset at, double turn) {
+  canvas.save();
+  canvas.translate(at.dx, at.dy);
+  canvas.rotate(turn);
+  canvas.drawOval(Rect.fromCenter(center: const Offset(0, -3), width: 8, height: 12), fillP(_skin));
+  canvas.restore();
+}
+
+/// An open book seen from behind, with a page lifting once a loop.
+void _book(Canvas canvas, Offset at, double t) {
+  const cover = Color(0xFF4F8472), page = Color(0xFFFFFBF2);
+  for (final s in const [-1.0, 1.0]) {
+    canvas.drawPath(
+        Path()
+          ..moveTo(at.dx, at.dy - 6)
+          ..quadraticBezierTo(at.dx + s * 8, at.dy - 11, at.dx + s * 17, at.dy - 8)
+          ..lineTo(at.dx + s * 17, at.dy + 8)
+          ..quadraticBezierTo(at.dx + s * 8, at.dy + 5, at.dx, at.dy + 10)
+          ..close(),
+        fillP(cover));
+  }
+  final lift = (t * 2.5).clamp(0.0, 1.0);
+  if (lift < 1) {
+    final x = 15 * (1 - 2 * ease(lift));
+    canvas.drawPath(
+        Path()
+          ..moveTo(at.dx, at.dy - 6)
+          ..quadraticBezierTo(at.dx + x * 0.5, at.dy - 17, at.dx + x, at.dy - 13)
+          ..lineTo(at.dx + x, at.dy - 7)
+          ..lineTo(at.dx, at.dy - 4)
+          ..close(),
+        fillP(page));
+  }
+}
+
+void _teaGlass(Canvas canvas, Offset at, double t) {
+  canvas.drawPath(
+      Path()
+        ..moveTo(at.dx - 4.5, at.dy - 6)
+        ..quadraticBezierTo(at.dx - 2.4, at.dy, at.dx - 4, at.dy + 6)
+        ..lineTo(at.dx + 4, at.dy + 6)
+        ..quadraticBezierTo(at.dx + 2.4, at.dy, at.dx + 4.5, at.dy - 6)
+        ..close(),
+      fillP(const Color(0xFFC26A35)));
+  for (var i = 0; i < 2; i++) {
+    final p = (t * 1.5 + i * 0.5) % 1;
+    final x = at.dx - 2 + i * 4.0, y = at.dy - 9 - p * 9;
+    canvas.drawPath(
+        Path()
+          ..moveTo(x, y)
+          ..quadraticBezierTo(x + 2.4, y - 2.5, x, y - 5)
+          ..quadraticBezierTo(x - 2.4, y - 7.5, x, y - 10),
+        strokeP(const Color(0xFF7D8696).withValues(alpha: 0.8 * (1 - p)), 1.4));
+  }
+}
+
+void _lantern(Canvas canvas, Offset at, double t) {
+  glow(canvas, at, 20, const Color(0xFFFFD36B), 1.1 + wave(t, 3) * 0.2);
+  canvas.drawArc(Rect.fromCircle(center: at + const Offset(0, -10), radius: 3), math.pi, math.pi, false, strokeP(const Color(0xFF8A6A48), 1.4));
+  canvas.drawPath(
+      Path()
+        ..moveTo(at.dx - 5, at.dy - 7)
+        ..lineTo(at.dx + 5, at.dy - 7)
+        ..lineTo(at.dx + 6.5, at.dy + 7)
+        ..lineTo(at.dx - 6.5, at.dy + 7)
+        ..close(),
+      fillP(const Color(0xFFFFD877)));
+  canvas.drawLine(at + const Offset(-7, 8), at + const Offset(7, 8), strokeP(const Color(0xFF8A6A48), 2.4));
+  canvas.drawLine(at + const Offset(-5, -8), at + const Offset(5, -8), strokeP(const Color(0xFF8A6A48), 2.2));
 }
 
 void _heart(Canvas canvas, Offset c, double r, Color color) {

@@ -6,7 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/voice_audio.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/voice_provider.dart';
-import '../../services/local_coach.dart';
+import '../../services/local_coach.dart' show localModelsSupported;
 import '../../services/voice/speech_model.dart';
 import '../../services/voice/voice_files.dart';
 import '../../theme/app_palette.dart';
@@ -36,10 +36,6 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
   void initState() {
     super.initState();
     _voice; // needed in dispose, when ref no longer works
-    if (localModelsSupported) {
-      final coach = ref.read(localCoachProvider.notifier);
-      WidgetsBinding.instance.addPostFrameCallback((_) => coach.check());
-    }
   }
 
   @override
@@ -91,8 +87,8 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
     if (text != null) await _voice.fixText(n, text, day);
   }
 
-  /// The coach reads prayers, spending and the rest out of the words, and
-  /// asks before anything is saved. Needs no model.
+  /// The coach's page reads prayers, spending and the rest from the words,
+  /// and asks before anything is saved. No model needed.
   void _log(String text) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachScreen(log: text)));
 
   @override

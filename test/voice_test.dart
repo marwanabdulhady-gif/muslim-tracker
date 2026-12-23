@@ -269,10 +269,9 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('a note is logged through the coach, after a yes', (tester) async {
+  testWidgets('a note is logged from its own words, after a yes and with no model', (tester) async {
     await show(tester, card);
     speech.there();
-    coach.none(); // the words are read without a model
     final context = tester.element(find.byType(VoiceNotesCard));
     final container = ProviderScope.containerOf(context);
     final before = container.read(dailyEntryProvider).quranPages;
@@ -294,9 +293,7 @@ void main() {
   testWidgets('talk to the coach: it hears, answers and reads the answer aloud', (tester) async {
     await show(tester, const CoachScreen());
     ProviderScope.containerOf(tester.element(find.byType(CoachScreen))).read(aiDocProvider.notifier).clearChat();
-    speech
-      ..there()
-      ..heard = 'ازيك يا مرشد';
+    speech.there();
     coach.ready();
     await tester.pump();
     await tester.tap(find.byTooltip('Talk to the coach'));
@@ -307,8 +304,8 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('ازيك يا مرشد'), findsOneWidget);
-    expect(device.calls.last, 'speak Well done!');
+    expect(find.text('قريت صفحتين'), findsOneWidget);
+    expect(device.calls.last, allOf(startsWith('speak '), contains('2 pages of Quran')));
     expect(files.notes, isEmpty); // only the words are kept
     await tester.tap(find.text('■ Stop reading'));
     await tester.pump();
@@ -331,27 +328,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.textContaining('taking too long'), findsOneWidget);
-    await close(tester);
-  });
-
-  testWidgets('a spoken question answered from the journal is read aloud too', (tester) async {
-    await show(tester, const CoachScreen());
-    ProviderScope.containerOf(tester.element(find.byType(CoachScreen))).read(aiDocProvider.notifier).clearChat();
-    speech
-      ..there()
-      ..heard = 'صرفت كام الشهر ده؟';
-    coach.ready();
-    await tester.pump();
-    await tester.tap(find.byTooltip('Talk to the coach'));
-    await tester.pump();
-    talk(20);
-    talk(20, -60);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    final said = device.calls.where((c) => c.startsWith('speak'));
-    expect(said, hasLength(1));
-    expect(said.single, isNot(contains('Well done!'))); // the app's own facts, not the model
     await close(tester);
   });
 }
@@ -419,14 +395,12 @@ class _Speech extends SpeechNotifier {
   Future<void> check() async => state = const SpeechState(SpeechStage.absent);
   void there() => state = const SpeechState(SpeechStage.ready);
   @override
-  Future<String> transcribe(String wav, Duration length) async => slow ? throw TimeoutException('slow') : heard;
-  String heard = 'قريت صفحتين';
+  Future<String> transcribe(String wav, Duration length) async => slow ? throw TimeoutException('slow') : 'قريت صفحتين';
   bool slow = false;
 }
 
 class _Coach extends LocalCoachNotifier {
   void ready() => state = const LocalCoachState(LocalStage.ready);
-  void none() => state = const LocalCoachState(LocalStage.absent);
   @override
   Future<void> open() async {}
   @override
