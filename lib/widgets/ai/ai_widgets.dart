@@ -50,6 +50,14 @@ import '../journal/ink_text.dart';
 /// The coach's ink: a muted sage, like the washi tape on its note.
 const coachColor = Color(0xFF5E7D6A);
 
+/// The colour behind the coach: the sky at this hour, while the paper follows
+/// the day.
+final coachSkyProvider = Provider<Color?>((ref) {
+  if (ref.watch(paperLookProvider) != PaperLook.day) return null;
+  final light = ref.watch(dayLightProvider);
+  return Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
+});
+
 /// The coach for this profile: a girl in a hijab for the woman's profile,
 /// a bearded man for the man's (faceless, like the journal's figures).
 /// It shows how it feels with its body ([mood]); with [react] a tap makes it
@@ -87,19 +95,18 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
     final mood = _reaction ?? widget.mood;
     final period = switch (mood) {
       CoachMood.calm || CoachMood.care || CoachMood.dua || CoachMood.read || CoachMood.tea => const Duration(seconds: 3),
+      CoachMood.write => const Duration(milliseconds: 3600),
       CoachMood.sleepy => const Duration(seconds: 4),
       CoachMood.think => const Duration(milliseconds: 2400),
       _ => const Duration(milliseconds: 1600),
     };
-    final light = ref.watch(paperLookProvider) == PaperLook.day ? ref.watch(dayLightProvider) : null;
-    final sky = light == null ? null : Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood, sky),
+        painter: coachPainter(style, mood, ref.watch(coachSkyProvider), ref.watch(coachLookProvider)),
         color: coachColor,
         size: widget.size,
         period: period,

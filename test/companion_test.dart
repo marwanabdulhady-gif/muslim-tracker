@@ -16,6 +16,7 @@ import 'package:muslim_leader/data/docs/heart.dart';
 import 'package:muslim_leader/data/docs/moments.dart';
 import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/logic/coach_look.dart';
 import 'package:muslim_leader/logic/companion.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
@@ -450,6 +451,32 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(c, isNotNull);
       await close(tester);
+    });
+  });
+
+  group('back after a while', () {
+    test('counts calendar days, not hours', () {
+      expect(daysAway(DateTime(2026, 12, 20, 23, 50), DateTime(2026, 12, 21, 0, 10)), 1);
+      expect(daysAway(DateTime(2026, 12, 20, 8), DateTime(2026, 12, 23, 6)), awayDays);
+    });
+
+    test('speaks to a man or a woman, by name or without', () {
+      expect(welcomeBack.named('مروان').of('ar'), 'وحشتني يا مروان');
+      expect(welcomeBack.named('سارة').of('ar', her: true), 'وحشتيني يا سارة');
+      expect(welcomeBack.named('').of('ar'), 'وحشتني');
+    });
+  });
+
+  group('the coach\'s look', () {
+    test('is kept as it was chosen', () {
+      const look = CoachLook(clothes: 3, head: 2, headColor: 5, glasses: true, beard: false);
+      expect(CoachLook.decode(look.encode()), look);
+    });
+
+    test('falls back to the usual one when what was saved makes no sense', () {
+      expect(CoachLook.decode(''), const CoachLook());
+      expect(CoachLook.decode('x,1,2'), const CoachLook());
+      expect(CoachLook.decode('99,9,99,0,1'), const CoachLook(clothes: 7, head: 2, headColor: 7));
     });
   });
 }

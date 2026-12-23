@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/moments.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
+import '../logic/coach_look.dart';
 import '../logic/companion.dart';
 import '../logic/prayer_schedule.dart';
 import '../models/user_role.dart';
@@ -126,3 +127,24 @@ final openingProvider = Provider<Say?>((ref) {
 /// Counts the times the user asked to see the coach's note: it scrolls into
 /// view each time.
 final showNoteProvider = StateProvider<int>((ref) => 0);
+
+/// How the user dressed the coach.
+class CoachLookNotifier extends StateNotifier<CoachLook> {
+  CoachLookNotifier() : super(CoachLook.decode(Hive.box('settings').get('coachLook', defaultValue: '') as String));
+
+  void set(CoachLook look) {
+    state = look;
+    Hive.box('settings').put('coachLook', look.encode());
+  }
+}
+
+final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier());
+
+/// Notes that the journal was opened now, and tells whether the user was away
+/// long enough to be welcomed back. Kept on this phone.
+bool backAfterAWhile(DateTime now) {
+  final box = Hive.box('settings');
+  final last = DateTime.tryParse(box.get('lastOpened', defaultValue: '') as String);
+  box.put('lastOpened', now.toIso8601String());
+  return last != null && daysAway(last, now) >= awayDays;
+}

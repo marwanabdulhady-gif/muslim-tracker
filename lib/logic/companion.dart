@@ -347,3 +347,14 @@ List<(Visit, DateTime)> planVisits(PrayerSchedule s, int wakeAt) {
     (Visit.night, s.isha.add(const Duration(minutes: 75))),
   ];
 }
+
+/// Days away after which the coach welcomes the user back.
+const awayDays = 3;
+
+/// Whole days between [last] and [now], by the calendar.
+int daysAway(DateTime last, DateTime now) =>
+    DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(last.year, last.month, last.day)).inDays;
+
+/// Back after some days: glad to see them, and never a word about what was missed.
+const welcomeBack = Say('وحشتني{n}', 'I missed you{n}', 'وحشتيني{n}');
+const welcomeBackLine = Say('كُرّاستك زي ما سبتها. نبدأ بحاجة واحدة صغيرة؟', 'Your journal is just as you left it. Shall we start with one small thing?', 'كُرّاستك زي ما سبتيها. نبدأ بحاجة واحدة صغيرة؟');

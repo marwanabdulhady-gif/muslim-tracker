@@ -17,7 +17,8 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../ui/paper_button.dart';
 import '../companion/companion_card.dart' show scrollHere;
-import '../illustrations/figures.dart';
+import '../companion/coach_moment.dart';
+import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
 import '../journal/ink_text.dart';
 
@@ -165,7 +166,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CoachAvatar(size: 50, mood: step == null ? CoachMood.happy : moodForToday(ref)),
+                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForToday(ref)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

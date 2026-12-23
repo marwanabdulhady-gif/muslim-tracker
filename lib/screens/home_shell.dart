@@ -24,6 +24,7 @@ import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/photos.dart';
 import 'adhkar_screen.dart';
 import 'morning_screen.dart';
+import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
@@ -50,6 +51,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   bool _greeting = false; // the good-morning page is up
+  bool _back = false; // away for days, and not welcomed yet
   int _index = 0;
   Timer? _debounce;
 
@@ -110,6 +112,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
+      _back = backAfterAWhile(DateTime.now()) && ref.read(userRoleProvider) != UserRole.child;
       NotificationService.opened.addListener(_onNotification);
       if (NotificationService.opened.value != null) {
         _onNotification();
@@ -126,12 +129,21 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     });
   }
 
-  /// The first time the app is open after Fajr, the coach says good morning.
+  /// The first time the app is open after Fajr, the coach says good morning;
+  /// after some days away, it welcomes the user back instead.
   void _greet() {
     if (!mounted || _greeting || !ref.read(onboardedProvider)) return;
-    if (ref.read(visitProvider) != Visit.morning || ModalRoute.of(context)?.isCurrent == false) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final morning = ref.read(visitProvider) == Visit.morning;
+    if (!_back && !morning) return;
     _greeting = true;
     openToday(ref);
+    if (_back) {
+      _back = false;
+      if (morning) ref.read(visitsProvider.notifier).close(Visit.morning, DateTime.now());
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WelcomeBackScreen())).whenComplete(() => _greeting = false);
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MorningScreen())).whenComplete(() => _greeting = false);
   }
 

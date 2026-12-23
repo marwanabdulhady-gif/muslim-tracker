@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_look.dart';
 import '../../logic/day_light.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
@@ -59,6 +60,7 @@ class SkyStrip extends ConsumerWidget {
             _ => FigureStyle.man,
           },
           mood: moodForToday(ref),
+          look: ref.watch(coachLookProvider),
         ),
       ),
     );
@@ -141,7 +143,8 @@ class Roof {
   final int water; // glasses
   final FigureStyle coach;
   final CoachMood mood;
-  const Roof({required this.lanterns, required this.water, required this.coach, required this.mood});
+  final CoachLook look;
+  const Roof({required this.lanterns, required this.water, required this.coach, required this.mood, this.look = const CoachLook()});
 }
 
 class SkyPicture extends StatefulWidget {
@@ -211,7 +214,7 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
                     onTap: _poke,
                     child: Illustration(
                       key: ValueKey(_greeted),
-                      painter: _cutOut(coachPainter(roof.coach, _greeted ? CoachMood.wave : roof.mood, const Color(0x00000000))),
+                      painter: _cutOut(coachPainter(roof.coach, _greeted ? CoachMood.wave : roof.mood, const Color(0x00000000), roof.look)),
                       color: coachColor,
                       size: 124,
                       period: Duration(milliseconds: _greeted ? 1600 : 3200),
