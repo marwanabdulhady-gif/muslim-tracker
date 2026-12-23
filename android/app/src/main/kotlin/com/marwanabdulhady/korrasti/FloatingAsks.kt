@@ -244,6 +244,8 @@ object FloatingAsks {
     }
 
     fun written(context: Context, ids: List<*>) {
+        // Answered, so never counted as missed once its time is over.
+        for (id in ids) put(context, "counted", id as String, true)
         val answers = map(context, "answers")
         for (id in ids) answers.remove(id as String)
         prefs(context).edit().putString("answers", answers.toString()).apply()
