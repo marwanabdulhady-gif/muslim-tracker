@@ -91,16 +91,9 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
     if (text != null) await _voice.fixText(n, text, day);
   }
 
-  /// The coach's model turns the words into prayers, spending and the rest,
-  /// and asks before anything is saved.
-  void _log(String text) {
-    final stage = ref.read(localCoachProvider).stage;
-    if (stage == LocalStage.idle || stage == LocalStage.ready || stage == LocalStage.loading) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachScreen(log: text)));
-    } else {
-      showLocalModels(context);
-    }
-  }
+  /// The coach reads prayers, spending and the rest out of the words, and
+  /// asks before anything is saved. Needs no model.
+  void _log(String text) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachScreen(log: text)));
 
   @override
   Widget build(BuildContext context) {

@@ -268,7 +268,7 @@ void main() {
   testWidgets('a note is logged through the coach, after a yes', (tester) async {
     await show(tester, card);
     speech.there();
-    coach.ready();
+    coach.none(); // the words are read without a model
     final context = tester.element(find.byType(VoiceNotesCard));
     final container = ProviderScope.containerOf(context);
     final before = container.read(dailyEntryProvider).quranPages;
@@ -280,7 +280,6 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
-    expect(coach.logged, 'قريت صفحتين');
     expect(container.read(dailyEntryProvider).quranPages, before);
     await tester.tap(find.textContaining('Save to today'));
     await tester.pump(const Duration(seconds: 1));
@@ -291,7 +290,9 @@ void main() {
   testWidgets('talk to the coach: it hears, answers and reads the answer aloud', (tester) async {
     await show(tester, const CoachScreen());
     ProviderScope.containerOf(tester.element(find.byType(CoachScreen))).read(aiDocProvider.notifier).clearChat();
-    speech.there();
+    speech
+      ..there()
+      ..heard = 'ازيك يا مرشد';
     coach.ready();
     await tester.pump();
     await tester.tap(find.byTooltip('Talk to the coach'));
@@ -302,7 +303,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('قريت صفحتين'), findsOneWidget);
+    expect(find.text('ازيك يا مرشد'), findsOneWidget);
     expect(device.calls.last, 'speak Well done!');
     expect(files.notes, isEmpty); // only the words are kept
     await tester.tap(find.text('■ Stop reading'));
@@ -408,20 +409,14 @@ class _Speech extends SpeechNotifier {
 }
 
 class _Coach extends LocalCoachNotifier {
-  String? logged;
   void ready() => state = const LocalCoachState(LocalStage.ready);
+  void none() => state = const LocalCoachState(LocalStage.absent);
   @override
   Future<void> open() async {}
   @override
   Future<ModelCacheEntry?> check() async => null;
   @override
   Future<void> release() async {}
-  @override
-  Future<DayLog?> extractLog(String text) async {
-    logged = text;
-    return const DayLog(quranPages: 2);
-  }
-
   @override
   Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
   @override

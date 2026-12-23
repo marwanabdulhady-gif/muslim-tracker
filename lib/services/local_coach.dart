@@ -10,7 +10,6 @@ import '../data/docs/plans.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/bank_sms.dart';
 import '../logic/coach_tools.dart';
-import '../logic/day_log.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
 import '../logic/offline_coach.dart';
@@ -59,12 +58,13 @@ LocalModelInfo? parseModelLink(String raw) {
 }
 
 const localModels = [
+  // The default: in side-by-side tries it stuck to what the user said, while
+  // Nile-Chat blamed, wandered and made things up.
+  LocalModelInfo('gemma4e2b', 'Gemma 4 E2B', 'hf://unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf', 3.1, 'lcNoteGemma'),
   // Egyptian Arabic, trained for it (MBZUAI-Paris, on Gemma 3 4B).
   LocalModelInfo('nile4b', 'Nile-Chat 4B', 'hf://mradermacher/Nile-Chat-4B-GGUF/Nile-Chat-4B.Q4_K_M.gguf', 2.5, 'lcNoteNile'),
   // Egyptian + Arabizi chat on Qwen 2.5 3B (UBC-NLP): lighter, follows formats well.
   LocalModelInfo('nile3b', 'NileChat 3B', 'hf://DevQuasar/UBC-NLP.NileChat-3B-GGUF/UBC-NLP.NileChat-3B.Q4_K_M.gguf', 2.1, 'lcNoteNile3'),
-  // Google's newer Gemma 4 (2B effective): smarter in general, less Egyptian.
-  LocalModelInfo('gemma4e2b', 'Gemma 4 E2B', 'hf://unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf', 3.1, 'lcNoteGemma'),
   LocalModelInfo('gemma4e4b', 'Gemma 4 E4B', 'hf://unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_K_M.gguf', 5.0, 'lcNoteGemma4'),
 ];
 
@@ -119,6 +119,14 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
     }
   }
 
+  bool get _picked {
+    try {
+      return Hive.box('settings').get('localModel') != null;
+    } catch (_) {
+      return true;
+    }
+  }
+
   DefaultModelDownloadManager? _manager;
   Future<ModelDownloadManager> _files() async =>
       _manager ??= DefaultModelDownloadManager(defaultCacheDirectory: folder ?? await localModelsFolder());
@@ -140,8 +148,17 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
 
   /// Looks whether the picked model is on the phone, without loading it.
   Future<ModelCacheEntry?> check() async {
-    final m = model;
-    final entry = await _entry(m);
+    var m = model;
+    var entry = await _entry(m);
+    if (entry == null && !_picked) {
+      // nothing chosen, but a model from before the default changed is here
+      for (final old in localModels.skip(1)) {
+        if ((entry = await _entry(old)) == null) continue;
+        await Hive.box('settings').put('localModel', old.id);
+        m = old;
+        break;
+      }
+    }
     if (entry == null && mounted && m.id == model.id && state.stage == LocalStage.idle) {
       state = const LocalCoachState(LocalStage.absent);
     }
@@ -152,9 +169,8 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
   Future<void> open() async {
     _wanted = true;
     if (state.stage == LocalStage.ready || state.stage == LocalStage.downloading || state.stage == LocalStage.loading) return;
-    final m = model;
     final entry = await check();
-    if (entry != null && _wanted && mounted && m.id == model.id && state.stage != LocalStage.loading) await _load(entry);
+    if (entry != null && _wanted && mounted && state.stage != LocalStage.loading) await _load(entry);
   }
 
   /// Downloads the picked model (carries on from a partial download), then
@@ -310,7 +326,7 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
     try {
       await for (final c in e.create(
         messages,
-        params: GenerationParams(maxTokens: maxTokens, temp: 0.6, topP: 0.9, penalty: 1.12),
+        params: GenerationParams(maxTokens: maxTokens, temp: 0.4, topP: 0.9, penalty: 1.12),
         enableThinking: false,
       )) {
         if (c.text.isNotEmpty) yield c.text;
@@ -321,35 +337,6 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
   }
 
   void stop() => _engine?.cancelGeneration();
-
-  /// The harness, log mode: turns "صليت العصر ودفعت 10 ريال…" into a
-  /// [DayLog] (JSON locked to [dayLogSchema]). Nothing is saved here.
-  Future<DayLog?> extractLog(String text) async {
-    final e = _engine;
-    if (e == null || state.stage != LocalStage.ready) return null;
-    state = state.copy(generating: true);
-    try {
-      final raw = await e
-          .create(
-            [
-              LlamaChatMessage.fromText(role: LlamaChatRole.system, text: dayLogPrompt),
-              LlamaChatMessage.fromText(role: LlamaChatRole.user, text: text),
-            ],
-            params: const GenerationParams(maxTokens: 450, temp: 0),
-            responseFormat: const {
-              'type': 'json_schema',
-              'json_schema': {'name': 'day_log', 'schema': dayLogSchema},
-            },
-            enableThinking: false,
-          )
-          .text();
-      return DayLog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      return null;
-    } finally {
-      if (mounted) state = state.copy(generating: false);
-    }
-  }
 
   /// True while a page is using the model (see [open] and [release]).
   bool get inUse => _wanted;
@@ -470,9 +457,10 @@ final localCoachProvider = StateNotifierProvider<LocalCoachNotifier, LocalCoachS
 
 // ---------------------------------------------------------------- prompt
 
-/// The coach's instructions plus a short, plain summary of the user's own
-/// numbers (a small model does better with short text than with JSON).
-String localSystemPrompt(CoachData d, {Plan? plan}) {
+/// The coach's instructions. The user's own numbers go in only when [numbers]
+/// is set (they asked about them): otherwise a small model answers "my boss
+/// shouted at me" with how many prayers were missed.
+String localSystemPrompt(CoachData d, {Plan? plan, bool numbers = false}) {
   final ar = d.l10n.locale.languageCode != 'en';
   final s = d.last7;
   final e = d.todayEntry;
@@ -489,19 +477,29 @@ String localSystemPrompt(CoachData d, {Plan? plan}) {
           ? ' خطته الحالية: ${plan!.title}، والخطوة الجاية فيها: ${step.text}.'
           : ' Current plan: ${plan!.title}; its next step: ${step.text}.';
   if (!ar) {
-    return '''You are "the Coach" in Korrasti, a journal app where a Muslim tracks prayers, Quran, water, exercise, tasks, family and mood.
-Answer in warm, simple English, 2-5 short sentences. Encourage, never blame. Suggest one small concrete step.
-Never quote hadith or Quran verses (the app adds verified ones). No religious rulings: kindly suggest asking a scholar. No medical advice.
+    final own = numbers
+        ? "\nThe user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}.$planLine $ins"
+        : '';
+    return '''You are "the Coach" in Korrasti, a daily journal app for a Muslim. Talk like a calm, sensible friend, in simple English.
+Read the message carefully and answer exactly what it says, in 2-4 short sentences.
+If the user is upset or stuck: first name what is bothering them, from their own words, then give one small step for that problem, saying what to do and for how long.
+If they ask a question, answer it straight away with something practical. If the message is unclear, ask one short question.
+Don't blame, don't bring up their prayers, Quran or numbers unless they ask, don't call them by a name, and don't assume what they didn't say.
+Never quote hadith or Quran verses (the app adds verified ones). No religious rulings or medical advice.
 Never say you saved, added or will remind: here you only talk. The app shows a button for those.
-If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust and to call local emergency help.
-The user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}.$planLine $ins''';
+If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust now and to call local emergency help.$own''';
   }
-  return '''إنت «المرشد» جوه تطبيق «كُرّاستي»، دفتر يومي بيتابع فيه المسلم صلاته وقرآنه ومياهه ورياضته ومهامه وأهله ومزاجه.
-رد بالعامية المصرية، بأسلوب أخ كبير طيب، في 2 لـ 5 جمل قصيرة. شجّع وما تلومش وما تقارنش. اقترح خطوة صغيرة واحدة واضحة.
-ممنوع تكتب أحاديث أو آيات خالص (التطبيق بيضيف الموثّق منها). ما تفتيش في حلال وحرام، قول بلطف يسأل شيخ. ما تديش نصايح طبية.
+  final own = numbers
+      ? '\nأرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}.$planLine $ins'
+      : '';
+  return '''إنت «المرشد» في تطبيق «كُرّاستي»، دفتر يومي لمسلم مصري. اتكلم كصاحب عاقل وهادي، بالعامية المصرية البسيطة.
+اقرا الرسالة كويس وافهم المطلوب، ورد على اللي مكتوب فيها بالظبط، في 2 لـ 4 جمل قصيرة.
+لو صاحبها متضايق أو محتار: اذكر الأول اللي مضايقه من كلامه هو، وبعدين خطوة واحدة صغيرة تخص مشكلته، وقول يعمل إيه بالظبط وفي قد إيه وقت.
+لو سأل سؤال: جاوب عليه على طول بحاجة عملية. لو الرسالة مش واضحة: اسأل سؤال واحد قصير.
+ما تلومش، وما تفتحش سيرة الصلاة أو القرآن أو أي أرقام إلا لو اتسألت عنها، وما تناديش حد باسم، وما تفترضش حاجة ما اتقالتش.
+ممنوع آيات أو أحاديث (التطبيق بيضيف الموثّق منها) أو فتاوى أو نصايح طبية.
 ما تقولش إنك سجّلت أو ضفت أو هتفكّره: إنت هنا بتتكلم بس، والتطبيق بيطلّع زرار للحاجات دي.
-لو الكلام فيه أذية للنفس أو أزمة كبيرة، رد بحنية وانصحه يكلّم حد بيثق فيه دلوقتي ويتصل بالطوارئ.
-أرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}.$planLine $ins''';
+لو الكلام فيه أذية للنفس أو خطر، رد بحنية وانصحه يكلّم حد بيثق فيه دلوقتي ويتصل بالطوارئ.$own''';
 }
 
 /// The last few messages, in the shape chat models insist on: starting with

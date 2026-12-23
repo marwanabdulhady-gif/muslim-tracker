@@ -179,6 +179,13 @@ bool maySuitTool(String q) {
       ].any((w) => words.any((x) => x == w || x == 'و$w'));
 }
 
+/// The message is about how the user is doing in the journal, so the numbers
+/// belong in the answer.
+bool asksAboutSelf(String q) {
+  final t = foldText(q);
+  return _areaIn(t) != null || const ['ماشي كويس', 'شايفني', 'شايف اني', 'اسبوعي', 'يومي', 'ارقامي', 'مستواي', 'خطتي', 'هدفي', 'اهدافي', 'my week', 'my day', 'my goal', 'my plan', 'am i doing'].any(t.contains);
+}
+
 const _areaWords = {
   'prayer': ['صلا', 'صلي', 'فرض', 'فروض', 'الفجر', 'الضهر', 'العصر', 'المغرب', 'العشا', 'pray', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
   'quran': ['قران', 'الورد', 'مصحف', 'ختم', 'quran'],
@@ -193,7 +200,8 @@ const _areaWords = {
 String? _areaIn(String t) {
   // by the start of a word: "مواصلات" is not about "صلا"
   final words = [
-    for (final w in _words(t)) ...[w, _stem(w), if (w.length > 3 && 'بوهلن'.contains(w[0])) w.substring(1)],
+    for (final w in _words(t))
+      if (!_stem(w).startsWith('رياضيات')) ...[w, _stem(w), if (w.length > 3 && 'بوهلن'.contains(w[0])) w.substring(1)],
   ];
   final hit = [for (final e in _areaWords.entries) if (e.value.any((k) => words.any((w) => w.startsWith(k)))) e.key];
   return hit.length == 1 ? hit.first : null;
