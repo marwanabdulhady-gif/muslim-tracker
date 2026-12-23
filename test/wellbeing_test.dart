@@ -112,6 +112,12 @@ void main() {
     expect(nights, hasLength(8));
   });
 
+  test('a small habit is not reminded of twice', () {
+    const s = WellbeingState(on: true, access: true, breaks: false);
+    expect([for (final h in ['habit:sleep', 'habit:phone', 'habit:walk']) s.covers(h)], [true, false, false]);
+    expect(s.copyWith(access: false).covers('habit:sleep'), isFalse, reason: 'nothing would be said');
+  });
+
   group('kept on the phone', () {
     const channel = MethodChannel('muslim_leader/wellbeing');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

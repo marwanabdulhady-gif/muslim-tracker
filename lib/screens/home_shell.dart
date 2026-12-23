@@ -318,7 +318,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         gentle: ref.read(gentleProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
-            ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
+            ? [for (final h in ref.read(myHabitsProvider)) if (!ref.read(wellbeingProvider).covers(h.id)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
             : const [],
         beforeHome: ref.read(speaksToHerProvider) ? ref.read(usProvider).remindsAt : null,
         metToday: {

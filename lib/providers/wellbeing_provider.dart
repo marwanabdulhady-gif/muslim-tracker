@@ -53,6 +53,10 @@ class WellbeingState {
         phone: phone ?? this.phone,
       );
 
+  /// Whether the coach already reminds of a small habit from here, at the
+  /// moment it's needed, so its own reminder can rest.
+  bool covers(String habit) => on && access && switch (habit) { 'habit:sleep' => bed, 'habit:phone' => breaks, _ => false };
+
   Night? nightOf(DateTime day) => nights[dayKey(day)];
 
   /// The user's own usual time on the phone, from the last week's whole days;
