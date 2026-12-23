@@ -175,7 +175,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Finish slides');
       expect(c.read(dailyEntryProvider).mainTask, 'Finish slides');
       final openDay = find.text('Open my day');
-      await tester.scrollUntilVisible(openDay, 200, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(openDay, 200, scrollable: find.byType(Scrollable).first);
       await tester.pump();
       await tester.tap(openDay);
       await settle(tester);

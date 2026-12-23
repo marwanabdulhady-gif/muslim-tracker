@@ -114,7 +114,7 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
         child: Column(
           children: [
             const CoverStrip(),
-            const SkyStrip(),
+            const SkyStrip(low: true),
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 0),
               child: Row(

@@ -114,7 +114,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
         child: Column(
           children: [
             const CoverStrip(),
-            const SkyStrip(),
+            const SkyStrip(low: true),
             Expanded(
               child: ListView(
                 padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 24 + MediaQuery.paddingOf(context).bottom),

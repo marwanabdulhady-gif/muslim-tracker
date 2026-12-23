@@ -122,6 +122,7 @@ CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {
 
 /// What the coach is doing at this time of day.
 CoachMood moodForHour(DayLight light) => switch (light.part) {
+      DayPart.isha when (light.moon ?? 1) < 0.3 => CoachMood.read, // the evening
       DayPart.night || DayPart.isha => CoachMood.sleepy,
       DayPart.fajr || DayPart.maghrib => CoachMood.dua,
       DayPart.duha => (light.sun ?? 0) < 0.25 ? CoachMood.wave : CoachMood.calm,
