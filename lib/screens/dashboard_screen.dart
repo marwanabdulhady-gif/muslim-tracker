@@ -19,6 +19,7 @@ import '../logic/period_summary.dart';
 import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/next_step_card.dart';
+import '../widgets/companion/companion_card.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
@@ -85,6 +86,7 @@ class DashboardScreen extends ConsumerWidget {
                           for (var i = 0; i < top.length; i++)
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
+                            const CompanionCard(),
                             PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
