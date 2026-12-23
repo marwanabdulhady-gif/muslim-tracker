@@ -16,9 +16,11 @@ import '../services/home_widget_sync.dart';
 import '../logic/next_step.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
+import '../services/shared_text.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/money/shared_message.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
 import 'package:home_widget/home_widget.dart';
@@ -100,11 +102,17 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
+      SharedText.listen(_onSharedText);
       if (HomeWidgetSync.supported) {
         HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetTap);
         _widgetTaps = HomeWidget.widgetClicked.listen(_onWidgetTap);
       }
     });
+  }
+
+  /// A message shared into the app: offer it as an expense.
+  void _onSharedText(String text) {
+    if (mounted && ref.read(onboardedProvider)) showSharedMessage(context, ref, text);
   }
 
   /// The widget's 💧 button opens today and adds a glass of water.
@@ -122,6 +130,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   @override
   void dispose() {
     paperRoutes.unsubscribe(this);
+    SharedText.stop();
     _hushTimer?.cancel();
     _debounce?.cancel();
     _widgetTaps?.cancel();

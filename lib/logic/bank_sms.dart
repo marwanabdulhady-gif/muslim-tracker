@@ -245,3 +245,62 @@ List<BankTxn> findSpendings(Iterable<SmsMessage> messages, {Set<String> seen = c
   out.sort((a, b) => b.date.compareTo(a.date));
   return out;
 }
+
+enum SharedKind { spending, notSpending, code, unclear }
+
+/// What one message the user shared into the app says.
+class SharedRead {
+  final SharedKind kind;
+  final BankTxn? txn; // only for [SharedKind.spending]
+  const SharedRead(this.kind, [this.txn]);
+}
+
+/// Reads a message the user picked and shared. The sender and the time it
+/// arrived aren't shared, so the day comes from the text (today if it has
+/// none), and the fingerprint covers the text alone.
+SharedRead readSharedMessage(String text, DateTime now) {
+  final body = text.trim();
+  if (_secret.hasMatch(body)) return const SharedRead(SharedKind.code);
+  if (_notSpend.hasMatch(body)) return const SharedRead(SharedKind.notSpending);
+  // The user says it's a bank message, so an amount without a currency counts.
+  final t = parseBankSms(SmsMessage('bank', body, messageDate(body, now)));
+  if (t == null) return const SharedRead(SharedKind.unclear);
+  return SharedRead(
+    SharedKind.spending,
+    BankTxn(
+      amount: t.amount,
+      currency: t.currency,
+      merchant: t.merchant,
+      date: t.date,
+      kind: t.kind,
+      category: t.category,
+      ref: smsRef(SmsMessage('shared', body, DateTime.fromMillisecondsSinceEpoch(0))),
+      sender: '',
+    ),
+  );
+}
+
+final _dateIn = RegExp(r'(?<!\d)(\d{4}|\d{1,2})([/\-.])(\d{1,2})\2(\d{4}|\d{1,2})(?!\d)');
+
+/// The day written in a bank message, or [now] if there is none that makes
+/// sense. Banks write 2026-12-19, 19/12/2026, 19/12/26 and 26/12/19, so the
+/// reading closest to today, within the past year, wins.
+DateTime messageDate(String body, DateTime now) {
+  final latest = DateTime(now.year, now.month, now.day, 23, 59, 59);
+  final earliest = DateTime(now.year - 1, now.month, now.day);
+  DateTime? best;
+  void consider(int y, int m, int d) {
+    final date = DateTime(y < 100 ? 2000 + y : y, m, d);
+    if (date.month != m || date.day != d) return; // not a real date
+    if (date.isAfter(latest) || date.isBefore(earliest)) return;
+    if (best == null || date.isAfter(best!)) best = date;
+  }
+
+  for (final m in _dateIn.allMatches(normalizeDigits(body))) {
+    final a = m.group(1)!, c = m.group(4)!;
+    final x = int.parse(a), mid = int.parse(m.group(3)!), z = int.parse(c);
+    if (c.length != 4) consider(x, mid, z);
+    if (a.length != 4) consider(z, mid, x);
+  }
+  return best ?? now;
+}

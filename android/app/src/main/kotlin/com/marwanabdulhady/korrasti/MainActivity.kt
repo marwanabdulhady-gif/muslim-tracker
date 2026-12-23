@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        SharedText.attach(flutterEngine.dartExecutor.binaryMessenger)
         // Keeps the screen on while a model for the offline coach downloads.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/screen").setMethodCallHandler { call, result ->
             if (call.method == "keepOn") {
