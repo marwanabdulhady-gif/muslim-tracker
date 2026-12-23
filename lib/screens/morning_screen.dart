@@ -1,0 +1,206 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/docs/heart.dart';
+import '../data/docs/synced_doc.dart' show dayKey;
+import '../l10n/app_localizations.dart';
+import '../logic/companion.dart';
+import '../providers/app_providers.dart';
+import '../providers/companion_provider.dart';
+import '../providers/preferences_provider.dart';
+import '../services/notification_service.dart';
+import '../services/voice/voice_device.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/ai/ai_widgets.dart';
+import '../widgets/companion/companion_card.dart';
+import '../widgets/illustrations/figures.dart';
+import '../widgets/journal/doodle_icons.dart';
+import '../widgets/journal/ink_text.dart';
+import '../widgets/journal/page_header.dart';
+import '../widgets/journal/paper.dart';
+import '../widgets/journal/sketch.dart';
+import '../widgets/sky/sky_strip.dart';
+import '../widgets/ui/paper_button.dart';
+import '../widgets/ui/paper_motion.dart';
+import 'adhkar_screen.dart';
+
+/// The first page of the day: the coach says good morning, asks how the user
+/// slept and what matters today, then opens the journal. Comes up once, the
+/// first time the app is opened after Fajr.
+class MorningScreen extends ConsumerStatefulWidget {
+  const MorningScreen({super.key});
+
+  @override
+  ConsumerState<MorningScreen> createState() => _MorningScreenState();
+}
+
+class _MorningScreenState extends ConsumerState<MorningScreen> {
+  late final _task = TextEditingController(text: ref.read(dailyEntryProvider).mainTask);
+  MoodOption? _slept;
+
+  @override
+  void initState() {
+    super.initState();
+    final mood = ref.read(heartProvider).moodsOn(dayKey(DateTime.now()))['morning'];
+    for (final m in adultMoods) {
+      if (m.emoji == mood) _slept = m;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(visitsProvider.notifier).close(Visit.morning, DateTime.now());
+      if (ref.read(companionPrefsProvider).aloud) _hear();
+    });
+  }
+
+  @override
+  void dispose() {
+    _task.dispose();
+    super.dispose();
+  }
+
+  String _line() {
+    final lang = ref.read(localeProvider).languageCode;
+    return opening(Visit.morning, name: ref.read(companionPrefsProvider).name).of(lang);
+  }
+
+  void _hear({bool asked = false}) =>
+      sayAloud(context, ref, '${_line()}. ${AppLocalizations.of(context).get('morningSlept')}', asked: asked);
+
+  void _sleep(MoodOption m) {
+    HapticFeedback.selectionClick();
+    final day = dayKey(DateTime.now());
+    if (ref.read(heartProvider).moodsOn(day)['morning'] != m.emoji) ref.read(heartProvider.notifier).setMood(day, 'morning', m.emoji);
+    setState(() => _slept = m);
+    if (ref.read(companionPrefsProvider).aloud) {
+      sayAloud(context, ref, replyToMood(m.score, morning: true).of(ref.read(localeProvider).languageCode));
+    }
+  }
+
+  void _keepTask() {
+    openToday(ref);
+    final text = _task.text.trim();
+    if (text != ref.read(dailyEntryProvider).mainTask.trim()) ref.read(dailyEntryProvider.notifier).updateMainTask(text);
+  }
+
+  /// Turns the coach's messages and the adhkar reminders on together.
+  Future<void> _remindMe() async {
+    final reminders = ref.read(remindersProvider.notifier);
+    if (!await NotificationService.requestPermission()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
+      return;
+    }
+    reminders.set(ref.read(remindersProvider).copyWith(azkar: true, companion: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final lang = ref.watch(localeProvider).languageCode;
+    final prefs = ref.watch(remindersProvider);
+    final entry = ref.watch(dailyEntryProvider);
+    final asksTasks = ref.watch(habitsProvider).contains(Habit.tasks);
+    final slept = _slept;
+    final head = context.text.titleLarge?.copyWith(color: p.ink);
+    var i = 0;
+
+    return Scaffold(
+      backgroundColor: p.paper,
+      body: PaperBackground(
+        spacing: 30,
+        child: Column(
+          children: [
+            const CoverStrip(),
+            const SkyStrip(),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 24 + MediaQuery.paddingOf(context).bottom),
+                children: [
+                  Row(
+                    children: [
+                      CoachAvatar(size: 96, mood: slept == null ? CoachMood.wave : (slept.score == 1 ? CoachMood.care : CoachMood.happy)),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: InkWrite(child: InkText(_line(), style: context.text.headlineMedium?.copyWith(color: p.ink))),
+                      ),
+                      if (VoiceDevice.supported)
+                        IconButton(
+                          tooltip: l10n.get('companionHear'),
+                          icon: Doodle(Icons.volume_up_rounded, size: 22, color: p.muted),
+                          onPressed: () => _hear(asked: true),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  PaperIn(
+                    index: i++,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(l10n.get('morningSlept'), style: head),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final m in adultMoods)
+                          AnswerChip(emoji: m.emoji, label: l10n.get(m.labelKey), selected: slept == m, ink: p.ink, onTap: () => _sleep(m)),
+                      ]),
+                      if (slept != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(replyToMood(slept.score, morning: true).of(lang), style: context.text.bodyLarge?.copyWith(color: p.pen)),
+                        ).animate(key: ValueKey(slept)).fadeIn(duration: 300.ms),
+                    ]),
+                  ),
+                  if (asksTasks) ...[
+                    const SizedBox(height: 26),
+                    PaperIn(
+                      index: i++,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(l10n.get('morningTask'), style: head),
+                        TextField(
+                          controller: _task,
+                          textInputAction: TextInputAction.done,
+                          onChanged: (_) => _keepTask(),
+                          style: context.text.titleMedium?.copyWith(color: p.ink),
+                          decoration: InputDecoration(hintText: l10n.get('morningTaskHint')),
+                        ),
+                      ]),
+                    ),
+                  ],
+                  if (!prefs.companion || !prefs.azkar) ...[
+                    const SizedBox(height: 26),
+                    PaperIn(
+                      index: i++,
+                      child: SketchBorder(
+                        color: p.border,
+                        seed: 71,
+                        fill: p.card,
+                        padding: const EdgeInsets.all(12),
+                        child: Row(children: [
+                          Expanded(child: Text(l10n.get('morningRemind'), style: context.text.bodyLarge?.copyWith(color: p.ink))),
+                          const SizedBox(width: 10),
+                          PaperButton(label: l10n.get('morningRemindYes'), onTap: _remindMe),
+                        ]),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 28),
+                  Wrap(spacing: 12, runSpacing: 10, children: [
+                    if (entry.azkar['morning'] != true && ref.watch(habitsProvider).contains(Habit.quran))
+                      PaperButton(
+                        label: '🌅 ${l10n.get('morningAzkar')}',
+                        filled: true,
+                        onTap: () => Navigator.of(context)
+                            .pushReplacement(MaterialPageRoute<void>(builder: (_) => const AdhkarScreen(morning: true))),
+                      ),
+                    PaperButton(label: l10n.get('morningOpen'), onTap: () => Navigator.of(context).maybePop()),
+                  ]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

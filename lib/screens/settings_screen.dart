@@ -22,6 +22,7 @@ import '../widgets/ui/paper_motion.dart';
 import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
+import '../widgets/companion/companion_settings.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
@@ -127,6 +128,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       const SizedBox(height: 26),
+      if (role != UserRole.child) ...[const CompanionSettingsCard(index: 8), const SizedBox(height: 26)],
       const AiSettingsCard(),
       const LocalModelsSettingsCard(),
       const FunRemindersCard(index: 7),

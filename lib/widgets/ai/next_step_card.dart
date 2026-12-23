@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/insights.dart' show CoachAction;
+import '../../screens/adhkar_screen.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
 import '../../providers/app_providers.dart';
@@ -25,8 +27,8 @@ String stepText(AppLocalizations l10n, NextStep step) {
 }
 
 /// Does what the suggestion offers, right from the note.
-Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step) async {
-  final action = step.action;
+Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachAction? instead}) async {
+  final action = instead ?? step.action;
   if (action == null) return;
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -65,6 +67,8 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step) async {
       record((day, done) => day.updateAzkar('morning', done));
     case StepAction.eveningAzkar:
       record((day, done) => day.updateAzkar('evening', done));
+    case StepAction.readAzkar:
+      await AdhkarScreen.open(context, morning: action.value == 'morning');
     case StepAction.finishTask:
       record((day, done) => day.updateMainTaskCompleted(done));
     default:
@@ -177,11 +181,18 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                               runSpacing: 6,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
+                                if (step.lead case final lead?)
+                                  PaperButton(
+                                    label: l10n.get(lead.label),
+                                    color: const Color(0xFF3F6350),
+                                    filled: true,
+                                    onTap: () => runStep(context, ref, step, instead: lead),
+                                  ),
                                 if (step.action != null)
                                   PaperButton(
                                     label: l10n.get(step.action!.label),
                                     color: const Color(0xFF3F6350),
-                                    filled: true,
+                                    filled: step.lead == null,
                                     onTap: () => runStep(context, ref, step),
                                   ),
                                 TextButton(

@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
@@ -14,11 +15,17 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
-///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr
+///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, until
+///    they're ticked; tapping one opens the adhkar
+///  • the coach's good morning and two check-ins, until answered
 /// Scheduled three days ahead and rebuilt whenever the day's log changes.
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+
+  /// What the tapped notification is about: 'morning', 'talk',
+  /// 'azkar_morning' or 'azkar_evening'. Whoever handles it clears it.
+  static final opened = ValueNotifier<String?>(null);
 
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -35,7 +42,10 @@ class NotificationService {
             requestSoundPermission: false,
           ),
         ),
+        onDidReceiveNotificationResponse: (r) => opened.value = r.payload,
       );
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) opened.value = launch!.notificationResponse?.payload;
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
@@ -67,6 +77,10 @@ class NotificationService {
     required Set<String> loggedToday,
     required String lang,
     TodaySoFar today = const TodaySoFar(),
+    String name = '',
+    Set<Visit> metToday = const {},
+    bool visits = true,
+    Set<String> azkarToday = const {},
   }) async {
     if (!supported) return;
     await init();
@@ -80,7 +94,7 @@ class NotificationService {
       final now = DateTime.now();
       var id = 100;
 
-      Future<void> at(DateTime when, String title, String body, String channel, String channelName) async {
+      Future<void> at(DateTime when, String title, String body, String channel, String channelName, [String? payload]) async {
         id++;
         if (!when.isAfter(now)) return;
         await _plugin.zonedSchedule(
@@ -93,6 +107,7 @@ class NotificationService {
             android: AndroidNotificationDetails(channel, channelName, importance: Importance.high, priority: Priority.high),
             iOS: const DarwinNotificationDetails(),
           ),
+          payload: payload,
         );
       }
 
@@ -115,10 +130,26 @@ class NotificationService {
           }
         }
         if (azkar) {
-          await at(s.fajr.add(const Duration(minutes: 40)), l10n.get('notifMorning'), l10n.get('notifAzkarBody'),
-              'azkar_reminders', l10n.get('azkarReminders'));
-          await at(s.asr.add(const Duration(minutes: 30)), l10n.get('notifEvening'), l10n.get('notifAzkarBody'),
-              'azkar_reminders', l10n.get('azkarReminders'));
+          for (final (part, time, title) in [
+            ('morning', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
+            ('evening', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
+          ]) {
+            if (offset == 0 && azkarToday.contains(part)) {
+              id++;
+              continue;
+            }
+            await at(time, l10n.get(title), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'), 'azkar_$part');
+          }
+        }
+        if (prefs.companion && visits) {
+          for (final (visit, time) in planVisits(s, prefs.wakeAt)) {
+            if (offset == 0 && metToday.contains(visit)) {
+              id++;
+              continue;
+            }
+            final (title, body) = invitation(visit, name: name);
+            await at(time, title.of(lang), body.of(lang), 'companion', l10n.get('companionTitle'), visit == Visit.morning ? 'morning' : 'talk');
+          }
         }
       }
       for (final n in planHabitNudges(prefs, now, today)) {
