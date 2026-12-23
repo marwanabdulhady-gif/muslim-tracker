@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'coach_moment.dart';
+import '../illustrations/coach_scenes.dart';
 import '../../data/docs/heart.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
@@ -181,6 +183,19 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
   Say? _reply;
   bool _wantsTalk = false; // a hard day: offer the coach's page
   String? _met; // the name just given: the coach is pleased to meet them
+  /// The coach keeps the user company in what they're doing.
+  static const _doing = {
+    'work': [CoachMood.write, CoachMood.thumb],
+    'study': [CoachMood.read, CoachMood.hush],
+    'family': [CoachMood.hug, CoachMood.gift, CoachMood.dates],
+    'road': [CoachMood.walk],
+    'sport': [CoachMood.run, CoachMood.strong],
+    'rest': [CoachMood.tea, CoachMood.dates, CoachMood.laugh],
+    'task_done': [CoachMood.clap, CoachMood.jump, CoachMood.thumb],
+    'task_going': [CoachMood.proud, CoachMood.strong],
+    'task_not': [CoachMood.come],
+  };
+
   CoachMood _mood = CoachMood.happy;
   Timer? _leave;
 
@@ -218,14 +233,14 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
       openToday(ref);
       ref.read(dailyEntryProvider.notifier).updateMainTaskCompleted(true);
     }
-    _answered(visit, pickReply(a.replies, now), mood: a.id == 'task_done' ? CoachMood.cheer : CoachMood.happy);
+    _answered(visit, pickReply(a.replies, now), mood: pickDaily(_doing[a.id] ?? const [CoachMood.happy], now));
   }
 
   void _felt(Visit visit, MoodOption m) {
     final now = DateTime.now(), day = dayKey(now);
     if (ref.read(heartProvider).moodsOn(day)['night'] != m.emoji) ref.read(heartProvider.notifier).setMood(day, 'night', m.emoji);
     ref.read(momentsProvider.notifier).add(now, kind: 'mood_${m.score}', emoji: m.emoji);
-    _answered(visit, replyToMood(m.score, morning: false), mood: m.score >= 3 ? CoachMood.happy : CoachMood.care, talk: m.score == 1);
+    _answered(visit, replyToMood(m.score, morning: false), mood: m.score >= 3 ? pickDaily(const [CoachMood.happy, CoachMood.flower, CoachMood.laugh], now) : (m.score == 1 ? CoachMood.hug : CoachMood.care), talk: m.score == 1);
   }
 
   void _write(Visit? visit) {
@@ -307,7 +322,7 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
     final reply = _reply;
     final line = (reply ?? ref.watch(openingProvider)!).of(lang, her: her);
 
-    return _note(context, line, reply == null ? CoachMood.wave : _mood, [
+    return _note(context, line, reply == null ? (_writing ? CoachMood.listen : CoachMood.wave) : _mood, [
       if (reply == null) ...[
         Wrap(
           spacing: 8,
@@ -372,7 +387,7 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CoachAvatar(size: 62, mood: mood),
+                  CoachPicture(CoachScene.hello, size: 92, doing: mood),
                   const SizedBox(width: 12),
                   Expanded(
                     child: AnimatedSwitcher(

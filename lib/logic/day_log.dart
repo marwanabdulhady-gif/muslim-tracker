@@ -103,7 +103,7 @@ class DayLog {
     if (quranPages > 0) return l10n.fmt('logSayQuran', {'n': quranPages});
     if (water > 0) return l10n.fmt('logSayWater', {'n': water});
     if (exerciseMinutes > 0) return l10n.fmt('logSayExercise', {'n': exerciseMinutes, 'a': exercise}).trim();
-    if (azkar.isNotEmpty) return l10n.get(azkar.first == 'morning' ? 'morningAzkar' : 'eveningAzkar');
+    if (azkar.isNotEmpty) return l10n.get('${azkar.first}Azkar');
     if (spent.isNotEmpty) {
       final n = spent.first.amount;
       return l10n.fmt('logSaySpent', {'n': n == n.roundToDouble() ? n.round() : n, 'w': spent.first.what}).trim();
@@ -137,7 +137,7 @@ class DayLog {
       if (quranPages > 0) l10n.fmt('logQuran', {'n': quranPages}),
       if (water > 0) l10n.fmt('logWater', {'n': water}),
       if (exerciseMinutes > 0) l10n.fmt('logExercise', {'n': exerciseMinutes, 'a': exercise.isEmpty ? '' : ' ($exercise)'}),
-      for (final a in azkar) l10n.get(a == 'morning' ? 'morningAzkar' : 'eveningAzkar'),
+      for (final a in azkar) l10n.get('${a}Azkar'),
       for (final d in done) '✓ $d',
       for (final t in todo) l10n.fmt('logTodo', {'t': t}),
       for (final s in spent) l10n.fmt('logSpent', {'n': amt(s.amount), 'w': _what(s, l10n)}),
@@ -482,6 +482,7 @@ DayLog _read(String text, [Map<String, String> fixed = const {}]) {
       if (any(['اذكار', 'azkar', 'adhkar'])) {
         if (any(['صباح', 'صبح', 'morning'])) used = azkar.add('morning') || used;
         if (any(['مساء', 'مسا', 'evening'])) used = azkar.add('evening') || used;
+        if (any(['نوم', 'sleep', 'bedtime'])) used = azkar.add('sleep') || used;
       }
       final book = any(['كتاب', 'روايه', 'book', 'novel']);
       if (!book && (any(['قران', 'مصحف', 'ورد', 'سوره', 'quran']) || (any(['قريت', 'قرات', 'read']) && t.any(_pages.hasMatch)) || (any(['قريت', 'ختمت']) && part(['جزء', 'جزئ'])))) {

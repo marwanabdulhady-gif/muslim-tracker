@@ -6,13 +6,17 @@ import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../screens/coach_look_screen.dart';
+import '../../screens/news_screen.dart';
 import '../../services/notification_service.dart';
 import '../../services/voice/voice_device.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../illustrations/coach_scenes.dart';
 import '../stateful_text_field.dart';
 import '../ui/cards.dart';
 import '../ui/paper_button.dart';
+import 'coach_moment.dart';
 import 'companion_card.dart';
 
 /// Settings: the coach's good morning and check-ins, its voice, and what it
@@ -49,6 +53,20 @@ class CompanionSettingsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(children: [
+            const CoachPicture(CoachScene.hello, size: 96),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  PaperButton(label: l10n.get('lookTitle', her: her), onTap: () => CoachLookScreen.open(context)),
+                  TextButton(onPressed: () => NewsScreen.open(context), child: Text(l10n.get('newsOpen'))),
+                ]),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
           StatefulTextField(
             initialValue: prefs.name,
             style: context.text.titleMedium,

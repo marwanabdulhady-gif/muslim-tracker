@@ -5,7 +5,9 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/cities.dart';
+import '../data/habit_pack.dart' show anyHabit, anyHabitLine;
 import '../l10n/app_localizations.dart';
+import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
@@ -15,10 +17,16 @@ import '../models/user_role.dart';
 import '../providers/preferences_provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+/// A small habit to remind of. [call] is null when it isn't named on a locked
+/// phone.
+typedef HabitCall = ({String id, Say? call, int from});
+
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
-///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, until
-///    they're ticked; tapping one opens the adhkar
+///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, sleep
+///    azkar at bedtime, until they're ticked; tapping one opens the adhkar
+///  • both grow firmer when the same one keeps being left, and a prayer then
+///    gets one more call 25 min before its time ends (not Isha)
 ///  • the coach's messages through the day, as many as the user chose
 /// Scheduled three days ahead and rebuilt whenever the day's log changes.
 class NotificationService {
@@ -26,7 +34,7 @@ class NotificationService {
   static bool _ready = false;
 
   /// What the tapped notification is about: 'morning', 'talk', 'step:' and a
-  /// suggestion's id, 'azkar_morning', 'azkar_evening', or [less] when its
+  /// suggestion's id, 'azkar_morning', 'azkar_evening', 'azkar_sleep', or [less] when its
   /// "talk to me less" button was tapped. Whoever handles it clears it.
   static final opened = ValueNotifier<String?>(null);
 
@@ -88,8 +96,13 @@ class NotificationService {
     UserRole role = UserRole.adultMale,
     Set<String>? habits,
     DailyEntry? page,
+    List<DailyEntry> history = const [],
+    bool gentle = false,
     Set<Visit> metToday = const {},
     Set<String> azkarToday = const {},
+    List<DateTime> meetings = const [],
+    List<HabitCall> mine = const [],
+    int? beforeHome,
   }) async {
     if (!supported) return;
     await init();
@@ -99,9 +112,65 @@ class NotificationService {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
       await _scheduleOnce();
-      if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));
       final now = DateTime.now();
+      // An hour before. Who and where stay off the lock screen.
+      final soon = [for (final m in meetings) m.subtract(const Duration(hours: 1))].where((t) => t.isAfter(now)).take(20);
+      for (final (i, t) in soon.indexed) {
+        await _plugin.zonedSchedule(
+          id: 2100 + i,
+          title: l10n.get('meetSoon'),
+          body: l10n.get('meetSoonBody', her: her),
+          scheduledDate: tz.TZDateTime.from(t.toUtc(), tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails('meetings', l10n.get('meetings'), importance: Importance.high, priority: Priority.high),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          payload: 'meeting',
+        );
+      }
+      final from = DateTime(now.year, now.month, now.day);
+      Future<void> small(int id, DateTime when, String title, String body, String channel, String channelName, String opens) async {
+        if (!when.isAfter(now)) return;
+        await _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(channel, channelName, importance: Importance.defaultImportance),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          payload: opens,
+        );
+      }
+
+      for (var offset = 0; offset < 3; offset++) {
+        // Says only that it's her own time: nothing about whom it's before.
+        if (beforeHome != null) {
+          await small(2200 + offset, DateTime(now.year, now.month, now.day + offset, 0, beforeHome), l10n.get('usNotif'), l10n.get('usNotifBody'),
+              'quiet_time', l10n.get('usNotifChannel'), 'us');
+        }
+        for (final (i, h) in mine.take(33).indexed) {
+          if (offset == 0 && page?.roleSpecificTasks[h.id] == true) continue;
+          final day = DateTime(now.year, now.month, now.day + offset);
+          final tone = toneFor(h.id, missesAhead(h.id, day, from, (d) => isSameDay(d, now) ? page : HistoryRepo.onDay(history, d)),
+              gentle: gentle && offset == 0, her: her);
+          final nudge = nudgeFor(h.id, tone);
+          await small(
+            2300 + offset * 33 + i,
+            DateTime(now.year, now.month, now.day + offset, 0, h.from),
+            (nudge?.$1.named(name) ?? h.call ?? anyHabit).of(lang, her: her),
+            (nudge == null ? anyHabitLine : h.call ?? nudge.$2).of(lang, her: her),
+            'small_habits',
+            l10n.get('myPack'),
+            'step:${h.id}',
+          );
+        }
+      }
+      if (!prefs.any) return;
       var id = 100;
 
       Future<void> at(DateTime when, String title, String body, String channel, String channelName, [String? payload, String? lessLabel]) async {
@@ -127,8 +196,15 @@ class NotificationService {
         );
       }
 
+      final first = DateTime(now.year, now.month, now.day);
+      DailyEntry? pageOf(DateTime d) => isSameDay(d, now) ? page : HistoryRepo.onDay(history, d);
+
       for (var offset = 0; offset < 3; offset++) {
-        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        final day = DateTime(now.year, now.month, now.day + offset);
+        final kind = gentle && offset == 0;
+        CoachTone toneOf(String step) => role == UserRole.child
+            ? CoachTone.tender
+            : toneFor(step, missesAhead(step, day, first, pageOf), gentle: kind, her: her);
         final s = PrayerSchedule.of(city, day);
         if (prayers) {
           for (final k in fardPrayers) {
@@ -136,25 +212,35 @@ class NotificationService {
               id++;
               continue;
             }
+            final tone = toneOf('prayer_$k');
+            String title(CoachNudge n) => n.$1.named(name).of(lang, her: her).replaceAll('{p}', l10n.get(k));
+            final nudge = nudgeFor('prayer_$k', tone);
             await at(
               s.timeOf(k)!.add(const Duration(minutes: 20)),
-              l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}, her: her),
-              l10n.get('notifPrayerBody', her: her),
+              nudge == null ? l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}, her: her) : title(nudge),
+              nudge == null ? l10n.get('notifPrayerBody', her: her) : nudge.$2.of(lang, her: her),
               'prayer_reminders',
               l10n.get('prayerReminders'),
             );
+            // Isha's time runs through the night: nobody is woken for it.
+            if (lastCall(tone) case final last? when k != 'isha') {
+              await at(s.windowOf(k)!.$2.subtract(const Duration(minutes: 25)), title(last), last.$2.of(lang, her: her), 'prayer_reminders',
+                  l10n.get('prayerReminders'));
+            }
           }
         }
         if (azkar) {
-          for (final (part, time, title) in [
-            ('morning', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
-            ('evening', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
+          for (final (part, step, time, title) in [
+            ('morning', 'azkar_am', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
+            ('evening', 'azkar_pm', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
+            ('sleep', 'azkar_sleep', s.bedtime, 'notifSleep'),
           ]) {
             if (offset == 0 && azkarToday.contains(part)) {
               id++;
               continue;
             }
-            await at(time, l10n.get(title), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'), 'azkar_$part');
+            final nudge = nudgeFor(step, toneOf(step));
+            await at(time, nudge?.$1.named(name).of(lang, her: her) ?? l10n.get(title), nudge?.$2.of(lang, her: her) ?? l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'), 'azkar_$part');
           }
         }
         if (prefs.companion && role != UserRole.child) {
@@ -166,8 +252,10 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm'], if (prefs.water) 'water'},
+            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water) 'water'},
             name: name,
+            toneOf: toneOf,
+            gentle: kind,
           );
           for (final t in touches) {
             // The user is here now: nothing to add for a while.

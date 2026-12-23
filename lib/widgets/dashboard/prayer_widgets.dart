@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -19,6 +21,7 @@ import '../ui/paper_button.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../illustrations/animated_emoji.dart';
+import '../illustrations/flipbook.dart';
 
 /// Static info for each prayer row.
 class PrayerSpec {
@@ -108,6 +111,7 @@ void logPending(BuildContext context, WidgetRef ref) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(l10n.fmt('loggedN', {'n': keys.length})),
+      persist: false,
       action: SnackBarAction(
         label: l10n.get('undo'),
         onPressed: () => previous.forEach(notifier.updatePrayer),
@@ -186,9 +190,10 @@ class NextPrayerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                AnimatedEmoji(doodle, motion: EmojiMotion.still, size: 32, active: true, color: const Color(0xFF2E2614))
-                    .animate(onPlay: (c) => c.repeat(reverse: true))
-                    .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
+                Flip(
+                  builder: (context, page, child) => Transform.translate(offset: Offset(0, 1.5 * math.cos(page / 13 * math.pi) - 1.5), child: child),
+                  child: AnimatedEmoji(doodle, motion: EmojiMotion.still, size: 32, active: true, color: const Color(0xFF2E2614)),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
