@@ -336,6 +336,15 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('left alone, the whole Today page stops drawing', (tester) async {
+      await open(tester, const HomeShell(), s.dhuhr.add(minute));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await close(tester);
+    });
+
     testWidgets('passing on the name is respected', (tester) async {
       await Hive.box('settings').put('companionMet', false);
       await open(tester, const Scaffold(body: SingleChildScrollView(child: CompanionCard())), s.dhuhr.add(minute));

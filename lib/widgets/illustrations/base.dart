@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../theme/app_palette.dart';
 import 'crayon_canvas.dart';
+import 'flipbook.dart';
 
 /// Colors handed to every illustration painter.
 class IlloColors {
@@ -51,8 +52,7 @@ class Illustration extends StatefulWidget {
   State<Illustration> createState() => _IllustrationState();
 }
 
-class _IllustrationState extends State<Illustration> with TickerProviderStateMixin {
-  late final AnimationController _loop = AnimationController(vsync: this, duration: widget.period);
+class _IllustrationState extends State<Illustration> with SingleTickerProviderStateMixin, FlipbookState {
   late final AnimationController _done = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -60,26 +60,18 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
   );
 
   @override
-  void initState() {
-    super.initState();
-    _loop.repeat();
-  }
-
-  @override
   void didUpdateWidget(covariant Illustration old) {
     super.didUpdateWidget(old);
-    if (old.period != widget.period) _loop.duration = widget.period;
     if (widget.done != old.done) {
       widget.done ? _done.forward(from: 0) : _done.reverse();
     }
   }
 
   /// Drawn like a flip book: about ten pictures a second.
-  int get _frames => math.max(1, (widget.period.inMilliseconds / 95).round());
+  int get _frames => math.max(1, (widget.period.inMilliseconds / Flipbook.page.inMilliseconds).round());
 
   @override
   void dispose() {
-    _loop.dispose();
     _done.dispose();
     super.dispose();
   }
@@ -90,12 +82,12 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
     final colors = IlloColors.of(context, widget.color);
     return RepaintBoundary(
       child: AnimatedBuilder(
-        animation: Listenable.merge([_loop, _done]),
+        animation: Listenable.merge([page, _done]),
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
           painter: _IlloPainter(
             widget.painter,
-            reduce ? 0 : (_loop.value * _frames).floor(),
+            reduce ? 0 : page.value % _frames,
             _frames,
             Curves.easeOutBack.transform(_done.value).clamp(0.0, 1.2),
             colors,
