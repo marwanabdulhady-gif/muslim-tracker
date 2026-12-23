@@ -39,7 +39,7 @@ final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
 void reloadRestored(WidgetRef ref) {
   ref.invalidate(localeProvider);
   ref.invalidate(userRoleProvider);
-  ref.invalidate(themeModeProvider);
+  ref.invalidate(paperLookProvider);
   ref.invalidate(habitsProvider);
   ref.invalidate(cityProvider);
   ref.invalidate(remindersProvider);

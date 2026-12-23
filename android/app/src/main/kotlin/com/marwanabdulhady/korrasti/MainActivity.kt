@@ -18,10 +18,12 @@ class MainActivity : FlutterActivity() {
     private val requestCode = 4207
     private var pending: MethodChannel.Result? = null
     private var sounds: PaperSounds? = null
+    private var voice: Voice? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
         // Keeps the screen on while a model for the offline coach downloads.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/screen").setMethodCallHandler { call, result ->
             if (call.method == "keepOn") {
@@ -73,6 +75,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         sounds?.release()
         sounds = null
+        voice?.release()
+        voice = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -111,6 +115,8 @@ class MainActivity : FlutterActivity() {
         if (code == requestCode) {
             pending?.success(results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
             pending = null
+        } else if (code == Voice.PERMISSION_CODE) {
+            voice?.onPermission(results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
         }
     }
 }

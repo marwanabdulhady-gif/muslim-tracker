@@ -19,6 +19,7 @@ import '../services/paper_sounds.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/sky/window_light.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
 import 'package:home_widget/home_widget.dart';
@@ -215,6 +216,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
               child: NotebookPages(index: _index, pages: _pages),
             ),
           ),
+          const Positioned.fill(child: WindowLight()),
           if (said != null)
             PositionedDirectional(
               start: 56,

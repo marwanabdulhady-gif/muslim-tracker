@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.READ_SMS"/>
     <!-- Approximate location is enough for prayer times -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Voice notes and talking to the coach; asked for on the first tap of the microphone -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="كُرّاستي"
         android:name="${applicationName}"
@@ -67,6 +70,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- the phone's reading voice, for the coach's spoken answers -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
         <!-- open library links in the browser (url_launcher) -->
         <intent>
