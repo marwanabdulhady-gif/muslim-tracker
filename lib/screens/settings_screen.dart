@@ -38,7 +38,7 @@ class SettingsScreen extends ConsumerWidget {
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
     final lang = ref.watch(localeProvider).languageCode;
-    final mode = ref.watch(themeModeProvider);
+    final mode = ref.watch(paperLookProvider);
     final user = ref.watch(authServiceProvider).currentUser;
 
     final sections = <Widget>[
@@ -182,25 +182,29 @@ class SettingsScreen extends ConsumerWidget {
         title: l10n.get('appearance'),
         emoji: '🎨',
         color: p.accent,
-        subtitle: role == UserRole.child ? '🧒 ☀️' : null,
-        child: Row(
+        subtitle: mode == PaperLook.day ? l10n.get('lookDaySub') : null,
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            for (final m in [ThemeMode.light, ThemeMode.dark, ThemeMode.system]) ...[
-              Expanded(
-                child: _Choice(
-                  emoji: switch (m) {
-                    ThemeMode.light => '☀️',
-                    ThemeMode.dark => '🌙',
-                    ThemeMode.system => '🌓',
-                  },
-                  label: l10n.get(m.name),
-                  selected: mode == m,
-                  seed: 10 + m.index,
-                  onTap: () => ref.read(themeModeProvider.notifier).set(m),
+            for (final m in PaperLook.values)
+              // Children always write on light paper.
+              if (role != UserRole.child || m == PaperLook.day || m == PaperLook.light)
+                FractionallySizedBox(
+                  widthFactor: 0.47,
+                  child: _Choice(
+                    emoji: switch (m) {
+                      PaperLook.day => '🌅',
+                      PaperLook.light => '☀️',
+                      PaperLook.dark => '🌙',
+                      PaperLook.system => '🌓',
+                    },
+                    label: l10n.get(m == PaperLook.day ? 'lookDay' : m.name),
+                    selected: mode == m,
+                    seed: 10 + m.index,
+                    onTap: () => ref.read(paperLookProvider.notifier).set(m),
+                  ),
                 ),
-              ),
-              if (m != ThemeMode.system) const SizedBox(width: 10),
-            ],
           ],
         ),
       ),

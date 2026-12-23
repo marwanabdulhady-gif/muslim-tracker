@@ -904,6 +904,8 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump(const Duration(seconds: 1));
     expect(fake.calls.single, 'chat');
+    await tester.pump(const Duration(seconds: 1)); // it scrolls to the answer
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Good week! One small step:'), findsOneWidget);
     expect(findDrawn('✓ Add a walk'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));

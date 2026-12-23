@@ -20,6 +20,7 @@ class AppThemes {
     UserRole role, {
     Brightness brightness = Brightness.light,
     String lang = 'ar',
+    PaperTint? light,
   }) {
     final dark = brightness == Brightness.dark && role != UserRole.child;
     final spec = switch (role) {
@@ -27,7 +28,7 @@ class AppThemes {
       UserRole.adultFemale => dark ? _femaleDark : _femaleLight,
       UserRole.child => _kid,
     };
-    return _build(spec, dark ? Brightness.dark : Brightness.light, lang);
+    return _build(light == null || dark ? spec : spec.under(light), dark ? Brightness.dark : Brightness.light, lang);
   }
 
   // ---------------- Paper specs ----------------

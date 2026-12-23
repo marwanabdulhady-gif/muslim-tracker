@@ -253,6 +253,21 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(17, 12), Offset(17, 15.5)]);
     p.line(const [Offset(20, 12), Offset(20, 14.5)]);
   },
+  Icons.mic_rounded: (p) {
+    p.path(Path()..addRRect(RRect.fromLTRBR(8.5, 2.5, 15.5, 14, const Radius.circular(3.5))));
+    p.path(Path()
+      ..moveTo(5, 11)
+      ..quadraticBezierTo(5, 17.5, 12, 17.5)
+      ..quadraticBezierTo(19, 17.5, 19, 11));
+    p.line(const [Offset(12, 17.5), Offset(12, 21.5)]);
+    p.line(const [Offset(8.5, 21.5), Offset(15.5, 21.5)]);
+  },
+  Icons.play_arrow_rounded: (p) => p.path(Path()..addPolygon(const [Offset(7, 4), Offset(19.5, 12), Offset(7, 20)], true), fill: true),
+  Icons.pause_rounded: (p) {
+    p.path(_box(6, 4.5, 10, 19.5), fill: true);
+    p.path(_box(14, 4.5, 18, 19.5), fill: true);
+  },
+  Icons.stop_rounded: (p) => p.path(_box(5.5, 5.5, 18.5, 18.5), fill: true),
   Icons.add_home_rounded: (p) {
     p.line(const [Offset(3, 11), Offset(12, 3.5), Offset(21, 11)]);
     p.line(const [Offset(5.5, 9), Offset(5.5, 20.5), Offset(18.5, 20.5), Offset(18.5, 9)]);

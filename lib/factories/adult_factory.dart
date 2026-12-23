@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
+import '../logic/voice_audio.dart' show clock;
+import '../providers/voice_provider.dart';
+import '../services/voice/voice_device.dart';
+import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
@@ -80,6 +84,7 @@ class AdultFactory implements SectionFactory {
     final renewed = heart.renewedOn(day).length;
     final fam = ref.watch(familyProvider);
     final spend = ref.watch(expensesProvider);
+    final recordings = ref.watch(voiceNotesProvider(day)).valueOrNull ?? const [];
 
     return [
       if (on(Habit.quran))
@@ -224,6 +229,17 @@ class AdultFactory implements SectionFactory {
         summary: data.reflection.trim().isEmpty ? l10n.get('reflectionHint') : data.reflection.trim(),
         build: (c) => const ReflectionCard(index: 2),
       ),
+      if (VoiceDevice.supported)
+        SectionDef(
+          id: 'voice',
+          title: l10n.get('voiceTitle'),
+          color: pen,
+          emoji: '🎙️',
+          summary: recordings.isEmpty
+              ? l10n.get('voiceHint')
+              : l10n.fmt('voiceCount', {'n': recordings.length, 't': clock(recordings.fold(Duration.zero, (a, n) => a + n.length))}),
+          build: (c) => const VoiceNotesCard(index: 3),
+        ),
     ];
   }
 

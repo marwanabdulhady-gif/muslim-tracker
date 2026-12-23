@@ -32,6 +32,8 @@ dependencies:
   llamadart: 0.26.2
   http: ^1.2.0
   path_provider: ^2.1.6
+  # Speech to text (android/app/src/main/cpp).
+  ffi: ^2.1.4
 
 dev_dependencies:
   flutter_test:
