@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../journal/doodle_icons.dart';
+import 'flipbook.dart';
 
 enum EmojiMotion { still, bounce, wiggle, float, spin, pulse, sleep, write, steam, ring }
 
@@ -21,26 +22,9 @@ class AnimatedEmoji extends StatefulWidget {
   State<AnimatedEmoji> createState() => _AnimatedEmojiState();
 }
 
-class _AnimatedEmojiState extends State<AnimatedEmoji> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: Duration(milliseconds: 1600 + widget.emoji.hashCode % 900),
-  )
-    ..addListener(_turn)
-    ..repeat();
-
-  /// Frames of the loop; the drawing only changes this many times.
-  late final int _frames = (_c.duration!.inMilliseconds / 85).round();
-  final _frame = ValueNotifier(0);
-
-  void _turn() => _frame.value = (_c.value * _frames).floor() % _frames;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    _frame.dispose();
-    super.dispose();
-  }
+class _AnimatedEmojiState extends State<AnimatedEmoji> with FlipbookState {
+  /// Pages of the loop, a little different for each drawing.
+  late final int _frames = 16 + widget.emoji.hashCode % 9;
 
   @override
   Widget build(BuildContext context) {
@@ -56,13 +40,14 @@ class _AnimatedEmojiState extends State<AnimatedEmoji> with SingleTickerProvider
           duration: const Duration(milliseconds: 700),
           curve: Curves.easeInOut,
           builder: (context, colour, _) => AnimatedBuilder(
-            animation: _frame,
+            animation: page,
             builder: (context, _) {
-              final t = reduce ? 0.0 : _frame.value / _frames;
+              final frame = page.value % _frames;
+              final t = reduce ? 0.0 : frame / _frames;
               final k = widget.active ? 1.0 : 0.45;
               final w = math.sin(t * 2 * math.pi);
               Widget e =
-                  EmojiGlyph(widget.emoji, size: s * 1.08, color: widget.color, colour: colour, hand: reduce ? 0 : (_frame.value ~/ 2) % 3);
+                  EmojiGlyph(widget.emoji, size: s * 1.08, color: widget.color, colour: colour, hand: reduce ? 0 : (frame ~/ 2) % 3);
               final extras = <Widget>[];
               switch (widget.motion) {
                 case EmojiMotion.still:

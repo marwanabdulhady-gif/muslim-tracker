@@ -47,6 +47,9 @@ class StepSnoozeNotifier extends StateNotifier<Map<String, DateTime>> {
   }
 }
 
+/// The suggestion a tapped message was about: it goes first.
+final pinnedStepProvider = StateProvider<String?>((ref) => null);
+
 /// What to suggest now, most useful first. Always about today, whichever day
 /// is open, and refreshed as the day goes on.
 final nextStepsProvider = Provider<List<NextStep>>((ref) {
@@ -74,8 +77,10 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
       prayerRemindersOn: reminders.prayers,
     ),
   );
-  return [
+  final pinned = ref.watch(pinnedStepProvider);
+  final waiting = [
     for (final s in steps)
       if (!(snoozed[s.id]?.isAfter(now) ?? false)) s,
   ];
+  return [...waiting.where((s) => s.id == pinned), ...waiting.where((s) => s.id != pinned)];
 });

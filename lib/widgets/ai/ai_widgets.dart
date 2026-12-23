@@ -18,7 +18,9 @@ import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
+import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/theme_mode_provider.dart';
 import '../../providers/voice_provider.dart';
@@ -47,6 +49,14 @@ import '../journal/ink_text.dart';
 
 /// The coach's ink: a muted sage, like the washi tape on its note.
 const coachColor = Color(0xFF5E7D6A);
+
+/// The colour behind the coach: the sky at this hour, while the paper follows
+/// the day.
+final coachSkyProvider = Provider<Color?>((ref) {
+  if (ref.watch(paperLookProvider) != PaperLook.day) return null;
+  final light = ref.watch(dayLightProvider);
+  return Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
+});
 
 /// The coach for this profile: a girl in a hijab for the woman's profile,
 /// a bearded man for the man's (faceless, like the journal's figures).
@@ -85,19 +95,18 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
     final mood = _reaction ?? widget.mood;
     final period = switch (mood) {
       CoachMood.calm || CoachMood.care || CoachMood.dua || CoachMood.read || CoachMood.tea => const Duration(seconds: 3),
+      CoachMood.write => const Duration(milliseconds: 3600),
       CoachMood.sleepy => const Duration(seconds: 4),
       CoachMood.think => const Duration(milliseconds: 2400),
       _ => const Duration(milliseconds: 1600),
     };
-    final light = ref.watch(paperLookProvider) == PaperLook.day ? ref.watch(dayLightProvider) : null;
-    final sky = light == null ? null : Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood, sky),
+        painter: coachPainter(style, mood, ref.watch(coachSkyProvider), ref.watch(coachLookProvider)),
         color: coachColor,
         size: widget.size,
         period: period,
@@ -399,6 +408,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     await _send(spoken: words);
   }
 
+  String _hello(AppLocalizations l10n) {
+    final name = ref.watch(companionPrefsProvider).name.trim();
+    final hello = l10n.get('coachHello', her: ref.watch(speaksToHerProvider));
+    return name.isEmpty ? hello : hello.replaceFirst('!', l10n.isRtl ? ' يا $name!' : ' $name!');
+  }
+
   void _logWhenReady(LocalStage stage) {
     final text = _toLog;
     if (text == null || stage != LocalStage.ready || _sending) return;
@@ -468,6 +483,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.dispose();
   }
 
+  /// So the model says the user's name, and speaks to a woman as a woman.
+  String _who() => whoItIs(ref.read(companionPrefsProvider).name,
+      her: ref.read(speaksToHerProvider), lang: ref.read(localeProvider).languageCode);
+
   /// A typed question, answered by the model on the phone.
   Future<void> _sendLocal(String text) async {
     final l10n = AppLocalizations.of(context);
@@ -481,7 +500,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final buf = StringBuffer();
     Timer? flush;
     try {
-      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)), chat: recent)) {
+      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)) + _who(), chat: recent)) {
         buf.write(piece);
         flush ??= Timer(const Duration(milliseconds: 90), () {
           flush = null;
@@ -680,7 +699,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     children: [
                       const Center(child: _CoachSeal()),
                       const SizedBox(height: 10),
-                      Text(l10n.get('coachHello'),
+                      Text(_hello(l10n),
                           textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
                       const SizedBox(height: 16),
                       for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),

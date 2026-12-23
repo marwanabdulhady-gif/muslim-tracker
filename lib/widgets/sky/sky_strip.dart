@@ -4,18 +4,26 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 
+import '../../l10n/app_localizations.dart';
+import '../../logic/coach_look.dart';
 import '../../logic/day_light.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
 import '../illustrations/figures.dart';
+import '../journal/ink_text.dart';
+import '../ui/motion.dart';
+import '../illustrations/flipbook.dart';
 
 /// The hour outside, in layers of cut paper: the sky in sheets around the sun
 /// or tonight's moon, a city, and in front the coach's roof.
@@ -39,7 +47,7 @@ class SkyStrip extends ConsumerWidget {
     final moonDay = HijriCalendar.fromDate(night).hDay;
     if (low) return ExcludeSemantics(child: SkyPicture(light: light, moonDay: moonDay));
     final (prayers, water) = ref.watch(dailyEntryProvider.select((e) => (e.prayerStatus, e.waterIntake)));
-    return ExcludeSemantics(
+    final picture = ExcludeSemantics(
       child: SkyPicture(
         light: light,
         moonDay: moonDay,
@@ -52,10 +60,81 @@ class SkyStrip extends ConsumerWidget {
             _ => FigureStyle.man,
           },
           mood: moodForToday(ref),
+          look: ref.watch(coachLookProvider),
         ),
       ),
     );
+    final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
+    final says = ref.watch(asksNameProvider)
+        ? AppLocalizations.of(context).get('companionAskName', her: her)
+        : ref.watch(openingProvider)?.of(lang, her: her);
+    return LayoutBuilder(
+      builder: (context, box) => Stack(children: [
+        picture,
+        Positioned(
+          left: 14,
+          width: box.maxWidth * 0.78 - 44,
+          top: 84,
+          height: 104,
+          child: AnimatedSwitcher(
+            duration: AppMotion.medium,
+            child: says == null
+                ? const SizedBox.shrink()
+                : _Speech(key: ValueKey(says), text: says, onTap: () => ref.read(showNoteProvider.notifier).state++),
+          ),
+        ),
+      ]),
+    );
   }
+}
+
+/// What the coach on the roof is saying, on a slip of paper. Tapping it goes
+/// to the note where it can be answered.
+class _Speech extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+  const _Speech({super.key, required this.text, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerRight,
+        child: Semantics(
+          button: true,
+          child: TapScale(
+            onTap: onTap,
+            child: CustomPaint(
+              painter: _SpeechPainter(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 9, 24, 10),
+                child: InkText(
+                  text,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.35),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ).animate().fadeIn(delay: 500.ms, duration: 260.ms).scaleXY(begin: 0.7, delay: 500.ms, duration: 420.ms, curve: Curves.easeOutBack, alignment: Alignment.centerRight);
+}
+
+class _SpeechPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tail = 11.0;
+    final body = Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width - tail, size.height), const Radius.circular(15)));
+    final y = size.height / 2;
+    final tip = Path()
+      ..moveTo(size.width - tail - 1, y - 9)
+      ..quadraticBezierTo(size.width - tail + 3, y - 1, size.width, y + 3)
+      ..quadraticBezierTo(size.width - tail + 2, y + 5, size.width - tail - 1, y + 8)
+      ..close();
+    _sheet(canvas, Path.combine(PathOperation.union, body, tip), const Color(0xFFFFFBF2), from: const Offset(0, 2), edge: 0.6);
+  }
+
+  @override
+  bool shouldRepaint(_SpeechPainter old) => false;
 }
 
 /// What's on the coach's roof.
@@ -64,7 +143,8 @@ class Roof {
   final int water; // glasses
   final FigureStyle coach;
   final CoachMood mood;
-  const Roof({required this.lanterns, required this.water, required this.coach, required this.mood});
+  final CoachLook look;
+  const Roof({required this.lanterns, required this.water, required this.coach, required this.mood, this.look = const CoachLook()});
 }
 
 class SkyPicture extends StatefulWidget {
@@ -77,13 +157,12 @@ class SkyPicture extends StatefulWidget {
   State<SkyPicture> createState() => _SkyPictureState();
 }
 
-class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateMixin {
-  static const _seconds = 96, _fps = 10;
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: _seconds))..repeat();
+class _SkyPictureState extends State<SkyPicture> with FlipbookState {
+  static const _pages = 960; // until the clouds are back where they began
   final _litAt = <int, int>{}; // lantern: the frame it was lit in
   bool _greeted = false;
 
-  int get _frame => (_c.value * _seconds * _fps).floor();
+  int get _frame => page.value % _pages;
 
   @override
   void didUpdateWidget(SkyPicture old) {
@@ -94,12 +173,6 @@ class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateM
       if (now[i] && !was[i]) _litAt[i] = _frame;
       if (!now[i]) _litAt.remove(i);
     }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
   }
 
   void _poke() {
@@ -118,7 +191,7 @@ class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateM
     final rtl = Directionality.of(context) == TextDirection.rtl;
     Widget moving(CustomPainter Function(int frame) painter) => RepaintBoundary(
           child: AnimatedBuilder(
-            animation: _c,
+            animation: page,
             builder: (context, _) => CustomPaint(painter: painter(still ? 40 : _frame)),
           ),
         );
@@ -131,7 +204,7 @@ class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateM
             fit: StackFit.expand,
             children: [
               RepaintBoundary(child: CustomPaint(painter: _SheetsPainter(light, widget.moonDay))),
-              moving((f) => _DriftPainter(light, f, _seconds * _fps, roof != null)),
+              moving((f) => _DriftPainter(light, f, _pages, roof != null)),
               RepaintBoundary(child: CustomPaint(painter: _CityPainter(light, paper, roof != null))),
               if (roof != null) ...[
                 Positioned(
@@ -141,7 +214,7 @@ class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateM
                     onTap: _poke,
                     child: Illustration(
                       key: ValueKey(_greeted),
-                      painter: _cutOut(coachPainter(roof.coach, _greeted ? CoachMood.wave : roof.mood, const Color(0x00000000))),
+                      painter: _cutOut(coachPainter(roof.coach, _greeted ? CoachMood.wave : roof.mood, const Color(0x00000000), roof.look)),
                       color: coachColor,
                       size: 124,
                       period: Duration(milliseconds: _greeted ? 1600 : 3200),
