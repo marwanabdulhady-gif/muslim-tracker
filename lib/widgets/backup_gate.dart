@@ -14,6 +14,7 @@ import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/gamification_provider.dart';
+import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/theme_mode_provider.dart';
 import '../screens/dashboard_screen.dart' show overviewModeProvider;
@@ -44,6 +45,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(userRoleProvider);
   ref.invalidate(paperLookProvider);
   ref.invalidate(habitsProvider);
+  ref.invalidate(habitPrefsProvider);
   ref.invalidate(cityProvider);
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);

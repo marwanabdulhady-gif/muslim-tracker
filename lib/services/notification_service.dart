@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/cities.dart';
+import '../data/habit_pack.dart' show anyHabit, anyHabitLine;
 import '../l10n/app_localizations.dart';
 import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
@@ -16,6 +17,10 @@ import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/preferences_provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+
+/// A small habit to remind of. [call] is null when it isn't named on a locked
+/// phone.
+typedef HabitCall = ({String id, Say? call, int from});
 
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
@@ -99,6 +104,8 @@ class NotificationService {
     bool floatingAsks = false,
     PrayerRest? rest,
     List<DateTime> meetings = const [],
+    List<HabitCall> mine = const [],
+    int? beforeHome,
   }) async {
     if (!supported) return;
     await init();
@@ -125,6 +132,46 @@ class NotificationService {
           ),
           payload: 'meeting',
         );
+      }
+      final from = DateTime(now.year, now.month, now.day);
+      Future<void> small(int id, DateTime when, String title, String body, String channel, String channelName, String opens) async {
+        if (!when.isAfter(now)) return;
+        await _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(channel, channelName, importance: Importance.defaultImportance),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          payload: opens,
+        );
+      }
+
+      for (var offset = 0; offset < 3; offset++) {
+        // Says only that it's her own time: nothing about whom it's before.
+        if (beforeHome != null) {
+          await small(2200 + offset, DateTime(now.year, now.month, now.day + offset, 0, beforeHome), l10n.get('usNotif'), l10n.get('usNotifBody'),
+              'quiet_time', l10n.get('usNotifChannel'), 'us');
+        }
+        for (final (i, h) in mine.take(33).indexed) {
+          if (offset == 0 && page?.roleSpecificTasks[h.id] == true) continue;
+          final day = DateTime(now.year, now.month, now.day + offset);
+          final tone = toneFor(h.id, missesAhead(h.id, day, from, (d) => isSameDay(d, now) ? page : HistoryRepo.onDay(history, d)),
+              gentle: gentle && offset == 0, her: her);
+          final nudge = nudgeFor(h.id, tone);
+          await small(
+            2300 + offset * 33 + i,
+            DateTime(now.year, now.month, now.day + offset, 0, h.from),
+            (nudge?.$1.named(name) ?? h.call ?? anyHabit).of(lang, her: her),
+            (nudge == null ? anyHabitLine : h.call ?? nudge.$2).of(lang, her: her),
+            'small_habits',
+            l10n.get('myPack'),
+            'step:${h.id}',
+          );
+        }
       }
       if (!prefs.any) return;
       var id = 100;

@@ -15,7 +15,9 @@ import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
 import '../logic/next_step.dart';
+import '../providers/my_habits_provider.dart';
 import '../providers/next_step_provider.dart';
+import '../providers/us_provider.dart';
 import '../services/paper_sounds.dart';
 import '../services/shared_text.dart';
 import '../logic/companion.dart';
@@ -32,6 +34,7 @@ import '../data/docs/moments.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 import 'morning_screen.dart';
+import 'section_screen.dart';
 import 'news_screen.dart';
 import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
@@ -198,6 +201,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         if (_greeting) return;
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
+      case 'us':
+        openToday(ref);
+        if (ref.read(usProvider).on) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));
       default:
         openToday(ref);
         if (about.startsWith('step:')) {
@@ -311,6 +317,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
+        mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
+            ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
+            : const [],
+        beforeHome: ref.read(speaksToHerProvider) ? ref.read(usProvider).remindsAt : null,
         metToday: {
           for (final v in Visit.values)
             if (ref.read(visitsProvider.notifier).met(v, today)) v,
@@ -350,6 +360,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(meetingsProvider, (_, __) => _scheduleReminders());
+    ref.listen(myHabitsProvider, (_, __) => _scheduleReminders());
+    ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
+    ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(wellbeingProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
