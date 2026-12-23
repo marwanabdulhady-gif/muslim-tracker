@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Voice notes and talking to the coach; asked for on the first tap of the microphone -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- The coach as a button over other apps (FloatingCoach.kt). Off until the user
+         turns it on and allows it in the phone's settings. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="كُرّاستي"
@@ -54,6 +59,20 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".FloatingCoachService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a small button on screen over other apps, which the user turned on to see their day at a tap" />
+        </service>
+        <receiver android:name=".FloatingCoachBoot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter>

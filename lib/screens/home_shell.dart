@@ -22,7 +22,9 @@ import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
 import '../widgets/companion/companion_card.dart';
+import '../widgets/companion/floating_pictures.dart';
 import '../widgets/companion/photos.dart';
+import '../data/docs/moments.dart';
 import 'adhkar_screen.dart';
 import 'morning_screen.dart';
 import '../widgets/ai/coach_orb.dart';
@@ -211,6 +213,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           habits: ref.read(habitsProvider),
         ));
       }
+      updateFloatingCoach(ref);
       NotificationService.reschedule(
         city: ref.read(cityProvider),
         prefs: prefs,
@@ -266,6 +269,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     });
     ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
     ref.listen(localeProvider, (_, __) => _scheduleReminders());
+    ref.listen(momentsProvider, (_, __) => _scheduleReminders());
+    ref.listen(userRoleProvider, (_, __) => _scheduleReminders());
     ref.listen(dailyEntryProvider, (_, __) => _shareWithFamily());
     ref.listen(heartProvider, (_, __) => _shareWithFamily());
     ref.listen(familyProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
