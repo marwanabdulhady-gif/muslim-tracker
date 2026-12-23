@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/news.dart' show newsId;
 import '../data/cities.dart';
 import '../logic/companion.dart' show TalkLevel;
 
@@ -221,6 +222,7 @@ class OnboardedNotifier extends StateNotifier<bool> {
 
   void complete() {
     state = true;
-    _settings.put('onboarded', true);
+    // everything is new to someone new
+    _settings.putAll({'onboarded': true, 'newsSeen': newsId});
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
+import 'ideas_screen.dart';
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_role.dart';
@@ -97,6 +98,7 @@ class DashboardScreen extends ConsumerWidget {
                           if (mode == 'line') ...[
                             const DayLineView(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
+                            if (DateUtils.isSameDay(date, DateTime.now())) const IdeaDoor(),
                             SectionDoors(sections: defs),
                           ] else if (mode == 'cards')
                             OverviewGrid(sections: defs)
