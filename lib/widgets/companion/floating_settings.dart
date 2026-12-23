@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../providers/companion_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../theme/app_palette.dart';
 import '../ui/cards.dart';
@@ -59,13 +60,16 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
       _on = on;
       _refused = false;
     });
+    ref.read(floatingTurnedProvider.notifier).state++;
     if (on) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('floatReady'))));
   }
 
   Future<void> _tap() async {
     if (_on) {
       await FloatingCoach.turnOff();
-      if (mounted) setState(() => _on = false);
+      if (!mounted) return;
+      setState(() => _on = false);
+      ref.read(floatingTurnedProvider.notifier).state++;
       return;
     }
     if (await FloatingCoach.allowed()) return _turnOn();
@@ -95,6 +99,17 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CheckRow(label: l10n.get('floatOn'), subtitle: l10n.get('floatOnSub'), color: p.pen, checked: _on, onTap: _tap),
+        if (_on)
+          CheckRow(
+            label: l10n.get('floatAsksOn'),
+            subtitle: l10n.get('floatAsksOnSub'),
+            color: p.pen,
+            checked: ref.watch(companionPrefsProvider).asks,
+            onTap: () {
+              final prefs = ref.read(companionPrefsProvider);
+              ref.read(companionPrefsProvider.notifier).set(prefs.copyWith(asks: !prefs.asks));
+            },
+          ),
         if (_refused && !_on)
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),

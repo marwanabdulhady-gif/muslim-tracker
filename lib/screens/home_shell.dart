@@ -11,6 +11,7 @@ import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/app_providers.dart';
+import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
 import '../logic/next_step.dart';
@@ -23,6 +24,7 @@ import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/floating_pictures.dart';
+import '../widgets/companion/floating_questions.dart';
 import '../widgets/companion/photos.dart';
 import '../data/docs/moments.dart';
 import 'adhkar_screen.dart';
@@ -117,6 +119,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
       SharedText.listen(_onSharedText);
+      _life; // from now on, on every return
+      FloatingCoach.listen(() => writeFloatingAnswers(ref));
+      _onFloating();
       _back = backAfterAWhile(DateTime.now()) && ref.read(userRoleProvider) != UserRole.child;
       NotificationService.opened.addListener(_onNotification);
       if (NotificationService.opened.value != null) {
@@ -217,8 +222,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     });
   }
 
+  /// What was answered on the coach's button goes into the day, and a tap on
+  /// "say them now" opens the adhkar.
+  Future<void> _onFloating() async {
+    await writeFloatingAnswers(ref);
+    final opens = await FloatingCoach.opens();
+    if (opens != null && mounted) NotificationService.opened.value = opens;
+  }
+
+  late final _life = AppLifecycleListener(onResume: _onFloating);
+
   @override
   void dispose() {
+    _life.dispose();
+    FloatingCoach.listen(null);
     paperRoutes.unsubscribe(this);
     SharedText.stop();
     NotificationService.opened.removeListener(_onNotification);
@@ -231,7 +248,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   /// Rebuilds the local reminders (debounced) whenever something relevant changes.
   void _scheduleReminders() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 2), () {
+    _debounce = Timer(const Duration(seconds: 2), () async {
+      if (!mounted) return;
+      final asking = await updateFloatingAsks(ref);
       if (!mounted) return;
       final prefs = ref.read(remindersProvider);
       final today = DateTime.now();
@@ -274,6 +293,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           for (final e in data.azkar.entries)
             if (isToday && e.value) e.key,
         },
+        floatingAsks: asking,
       );
     });
   }
@@ -299,6 +319,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
+    ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());

@@ -7,15 +7,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/data/docs/moments.dart';
+import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
+import 'package:muslim_leader/data/encouragements.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/logic/companion.dart' show TalkLevel;
 import 'package:muslim_leader/logic/day_story.dart';
+import 'package:muslim_leader/logic/floating_asks.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
+import 'package:muslim_leader/providers/companion_provider.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/services/floating_coach.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/companion/floating_pictures.dart';
+import 'package:muslim_leader/widgets/companion/floating_questions.dart';
 import 'package:muslim_leader/widgets/companion/floating_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide UserResponse;
@@ -68,10 +77,59 @@ void main() {
     });
   });
 
+  group('what the coach asks about', () {
+    final city = cities.first;
+    PrayerSchedule on(DateTime day) => PrayerSchedule.of(city, day);
+    final morning = DateTime(2026, 12, 23, 0, 30);
+    List<FloatingAsk> plan({DateTime? now, DailyEntry? today, DailyEntry? yesterday, Set<String>? habits, TalkLevel level = TalkLevel.normal, int days = 1}) =>
+        planAsks(scheduleOf: on, now: now ?? morning, level: level, today: today, yesterday: yesterday, habits: habits, days: days);
+
+    test('every prayer is asked about inside its time, more than once', () {
+      final s = on(morning);
+      for (final level in TalkLevel.values) {
+        for (final a in plan(level: level).where((a) => a.about == 'prayer' && a.day.day == 23)) {
+          final (from, to) = s.windowOf(a.key)!;
+          expect(a.times.length, greaterThanOrEqualTo(2), reason: a.key);
+          expect(a.times.first.isAfter(from) && a.times.last.isBefore(to), isTrue, reason: a.key);
+          expect(a.until.isAfter(to), isFalse, reason: a.key);
+        }
+      }
+      int rounds(TalkLevel l) => plan(level: l).fold(0, (n, a) => n + a.times.length);
+      expect(rounds(TalkLevel.little), lessThan(rounds(TalkLevel.normal)));
+      expect(rounds(TalkLevel.normal), lessThan(rounds(TalkLevel.lots)));
+    });
+
+    test('what is written already, or not followed, isn’t asked about', () {
+      final d = empty()
+        ..prayerStatus['asr'] = PrayerDetails(fard: true)
+        ..azkar['evening'] = true
+        ..quranRead = true;
+      final keys = {for (final a in plan(today: d, yesterday: d)) if (a.day.day == 23) a.key};
+      expect(keys, {'fajr', 'dhuhr', 'maghrib', 'isha', 'azkar_morning'});
+      expect({for (final a in plan(habits: const {'prayer'})) a.about}, {'prayer'});
+      expect(plan(habits: const {'water'}), isEmpty);
+    });
+
+    test('last night’s Isha stays open after midnight, on its own day', () {
+      final now = on(DateTime(2026, 12, 22)).isha.add(const Duration(hours: 3, minutes: 50));
+      final a = plan(now: now).firstWhere((a) => a.key == 'isha');
+      expect(a.id, '2026-12-22 isha');
+    });
+
+    test('each question has something to encourage with, and Fajr’s hadith isn’t for Dhuhr', () {
+      for (final a in plan()) {
+        expect(a.encouragement, isNotEmpty, reason: a.key);
+      }
+      expect(plan().firstWhere((a) => a.key == 'dhuhr').encouragement.map((e) => e.id), isNot(contains('bardayn')));
+      expect(encouragements.every((e) => e.sourceAr.isNotEmpty && e.sourceEn.isNotEmpty), isTrue);
+    });
+  });
+
   group('the switch in settings', () {
     late Map<String, Object?> phone;
     late List<String> calls;
     late Map<Object?, Object?> saved;
+    var written = <Object?>[], plans = <Object?>[];
 
     setUpAll(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -91,6 +149,8 @@ void main() {
       phone = {'allowed': false, 'isOn': false};
       calls = [];
       saved = {};
+      written = [];
+      plans = [];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('muslim_leader/floating'), (call) async {
         calls.add(call.method);
         switch (call.method) {
@@ -100,6 +160,10 @@ void main() {
             phone['isOn'] = false;
           case 'save':
             saved = call.arguments as Map;
+          case 'written':
+            written = call.arguments as List;
+          case 'plan':
+            plans.add(call.arguments);
         }
         return phone[call.method];
       });
@@ -159,6 +223,37 @@ void main() {
       await tester.tap(find.text(en.get('floatOn')));
       await tester.pump(const Duration(seconds: 1));
       expect(calls.last, 'turnOff');
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('answers given outside the app are written on their own days', (tester) async {
+      await open(tester);
+      phone['isOn'] = true;
+      final now = DateTime.now();
+      String id(DateTime d, String key) => '${dayKey(d)} $key';
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
+      final late = PrayerSchedule.of(ref.read(cityProvider), yesterday).isha.add(const Duration(minutes: 20));
+      phone['answers'] = [
+        {'id': id(now, 'quran'), 'at': now.millisecondsSinceEpoch},
+        {'id': id(now, 'azkar_morning'), 'at': now.millisecondsSinceEpoch},
+        {'id': id(yesterday, 'isha'), 'at': late.millisecondsSinceEpoch},
+      ];
+      final writing = writeFloatingAnswers(ref);
+      await tester.runAsync(() => writing);
+      final today = ref.read(dailyEntryProvider);
+      expect((today.quranRead, today.azkar['morning']), (true, true));
+      final isha = ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['isha']!;
+      expect((isha.fard, isha.onTime), (true, true));
+      expect(written, hasLength(3));
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('asking stops when it is switched off', (tester) async {
+      await open(tester);
+      phone['isOn'] = true;
+      ref.read(companionPrefsProvider.notifier).set(const CompanionPrefs(asks: false));
+      expect(await updateFloatingAsks(ref), isFalse);
+      expect(plans.single, isNull);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

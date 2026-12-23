@@ -1,5 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+/// Something the user told the coach outside the app: [key] of [day], [at] a time.
+typedef FloatingAnswer = ({String id, DateTime day, String key, DateTime at});
 
 /// The coach as a small button over other apps (see FloatingCoach.kt).
 ///
@@ -43,6 +48,37 @@ class FloatingCoach {
   static Future<void> clear() async {
     _last = null;
     await _ask<void>('clear');
+  }
+
+  /// Called when the user answers the coach while the app is still in memory.
+  static void listen(void Function()? onAnswer) =>
+      _ch.setMethodCallHandler(onAnswer == null ? null : (call) async => call.method == 'answered' ? onAnswer() : null);
+
+  /// What the user told the coach outside the app and isn't written yet.
+  static Future<List<FloatingAnswer>> answers() async => [
+        for (final a in await _ask<List<Object?>>('answers') ?? const [])
+          if (a case {'id': final String id, 'at': final int at})
+            (id: id, day: DateTime.parse(id.split(' ').first), key: id.split(' ').last, at: DateTime.fromMillisecondsSinceEpoch(at)),
+      ];
+
+  /// These answers are in the journal now.
+  static Future<void> written(List<String> ids) => _ask<void>('written', ids);
+
+  /// Where a tap on the coach leads: 'azkar_morning' or 'azkar_evening'.
+  static Future<String?> opens() => _ask<String>('opens');
+
+  /// What to ask in the coming days; null stops the asking. [art] names the
+  /// pictures it needs, which are only drawn when that name changes.
+  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, String art = '', Future<Map<String, Object>> Function()? draw}) async {
+    if (!supported) return;
+    try {
+      if (asks != null && draw != null && await _ask<String>('art') != art) {
+        await _ask<void>('saveArt', {'art': art, 'pictures': await draw()});
+      }
+      await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices});
+    } catch (e) {
+      debugPrint('floating coach questions: $e');
+    }
   }
 
   static String? _last;

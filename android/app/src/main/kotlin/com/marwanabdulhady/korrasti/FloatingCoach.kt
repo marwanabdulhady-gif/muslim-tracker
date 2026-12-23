@@ -2,6 +2,7 @@ package com.marwanabdulhady.korrasti
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,14 +17,20 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -82,9 +89,11 @@ object FloatingCoach {
     fun openLabel(context: Context) = picture(context, OPEN)
     fun hideLabel(context: Context) = picture(context, HIDE)
 
+    fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
     /** The page to show now, with its words: after midnight, not yesterday's. */
     fun page(context: Context): Pair<Bitmap?, String> {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = today()
         val p = prefs(context)
         return if (p.getString("date", "") == today) {
             picture(context, DAY) to (p.getString("dayWords", "") ?: "")
@@ -106,6 +115,22 @@ object FloatingCoach {
         }
     }
 
+    private var app: MethodChannel? = null
+
+    /** Lets the app know, if it is still in memory. */
+    fun tellApp(what: String) = app?.invokeMethod(what, null)
+
+    fun detach() {
+        app = null
+    }
+
+    private fun write(context: Context, name: String, bytes: ByteArray) {
+        val target = file(context, name)
+        val part = File(target.path + ".part")
+        part.writeBytes(bytes)
+        part.renameTo(target)
+    }
+
     fun turnOff(context: Context) {
         prefs(context).edit().putBoolean("on", false).apply()
         context.stopService(Intent(context, FloatingCoachService::class.java))
@@ -114,28 +139,47 @@ object FloatingCoach {
     private fun save(context: Context, args: Map<*, *>) {
         for (name in pictures) {
             val bytes = args[name] as? ByteArray ?: continue
-            val target = file(context, name)
-            val part = File(target.path + ".part")
-            part.writeBytes(bytes)
-            part.renameTo(target)
+            write(context, name, bytes)
         }
         val edit = prefs(context).edit()
         for ((k, v) in (args["words"] as? Map<*, *>).orEmpty()) edit.putString(k as String, v as String)
         edit.apply()
+        FloatingAsks.pageDrawn(context)
         FloatingCoachService.running?.refresh()
     }
 
     /** Turned off and every trace of the day removed (signing out, deleting the account). */
     private fun clear(context: Context) {
         turnOff(context)
-        for (name in pictures) file(context, name).delete()
+        context.noBackupFilesDir.listFiles { f -> f.name.startsWith("floating_") }?.forEach { it.delete() }
         prefs(context).edit().clear().apply()
+        FloatingAsks.clear(context)
     }
 
     fun attach(activity: Activity, messenger: BinaryMessenger) {
         val context = activity.applicationContext
-        MethodChannel(messenger, "muslim_leader/floating").setMethodCallHandler { call, result ->
+        val channel = MethodChannel(messenger, "muslim_leader/floating")
+        app = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "answers" -> result.success(FloatingAsks.answers(context))
+                "written" -> {
+                    FloatingAsks.written(context, call.arguments as List<*>)
+                    result.success(null)
+                }
+                "opens" -> result.success(FloatingAsks.takeOpen(context))
+                "art" -> result.success(word(context, "art"))
+                "saveArt" -> {
+                    val args = call.arguments as Map<*, *>
+                    for ((name, bytes) in args["pictures"] as Map<*, *>) write(context, name as String, bytes as ByteArray)
+                    prefs(context).edit().putString("art", args["art"] as String).apply()
+                    result.success(null)
+                }
+                "plan" -> {
+                    FloatingAsks.save(context, call.arguments as? Map<*, *>)
+                    FloatingCoachService.running?.refresh()
+                    result.success(null)
+                }
                 "allowed" -> result.success(allowed(context))
                 "isOn" -> result.success(isOn(context))
                 "askPermission" -> {
@@ -183,7 +227,10 @@ object FloatingCoach {
 class FloatingCoachBoot : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         when (intent?.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> FloatingCoach.start(context)
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                FloatingCoach.start(context)
+                FloatingAsks.setAlarm(context)
+            }
         }
     }
 }
@@ -208,13 +255,21 @@ class FloatingCoachService : Service() {
 
     private lateinit var windows: WindowManager
     private val main = Handler(Looper.getMainLooper())
-    private var orb: ImageView? = null
+    private var orb: Orb? = null
     private var orbAt: WindowManager.LayoutParams? = null
     private var card: FrameLayout? = null
     private var target: ImageView? = null
 
-    private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent?) = closeCard()
+    private var question: LinearLayout? = null
+    private val ask = Runnable { askNow() }
+    private val hush = Runnable { closeQuestion() }
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            closeCard()
+            closeQuestion()
+            if (intent?.action != Intent.ACTION_SCREEN_OFF) lookForQuestion(3000)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -222,7 +277,13 @@ class FloatingCoachService : Service() {
     override fun onCreate() {
         super.onCreate()
         windows = getSystemService(WINDOW_SERVICE) as WindowManager
-        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        registerReceiver(
+            screen,
+            IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+        )
         running = this
     }
 
@@ -251,7 +312,9 @@ class FloatingCoachService : Service() {
 
     override fun onDestroy() {
         running = null
-        unregisterReceiver(screenOff)
+        unregisterReceiver(screen)
+        main.removeCallbacks(ask)
+        closeQuestion()
         closeCard()
         removeOrb()
         removeTarget()
@@ -261,6 +324,7 @@ class FloatingCoachService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         closeCard()
+        closeQuestion()
         val at = orbAt ?: return
         settle(at, atLeft = FloatingCoach.prefs(this).getBoolean("left", true))
     }
@@ -272,10 +336,13 @@ class FloatingCoachService : Service() {
             return
         }
         if (appInFront) {
+            main.removeCallbacks(ask)
+            closeQuestion()
             closeCard()
             removeOrb()
         } else {
             showOrb()
+            lookForQuestion(1500)
         }
     }
 
@@ -285,7 +352,193 @@ class FloatingCoachService : Service() {
         if (bye.isNotEmpty()) Toast.makeText(this, bye, Toast.LENGTH_LONG).show()
     }
 
+    // ----------------------------------------------------------- the questions
+
+    private fun lookForQuestion(wait: Long) {
+        orb?.let {
+            it.waiting = FloatingAsks.open(this).isNotEmpty()
+            it.invalidate()
+        }
+        main.removeCallbacks(ask)
+        main.postDelayed(ask, wait)
+    }
+
+    /** Asks beside the button, without covering or stopping what the user is doing. */
+    private fun askNow() {
+        FloatingAsks.setAlarm(this)
+        if (appInFront || card != null || question != null || orb == null) return
+        if (!(getSystemService(POWER_SERVICE) as PowerManager).isInteractive ||
+            (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        ) {
+            FloatingAsks.notice(this)
+            return
+        }
+        // Never into a phone call: later.
+        if ((getSystemService(AUDIO_SERVICE) as AudioManager).mode != AudioManager.MODE_NORMAL) {
+            main.postDelayed(ask, 5 * 60_000)
+            return
+        }
+        val now = FloatingAsks.due(this) ?: return
+        val verse = if (FloatingAsks.rounds(this, now) > 0) FloatingAsks.nextVerse(this, now) else null
+        val column = column()
+        fill(column, now, verse)
+        val m = resources.displayMetrics
+        val at = WindowManager.LayoutParams(
+            pageWidth, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (orbAt?.y ?: 0) + orbSize + dp(6)
+        }
+        column.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            // Near the bottom of the screen it goes above the button instead.
+            val orbY = orbAt?.y ?: return@addOnLayoutChangeListener
+            val below = orbY + orbSize + dp(6)
+            val y = if (below + v.height + dp(40) <= m.heightPixels) below else (orbY - v.height - dp(6)).coerceAtLeast(dp(30))
+            if (y != at.y && question === v) {
+                at.y = y
+                main.post { if (question === v) windows.updateViewLayout(v, at) }
+            }
+        }
+        if (!add(column, at)) return
+        question = column
+        FloatingAsks.asked(this, now)
+        FloatingAsks.removeNotice(this)
+        unfold(column)
+        buzz()
+        hushIn(60_000)
+    }
+
+    private fun hushIn(ms: Long) {
+        main.removeCallbacks(hush)
+        main.postDelayed(hush, ms)
+    }
+
+    private fun buzz() {
+        @Suppress("DEPRECATION")
+        val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            v.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+
+    private fun closeQuestion() {
+        main.removeCallbacks(hush)
+        val open = question ?: return
+        question = null
+        main.post { windows.removeView(open) }
+        lookForQuestion(4 * 60_000) // something else may be waiting its turn
+    }
+
+    /** The question, a verse if it's time for one, and the answers to tap. */
+    private fun fill(into: LinearLayout, ask: Ask, verse: String?) {
+        into.removeAllViews()
+        into.addPicture("ask_${ask.key}", ask.words)
+        if (verse != null) into.addPicture(verse, null)
+        into.addView(
+            row().apply {
+                addButton(FloatingCoach.picture(context, "yes_${ask.about}"), ask.yes) {
+                    FloatingAsks.answer(context, ask)
+                    reply(into, listOf("done_${ask.key}"), 3500)
+                }
+                if (ask.together.isNotEmpty()) {
+                    addButton(FloatingCoach.picture(context, "together"), ask.together) {
+                        FloatingAsks.asked(context, ask)
+                        FloatingAsks.openLater(context, ask.key)
+                        closeQuestion()
+                        closeCard()
+                        openApp()
+                    }
+                }
+                addButton(FloatingCoach.picture(context, "not_yet"), ask.later) {
+                    FloatingAsks.asked(context, ask)
+                    // Something good to hear on the way, unless it was just there.
+                    reply(into, listOfNotNull("later", if (verse == null) FloatingAsks.nextVerse(context, ask) else null), if (verse == null) 12_000 else 3500)
+                }
+            },
+            wide(),
+        )
+        if (ask.skip.isNotEmpty()) {
+            into.addView(
+                row().apply {
+                    addButton(FloatingCoach.picture(context, "skip"), ask.skip) {
+                        FloatingAsks.skip(context, ask)
+                        closeQuestion()
+                        closeCard()
+                    }
+                },
+                wide(),
+            )
+        }
+    }
+
+    /** The coach's answer takes the question's place, then goes by itself. */
+    private fun reply(into: LinearLayout, names: List<String>, ms: Long) {
+        into.removeAllViews()
+        for (n in names) into.addPicture(n, null)
+        into.setOnClickListener {
+            closeQuestion()
+            closeCard()
+        }
+        orb?.let {
+            it.waiting = FloatingAsks.open(this).isNotEmpty()
+            it.invalidate()
+        }
+        FloatingAsks.setAlarm(this)
+        if (into === question) hushIn(ms)
+    }
+
+    private val pageWidth get() = minOf(dp(330), resources.displayMetrics.widthPixels - dp(32))
+
+    private fun column() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+    }
+
+    private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER }
+
+    private fun wide() = LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
+
+    private fun LinearLayout.addPicture(name: String, words: String?) {
+        val picture = FloatingCoach.picture(context, name) ?: return
+        addView(
+            ImageView(context).apply {
+                setImageBitmap(picture)
+                adjustViewBounds = true
+                contentDescription = words
+            },
+            wide(),
+        )
+    }
+
+    private fun unfold(view: View) {
+        val left = FloatingCoach.prefs(this).getBoolean("left", true)
+        view.pivotX = if (left) 0f else pageWidth.toFloat()
+        view.pivotY = 0f
+        view.scaleX = 0.7f
+        view.scaleY = 0.7f
+        view.alpha = 0f
+        view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260).setInterpolator(OvershootInterpolator(1.1f)).start()
+    }
+
     // ------------------------------------------------------------- the button
+
+    /** The coach's seal, with a dot while a question waits. */
+    private class Orb(context: Context) : ImageView(context) {
+        var waiting = false
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (!waiting) return
+            val r = width * 0.11f
+            dot.color = Color.rgb(253, 250, 240)
+            canvas.drawCircle(width - r * 1.5f, r * 1.5f, r * 1.3f, dot)
+            dot.color = Color.rgb(192, 69, 52)
+            canvas.drawCircle(width - r * 1.5f, r * 1.5f, r, dot)
+        }
+    }
 
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
@@ -301,7 +554,7 @@ class FloatingCoachService : Service() {
             it.setImageBitmap(picture)
             return
         }
-        val view = ImageView(this).apply {
+        val view = Orb(this).apply {
             setImageBitmap(picture)
             contentDescription = FloatingCoach.word(this@FloatingCoachService, "orbLabel")
             setOnClickListener { openCard() }
@@ -381,6 +634,7 @@ class FloatingCoachService : Service() {
                     val dy = e.rawY - fromY
                     if (!moving && (abs(dx) > slop || abs(dy) > slop)) {
                         moving = true
+                        closeQuestion()
                         showTarget()
                     }
                     if (moving) {
@@ -447,33 +701,45 @@ class FloatingCoachService : Service() {
 
     private fun openCard() {
         if (card != null) return
+        closeQuestion()
         val (picture, words) = FloatingCoach.page(this)
         if (picture == null) return openApp()
 
         val metrics = resources.displayMetrics
-        val width = minOf(dp(330), metrics.widthPixels - dp(32))
+        val width = pageWidth
         val page = ImageView(this).apply {
             setImageBitmap(picture)
             adjustViewBounds = true
             contentDescription = words
             isFocusable = true
         }
+        val sheets = column().apply {
+            addView(page, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
+            // Answered here and not on the drawn page yet.
+            for (name in FloatingAsks.notOnPage(context, FloatingCoach.today())) addPicture(name, null)
+        }
+        val waiting = FloatingAsks.open(this).firstOrNull()
         val paper = object : ScrollView(this) {
             override fun onMeasure(w: Int, h: Int) =
-                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((metrics.heightPixels * 0.68f).toInt(), View.MeasureSpec.AT_MOST))
+                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((metrics.heightPixels * if (waiting == null) 0.68f else 0.45f).toInt(), View.MeasureSpec.AT_MOST))
         }.apply {
             isVerticalScrollBarEnabled = false
-            addView(page, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT))
+            addView(sheets, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
         val buttons = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            addButton(FloatingCoach.openLabel(context), "openLabel") { closeCard(); openApp() }
-            addButton(FloatingCoach.hideLabel(context), "hideLabel") { closeCard(); hideForGood() }
+            addButton(FloatingCoach.openLabel(context), FloatingCoach.word(context, "openLabel")) { closeCard(); openApp() }
+            addButton(FloatingCoach.hideLabel(context), FloatingCoach.word(context, "hideLabel")) { closeCard(); hideForGood() }
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             isClickable = true // a tap on the paper itself doesn't close it
+            if (waiting != null) {
+                val top = column()
+                fill(top, waiting, null)
+                addView(top, wide())
+            }
             addView(paper, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(buttons, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
@@ -507,13 +773,7 @@ class FloatingCoachService : Service() {
         orb?.visibility = View.INVISIBLE
         screen.requestFocus()
         page.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
-        // the page unfolds from the side the button rests at
-        val left = FloatingCoach.prefs(this).getBoolean("left", true)
-        column.pivotX = if (left) 0f else width.toFloat()
-        column.scaleX = 0.7f
-        column.scaleY = 0.7f
-        column.alpha = 0f
-        column.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260).setInterpolator(OvershootInterpolator(1.1f)).start()
+        unfold(column)
     }
 
     private fun LinearLayout.addButton(picture: Bitmap?, label: String, onTap: () -> Unit) {
@@ -522,7 +782,7 @@ class FloatingCoachService : Service() {
         addView(
             ImageView(context).apply {
                 setImageBitmap(picture)
-                contentDescription = FloatingCoach.word(context, label)
+                contentDescription = label
                 setOnClickListener { onTap() }
             },
             LinearLayout.LayoutParams(height * picture.width / picture.height, height).apply { setMargins(dp(5), 0, dp(5), 0) },
@@ -533,6 +793,7 @@ class FloatingCoachService : Service() {
         val open = card ?: return
         card = null
         orb?.visibility = View.VISIBLE
+        lookForQuestion(4 * 60_000)
         // Not from inside its own touch or key event.
         main.post { windows.removeView(open) }
     }

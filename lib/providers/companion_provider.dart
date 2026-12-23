@@ -16,13 +16,14 @@ class CompanionPrefs {
   final String name; // what to call the user; empty = no name
   final bool aloud; // says its words, not only writes them
   final bool met; // was asked for the name, and answered or passed
-  const CompanionPrefs({this.name = '', this.aloud = false, this.met = false});
+  final bool asks; // over other apps, asks about prayers, adhkar and Quran
+  const CompanionPrefs({this.name = '', this.aloud = false, this.met = false, this.asks = true});
 
   /// The coach asks for the name once.
   bool get asksName => !met && name.trim().isEmpty;
 
-  CompanionPrefs copyWith({String? name, bool? aloud, bool? met}) =>
-      CompanionPrefs(name: name ?? this.name, aloud: aloud ?? this.aloud, met: met ?? this.met);
+  CompanionPrefs copyWith({String? name, bool? aloud, bool? met, bool? asks}) =>
+      CompanionPrefs(name: name ?? this.name, aloud: aloud ?? this.aloud, met: met ?? this.met, asks: asks ?? this.asks);
 }
 
 class CompanionPrefsNotifier extends StateNotifier<CompanionPrefs> {
@@ -31,11 +32,12 @@ class CompanionPrefsNotifier extends StateNotifier<CompanionPrefs> {
           name: Hive.box('settings').get('companionName', defaultValue: '') as String,
           aloud: Hive.box('settings').get('companionAloud', defaultValue: false) as bool,
           met: Hive.box('settings').get('companionMet', defaultValue: false) as bool,
+          asks: Hive.box('settings').get('floatingAsks', defaultValue: true) as bool,
         ));
 
   void set(CompanionPrefs prefs) {
     state = prefs;
-    Hive.box('settings').putAll({'companionName': prefs.name.trim(), 'companionAloud': prefs.aloud, 'companionMet': prefs.met});
+    Hive.box('settings').putAll({'companionName': prefs.name.trim(), 'companionAloud': prefs.aloud, 'companionMet': prefs.met, 'floatingAsks': prefs.asks});
   }
 }
 
@@ -148,3 +150,7 @@ bool backAfterAWhile(DateTime now) {
   box.put('lastOpened', now.toIso8601String());
   return last != null && daysAway(last, now) >= awayDays;
 }
+
+/// Counts the times the coach over other apps was turned on or off here, so
+/// the reminders are planned again.
+final floatingTurnedProvider = StateProvider<int>((ref) => 0);

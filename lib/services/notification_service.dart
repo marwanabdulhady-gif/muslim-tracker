@@ -90,11 +90,13 @@ class NotificationService {
     DailyEntry? page,
     Set<Visit> metToday = const {},
     Set<String> azkarToday = const {},
+    bool floatingAsks = false,
   }) async {
     if (!supported) return;
     await init();
     if (!_ready) return;
-    final prayers = prefs.prayers, azkar = prefs.azkar, her = role == UserRole.adultFemale;
+    // The coach over other apps asks about these itself.
+    final prayers = prefs.prayers && !floatingAsks, azkar = prefs.azkar && !floatingAsks, her = role == UserRole.adultFemale;
     try {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
@@ -165,7 +167,7 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm'], if (prefs.water) 'water'},
+            quiet: {if (azkar || floatingAsks) ...['azkar_am', 'azkar_pm'], if (floatingAsks) 'quran', if (prefs.water) 'water'},
             name: name,
           );
           for (final t in touches) {

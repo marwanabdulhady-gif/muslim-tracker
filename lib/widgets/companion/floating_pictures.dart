@@ -50,15 +50,14 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final name = ref.read(companionPrefsProvider).name.trim();
   if (!force && !await FloatingCoach.isOn()) return;
 
-  final ratio = WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio.clamp(1.0, 3.5);
+  final ratio = floatingRatio();
   final date = westernDigits(DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(today));
   final page = FloatingPage(role: role, title: _title(l10n, story.isEmpty, name), date: date, lines: story);
   final blank = FloatingPage(role: role, title: _title(l10n, true, name), date: '', lines: const []);
   final key = [dayKey(today), lang, role.name, name, ratio, for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
-    Future<Uint8List> draw(Widget w, Size most) =>
-        renderWidgetToPng(_themed(w, role, lang), size: most, pixelRatio: ratio, shrink: true);
+    Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
     return {
       'orb': await draw(FloatingOrb(role: role), const Size.square(FloatingOrb.size)),
       'day': await draw(page, const Size(FloatingPage.width, 4000)),
@@ -72,6 +71,7 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'orbLabel': l10n.get('floatOrb'),
         'openLabel': l10n.get('floatOpen'),
         'hideLabel': l10n.get('floatHide'),
+        'asksChannel': l10n.get('floatAsksOn'),
         'noteTitle': l10n.get('floatNote'),
         'hidden': l10n.get('floatHidden'),
       },
@@ -82,6 +82,12 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
 String _title(AppLocalizations l10n, bool empty, String name) =>
     l10n.fmt(empty ? 'floatEmpty' : 'floatTitle', {'n': name.isEmpty ? '' : l10n.fmt('floatName', {'n': name})});
 
+/// How sharp the pictures are, for this phone's screen.
+double floatingRatio() => WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio.clamp(1.0, 3.5);
+
+Future<Uint8List> drawFloating(Widget w, Size most, {required UserRole role, required String lang, required double ratio}) =>
+    renderWidgetToPng(_themed(w, role, lang), size: most, pixelRatio: ratio, shrink: true);
+
 /// Always on light paper, so it reads the same over any app.
 Widget _themed(Widget child, UserRole role, String lang) => Theme(
       data: AppThemes.getTheme(role, lang: lang),
@@ -91,7 +97,8 @@ Widget _themed(Widget child, UserRole role, String lang) => Theme(
       ),
     );
 
-Widget _coach(UserRole role, CoachMood mood, double size, Color color) => ClipOval(
+/// The coach's face in a circle.
+Widget floatingFace(UserRole role, CoachMood mood, double size, Color color) => ClipOval(
       child: Illustration(
         painter: coachPainter(role == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man, mood),
         color: color,
@@ -123,7 +130,7 @@ class FloatingOrb extends StatelessWidget {
           color: p.accent,
           track: p.border,
           seed: 24,
-          child: _coach(role, CoachMood.calm, size - 18, p.accent),
+          child: floatingFace(role, CoachMood.calm, size - 18, p.accent),
         ),
       ),
     );
@@ -161,7 +168,7 @@ class FloatingPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(children: [
-                  _coach(role, lines.isEmpty ? CoachMood.calm : CoachMood.happy, 58, p.accent),
+                  floatingFace(role, lines.isEmpty ? CoachMood.calm : CoachMood.happy, 58, p.accent),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

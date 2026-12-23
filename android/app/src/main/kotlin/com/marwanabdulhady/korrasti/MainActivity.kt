@@ -86,6 +86,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        FloatingCoach.detach()
         sounds?.release()
         sounds = null
         voice?.release()
