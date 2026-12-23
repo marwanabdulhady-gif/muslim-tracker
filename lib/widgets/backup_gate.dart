@@ -26,6 +26,8 @@ import 'journal/cover.dart';
 import 'periods/period_views.dart' show periodProvider;
 import 'ui/cards.dart';
 import 'journal/ink_text.dart';
+import 'companion/coach_moment.dart';
+import 'illustrations/coach_scenes.dart';
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -135,12 +137,10 @@ class _BackupGateState extends ConsumerState<BackupGate> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!failed) CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 20),
-                Text(
-                  l10n.get(failed ? 'backupRestoreFailed' : 'backupRestoring'),
-                  textAlign: TextAlign.center,
-                  style: context.text.titleLarge,
+                CoachMoment(
+                  scene: failed ? CoachScene.rest : CoachScene.desk,
+                  title: l10n.get(failed ? 'backupRestoreFailedTitle' : 'backupRestoring'),
+                  line: failed ? l10n.get('backupRestoreFailed') : null,
                 ),
                 if (failed) ...[
                   const SizedBox(height: 24),

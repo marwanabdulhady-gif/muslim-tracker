@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'base.dart';
 import 'crayon_canvas.dart';
+import '../../logic/coach_look.dart';
 
 /// Who the figure represents.
 enum FigureStyle { man, woman, kid }
@@ -269,14 +270,34 @@ enum CoachMood {
 
   /// Nodding off beside a lantern.
   sleepy,
+
+  /// Busy writing: a pen going over an open notebook.
+  write,
+
+  /// Opening up again: a big key in one hand.
+  key,
 }
 
+/// Colours of the coach's thobe or dress, by [CoachLook.clothes].
+List<Color> coachClothes(bool woman) => woman
+    ? const [Color(0xFFC98A98), Color(0xFF8E7FA8), Color(0xFF6F8FA6), Color(0xFF8FA58A), Color(0xFFC79A5B), Color(0xFFB5735A), Color(0xFF5F6675), Color(0xFFE5DBC8)]
+    : const [Color(0xFF8FA58A), Color(0xFFEDE6D6), Color(0xFF6F8FA6), Color(0xFFB08D6E), Color(0xFFC79A5B), Color(0xFF8E7FA8), Color(0xFF5F6675), Color(0xFFB5735A)];
+
+/// Colours of what's on its head, by [CoachLook.headColor].
+List<Color> coachHeads(bool woman) => woman
+    ? const [Color(0xFFE9D9C7), Color(0xFFFAF5EA), Color(0xFFD9A5AE), Color(0xFFA9BFA2), Color(0xFF9DB4C8), Color(0xFFBBAACB), Color(0xFF5F6675), Color(0xFFE0BE7E)]
+    : const [Color(0xFFEDEAE1), Color(0xFFC9584C), Color(0xFF4F7D6B), Color(0xFF6F8FA6), Color(0xFFC79A5B), Color(0xFF8E7FA8), Color(0xFF4A4F5C), Color(0xFFB08D6E)];
+
+Color _shaded(Color c, [double by = 0.2]) => Color.lerp(c, const Color(0xFF2A2320), by)!;
+
+
 /// [sky] is the light behind the coach, when it follows the time of day.
-IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, Color? sky]) => (canvas, size, t, done, c) {
+IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, Color? sky, CoachLook look = const CoachLook()]) => (canvas, size, t, done, c) {
       // The coach sits on its own light disc, also at night.
       if (canvas is CrayonCanvas) canvas = canvas.onLightPaper();
       final woman = style == FigureStyle.woman;
-      final sleeve = woman ? const Color(0xFFB07482) : const Color(0xFF6E8569);
+      final clothes = coachClothes(woman)[look.clothes], sleeve = _shaded(clothes);
+      final head = coachHeads(woman)[look.headColor];
 
       // body language per mood: hop, head tilt
       final (double bob, double tilt) = switch (mood) {
@@ -289,6 +310,8 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, 
         CoachMood.dua => (wave(t) * 0.7, -0.04 + wave(t) * 0.015),
         CoachMood.read => (wave(t) * 0.6, 0.1 + wave(t) * 0.02),
         CoachMood.tea => (wave(t) * 0.8, wave(t, 1, 0.25) * 0.04),
+        CoachMood.write => (wave(t) * 0.5, 0.14 + wave(t, 2) * 0.03),
+        CoachMood.key => (wave(t, 2) * 0.8, -0.07 + wave(t, 2) * 0.03),
         CoachMood.sleepy => (wave(t) * 1.2, 0.17 + math.max(0, wave(t)) * 0.09),
       };
 
@@ -305,9 +328,9 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, 
         _arm(canvas, const Offset(65, 70), Offset(78, 40 + lift), sleeve);
       }
       if (woman) {
-        _coachWomanBody(canvas);
+        _coachWomanBody(canvas, clothes);
       } else {
-        _coachManBody(canvas);
+        _coachManBody(canvas, clothes, sleeve);
       }
       // head turns around the neck
       final pivot = Offset(50, woman ? 66 : 58);
@@ -316,10 +339,11 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, 
       canvas.rotate(tilt);
       canvas.translate(-pivot.dx, -pivot.dy);
       if (woman) {
-        _coachWomanHead(canvas);
+        _coachWomanHead(canvas, look, head);
       } else {
-        _coachManHead(canvas);
+        _coachManHead(canvas, look, head);
       }
+      if (look.glasses) _glasses(canvas, Offset(50, woman ? 43 : 42));
       canvas.restore();
 
       // hands
@@ -351,6 +375,19 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, 
           _hand(canvas, const Offset(41, 84), sleeve);
           _arm(canvas, const Offset(66, 74), const Offset(62, 73), sleeve, bend: const Offset(74, 86));
           _teaGlass(canvas, const Offset(60, 70), t);
+        case CoachMood.write:
+          _notebook(canvas, const Offset(50, 88));
+          final along = (t * 2) % 1;
+          final tip = Offset(56 - along * 20, 87 + (t * 2).floor() * 3.0 + wave(t, 12) * 0.9);
+          _arm(canvas, const Offset(33, 74), const Offset(33, 87), sleeve, bend: const Offset(25, 84));
+          final hand = tip + const Offset(7, -5);
+          _arm(canvas, const Offset(67, 74), hand, sleeve, bend: const Offset(78, 86));
+          canvas.drawLine(tip, hand + const Offset(5, -9), strokeP(const Color(0xFF2F4E6E), 2.2));
+        case CoachMood.key:
+          _hand(canvas, const Offset(43, 83), sleeve);
+          final at = Offset(76, 58 + wave(t, 2) * 1.5);
+          _arm(canvas, const Offset(65, 73), at, sleeve, bend: const Offset(77, 76));
+          _key(canvas, at, wave(t, 2) * 0.12);
         case CoachMood.sleepy:
           _clasped(canvas, Offset(50, woman ? 83 : 82), sleeve);
           _lantern(canvas, const Offset(83, 76), t);
@@ -400,9 +437,13 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm, 
             final p = (t + i / 3) % 1;
             sparkle(canvas, Offset(36.0 + i * 14, 62 - p * 14), 2.6 * (1 - p), const Color(0xFFE8B04B));
           }
+        case CoachMood.key:
+          final p = (t * 2) % 1;
+          sparkle(canvas, Offset(90, 34 - p * 5), 3.4 * (1 - p), const Color(0xFFE8B04B));
         case CoachMood.calm:
         case CoachMood.read:
         case CoachMood.tea:
+        case CoachMood.write:
           break;
       }
       doneSparkles(canvas, done, c.accent, center: const Offset(50, 48), radius: 44);
@@ -525,9 +566,7 @@ void _heart(Canvas canvas, Offset c, double r, Color color) {
   canvas.drawPath(p, fillP(color));
 }
 
-void _coachManBody(Canvas canvas) {
-  const thobe = Color(0xFF8FA58A); // sage
-  const placket = Color(0xFF6E8569);
+void _coachManBody(Canvas canvas, Color thobe, Color placket) {
   // body: long tunic, slightly flared
   canvas.drawPath(
       Path()
@@ -550,14 +589,26 @@ void _coachManBody(Canvas canvas) {
       fillP(placket));
 }
 
-void _coachManHead(Canvas canvas) {
-  const kufi = Color(0xFFEDEAE1);
+void _coachManHead(Canvas canvas, CoachLook look, Color cloth) {
+  final ghutra = look.head == 1;
+  if (ghutra) {
+    // the cloth falling behind the shoulders
+    canvas.drawPath(
+        Path()
+          ..moveTo(35, 30)
+          ..quadraticBezierTo(29, 50, 27, 72)
+          ..quadraticBezierTo(50, 78, 73, 72)
+          ..quadraticBezierTo(71, 50, 65, 30)
+          ..close(),
+        fillP(_shaded(cloth, 0.1)));
+    canvas.drawRect(const Rect.fromLTWH(45.5, 54, 9, 9), fillP(_skin));
+  }
   // head (no features), ears
   canvas.drawOval(Rect.fromCenter(center: const Offset(50, 42), width: 25, height: 29), fillP(_skin));
   canvas.drawOval(Rect.fromCenter(center: const Offset(37.6, 44), width: 4.5, height: 7), fillP(_skin));
   canvas.drawOval(Rect.fromCenter(center: const Offset(62.4, 44), width: 4.5, height: 7), fillP(_skin));
   // short beard along the jaw
-  canvas.drawPath(
+  if (look.beard) canvas.drawPath(
       Path()
         ..moveTo(38.6, 46)
         ..quadraticBezierTo(39.5, 55.5, 50, 56.5)
@@ -566,16 +617,38 @@ void _coachManHead(Canvas canvas) {
         ..quadraticBezierTo(42, 52.5, 38.6, 46)
         ..close(),
       fillP(_hair.withValues(alpha: 0.92)));
-  // hair showing under the cap
+  if (ghutra) {
+    // over the head and down both sides, with the black cord around it
+    canvas.drawPath(
+        Path()
+          ..moveTo(33, 62)
+          ..quadraticBezierTo(33, 24, 50, 20)
+          ..quadraticBezierTo(67, 24, 67, 62)
+          ..quadraticBezierTo(63, 60, 62.5, 44)
+          ..quadraticBezierTo(61, 33, 50, 32)
+          ..quadraticBezierTo(39, 33, 37.5, 44)
+          ..quadraticBezierTo(37, 60, 33, 62)
+          ..close(),
+        fillP(cloth));
+    canvas.drawPath(
+        Path()
+          ..moveTo(37.5, 31)
+          ..quadraticBezierTo(50, 25.5, 62.5, 31),
+        strokeP(const Color(0xFF26262B), 2.6));
+    return;
+  }
+  // hair, under the cap or on its own
+  final bare = look.head == 2;
   canvas.drawPath(
       Path()
         ..moveTo(37.6, 40)
-        ..quadraticBezierTo(38, 31, 50, 30)
-        ..quadraticBezierTo(62, 31, 62.4, 40)
-        ..lineTo(60, 36)
-        ..lineTo(40, 36)
+        ..quadraticBezierTo(bare ? 36 : 38, bare ? 22 : 31, 50, bare ? 23 : 30)
+        ..quadraticBezierTo(bare ? 64 : 62, bare ? 22 : 31, 62.4, 40)
+        ..lineTo(60, 35)
+        ..quadraticBezierTo(50, bare ? 31 : 36, 40, 35)
         ..close(),
       fillP(_hair));
+  if (bare) return;
   // kufi
   canvas.drawPath(
       Path()
@@ -584,7 +657,7 @@ void _coachManHead(Canvas canvas) {
         ..quadraticBezierTo(61, 21, 62, 33)
         ..quadraticBezierTo(50, 30.5, 38, 33)
         ..close(),
-      fillP(kufi));
+      fillP(cloth));
   canvas.drawPath(
       Path()
         ..moveTo(38, 33)
@@ -592,11 +665,40 @@ void _coachManHead(Canvas canvas) {
         ..lineTo(62, 34.6)
         ..quadraticBezierTo(50, 32, 38, 34.6)
         ..close(),
-      fillP(const Color(0xFFD8D2C4)));
+      fillP(_shaded(cloth, 0.12)));
 }
 
-void _coachWomanBody(Canvas canvas) {
-  const dress = Color(0xFFC98A98); // dusty pink
+/// Round glasses: the coach has no eyes, so they're only two rings.
+void _glasses(Canvas canvas, Offset at) {
+  final line = strokeP(const Color(0xFF3B3431), 1.5);
+  canvas.drawCircle(at + const Offset(-5.4, 0), 4, line);
+  canvas.drawCircle(at + const Offset(5.4, 0), 4, line);
+  canvas.drawLine(at + const Offset(-1.4, -0.4), at + const Offset(1.4, -0.4), line);
+}
+
+void _notebook(Canvas canvas, Offset at) {
+  canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: at + const Offset(0, 1), width: 48, height: 19), const Radius.circular(2)), fillP(const Color(0xFF7A5232)));
+  for (final s in const [-1.0, 1.0]) {
+    canvas.drawRect(Rect.fromCenter(center: at + Offset(s * 11, 0), width: 20, height: 15), fillP(const Color(0xFFFFFBF2)));
+  }
+  for (var i = 0; i < 3; i++) {
+    canvas.drawLine(at + Offset(4, -4 + i * 4.0), at + Offset(18, -4 + i * 4.0), strokeP(const Color(0xFF8AA6BE), 0.8));
+  }
+}
+
+void _key(Canvas canvas, Offset at, double turn) {
+  const brass = Color(0xFFD9A441);
+  canvas.save();
+  canvas.translate(at.dx, at.dy);
+  canvas.rotate(turn);
+  canvas.drawLine(const Offset(0, 2), const Offset(0, -20), strokeP(brass, 3.4));
+  canvas.drawLine(const Offset(0, -18), const Offset(6, -18), strokeP(brass, 3));
+  canvas.drawLine(const Offset(0, -12.5), const Offset(4.5, -12.5), strokeP(brass, 3));
+  canvas.drawCircle(const Offset(0, 7), 5.5, strokeP(brass, 3));
+  canvas.restore();
+}
+
+void _coachWomanBody(Canvas canvas, Color dress) {
   // long dress
   canvas.drawPath(
       Path()
@@ -608,9 +710,19 @@ void _coachWomanBody(Canvas canvas) {
       fillP(dress));
 }
 
-void _coachWomanHead(Canvas canvas) {
-  const hijab = Color(0xFFE9D9C7); // cream
-  const hijabShade = Color(0xFFD9C6B1);
+void _coachWomanHead(Canvas canvas, CoachLook look, Color hijab) {
+  final hijabShade = _shaded(hijab, 0.1);
+  if (look.head == 1) {
+    // a long khimar over the shoulders
+    canvas.drawPath(
+        Path()
+          ..moveTo(33, 40)
+          ..quadraticBezierTo(20, 66, 21, 92)
+          ..quadraticBezierTo(50, 101, 79, 92)
+          ..quadraticBezierTo(80, 66, 67, 40)
+          ..close(),
+        fillP(hijabShade));
+  }
   // hijab: round over the head, framing the face, draping onto the chest
   canvas.drawPath(
       Path()
@@ -639,4 +751,11 @@ void _coachWomanHead(Canvas canvas) {
         ..color = hijabShade
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6);
+  if (look.head == 2) {
+    canvas.drawPath(
+        Path()
+          ..moveTo(37, 34)
+          ..quadraticBezierTo(50, 24.5, 63, 34),
+        strokeP(_shaded(hijab, 0.4), 3));
+  }
 }
