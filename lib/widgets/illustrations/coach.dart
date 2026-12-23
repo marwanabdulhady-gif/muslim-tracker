@@ -50,7 +50,40 @@ enum CoachMood {
   write(poseWrite),
 
   /// Opening up again: showing a key.
-  key(poseKey);
+  key(poseKey),
+
+  /// Waking up: a stretch and a yawn.
+  stretch(poseStretch),
+
+  /// Clapping for you.
+  clap(poseClap),
+
+  /// Proud of you: hands on the hips.
+  proud(poseProud),
+
+  /// "Look at this."
+  point(posePoint),
+
+  /// Time is short: taps the watch.
+  watch(poseWatch),
+
+  /// "Come on!"
+  come(poseCome),
+
+  /// On the way somewhere.
+  walk(poseWalk),
+
+  /// Exercise.
+  run(poseRun),
+
+  /// Reading something on the phone, and not impressed.
+  phone(posePhone),
+
+  /// A glass of water.
+  water(poseWater),
+
+  /// Out at night with a lantern.
+  lantern(poseLantern);
 
   final CoachPose Function(double t) pose;
   const CoachMood(this.pose);
@@ -80,13 +113,14 @@ class CrayonPage {
 
 /// The coach on its disc of light. [sky] is that light when it follows the
 /// time of day; without colour there is no disc. [close] shows head and
-/// shoulders, for small sizes. Meant for a loop of [coachLoop].
+/// shoulders, for small sizes; [full] the whole coach, down to the shoes. Meant for a loop of [coachLoop].
 IlloPainterFn coachPainter(
   FigureStyle style, {
   CoachMood mood = CoachMood.calm,
   Color? sky,
   CoachLook look = const CoachLook(),
   bool close = false,
+  bool full = false,
 }) {
   final her = style == FigureStyle.woman;
   final light = sky ?? (her ? const Color(0xFFF1E3E1) : const Color(0xFFDDE8E4));
@@ -100,17 +134,19 @@ IlloPainterFn coachPainter(
     if (light.a > 0) {
       behind.paint(canvas, t, (canvas) => canvas.drawOval(disc, fillP(light)));
       // the body ends with the disc; raised hands may leave it
-      plain.clipPath(Path()
-        ..addRect(const Rect.fromLTRB(-20, -20, 120, 56))
-        ..addOval(disc)
-        ..addRect(const Rect.fromLTRB(4, 50, 96, 56)));
+      if (!full) {
+        plain.clipPath(Path()
+          ..addRect(const Rect.fromLTRB(-20, -20, 120, 56))
+          ..addOval(disc)
+          ..addRect(const Rect.fromLTRB(4, 50, 96, 56)));
+      }
     }
     if (close) {
       plain.translate(50, 46);
       plain.scale(1.3);
       plain.translate(-50, -40);
     }
-    paintCoach(plain, mood.pose(t), look, her: her);
+    paintCoach(plain, mood.pose(t), look, her: her, full: full);
     plain.restore();
     _sign(plain, mood, t, light, c);
     doneSparkles(canvas, done, c.accent, center: const Offset(50, 48), radius: 44);
@@ -120,9 +156,10 @@ IlloPainterFn coachPainter(
 /// A small sign beside the coach, where the body alone doesn't say it.
 void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
   switch (mood) {
-    case CoachMood.cheer:
+    case CoachMood.cheer || CoachMood.clap || CoachMood.proud:
       final on = (1 - (t - 0.4).abs() * 2.6).clamp(0.0, 1.0);
       for (var i = 0; i < 5; i++) {
+        if (i == 2) continue; // not over the head
         final p = (t * 5 + i * 0.37) % 1;
         sparkle(canvas, Offset(10.0 + i * 20, 22 + (i.isEven ? 6 : -8) - p * 12), 3.6 * math.sin(p * math.pi) * on,
             [c.accent, const Color(0xFFE8B04B), const Color(0xFFD9797F)][i % 3]);

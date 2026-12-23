@@ -10,82 +10,72 @@ import 'figures.dart';
 /// The coach living in the page: small scenes for the quiet moments, when
 /// there's nothing to show, something is loading, or the user is back.
 enum CoachScene {
-  /// Nothing to do: tea at a low table, with a plant.
+  /// Nothing to do: tea on the rug, with a plant.
   rest,
 
-  /// Loading: writing at the desk under a lamp.
+  /// Loading: writing on the rug under a lamp.
   desk,
 
   /// Back after a while: at the open door, with the key.
   door,
 
-  /// A first meeting, or something to look at: waving beside a stack of books.
+  /// A first meeting, or something to look at: waving.
   hello,
 
   /// Something was finished.
   proud,
 }
 
-const _wood = Color(0xFFB98A5C), _woodDark = Color(0xFF8E633C);
+const _wood = Color(0xFF8E633C);
 
-IlloPainterFn coachScenePainter(CoachScene scene, FigureStyle style, CoachLook look, [Color? sky]) {
-  final mood = switch (scene) {
-    CoachScene.rest => CoachMood.tea,
-    CoachScene.desk => CoachMood.write,
-    CoachScene.door => CoachMood.key,
-    CoachScene.hello => CoachMood.wave,
-    CoachScene.proud => CoachMood.cheer,
-  };
-  final figure = coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look);
+/// The whole coach in a [scene]. [doing] has it do something else there than
+/// it usually does.
+IlloPainterFn coachScenePainter(CoachScene scene, FigureStyle style, CoachLook look, [Color? sky, CoachMood? doing]) {
+  final mood = doing ??
+      switch (scene) {
+        CoachScene.rest => CoachMood.tea,
+        CoachScene.desk => CoachMood.write,
+        CoachScene.door => CoachMood.key,
+        CoachScene.hello => CoachMood.wave,
+        CoachScene.proud => CoachMood.cheer,
+      };
+  final figure = coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look, full: true);
   final behind = CrayonPage(), before = CrayonPage();
   final light = sky ?? const Color(0xFFE6E7D6);
-  const disc = Rect.fromLTWH(6, 8, 88, 82);
-  // the coach's size and place, and where its body ends
-  final (double scale, Offset at, double end) = switch (scene) {
-    CoachScene.rest => (0.8, const Offset(10, 3), 82),
-    CoachScene.desk => (0.86, const Offset(8, 2), 90),
-    CoachScene.door => (0.8, const Offset(12, 14), 98),
-    CoachScene.hello || CoachScene.proud => (0.88, const Offset(6, 6), 0), // with the disc
-  };
+  final sits = mood.pose(0).sits;
   return (canvas, size, t, done, c) {
     if (canvas is CrayonCanvas) canvas = canvas.onLightPaper();
     behind.paint(canvas, t, (canvas) {
       if (scene == CoachScene.door) return _doorway(canvas, t);
-      canvas.drawOval(disc, fillP(light));
-      if (scene == CoachScene.rest) _plant(canvas, const Offset(87, 80), t);
-      if (scene == CoachScene.desk) _lamp(canvas, const Offset(12, 88), t);
+      canvas.drawOval(const Rect.fromLTWH(7, 6, 86, 86), fillP(light));
+      if (sits) _rug(canvas);
+      if (scene == CoachScene.rest) _plant(canvas, const Offset(87, 88), t);
+      if (scene == CoachScene.desk) _lamp(canvas, const Offset(11, 92), t);
     });
     canvas.save();
-    canvas.clipPath(end > 0
-        ? (Path()..addRect(Rect.fromLTRB(-20, -20, 120, end)))
-        : (Path()
-          ..addRect(const Rect.fromLTRB(-20, -20, 120, 50))
-          ..addOval(disc)));
-    canvas.translate(at.dx, at.dy);
-    canvas.scale(scale);
+    if (scene == CoachScene.door) {
+      canvas.translate(4, 8);
+      canvas.scale(0.92);
+    }
     figure(canvas, size, t, done, c);
     canvas.restore();
     before.paint(canvas, t, (canvas) {
       switch (scene) {
         case CoachScene.rest:
-          _table(canvas, 80);
-          _teapot(canvas, const Offset(22, 76), t);
+          _teapot(canvas, const Offset(15, 93), t);
         case CoachScene.desk:
-          _table(canvas, 88);
-          _books(canvas, const Offset(88, 88), 2);
-        case CoachScene.hello:
-          _books(canvas, const Offset(86, 96), 3);
-        case CoachScene.door || CoachScene.proud:
+          _books(canvas, const Offset(89, 98), 2);
+        case CoachScene.hello || CoachScene.door || CoachScene.proud:
           break;
       }
     });
   };
 }
 
-void _table(Canvas canvas, double y) {
-  canvas.drawRect(Rect.fromLTWH(16, y + 4, 4, 98 - y - 4), fillP(_woodDark));
-  canvas.drawRect(Rect.fromLTWH(80, y + 4, 4, 98 - y - 4), fillP(_woodDark));
-  canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(8, y, 84, 6), const Radius.circular(2)), fillP(_wood));
+/// A woven rug to sit on.
+void _rug(Canvas canvas) {
+  canvas.drawPath(Path()..addPolygon(const [Offset(20, 87), Offset(80, 87), Offset(92, 99), Offset(8, 99)], true), fillP(const Color(0xFFB8564B)));
+  canvas.drawPath(Path()..addPolygon(const [Offset(23, 89), Offset(77, 89), Offset(85, 97), Offset(15, 97)], true), strokeP(const Color(0xFFF1D9A8), 1.2));
 }
 
 void _teapot(Canvas canvas, Offset at, double t) {
@@ -133,7 +123,7 @@ void _plant(Canvas canvas, Offset at, double t) {
 
 void _lamp(Canvas canvas, Offset at, double t) {
   glow(canvas, at + const Offset(2, -30), 26, const Color(0xFFFFD36B), 1);
-  canvas.drawLine(at, at + const Offset(0, -28), strokeP(_woodDark, 2.4));
+  canvas.drawLine(at, at + const Offset(0, -28), strokeP(_wood, 2.4));
   canvas.drawPath(
       Path()
         ..moveTo(at.dx - 5, at.dy - 38)

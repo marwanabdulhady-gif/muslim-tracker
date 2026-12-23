@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'coach_moment.dart';
+import '../illustrations/coach_scenes.dart';
 import '../../data/docs/heart.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
@@ -181,6 +183,19 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
   Say? _reply;
   bool _wantsTalk = false; // a hard day: offer the coach's page
   String? _met; // the name just given: the coach is pleased to meet them
+  /// The coach keeps the user company in what they're doing.
+  static const _doing = {
+    'work': CoachMood.write,
+    'study': CoachMood.read,
+    'family': CoachMood.hug,
+    'road': CoachMood.walk,
+    'sport': CoachMood.run,
+    'rest': CoachMood.tea,
+    'task_done': CoachMood.clap,
+    'task_going': CoachMood.proud,
+    'task_not': CoachMood.come,
+  };
+
   CoachMood _mood = CoachMood.happy;
   Timer? _leave;
 
@@ -218,7 +233,7 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
       openToday(ref);
       ref.read(dailyEntryProvider.notifier).updateMainTaskCompleted(true);
     }
-    _answered(visit, pickReply(a.replies, now), mood: a.id == 'task_done' ? CoachMood.cheer : CoachMood.happy);
+    _answered(visit, pickReply(a.replies, now), mood: _doing[a.id] ?? CoachMood.happy);
   }
 
   void _felt(Visit visit, MoodOption m) {
@@ -372,7 +387,7 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CoachAvatar(size: 62, mood: mood),
+                  CoachPicture(CoachScene.hello, size: 92, doing: mood),
                   const SizedBox(width: 12),
                   Expanded(
                     child: AnimatedSwitcher(

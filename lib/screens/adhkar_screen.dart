@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../widgets/illustrations/figures.dart';
 import '../data/adhkar.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../l10n/app_localizations.dart';
@@ -236,7 +237,8 @@ class _Finished extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: CoachMoment(
-          scene: CoachScene.proud,
+          scene: CoachScene.hello,
+          doing: time == AdhkarTime.sleep ? CoachMood.sleepy : CoachMood.happy,
           title: l10n.get('adhkarDone'),
           line: l10n.get(switch (time) { AdhkarTime.morning => 'adhkarDoneAm', AdhkarTime.evening => 'adhkarDonePm', AdhkarTime.sleep => 'adhkarDoneSleep' }),
           button: l10n.get('adhkarBack'),

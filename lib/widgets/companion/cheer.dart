@@ -6,6 +6,7 @@ import '../../logic/companion.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/coach_scenes.dart';
+import '../illustrations/figures.dart';
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
@@ -16,7 +17,7 @@ import 'coach_moment.dart';
 class CoachCheer {
   static OverlayEntry? _up;
 
-  static void show(BuildContext context, String line, {bool confetti = true}) {
+  static void show(BuildContext context, String line, {CoachMood doing = CoachMood.cheer, bool confetti = true}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     _up?.remove();
@@ -24,6 +25,7 @@ class CoachCheer {
     entry = OverlayEntry(
       builder: (_) => _Cheer(
         line: line,
+        doing: doing,
         onDone: () {
           if (_up != entry) return;
           entry.remove();
@@ -41,13 +43,20 @@ class CoachCheer {
 void cheerFor(BuildContext context, Finished finished, {required String lang, required bool her, required String name}) => CoachCheer.show(
       context,
       cheerLine(finished, DateTime.now()).named(name).of(lang, her: her),
+      doing: switch (finished) {
+        Finished.prayers => CoachMood.happy,
+        Finished.quran => CoachMood.hug,
+        Finished.task => CoachMood.clap,
+        Finished.water => CoachMood.proud,
+      },
       confetti: finished != Finished.prayers, // the fifth prayer brings its own
     );
 
 class _Cheer extends StatefulWidget {
   final String line;
+  final CoachMood doing;
   final VoidCallback onDone;
-  const _Cheer({required this.line, required this.onDone});
+  const _Cheer({required this.line, required this.doing, required this.onDone});
 
   @override
   State<_Cheer> createState() => _CheerState();
@@ -102,7 +111,7 @@ class _CheerState extends State<_Cheer> with SingleTickerProviderStateMixin {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CoachPicture(CoachScene.proud, size: 84),
+                          CoachPicture(CoachScene.proud, size: 104, doing: widget.doing),
                           const SizedBox(width: 12),
                           Flexible(child: InkText(widget.line, style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.35))),
                         ],

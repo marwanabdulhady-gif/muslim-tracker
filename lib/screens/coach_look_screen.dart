@@ -32,6 +32,7 @@ class CoachLookScreen extends ConsumerStatefulWidget {
 
 class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
   bool _clothes = false;
+  CoachMood _doing = CoachMood.wave;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +74,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
         );
 
     // small pictures to choose from, three or four in a row
-    Widget choices(int n, int chosen, String Function(int) name, CoachLook Function(int) dressed, {bool close = true}) => LayoutBuilder(
+    Widget choices(int n, int chosen, String Function(int) name, CoachLook Function(int) dressed, {bool close = true, bool full = false}) => LayoutBuilder(
           builder: (context, box) => Wrap(
             spacing: n == 4 ? 8 : 10,
             runSpacing: 10,
@@ -99,7 +100,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                             TickerMode(
                               enabled: false,
                               child: Illustration(
-                                painter: coachPainter(her ? FigureStyle.woman : FigureStyle.man, look: dressed(i), close: close),
+                                painter: coachPainter(her ? FigureStyle.woman : FigureStyle.man, look: dressed(i), close: close, full: full),
                                 color: p.pen,
                                 size: n == 4 ? 62 : 76,
                               ),
@@ -126,7 +127,15 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                 padding: const EdgeInsetsDirectional.fromSTEB(48, 12, 28, 0),
                 child: Column(children: [
                   Text(l10n.get('lookTitle', her: her), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 32)),
-                  CoachPicture(CoachScene.hello, size: MediaQuery.sizeOf(context).height < 700 ? 150 : 200),
+                  Semantics(
+                    button: true,
+                    label: l10n.get('lookMove', her: her),
+                    child: TapScale(
+                      onTap: () => setState(() => _doing = CoachMood.values[(_doing.index + 1) % CoachMood.values.length]),
+                      child: CoachPicture(CoachScene.hello, size: MediaQuery.sizeOf(context).height < 700 ? 150 : 200, doing: _doing),
+                    ),
+                  ),
+                  Text(l10n.get('lookMove', her: her), style: context.text.bodyMedium?.copyWith(color: p.muted)),
                   const SizedBox(height: 8),
                   Row(children: [
                     for (final clothes in [false, true])
@@ -168,16 +177,6 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                             (i) => look.copyWith(age: CoachAge.values[i]),
                             close: false),
                       ),
-                      part(
-                        l10n.get('lookHeight', her: her),
-                        choices(3, look.height + 1, (i) => l10n.get('lookHeight$i', her: her), (i) => look.copyWith(height: i - 1),
-                            close: false),
-                      ),
-                      part(
-                        l10n.get('lookBuild', her: her),
-                        choices(3, look.build + 1, (i) => l10n.get('lookBuild$i', her: her), (i) => look.copyWith(build: i - 1),
-                            close: false),
-                      ),
                       part(l10n.get('lookSkin', her: her),
                           colours(l10n.get('lookSkin', her: her), coachSkins, own.skin, (i) => wear(look.copyWith(skin: i)))),
                       if (!her && look.age != CoachAge.kid)
@@ -189,6 +188,16 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                       if (!her && (bare || look.age != CoachAge.kid && look.beard != CoachBeard.none))
                         part(
                             l10n.get('lookHair'), colours(l10n.get('lookHair'), coachHairs, own.hair, (i) => wear(look.copyWith(hair: i)))),
+                      part(
+                        l10n.get('lookHeight', her: her),
+                        choices(3, look.height + 1, (i) => l10n.get('lookHeight$i', her: her), (i) => look.copyWith(height: i - 1),
+                            close: false, full: true),
+                      ),
+                      part(
+                        l10n.get('lookBuild', her: her),
+                        choices(3, look.build + 1, (i) => l10n.get('lookBuild$i', her: her), (i) => look.copyWith(build: i - 1),
+                            close: false, full: true),
+                      ),
                     ] else ...[
                       part(
                         l10n.get('lookPerson', her: her),

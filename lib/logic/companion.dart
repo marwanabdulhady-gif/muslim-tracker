@@ -166,8 +166,8 @@ const _nights = [
 
 /// Lighter openings, every third day, unless things are heavy.
 const _light = {
-  Visit.morning: Say('صحصح يا وحش، يوم جديد{n}!', 'Rise and shine, champ. A new day{n}!', 'صحصحي يا بطلة، يوم جديد{n}!'),
-  Visit.noon: Say('إيه يا وحش، اليوم غالبك ولا إنت اللي غالبه؟', 'So, champ: is the day winning, or are you?', 'إيه يا بطلة، اليوم غالبك ولا إنتِ اللي غالباه؟'),
+  Visit.morning: Say('صحصح يا وحش، يوم جديد{n}!', 'Rise and shine, champ. A new day{n}!', 'صحصحي يا قمر، يوم جديد{n}!'),
+  Visit.noon: Say('إيه يا وحش، اليوم غالبك ولا إنت اللي غالبه؟', 'So, champ: is the day winning, or are you?', 'إيه يا قمر، اليوم غالبك ولا إنتِ اللي غالباه؟'),
   Visit.evening: Say('لسه فيك بطارية{n} ولا نشحنك شاي؟', 'Any battery left{n}, or shall we charge you with tea?', 'لسه فيكِ بطارية{n} ولا نشحنك شاي؟'),
   Visit.night: Say('الموبايل تعب منك النهارده{n}. وإنت، يومك كان إزاي؟', 'Your phone is tired of you today{n}. And you, how was your day?', 'الموبايل تعب منك النهارده{n}. وإنتِ، يومك كان إزاي؟'),
 };

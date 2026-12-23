@@ -20,8 +20,8 @@ CoachTone toneAfter(int misses, {bool gentle = false}) => switch (misses) {
 CoachTone toneFor(String id, int misses, {bool gentle = false, bool her = false}) =>
     toneAfter(misses, gentle: gentle || (her && mayBeExcused(id)));
 
-/// Things a woman may rightly be leaving for some days, so the coach doesn't
-/// push her about them: the journal can't tell why they're open.
+/// Things a woman may rightly be leaving for some days, so the coach
+/// stays kind about them: the journal can't tell why they're open.
 bool mayBeExcused(String id) => id == 'quran' || id.startsWith('prayer_');
 
 /// Whether [id] (a suggestion's id, or 'prayer_' and a prayer) was left open on
@@ -81,15 +81,15 @@ typedef CoachNudge = (Say title, Say body);
 
 /// What the coach says about something left open, by its id and the tone.
 /// Tender ones are where they always were. It may show on a locked phone, so
-/// no line says that it was left, or for how long. The jokes are about the phone
-/// and the busy day, never about worship.
+/// no line says for how long. The jokes are about the phone and the busy day,
+/// never about worship itself.
 CoachNudge? nudgeFor(String id, CoachTone tone) => _nudges[id.startsWith('prayer_') ? 'prayer' : id]?[tone];
 
 /// Said shortly before a prayer's time ends, to someone who keeps letting it
 /// go by; null while the tone is still a gentle one.
 CoachNudge? lastCall(CoachTone tone) => switch (tone) {
       CoachTone.playful => const (
-          Say('هز طولك يا وحش، {p} فاضل عليها دقايق!', 'Up you get, champ: only minutes left for {p}!', 'يلا يا بطلة، {p} فاضل عليها دقايق!'),
+          Say('هز طولك يا وحش، {p} فاضل عليها دقايق!', 'Up you get, champ: only minutes left for {p}!', 'يلا يا قمر، {p} فاضل عليها دقايق!'),
           Say('قوم اتوضى كده وصلّي ع النبي.', 'Go make wudu, and off you go.', 'قومي اتوضي كده وصلّي ع النبي.')
         ),
       CoachTone.firm => const (
@@ -108,12 +108,12 @@ String inOneLine(CoachNudge nudge, String lang, {bool her = false, String name =
 const _nudges = <String, Map<CoachTone, CoachNudge>>{
   'prayer': {
     CoachTone.sympathetic: (
-      Say('{p} مستنياك{n}', '{p} is waiting for you{n}', '{p} مستنياكِ{n}'),
+      Say('{p} مستنياك{n}', '{p} is waiting for you{n}', 'يلا يا قمر، {p} مستنياكِ'),
       Say('عارف إن اليوم زحمة. خمس دقايق وهتحس إنك أخف.', 'I know the day is full. Five minutes, and you will feel lighter.', 'عارفة إن اليوم زحمة. خمس دقايق وهتحسي إنك أخف.')
     ),
     CoachTone.playful: (
-      Say('هز طولك يا وحش، {p}!', 'Up you get, champ: {p}!', 'يلا يا بطلة، {p}!'),
-      Say('سيب الموبايل يشحن شوية، وقوم اتوضى.', 'Let the phone rest a bit, and go make wudu.', 'سيبي الموبايل يشحن شوية، وقومي اتوضي.')
+      Say('هز طولك يا وحش، {p}!', 'Up you get, champ: {p}!', 'القمر ماصلّتش {p} ليه؟'),
+      Say('سيب الموبايل يشحن شوية، وقوم اتوضى.', 'Let the phone rest a bit, and go make wudu.', 'ينفع يبقى فيه طعامة كده ومتصليش؟ يلا يا قمر.')
     ),
     CoachTone.firm: (
       Say('قوم صلّي {p} دلوقتي{n}', 'Get up and pray {p} now{n}', 'قومي صلّي {p} دلوقتي{n}'),
@@ -127,7 +127,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('خد لنفسك دقايق هادية مع أذكار الصبح. تستاهلها.', 'Take a few calm minutes with the morning adhkar. You deserve them.', 'خدي لنفسك دقايق هادية مع أذكار الصبح. تستاهليها.')
     ),
     CoachTone.playful: (
-      Say('صحصح يا وحش!', 'Wake up, champ!', 'صحصحي يا بطلة!'),
+      Say('صحصح يا وحش!', 'Wake up, champ!', 'صحصحي يا قمر!'),
       Say('قبل ما الموبايل يخطفك، أذكار الصبح الأول.', 'Before the phone runs off with you: morning adhkar first.', 'قبل ما الموبايل يخطفك، أذكار الصبح الأول.')
     ),
     CoachTone.firm: (
@@ -141,7 +141,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('ريّح قلبك بأذكار المسا. دقايق وأنا معاك.', "Rest your heart with the evening adhkar. A few minutes, and I'm with you.", 'ريّحي قلبك بأذكار المسا. دقايق وأنا معاكِ.')
     ),
     CoachTone.playful: (
-      Say('الموبايل خدك مننا يا وحش؟', 'Has the phone taken you from us, champ?', 'الموبايل خدك مننا يا بطلة؟'),
+      Say('الموبايل خدك مننا يا وحش؟', 'Has the phone taken you from us, champ?', 'الموبايل خدك مننا يا قمر؟'),
       Say('طب بما إنه في إيدك، نقول أذكار المسا سوا.', "Well, since it's in your hand, let's say the evening adhkar.", 'طب بما إنه في إيدك، نقول أذكار المسا سوا.')
     ),
     CoachTone.firm: (
@@ -155,7 +155,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('أذكار النوم وانت في سريرك، وتنام وقلبك هادي.', 'The sleep adhkar from your bed, and you sleep with a calm heart.', 'أذكار النوم وانتِ في سريرك، وتنامي وقلبك هادي.')
     ),
     CoachTone.playful: (
-      Say('لسه صاحي يا وحش؟', 'Still up, champ?', 'لسه صاحية يا بطلة؟'),
+      Say('لسه صاحي يا وحش؟', 'Still up, champ?', 'لسه صاحية يا قمر؟'),
       Say('آخر حاجة في الموبايل النهارده تبقى أذكار النوم. وبعدها هو كمان ينام.', 'Let the last thing on the phone tonight be the sleep adhkar. Then it can sleep too.')
     ),
     CoachTone.firm: (
@@ -169,7 +169,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('آيتين بس النهارده، والباقي ييجي واحدة واحدة.', 'Just two verses today. The rest will come little by little.')
     ),
     CoachTone.playful: (
-      Say('فضّي لي خمس دقايق يا وحش', 'Give me five minutes, champ', 'فضّي لي خمس دقايق يا بطلة'),
+      Say('فضّي لي خمس دقايق يا وحش', 'Give me five minutes, champ', 'فضّي لي خمس دقايق يا قمر'),
       Say('الموبايل خد نصيبه من يومك وزيادة. دور وردك.', "The phone has had its share of your day and more. Now it's your Quran's turn.")
     ),
     CoachTone.firm: (
@@ -183,7 +183,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('اختار حاجة واحدة بس للنهارده، وسيب الباقي على الورق.', 'Pick just one thing for today and leave the rest on paper.', 'اختاري حاجة واحدة بس للنهارده، وسيبي الباقي على الورق.')
     ),
     CoachTone.playful: (
-      Say('اليوم ماشي من غير خريطة يا وحش؟', 'Driving without a map today, champ?', 'اليوم ماشي من غير خريطة يا بطلة؟'),
+      Say('اليوم ماشي من غير خريطة يا وحش؟', 'Driving without a map today, champ?', 'اليوم ماشي من غير خريطة يا قمر؟'),
       Say('سطر واحد: إيه أهم حاجة؟ بدل ما اليوم هو اللي يسوق.', 'One line: what matters most? Before the day takes the wheel.')
     ),
     CoachTone.firm: (
@@ -197,7 +197,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('قسّمها، وابدأ بأصغر حتة فيها. أنا معاك.', "Break it up and start with the smallest piece. I'm with you.", 'قسّميها، وابدئي بأصغر حتة فيها. أنا معاكِ.')
     ),
     CoachTone.playful: (
-      Say('أهم حاجة النهارده بتسأل عليك يا وحش', "Today's main thing is asking after you, champ", 'أهم حاجة النهارده بتسأل عليكِ يا بطلة'),
+      Say('أهم حاجة النهارده بتسأل عليك يا وحش', "Today's main thing is asking after you, champ", 'أهم حاجة النهارده بتسأل عليكِ يا قمر'),
       Say('بتقول وحشتها. عشر دقايق معاها وتفرح.', 'It says it misses you. Ten minutes would make its day.')
     ),
     CoachTone.firm: (
@@ -211,7 +211,7 @@ const _nudges = <String, Map<CoachTone, CoachNudge>>{
       Say('كوباية مياه صغيرة عشان خاطري.', 'A small glass of water, for my sake.')
     ),
     CoachTone.playful: (
-      Say('إنت جمل ولا إيه يا وحش؟', 'Are you a camel, champ?', 'إيه الصبر ده على العطش يا بطلة؟'),
+      Say('إنت جمل ولا إيه يا وحش؟', 'Are you a camel, champ?', 'إيه الصبر ده على العطش يا قمر؟'),
       Say('الشاي مش محسوب. كوباية مياه يلا.', "Tea doesn't count. A glass of water, go on.")
     ),
     CoachTone.firm: (

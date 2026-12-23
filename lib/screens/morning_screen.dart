@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/illustrations/coach_scenes.dart';
+import '../widgets/companion/coach_moment.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../l10n/app_localizations.dart';
@@ -13,7 +15,6 @@ import '../providers/preferences_provider.dart';
 import '../services/voice/voice_device.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
-import '../widgets/ai/ai_widgets.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/journal/cover.dart';
@@ -117,7 +118,8 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                 children: [
                   Row(
                     children: [
-                      CoachAvatar(size: 96, mood: slept == null ? CoachMood.wave : (slept.score == 1 ? CoachMood.care : CoachMood.happy)),
+                      CoachPicture(CoachScene.hello,
+                          size: 124, doing: slept == null ? CoachMood.stretch : (slept.score == 1 ? CoachMood.care : (slept.score == 2 ? CoachMood.come : CoachMood.clap))),
                       const SizedBox(width: 14),
                       Expanded(
                         child: InkWrite(child: InkText(_line(), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.2))),

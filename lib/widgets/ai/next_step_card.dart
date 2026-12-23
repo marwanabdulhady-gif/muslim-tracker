@@ -176,7 +176,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForToday(ref)),
+                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForStep(step.id, ref.watch(coachToneProvider(step.id)))),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

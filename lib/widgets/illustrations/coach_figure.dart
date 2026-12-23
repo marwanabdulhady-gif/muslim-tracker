@@ -7,7 +7,8 @@ import 'coach_pose.dart';
 
 /// The coach as a person: natural proportions, clothes from home, ink lines
 /// with flat paint and crisp folds, and no face. The body moves from its
-/// joints ([CoachPose]). Drawn in a 100×100 box, from the waist up.
+/// joints ([CoachPose]). Drawn in a 100×100 box,
+/// from the waist up or as a whole.
 
 // ------------------------------------------------------------------- people
 
@@ -335,6 +336,14 @@ void _hand(Canvas canvas, Offset w, double dir, Hand shape, Color skin, double s
         finger(5.2, 0.9, 0, 3.5, 1.05),
         finger(5, 2.6, -0.05, 3.1, 1.0),
       ], palm, over: [finger(2.4, 2.4, -0.25, 4.6, 1.15)]);
+    case Hand.point:
+      final palm = Path.combine(PathOperation.union, wrist(2.4), Path()..addRRect(RRect.fromLTRBR(0, -3.7, 6.6, 3.5, const Radius.circular(2.8))));
+      build([
+        finger(5, -2.6, 0.1, 2.6, 1.0),
+        finger(5.2, -0.9, 0.05, 2.9, 1.05),
+        finger(5.2, 0.8, 0, 3.1, 1.05),
+        finger(5, 2.4, 0.03, 8.4, 1.1),
+      ], palm, over: [finger(2.2, 1.6, -0.35, 4.4, 1.1)]);
   }
   canvas.restore();
 }
@@ -389,7 +398,7 @@ void _faceAndBeard(Canvas canvas, CoachPose p, _Style s) {
           ..lineTo(_c.dx - 13, _c.dy + 18)
           ..close(),
         _fill(hair.withValues(alpha: 0.88)));
-    canvas.drawPath(_curve([m.dx - 3.4, m.dy + 5.4, m.dx, m.dy + 3.6, m.dx + 3.4, m.dy + 5.4]), _pen(hair, 1.1));
+    canvas.drawPath(_curve([m.dx - 3.3, m.dy + 5, m.dx, m.dy + 3.7, m.dx + 3.3, m.dy + 5]), _pen(hair, 2.3)); // thick enough not to look like a mouth
   } else if (s.beard != CoachBeard.none) {
     final beard = Path()
       ..fillType = PathFillType.evenOdd
@@ -672,15 +681,16 @@ void _womanWrap(Canvas canvas, CoachPose p, _Style s, double up) {
 
 // ------------------------------------------------------------------- body
 
-void _garment(Canvas canvas, _Style s, Path body, double up) {
+void _garment(Canvas canvas, _Style s, Path body, double up, double end) {
+  final far = end - 106;
   final c = s.cloth, ink = _pen(_line(c), 0.5), trim = _pen(s.trim, 0.8);
   canvas.save();
   canvas.clipPath(body);
   // folds falling from the chest
-  _fold(canvas, c, const Offset(34, 76), const Offset(36, 104), 1.4);
-  _fold(canvas, c, const Offset(41, 88), const Offset(42.6, 106), 1.1);
-  _fold(canvas, c, const Offset(66, 76), const Offset(63.6, 104), 1.4);
-  _fold(canvas, c, const Offset(58, 90), const Offset(57, 106), 1.1);
+  _fold(canvas, c, const Offset(34, 76), Offset(36 - far * 0.06, end - 2), 1.4);
+  _fold(canvas, c, const Offset(41, 88), Offset(42.6 - far * 0.05, end), 1.1);
+  _fold(canvas, c, const Offset(66, 76), Offset(63.6 + far * 0.06, end - 2), 1.4);
+  _fold(canvas, c, const Offset(58, 90), Offset(57 + far * 0.05, end), 1.1);
   canvas.translate(0, -up);
   switch (s.cut) {
     case _Cut.thobe || _Cut.jalabiya:
@@ -692,9 +702,9 @@ void _garment(Canvas canvas, _Style s, Path body, double up) {
       canvas.drawPath(_curve([42.4, 53, 50, 64, 57.6, 53]), _pen(s.trim, 1.9));
       canvas.drawLine(const Offset(50, 58), const Offset(50, 72), ink);
     case _Cut.djellaba:
-      canvas.drawPath(Path()..moveTo(48, 60)..lineTo(48, 106)..moveTo(52, 60)..lineTo(52, 106), trim);
-      canvas.drawLine(const Offset(50, 60), const Offset(50, 106), ink);
-      for (var y = 63.0; y < 100; y += 2.4) {
+      canvas.drawPath(Path()..moveTo(48, 60)..lineTo(48, end)..moveTo(52, 60)..lineTo(52, end), trim);
+      canvas.drawLine(const Offset(50, 60), Offset(50, end), ink);
+      for (var y = 63.0; y < end - 6; y += 2.4) {
         canvas.drawCircle(Offset(50, y), 0.55, _fill(s.trim));
       }
     case _Cut.waistcoat:
@@ -703,15 +713,15 @@ void _garment(Canvas canvas, _Style s, Path body, double up) {
       canvas.drawPath(
           Path()
             ..moveTo(44, 56)
-            ..lineTo(42, 106)
-            ..lineTo(58, 106)
+            ..lineTo(42 - far * 0.04, end)
+            ..lineTo(58 + far * 0.04, end)
             ..lineTo(56, 56)
             ..close(),
           _fill(s.second));
-      _fold(canvas, s.second, const Offset(50, 76), const Offset(49, 106), 1.2);
+      _fold(canvas, s.second, const Offset(50, 76), Offset(49, end), 1.2);
       for (final side in const [-1.0, 1.0]) {
-        canvas.drawLine(Offset(50 + side * 6.8, 56), Offset(50 + side * 8.8, 106), trim);
-        for (var y = 72.0; y < 102; y += 2.6) {
+        canvas.drawLine(Offset(50 + side * 6.8, 56), Offset(50 + side * (8.8 + far * 0.04), end), trim);
+        for (var y = 72.0; y < end - 4; y += 2.6) {
           canvas.drawCircle(Offset(50 + side * (8.9 + (y - 56) * 0.04), y), 0.45, _fill(s.trim));
         }
       }
@@ -725,9 +735,9 @@ void _garment(Canvas canvas, _Style s, Path body, double up) {
       }
       _diamond(canvas, const Offset(50, 89.6), 1.6, s.trim);
     case _Cut.caftan:
-      canvas.drawRect(const Rect.fromLTRB(47, 60, 53, 106), _fill(s.trim));
-      canvas.drawLine(const Offset(50, 60), const Offset(50, 106), _pen(_line(s.trim), 0.6));
-      for (var y = 72.0; y < 104; y += 2.6) {
+      canvas.drawRect(Rect.fromLTRB(47, 60, 53, end), _fill(s.trim));
+      canvas.drawLine(const Offset(50, 60), Offset(50, end), _pen(_line(s.trim), 0.6));
+      for (var y = 72.0; y < end - 2; y += 2.6) {
         canvas.drawCircle(Offset(50, y), 0.75, _fill(_line(s.trim)));
         for (final side in const [-1.0, 1.0]) {
           canvas.drawPath(_curve([50 + side * 3, y - 1, 50 + side * 5.6, y, 50 + side * 3, y + 1]), _pen(s.trim, 0.6));
@@ -758,7 +768,7 @@ void _diamond(Canvas canvas, Offset at, double r, Color c) =>
     canvas.drawPath(Path()..addPolygon([at + Offset(0, -r), at + Offset(r, 0), at + Offset(0, r), at + Offset(-r, 0)], true), _fill(c));
 
 /// Collars, hoods, waistcoats and shawls: over the sleeves, under the head.
-void _over(Canvas canvas, CoachPose p, _Style s, double up) {
+void _over(Canvas canvas, CoachPose p, _Style s, double up, double waist) {
   canvas.save();
   canvas.translate(0, -up);
   final c = s.cloth;
@@ -786,12 +796,12 @@ void _over(Canvas canvas, CoachPose p, _Style s, double up) {
           ..moveTo(50 + side * 6.6, 51.4)
           ..cubicTo(50 + side * 12, 55, 50 + side * 18, 56, 50 + side * 21, 58.4)
           ..cubicTo(50 + side * 18.4, 66, 50 + side * 19.4, 76, 50 + side * 21.8, 84)
-          ..lineTo(50 + side * 22, 108)
-          ..lineTo(50 + side * 5.4, 108)
+          ..lineTo(50 + side * 22, waist)
+          ..lineTo(50 + side * 5.4, waist)
           ..lineTo(50 + side * 5, 64)
           ..close();
         _shape(canvas, half, s.second, shade: side > 0 ? 1.8 : 0.9);
-        _fold(canvas, s.second, Offset(50 + side * 14, 84), Offset(50 + side * 13, 106), 1);
+        _fold(canvas, s.second, Offset(50 + side * 14, 84), Offset(50 + side * 13, waist - 2), 1);
       }
       for (var y = 67.0; y < 98; y += 6.4) {
         canvas.drawCircle(Offset(42.6, y), 0.95, _fill(s.trim));
@@ -842,8 +852,45 @@ void _collar(Canvas canvas, Color c) => _shape(
     shade: 0.7,
     line: 0.5);
 
-/// Draws the coach in [p].
-void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her}) {
+/// Where the feet stand, and the floor under someone sitting.
+const _floor = 150.0, _seat = 116.0;
+
+const _leather = Color(0xFF8A5A3B);
+
+/// A shoe seen from the front, turned out a little.
+void _shoe(Canvas canvas, Offset at, double side, Color c, Color leg) {
+  canvas.drawPath(Path()..addRect(Rect.fromLTRB(at.dx - 3.4, at.dy - 14, at.dx + 3.4, at.dy - 3)), _fill(leg));
+  final shoe = Path()
+    ..moveTo(at.dx - 4.4, at.dy - 4.4)
+    ..quadraticBezierTo(at.dx, at.dy - 7.6, at.dx + 4.4, at.dy - 4.4)
+    ..cubicTo(at.dx + 5.6 + side * 2.4, at.dy - 2.4, at.dx + 5 + side * 2.4, at.dy + 0.6, at.dx + side * 1.6, at.dy + 0.8)
+    ..cubicTo(at.dx - 5 + side * 2.4, at.dy + 0.6, at.dx - 5.6 + side * 2.4, at.dy - 2.4, at.dx - 4.4, at.dy - 4.4)
+    ..close();
+  _shape(canvas, shoe, c, shade: 0.8, line: 0.55);
+  canvas.drawPath(_curve([at.dx - 3.6, at.dy - 3.6, at.dx + side * 0.8, at.dy - 1.6, at.dx + 3.8, at.dy - 3.6]), _pen(_line(c), 0.5));
+}
+
+/// Legs crossed on the floor, under the robe.
+void _lap(Canvas canvas, _Style s) {
+  final c = s.cut == _Cut.waistcoat ? _shade(s.cloth) : s.cloth;
+  for (final side in const [1.0, -1.0]) {
+    final toe = Path()..addOval(Rect.fromCenter(center: Offset(50 - side * 15, 113.4), width: 15, height: 6.4));
+    _shape(canvas, toe, _leather, shade: 0.7, line: 0.5);
+    final leg = Path()
+      ..moveTo(50 + side * 21, 90)
+      ..cubicTo(50 + side * 32, 93, 50 + side * 43, 103, 50 + side * 39, 111)
+      ..cubicTo(50 + side * 34, 117, 50 + side * 12, 115.6, 50 - side * 10, 113.6)
+      ..cubicTo(50 - side * 13, 108, 50 - side * 6, 101, 50 + side * 2, 99)
+      ..close();
+    _shape(canvas, leg, c, shade: side > 0 ? 1.8 : 1.2);
+    _fold(canvas, c, Offset(50 + side * 33, 101), Offset(50 + side * 14, 110.6), 1);
+    _fold(canvas, c, Offset(50 + side * 24, 97), Offset(50 + side * 8, 105.6), 0.8);
+  }
+}
+
+/// Draws the coach in [p]: from the waist up, or [full], standing or sitting on
+/// the floor at 95.
+void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, bool full = false}) {
   final s = _Style(look, her);
   final up = p.breath * 0.7;
   final broad = look.build + (s.kid ? -1.2 : 0.0);
@@ -851,10 +898,46 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her})
   final sy = (her ? 64.2 : 64) - up;
 
   canvas.save();
-  canvas.translate(50, 107 - p.hop);
-  canvas.rotate(p.lean);
-  canvas.scale(s.tall);
-  canvas.translate(-50, -104);
+  final stands = full && !p.sits;
+  if (full) {
+    final off = (1 - p.hop * 0.05).clamp(0.5, 1.0);
+    canvas.drawOval(Rect.fromCenter(center: const Offset(50, 95), width: (p.sits ? 54 : 34) * off, height: 5 * off), _fill(const Color(0xFF3A2E3C).withValues(alpha: 0.16)));
+    canvas.translate(50, 95 - p.hop * 0.59);
+    canvas.scale(0.59);
+    canvas.rotate(p.lean);
+    canvas.scale(s.tall);
+    canvas.translate(-50, p.sits ? -_seat : -_floor);
+  } else {
+    canvas.translate(50, 107 - p.hop);
+    canvas.rotate(p.lean);
+    canvas.scale(s.tall);
+    canvas.translate(-50, -104);
+  }
+
+  final trousers = s.cut == _Cut.waistcoat;
+  final hem = trousers ? 126.0 : (her ? 144.5 : 141.5);
+  final feet = [const Offset(41.5, _floor) + p.leftFoot, const Offset(58.5, _floor) + p.rightFoot];
+  if (stands) {
+    final leg = trousers ? s.cloth : (her ? _shade(s.cloth) : const Color(0xFFF1ECE2));
+    for (final (i, side) in const [(0, -1.0), (1, 1.0)]) {
+      if (trousers) {
+        final f = feet[i];
+        _shoe(canvas, f, side, _leather, s.skin);
+        _shape(
+            canvas,
+            Path()
+              ..moveTo(50 + side * 1, 112)
+              ..lineTo(50 + side * 21, 112)
+              ..quadraticBezierTo(f.dx + side * 11, (112 + f.dy) / 2, f.dx + side * 5.4, f.dy - 7)
+              ..lineTo(f.dx - side * 5, f.dy - 7)
+              ..close(),
+            leg,
+            shade: 1.2);
+      } else {
+        _shoe(canvas, feet[i], side, her ? _shade(s.headCloth) : _leather, leg);
+      }
+    }
+  }
 
   if (!her) {
     final neck = Path()
@@ -868,17 +951,33 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her})
   }
 
   final t = sx + (her ? 5.4 : 6.2) + broad * 0.6, belly = look.build * 2.6;
+  final half = t - 3.6 + belly; // the hips
   final body = Path()
     ..moveTo(43, 52.6 - up)
     ..cubicTo(38, 55.6 - up, 50 - sx - 2, 55.6 - up, 50 - t + 0.6, 61.6 - up)
-    ..cubicTo(50 - t + 0.8 - belly * 0.4, 74, 50 - t + 3.2 - belly * 1.6, 88, 50 - t + 0.4 - belly, 106)
-    ..lineTo(50 + t - 0.4 + belly, 106)
+    ..cubicTo(50 - t + 0.8 - belly * 0.4, 74, 50 - t + 3.2 - belly * 1.6, 88, 50 - (stands ? half : t - 0.4 + belly), 106);
+  if (stands) {
+    // the hem swings with the feet
+    final flare = (s.wide ? 5.5 : 2.5) + (her ? 1.5 : 0), l = feet[0], r = feet[1];
+    final from = Offset(math.min(50 - half - flare * 0.4, l.dx - 7 - flare), hem + (l.dy - _floor) * 0.55);
+    final to = Offset(math.max(50 + half + flare * 0.4, r.dx + 7 + flare), hem + (r.dy - _floor) * 0.55);
+    final low = math.max(from.dy, to.dy) + 1.6;
+    body
+      ..quadraticBezierTo(50 - half - 0.6, 124, from.dx, from.dy)
+      ..quadraticBezierTo((from.dx + 50) / 2, low + 0.8, 50 + p.lean * 40, low - 0.6)
+      ..quadraticBezierTo((to.dx + 50) / 2, low + 0.8, to.dx, to.dy)
+      ..quadraticBezierTo(50 + half + 0.6, 124, 50 + half, 106);
+  } else {
+    body.lineTo(50 + t - 0.4 + belly, 106);
+  }
+  body
     ..cubicTo(50 + t - 3.2 + belly * 1.6, 88, 50 + t - 0.8 + belly * 0.4, 74, 50 + t - 0.6, 61.6 - up)
     ..cubicTo(50 + sx + 2, 55.6 - up, 62, 55.6 - up, 57, 52.6 - up)
     ..quadraticBezierTo(50, 62 - up, 43, 52.6 - up)
     ..close();
   _shape(canvas, body, s.cloth, shade: 2);
-  _garment(canvas, s, body, up);
+  _garment(canvas, s, body, up, stands ? hem + 3 : 106);
+  if (full && p.sits) _lap(canvas, s);
 
   _Arm arm(bool right) {
     final from = Offset(50 + (right ? sx : -sx), sy);
@@ -891,14 +990,15 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her})
   final first = arm(!p.rightOver), second = arm(p.rightOver);
   first.paint(canvas, s);
   second.paint(canvas, s);
-  _over(canvas, p, s, up);
+  _over(canvas, p, s, up, full ? (p.sits ? 98 : 103) : 108);
   if (her) _womanWrap(canvas, p, s, up);
 
   canvas.save();
   canvas.translate(0, -up + p.nod * 0.6);
   canvas.translate(50, 52);
   canvas.rotate(p.tilt);
-  canvas.scale(s.headSize * (1 + look.build * 0.05), s.headSize);
+  final big = s.headSize * (full ? 1.12 : 1); // dearer still on a small body
+  canvas.scale(big * (1 + look.build * 0.05), big);
   canvas.translate(-50, look.age == CoachAge.elder ? -51.2 : -52);
   her ? _womanHead(canvas, p, s) : _manHead(canvas, p, s);
   canvas.restore();
