@@ -180,6 +180,11 @@ object FloatingCoach {
                     FloatingCoachService.running?.refresh()
                     result.success(null)
                 }
+                "restUntil" -> result.success(FloatingAsks.restUntil(context))
+                "endRest" -> {
+                    FloatingAsks.endRest(context)
+                    result.success(null)
+                }
                 "allowed" -> result.success(allowed(context))
                 "isOn" -> result.success(isOn(context))
                 "askPermission" -> {
@@ -464,15 +469,37 @@ class FloatingCoachService : Service() {
         if (ask.skip.isNotEmpty()) {
             into.addView(
                 row().apply {
-                    addButton(FloatingCoach.picture(context, "skip"), ask.skip) {
+                    addButton(FloatingCoach.picture(context, if (ask.about == "prayer") "skip_prayer" else "skip"), ask.skip) {
                         FloatingAsks.skip(context, ask)
-                        closeQuestion()
-                        closeCard()
+                        if (ask.about == "prayer" && FloatingAsks.restWords(context).isNotEmpty()) {
+                            offerRest(into)
+                        } else {
+                            closeQuestion()
+                            closeCard()
+                        }
                     }
                 },
                 wide(),
             )
         }
+    }
+
+    /** Not praying these days: when to ask again, with no reason asked. Tomorrow unless something is tapped. */
+    private fun offerRest(into: LinearLayout) {
+        val words = FloatingAsks.restWords(this)
+        reply(into, listOf("rest"), 20_000)
+        into.getChildAt(0)?.contentDescription = words[0]
+        into.addView(
+            row().apply {
+                for ((i, days) in listOf(1, 3, 7).withIndex()) {
+                    addButton(FloatingCoach.picture(context, "rest_$days"), words[i + 1]) {
+                        FloatingAsks.rest(context, days)
+                        reply(into, listOf("rest_ok"), 4000)
+                    }
+                }
+            },
+            wide(),
+        )
     }
 
     /** The coach's answer takes the question's place, then goes by itself. */
@@ -743,6 +770,18 @@ class FloatingCoachService : Service() {
                 addView(top, wide())
             }
             addView(paper, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
+            if (FloatingAsks.restUntil(context) > 0) {
+                addView(
+                    row().apply {
+                        addButton(FloatingCoach.picture(context, "rest_end"), FloatingAsks.restWords(context).lastOrNull() ?: "") {
+                            FloatingAsks.endRest(context)
+                            closeCard()
+                            lookForQuestion(1500)
+                        }
+                    },
+                    wide(),
+                )
+            }
             addView(buttons, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         val screen = object : FrameLayout(this) {

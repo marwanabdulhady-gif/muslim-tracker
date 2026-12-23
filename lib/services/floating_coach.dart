@@ -69,17 +69,26 @@ class FloatingCoach {
 
   /// What to ask in the coming days; null stops the asking. [art] names the
   /// pictures it needs, which are only drawn when that name changes.
-  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, String art = '', Future<Map<String, Object>> Function()? draw}) async {
+  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, List<String> rest = const [], String art = '', Future<Map<String, Object>> Function()? draw}) async {
     if (!supported) return;
     try {
       if (asks != null && draw != null && await _ask<String>('art') != art) {
         await _ask<void>('saveArt', {'art': art, 'pictures': await draw()});
       }
-      await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle});
+      await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle, if (rest.isNotEmpty) 'rest': jsonEncode(rest)});
     } catch (e) {
       debugPrint('floating coach questions: $e');
     }
   }
+
+  /// Until when she asked not to be asked about prayer; null when she didn't.
+  /// It stays on the phone, and nothing says why.
+  static Future<DateTime?> restUntil() async {
+    final at = await _ask<int>('restUntil') ?? 0;
+    return at == 0 ? null : DateTime.fromMillisecondsSinceEpoch(at);
+  }
+
+  static Future<void> endRest() => _ask<void>('endRest');
 
   static String? _last;
 

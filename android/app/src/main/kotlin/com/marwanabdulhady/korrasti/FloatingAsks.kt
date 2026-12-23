@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.PowerManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 
 /** One question for the user: did you pray, read, say the adhkar? */
 class Ask(json: JSONObject) {
@@ -68,7 +69,7 @@ object FloatingAsks {
         val answers = map(context, "answers")
         val closed = map(context, "closed")
         return plan(context)
-            .filter { it.times.first() <= now && it.until > now && !answers.has(it.id) && !closed.has(it.id) }
+            .filter { it.times.first() <= now && it.until > now && !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
             .sortedWith(compareBy({ it.rank }, { -it.times.first() }))
     }
 
@@ -176,6 +177,39 @@ object FloatingAsks {
         removeNotice(context)
     }
 
+    /** The words around a rest from the prayer questions; empty for those who aren't offered one. */
+    fun restWords(context: Context): List<String> {
+        val words = JSONArray(prefs(context).getString("rest", null) ?: "[]")
+        return List(words.length()) { words.getString(it) }
+    }
+
+    /** No prayer questions before the day that starts [days] from now. Kept on this phone only. */
+    fun rest(context: Context, days: Int) {
+        val until = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, days)
+        }.timeInMillis
+        prefs(context).edit().putLong("restUntil", until).apply()
+        setAlarm(context)
+    }
+
+    /** When the rest ends, or 0 when there is none. */
+    fun restUntil(context: Context): Long =
+        prefs(context).getLong("restUntil", 0).takeIf { it > System.currentTimeMillis() } ?: 0
+
+    private fun resting(context: Context, ask: Ask) = ask.about == "prayer" && ask.times.first() < restUntil(context)
+
+    /** Asks about prayer again, from now on. */
+    fun endRest(context: Context) {
+        val closed = map(context, "closed")
+        for (ask in plan(context)) if (ask.about == "prayer") closed.remove(ask.id)
+        prefs(context).edit().remove("restUntil").putString("closed", closed.toString()).apply()
+        setAlarm(context)
+    }
+
     /** Answered on [date] but not on the drawn page yet: the names of their pictures. */
     fun notOnPage(context: Context, date: String): List<String> {
         val shown = map(context, "shown")
@@ -208,11 +242,15 @@ object FloatingAsks {
         settle(context)
         val before = plan(context).filter { it.about == "prayer" && it.until > System.currentTimeMillis() && it.times.first() <= System.currentTimeMillis() }
         val edit = prefs(context).edit().putBoolean("gentle", args?.get("gentle") == true)
+            .putString("rest", args?.get("rest") as? String)
         edit.putString("asks", args?.get("asks") as? String ?: "[]").putBoolean("notices", args?.get("notices") == true).apply()
         // What was asked about old days isn't needed any more.
         val ids = plan(context).map { it.id }.toSet()
         // Written in the app itself: as good as a "yes" here.
-        if (args != null && before.any { it.id !in ids }) prefs(context).edit().putInt("missed", 0).apply()
+        if (args != null && before.any { it.id !in ids }) {
+            prefs(context).edit().putInt("missed", 0).apply()
+            if (restUntil(context) > 0) endRest(context)
+        }
         for (name in listOf("asked", "rounds", "closed", "counted", "laters")) {
             val old = map(context, name)
             val kept = JSONObject()
@@ -241,7 +279,7 @@ object FloatingAsks {
         val answers = map(context, "answers")
         val closed = map(context, "closed")
         val next = plan(context)
-            .filter { !answers.has(it.id) && !closed.has(it.id) }
+            .filter { !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
             .flatMap { it.times }.filter { it > now }.minOrNull()
         if (next == null) {
             alarms.cancel(intent)

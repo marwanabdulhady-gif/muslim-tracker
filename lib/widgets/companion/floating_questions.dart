@@ -26,6 +26,9 @@ import 'floating_pictures.dart';
 /// Change this when the pictures below look different, so phones draw them again.
 const _artVersion = 3;
 
+/// Around a rest from the prayer questions, in the order the phone expects.
+const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
+
 /// Hands the phone what the coach should ask in the coming days. Returns
 /// whether it is asking.
 Future<bool> updateFloatingAsks(WidgetRef ref) async {
@@ -68,13 +71,14 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
           'later': l10n.get('askLater'),
           'together': a.about == 'azkar' ? l10n.get('askTogether') : '',
           // A woman may not be praying these days, and needn't say why.
-          'skip': a.about != 'prayer' || her ? l10n.get('askSkip') : '',
+          'skip': a.about != 'prayer' ? l10n.get('askSkip') : (her ? l10n.get('askSkipPrayer') : ''),
           'warnings': [for (final e in a.warnings) e.id],
           'verses': [for (final e in a.encouragement) if (!(her && e.id == 'isha_group')) e.id],
         },
     ],
     // After a low mood it stays gentle, however long it waits.
     gentle: moodScore(ref.read(heartProvider).lastMood(dayKey(now)) ?? '') == 1,
+    rest: her ? [for (final k in _restWords) l10n.get(k)] : const [],
     // A sound when the phone isn't in use, for those who asked for reminders.
     notices: ref.read(remindersProvider).prayers || ref.read(remindersProvider).companion,
     art: [_artVersion, lang, role.name, name, ratio, look.encode()].join(' '),
@@ -95,6 +99,15 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
         for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
         'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
         'together': (FloatingButtonLabel(l10n.get('askTogether')), button),
+        if (her) ...{
+          'skip_prayer': (FloatingButtonLabel(l10n.get('askSkipPrayer')), button),
+          'rest': (FloatingQuestion(role: role, look: look, words: l10n.get('restAsk')), page),
+          'rest_1': (FloatingButtonLabel(l10n.get('rest1')), button),
+          'rest_3': (FloatingButtonLabel(l10n.get('rest3')), button),
+          'rest_7': (FloatingButtonLabel(l10n.get('rest7')), button),
+          'rest_ok': (FloatingQuestion(role: role, look: look, words: l10n.get('restOk')), page),
+          'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
+        },
         'skip': (FloatingButtonLabel(l10n.get('askSkip')), button),
       };
       final out = <String, Object>{};

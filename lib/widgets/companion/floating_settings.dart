@@ -21,6 +21,7 @@ class FloatingCoachRow extends ConsumerStatefulWidget {
 class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with WidgetsBindingObserver {
   bool _on = false;
   bool _asked = false; // sent to the phone's settings, not back yet
+  bool _resting = false; // no prayer questions for some days
   bool _refused = false; // came back without it being allowed
 
   @override
@@ -49,7 +50,13 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
       if (mounted) setState(() => _refused = true);
     }
     final on = await FloatingCoach.isOn();
-    if (mounted && on != _on) setState(() => _on = on);
+    final resting = on && await FloatingCoach.restUntil() != null;
+    if (mounted && (on != _on || resting != _resting)) {
+      setState(() {
+        _on = on;
+        _resting = resting;
+      });
+    }
   }
 
   Future<void> _turnOn() async {
@@ -109,6 +116,17 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
               final prefs = ref.read(companionPrefsProvider);
               ref.read(companionPrefsProvider.notifier).set(prefs.copyWith(asks: !prefs.asks));
             },
+          ),
+        if (_on && _resting)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperButton(
+              label: l10n.get('restEnd'),
+              onTap: () async {
+                await FloatingCoach.endRest();
+                if (mounted) setState(() => _resting = false);
+              },
+            ),
           ),
         if (_refused && !_on)
           Padding(
