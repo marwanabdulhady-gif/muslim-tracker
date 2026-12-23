@@ -93,7 +93,8 @@ object Wellbeing {
         val own = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${activity.packageName}"))
         for (intent in listOf(own, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))) {
             try {
-                activity.startActivity(intent)
+                // Apart from the app, so its icon leads back to the app and not to this page.
+                activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             } catch (e: Exception) {
                 Log.w("Wellbeing", "no page: ${e.message}")
