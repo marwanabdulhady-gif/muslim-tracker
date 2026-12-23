@@ -25,6 +25,7 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/theme_mode_provider.dart';
 import '../../providers/voice_provider.dart';
 import '../../screens/section_screen.dart';
+import '../../screens/coach_look_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
 import '../../services/voice/voice_device.dart' show VoiceStart;
@@ -698,7 +699,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                     children: [
                       const Center(child: _CoachSeal()),
-                      const SizedBox(height: 10),
+                      Center(
+                        child: TextButton(
+                          onPressed: () => CoachLookScreen.open(context),
+                          child: Text(l10n.get('lookTitle', her: ref.watch(speaksToHerProvider))),
+                        ),
+                      ),
                       Text(_hello(l10n),
                           textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
                       const SizedBox(height: 16),

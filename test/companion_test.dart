@@ -26,6 +26,7 @@ import 'package:muslim_leader/providers/companion_provider.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
+import 'package:muslim_leader/screens/coach_look_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
 import 'package:muslim_leader/screens/onboarding_screen.dart';
@@ -294,6 +295,19 @@ void main() {
       expect(c.read(asksNameProvider), isFalse);
       expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
       expect(c.read(remindersProvider).companion, isFalse);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('dressing the coach is kept', (tester) async {
+      final c = await open(tester, const CoachLookScreen(), morning);
+      await tester.tap(find.text('Ghutra'));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Glasses'));
+      await tester.pump();
+      expect(c.read(coachLookProvider), const CoachLook(head: 1, glasses: true));
+      expect(CoachLook.decode(Hive.box('settings').get('coachLook') as String), c.read(coachLookProvider));
       expect(tester.takeException(), isNull);
       await close(tester);
     });
