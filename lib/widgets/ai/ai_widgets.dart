@@ -13,12 +13,14 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
+import '../../logic/day_light.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/theme_mode_provider.dart';
 import '../../providers/voice_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
@@ -82,17 +84,20 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
     };
     final mood = _reaction ?? widget.mood;
     final period = switch (mood) {
-      CoachMood.calm || CoachMood.care => const Duration(seconds: 3),
+      CoachMood.calm || CoachMood.care || CoachMood.dua || CoachMood.read || CoachMood.tea => const Duration(seconds: 3),
+      CoachMood.sleepy => const Duration(seconds: 4),
       CoachMood.think => const Duration(milliseconds: 2400),
       _ => const Duration(milliseconds: 1600),
     };
+    final light = ref.watch(paperLookProvider) == PaperLook.day ? ref.watch(dayLightProvider) : null;
+    final sky = light == null ? null : Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood),
+        painter: coachPainter(style, mood, sky),
         color: coachColor,
         size: widget.size,
         period: period,
@@ -115,15 +120,22 @@ CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {
       _ => CoachMood.happy,
     };
 
-/// The coach's everyday mood on the journal page, from today's page.
+/// What the coach is doing at this time of day.
+CoachMood moodForHour(DayLight light) => switch (light.part) {
+      DayPart.night || DayPart.isha => CoachMood.sleepy,
+      DayPart.fajr || DayPart.maghrib => CoachMood.dua,
+      DayPart.duha => (light.sun ?? 0) < 0.25 ? CoachMood.wave : CoachMood.calm,
+      DayPart.dhuhr => CoachMood.read,
+      DayPart.asr => CoachMood.tea,
+    };
+
+/// The coach's everyday mood on the journal page: living the same hour as the
+/// user, and celebrating a full day.
 CoachMood moodForToday(WidgetRef ref) {
   final e = ref.watch(dailyEntryProvider);
   final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
-  final h = DateTime.now().hour;
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
-  if (fard >= 3) return CoachMood.happy;
-  if (h < 11 && fard <= 1) return CoachMood.wave;
-  return CoachMood.calm;
+  return moodForHour(ref.watch(dayLightProvider));
 }
 
 // ---------------------------------------------------------------- shared
