@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'account_deletion.dart';
+import 'floating_coach.dart';
 import 'photos/photo_store_stub.dart' if (dart.library.io) 'photos/photo_store_io.dart';
 import 'voice/voice_files_stub.dart' if (dart.library.io) 'voice/voice_files_io.dart';
 
@@ -32,6 +33,7 @@ class AuthService {
 
   Future<void> signOut() async {
     await _client.auth.signOut();
+    await FloatingCoach.clear(); // the day must not stay on screen for the next person
   }
 
   /// Checks the current password, then sets a new one.
@@ -62,5 +64,6 @@ class AuthService {
     await wipePhoneData(user.id);
     await createVoiceFiles().wipe(user.id);
     await createPhotoStore().wipe(user.id);
+    await FloatingCoach.clear();
   }
 }
