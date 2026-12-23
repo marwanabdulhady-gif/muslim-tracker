@@ -8,6 +8,7 @@ import '../../screens/adhkar_screen.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
@@ -15,15 +16,16 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../ui/paper_button.dart';
+import '../companion/companion_card.dart' show scrollHere;
 import '../illustrations/figures.dart';
 import 'ai_widgets.dart';
 import '../journal/ink_text.dart';
 
 /// The suggestion as a sentence.
-String stepText(AppLocalizations l10n, NextStep step) {
+String stepText(AppLocalizations l10n, NextStep step, {bool her = false}) {
   final args = {...step.args};
   if (args['p'] case final String prayer) args['p'] = l10n.get(prayer);
-  return l10n.fmt(step.key, args);
+  return l10n.fmt(step.key, args, her: her);
 }
 
 /// Does what the suggestion offers, right from the note.
@@ -110,6 +112,10 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final steps = ref.watch(nextStepsProvider);
+    final her = ref.watch(speaksToHerProvider);
+    ref.listen(pinnedStepProvider, (_, id) {
+      if (id != null) scrollHere(context);
+    });
     final step = steps.firstOrNull;
     const ink = Color(0xFF2E2614);
     const soft = Color(0xFF6B5C33);
@@ -171,7 +177,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                           ),
                           const SizedBox(height: 2),
                           InkText(
-                            step == null ? l10n.get('nsRest') : '${step.emoji} ${stepText(l10n, step)}',
+                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her)}',
                             style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
                           ),
                           if (step != null) ...[

@@ -123,9 +123,20 @@ class AppLocalizations {
       'adhkarRead': 'Read them',
       'nsReadAzkar': 'Say them now',
       'companionTitle': 'The coach by my side',
-      'companionSub': 'Good morning, two check-ins, and what you share goes into your day',
-      'companionOn': 'Say good morning and check in on me',
-      'companionOnSub': 'Three quiet notifications a day at most',
+      'companionSub': 'It greets you, asks about your day, and what you share is kept in it',
+      'companionOn': 'Talk to me even when the app is closed',
+      'companionOnSub': 'Messages at calm times between the prayers',
+      'companionTalkLevel': 'How much should I talk?',
+      'talk_little': 'A little · 3 a day',
+      'talk_normal': 'Normal · 5 a day',
+      'talk_lots': 'A lot · 7 a day',
+      'companionLess': 'Talk to me less',
+      'companionLessDone': 'I’ll talk less: {n} a day at most.',
+      'companionOffDone': 'I’ll stay quiet. You can bring me back from Settings.',
+      'companionAskName': 'Hello! We haven’t met yet. What should I call you?',
+      'companionOffer': 'Shall I talk to you through the day, even when the app is closed?',
+      'companionOfferYes': 'Yes, talk to me',
+      'companionNameSkip': 'No need for a name',
       'companionWake': 'Good morning at',
       'companionAloud': 'Say it out loud',
       'companionAloudSub': 'The coach reads its words with your phone’s voice',
@@ -144,7 +155,7 @@ class AppLocalizations {
       'slept4': 'Deeply',
       'morningTask': 'What matters most today?',
       'morningTaskHint': 'One clear thing',
-      'morningRemind': 'Shall I say good morning every day and remind you of adhkar?',
+      'morningRemind': 'Shall I talk to you through the day and remind you of adhkar?',
       'morningRemindYes': 'Yes, please',
       'morningOpen': 'Open my day',
       'momentsTitle': 'Moments of my day',
@@ -927,9 +938,23 @@ class AppLocalizations {
       'adhkarRead': 'اقراها وعدّها',
       'nsReadAzkar': 'نقولها سوا',
       'companionTitle': 'المرشد معايا طول اليوم',
-      'companionSub': 'يصبّح عليك ويسأل عنك مرتين، واللي تحكيه يتكتب في يومك',
-      'companionOn': 'صبّح عليّا واسأل عنّي',
-      'companionOnSub': '3 تنبيهات في اليوم بالكتير',
+      'companionSub': 'يسلّم عليك باسمك ويسأل عن يومك، واللي تحكيه يتكتب فيه',
+      'companionSub_her': 'يسلّم عليكِ باسمك ويسأل عن يومك، واللي تحكيه يتكتب فيه',
+      'companionOn': 'يكلمني حتى والتطبيق مقفول',
+      'companionOnSub': 'رسايل في أوقات هادية بين الصلوات',
+      'companionTalkLevel': 'يكلمني قد إيه؟',
+      'talk_little': 'قليل · 3 في اليوم',
+      'talk_normal': 'عادي · 5 في اليوم',
+      'talk_lots': 'كتير · 7 في اليوم',
+      'companionLess': 'كلّمني أقل',
+      'companionLessDone': 'حاضر، هكلمك أقل: {n} مرات في اليوم بالكتير.',
+      'companionOffDone': 'حاضر، هسكت. تقدر ترجّعني من الإعدادات.',
+      'companionOffDone_her': 'حاضر، هسكت. تقدري ترجّعيني من الإعدادات.',
+      'companionAskName': 'أهلًا! لسه ما اتعرفناش. أناديك بإيه؟',
+      'companionAskName_her': 'أهلًا! لسه ما اتعرفناش. أناديكِ بإيه؟',
+      'companionOffer': 'أكلمك طول اليوم حتى والتطبيق مقفول؟',
+      'companionOfferYes': 'أيوه، كلّمني',
+      'companionNameSkip': 'من غير اسم',
       'companionWake': 'يصبّح عليّا الساعة',
       'companionAloud': 'يتكلم بصوت',
       'companionAloudSub': 'المرشد يقول كلامه بصوت الموبايل',
@@ -948,7 +973,7 @@ class AppLocalizations {
       'slept4': 'عميق',
       'morningTask': 'إيه أهم حاجة النهارده؟',
       'morningTaskHint': 'حاجة واحدة واضحة',
-      'morningRemind': 'أصبّح عليك كل يوم وأفكّرك بالأذكار؟',
+      'morningRemind': 'أكلمك طول اليوم وأفكّرك بالأذكار؟',
       'morningRemindYes': 'أيوه',
       'morningOpen': 'أفتح يومي',
       'momentsTitle': 'لحظات يومي',
@@ -1309,12 +1334,16 @@ class AppLocalizations {
       'insDismiss': 'اخفيها النهارده',
       'insPrayerMissed': '{p} فاتتك {n} مرات في آخر 7 أيام. تذكير لطيف بعد الأذان ممكن يساعد.',
       'insPrayerStreak': 'الصلوات الخمسة {n} أيام ورا بعض. ما شاء الله، كمّل!',
+      'insPrayerStreak_her': 'الصلوات الخمسة {n} أيام ورا بعض. ما شاء الله، كمّلي!',
       'insQuranGap': 'بقالك {n} أيام من غير قرآن. ولو صفحة واحدة النهارده تفرق.',
       'insWaterLow': 'متوسطك حوالي {n} كوبايات في اليوم، وجسمك عايز 8.',
       'insTaskStuck': '«{t}» اترحّلت {n} أيام. إيه أصغر خطوة أولى؟',
       'insMoodSport': 'مزاجك بيبقى أحسن في الأيام اللي بتتحرك فيها. تمشية صغيرة النهارده؟',
+      'insMoodSport_her': 'مزاجك بيبقى أحسن في الأيام اللي بتتحركي فيها. تمشية صغيرة النهارده؟',
       'insRelativeGap': 'بقالك {n} يوم ما وصلتش {name}. مكالمة دقيقتين؟',
+      'insRelativeGap_her': 'بقالك {n} يوم ما وصلتيش {name}. مكالمة دقيقتين؟',
       'insRelativeNever': 'لسه ما علّمتش إنك كلمت {name}. النهارده؟',
+      'insRelativeNever_her': 'لسه ما علّمتيش إنك كلمتِ {name}. النهارده؟',
       'insActRemindMe': 'فكّرني',
       'insActOpenQuran': 'افتح القرآن',
       'insActWaterNudges': 'تذكير المياه',
@@ -1325,6 +1354,7 @@ class AppLocalizations {
       'coachHint': 'اكتب لمرشدك…',
       'coachClear': 'امسح المحادثة',
       'coachHello': 'أهلًا! أنا شايف أرقامك في آخر أسبوعين. اسألني عن يومك أو أسبوعك أو عادة عايز تبنيها.',
+      'coachHello_her': 'أهلًا! أنا شايفة أرقامك في آخر أسبوعين. اسأليني عن يومك أو أسبوعك أو عادة عايزة تبنيها.',
       'coachQ1': 'أسبوعي كان عامل إزاي؟',
       'coachQ2': 'أنا مضغوط الأسبوع ده، أركّز على إيه؟',
       'coachQ3': 'ساعدني أنتظم في الفجر',
@@ -1589,7 +1619,9 @@ class AppLocalizations {
       'locationDenied': 'لم يتم السماح بالوصول للموقع',
       'locationFailed': 'تعذّر تحديد موقعك',
       'notifPrayerTitle': 'صلّيت {p}؟',
+      'notifPrayerTitle_her': 'صلّيتِ {p}؟',
       'notifPrayerBody': 'اضغط علشان تسجلها في جورنالك 🤍',
+      'notifPrayerBody_her': 'اضغطي علشان تسجليها في جورنالك 🤍',
       'notifDenied': 'الإشعارات مقفولة للتطبيق من إعدادات الموبايل',
       'notifMorning': 'أذكار الصباح 🌅',
       'notifEvening': 'أذكار المساء 🌙',
@@ -1600,6 +1632,7 @@ class AppLocalizations {
       'nsTitle': 'الخطوة الجاية',
       'nsRestTitle': 'كله تمام',
       'nsRest': 'مفيش حاجة مستنياك دلوقتي. خد نفس واستمتع بوقتك 🌿',
+      'nsRest_her': 'مفيش حاجة مستنياكِ دلوقتي. خدي نفس واستمتعي بوقتك 🌿',
       'nsLater': 'مش دلوقتي',
       'nsOk': 'تمام',
       'nsRecorded': 'اتسجلت ✓',
@@ -1610,27 +1643,36 @@ class AppLocalizations {
       'nsWriteLine': 'اكتب سطر',
       'nsKidPrayer': 'وقت صلاة {p}. يلا نصلي؟',
       'nsMorningAzkar': 'قلت أذكار الصبح؟ دقايق قليلة وتبدأ يومك بيها.',
+      'nsMorningAzkar_her': 'قلتِ أذكار الصبح؟ دقايق قليلة وتبدئي يومك بيها.',
       'nsEveningAzkar': 'وقت أذكار المسا. قلتها؟',
+      'nsEveningAzkar_her': 'وقت أذكار المسا. قلتيها؟',
       'nsQuran': 'لسه وردك من القرآن. ولو صفحة واحدة.',
       'nsSetTask': 'إيه أهم حاجة عايز تخلصها النهارده؟ اكتبها في سطر.',
+      'nsSetTask_her': 'إيه أهم حاجة عايزة تخلصيها النهارده؟ اكتبيها في سطر.',
       'nsTaskDone': '«{t}» خلصت؟',
       'nsWater': 'شربت {n} من 8 كوبايات لحد دلوقتي. كوباية كمان؟',
+      'nsWater_her': 'شربتِ {n} من 8 كوبايات لحد دلوقتي. كوباية كمان؟',
       'nsReflection': 'قبل ما تنام: سطر واحد عن يومك.',
+      'nsReflection_her': 'قبل ما تنامي: سطر واحد عن يومك.',
       'paperSounds': 'صوت الورق',
       'paperSoundsOn': 'خرفشة خفيفة مع الكتابة وقلب الصفحات',
       'paperSoundsSub': 'بيسكت لوحده لو الموبايل على الصامت',
     },
   };
 
-  String get(String key) {
-    return _localizedValues[locale.languageCode]?[key] ?? key;
+  /// [her]: spoken to a woman. Arabic keeps those words under `key_her`, only
+  /// where they differ.
+  String get(String key, {bool her = false}) {
+    final words = _localizedValues[locale.languageCode];
+    final spoken = her ? '${key}_her' : key;
+    return words?[spoken] ?? words?[key] ?? key;
   }
 
   bool get isRtl => locale.languageCode == 'ar';
 
   /// Simple `{n}` interpolation.
-  String fmt(String key, Map<String, Object> args) {
-    var out = get(key);
+  String fmt(String key, Map<String, Object> args, {bool her = false}) {
+    var out = get(key, her: her);
     args.forEach((k, v) => out = out.replaceAll('{$k}', '$v'));
     return out;
   }

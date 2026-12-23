@@ -9,9 +9,12 @@ import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
 import '../../logic/companion.dart';
+import '../../logic/prayer_schedule.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/preferences_provider.dart';
 import '../../providers/voice_provider.dart';
+import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
 import '../../services/photos/photo_store.dart';
 import '../../services/voice/speech_model.dart';
@@ -44,6 +47,87 @@ void openToday(WidgetRef ref) {
     ref.read(currentDateProvider.notifier).state = DateTime.now();
   }
 }
+
+/// Turns the coach's messages on, once the phone allows notifications.
+/// [adhkar]: the adhkar reminders come with them.
+Future<void> letItTalk(BuildContext context, WidgetRef ref, {bool adhkar = false}) async {
+  final reminders = ref.read(remindersProvider.notifier);
+  if (!await NotificationService.requestPermission()) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  reminders.set(ref.read(remindersProvider).copyWith(companion: true, azkar: adhkar ? true : null));
+}
+
+/// "What should I call you?": asked once, and fine to pass on.
+class NameField extends ConsumerStatefulWidget {
+  final Color ink;
+  final ValueChanged<String>? onNamed;
+  const NameField({super.key, required this.ink, this.onNamed});
+
+  @override
+  ConsumerState<NameField> createState() => _NameFieldState();
+}
+
+class _NameFieldState extends ConsumerState<NameField> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final name = _name.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) return;
+    PaperSounds.play(PaperSound.check);
+    FocusScope.of(context).unfocus();
+    widget.onNamed?.call(name);
+    final prefs = ref.read(companionPrefsProvider.notifier);
+    prefs.set(ref.read(companionPrefsProvider).copyWith(name: name, met: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _name,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.words,
+              inputFormatters: [LengthLimitingTextInputFormatter(24)],
+              onSubmitted: (_) => _done(),
+              style: context.text.titleMedium?.copyWith(color: widget.ink),
+              decoration: InputDecoration(
+                hintText: l10n.get('companionNameHint'),
+                hintStyle: context.text.bodyMedium?.copyWith(color: widget.ink.withValues(alpha: 0.55)),
+              ),
+            ),
+          ),
+          IconButton(tooltip: l10n.get('save'), onPressed: _done, icon: Doodle(Icons.check_rounded, size: 22, color: widget.ink)),
+        ]),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: widget.ink.withValues(alpha: 0.7)),
+          onPressed: () => ref.read(companionPrefsProvider.notifier).set(ref.read(companionPrefsProvider).copyWith(met: true)),
+          child: Text(l10n.get('companionNameSkip')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Brings [context]'s place on the page into view, once it's laid out.
+void scrollHere(BuildContext context) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.25, duration: AppMotion.medium, curve: AppMotion.emphasized);
+    });
 
 /// A hand-drawn chip: the coach's one-tap answers.
 class AnswerChip extends StatelessWidget {
@@ -96,6 +180,7 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
   bool _writing = false;
   Say? _reply;
   bool _wantsTalk = false; // a hard day: offer the coach's page
+  String? _met; // the name just given: the coach is pleased to meet them
   CoachMood _mood = CoachMood.happy;
   Timer? _leave;
 
@@ -109,14 +194,21 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
   void _answered(Visit visit, Say reply, {CoachMood mood = CoachMood.happy, bool talk = false}) {
     HapticFeedback.selectionClick();
     PaperSounds.play(PaperSound.check);
-    ref.read(visitsProvider.notifier).close(visit, DateTime.now());
+    _over(visit);
     setState(() {
       _reply = reply;
       _mood = mood;
       _wantsTalk = talk;
       _writing = false;
     });
-    if (ref.read(companionPrefsProvider).aloud) sayAloud(context, ref, reply.of(ref.read(localeProvider).languageCode));
+    if (ref.read(companionPrefsProvider).aloud) sayAloud(context, ref, reply.of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)));
+  }
+
+  /// This part of the day was answered. A talk started from a message counts
+  /// for it only if it was still waiting.
+  void _over(Visit visit) {
+    ref.read(talkNowProvider.notifier).state = false;
+    if (ref.read(visitProvider) == visit) ref.read(visitsProvider.notifier).close(visit, DateTime.now());
   }
 
   void _did(Visit visit, Activity a) {
@@ -143,131 +235,172 @@ class _CompanionCardState extends ConsumerState<CompanionCard> {
     ref.read(momentsProvider.notifier).add(now, emoji: '✍️', text: text);
     _input.clear();
     FocusScope.of(context).unfocus();
-    _answered(visit ?? Visit.night, pickReply(noteReplies, now));
+    _answered(visit ?? visitAt(PrayerSchedule.of(ref.read(cityProvider), now), now) ?? Visit.night, pickReply(noteReplies, now));
   }
 
   void _close(Visit visit) {
     PaperSounds.play(PaperSound.crinkle);
-    ref.read(visitsProvider.notifier).close(visit, DateTime.now());
+    _over(visit);
     setState(() => _writing = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    // The morning has its own page.
-    final waiting = ref.watch(visitProvider);
-    final visit = waiting == Visit.morning ? null : waiting;
+    final visit = ref.watch(noteVisitProvider);
+    final meeting = _met != null || ref.watch(asksNameProvider);
+    ref.listen(showNoteProvider, (_, __) => scrollHere(context));
     ref.listen(visitProvider, (_, next) {
       if (next != null) setState(() => _reply = null); // a new visit
     });
-    final show = visit != null || _reply != null;
+    ref.listen(talkNowProvider, (_, next) {
+      if (next) setState(() => _reply = null);
+    });
+    final show = meeting || visit != null || _reply != null;
     return AnimatedSize(
       duration: AppMotion.medium,
       curve: AppMotion.emphasized,
       alignment: Alignment.topCenter,
-      child: show ? _card(context, visit) : const SizedBox(width: double.infinity),
+      child: show ? (meeting ? _meet(context) : _card(context, visit)) : const SizedBox(width: double.infinity),
     );
+  }
+
+  static const _ink = Color(0xFF2E2614), _soft = Color(0xFF6B5C33);
+
+  /// The first meeting: what's your name, then may I talk to you?
+  Widget _meet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final lang = ref.watch(localeProvider).languageCode;
+    final her = ref.watch(speaksToHerProvider);
+    final name = _met;
+    if (name == null) {
+      return _note(context, l10n.get('companionAskName', her: her), CoachMood.wave, [
+        NameField(ink: _ink, onNamed: (n) => setState(() => _met = n)),
+      ]);
+    }
+    final offer = !ref.watch(remindersProvider).companion;
+    return _note(context, pleased(name).of(lang, her: her), CoachMood.happy, [
+      if (offer) Text(l10n.get('companionOffer'), style: context.text.bodyLarge?.copyWith(color: _ink)),
+      if (offer) const SizedBox(height: 8),
+      Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (offer) ...[
+          PaperButton(
+            label: l10n.get('companionOfferYes'),
+            filled: true,
+            color: const Color(0xFF9A5A3B),
+            onTap: () async {
+              await letItTalk(context, ref);
+              if (mounted) setState(() => _met = null);
+            },
+          ),
+          _link(l10n.get('nsLater'), _soft, () => setState(() => _met = null)),
+        ] else
+          _link(l10n.get('nsOk'), _soft, () => setState(() => _met = null)),
+      ]),
+    ]);
   }
 
   Widget _card(BuildContext context, Visit? visit) {
     final l10n = AppLocalizations.of(context);
     final lang = ref.watch(localeProvider).languageCode;
-    final prefs = ref.watch(companionPrefsProvider);
-    final today = DateUtils.isSameDay(ref.watch(currentDateProvider), DateTime.now());
-    final entry = ref.watch(dailyEntryProvider);
-    final task = today && !entry.mainTaskCompleted ? entry.mainTask.trim() : '';
-    const ink = Color(0xFF2E2614), soft = Color(0xFF6B5C33);
+    final her = ref.watch(speaksToHerProvider);
+    final task = ref.watch(openTaskProvider);
     final reply = _reply;
-    final line = (reply ?? opening(visit!, name: prefs.name, task: task)).of(lang);
+    final line = (reply ?? ref.watch(openingProvider)!).of(lang, her: her);
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page + 10, 0),
-      child: StickyNote(
-        color: const Color(0xFFFCE3CF),
-        angle: 0,
-        edge: NoteEdge.torn,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _note(context, line, reply == null ? CoachMood.wave : _mood, [
+      if (reply == null) ...[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: switch (visit!) {
+            Visit.night => [
+                for (final m in adultMoods) AnswerChip(emoji: m.emoji, label: l10n.get(m.labelKey), onTap: () => _felt(visit, m)),
+              ],
+            Visit.evening when task.isNotEmpty => [
+                for (final a in taskAnswers) AnswerChip(emoji: a.emoji, label: a.name.of(lang, her: her), onTap: () => _did(visit, a)),
+              ],
+            _ => [
+                for (final a in activities) AnswerChip(emoji: a.emoji, label: a.name.of(lang, her: her), onTap: () => _did(visit, a)),
+              ],
+          },
+        ),
+        if (_writing) ...[
+          const SizedBox(height: 8),
+          TellField(controller: _input, onDone: () => _write(visit), ink: _ink),
+        ],
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CoachAvatar(size: 62, mood: reply == null ? CoachMood.wave : _mood),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: AppMotion.medium,
-                    layoutBuilder: (current, previous) => Stack(alignment: AlignmentDirectional.topStart, children: [...previous, if (current != null) current]),
-                    child: Padding(
-                      key: ValueKey(line),
-                      padding: const EdgeInsets.only(top: 6),
-                      child: InkText(line, style: context.text.titleMedium?.copyWith(color: ink, height: 1.5)),
-                    ),
-                  ),
-                ),
-                if (VoiceDevice.supported)
-                  IconButton(
-                    tooltip: l10n.get('companionHear'),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Doodle(Icons.volume_up_rounded, size: 20, color: soft),
-                    onPressed: () => sayAloud(context, ref, line, asked: true),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (reply == null) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: switch (visit!) {
-                  Visit.night => [
-                      for (final m in adultMoods) AnswerChip(emoji: m.emoji, label: l10n.get(m.labelKey), onTap: () => _felt(visit, m)),
-                    ],
-                  Visit.evening when task.isNotEmpty => [
-                      for (final a in taskAnswers) AnswerChip(emoji: a.emoji, label: a.name.of(lang), onTap: () => _did(visit, a)),
-                    ],
-                  _ => [
-                      for (final a in activities) AnswerChip(emoji: a.emoji, label: a.name.of(lang), onTap: () => _did(visit, a)),
-                    ],
-                },
-              ),
-              if (_writing) ...[
-                const SizedBox(height: 8),
-                TellField(controller: _input, onDone: () => _write(visit), ink: ink),
-              ],
-              const SizedBox(height: 4),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  if (!_writing) _link(l10n.get('companionWrite'), soft, () => setState(() => _writing = true)),
-                  _link(l10n.get('nsLater'), soft, () => _close(visit)),
-                ],
-              ),
-            ] else ...[
-              if (_writing) TellField(controller: _input, onDone: () => _write(visit), ink: ink),
-              Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (_wantsTalk)
-                    PaperButton(
-                      label: l10n.get('companionTalk'),
-                      filled: true,
-                      color: const Color(0xFF9A5A3B),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-                    ),
-                  if (!_writing) _link(l10n.get('companionMore'), soft, () => setState(() => _writing = true)),
-                  _link(l10n.get('nsOk'), soft, () => setState(() => _reply = null)),
-                ],
-              ),
-            ],
+            if (!_writing) _link(l10n.get('companionWrite'), _soft, () => setState(() => _writing = true)),
+            _link(l10n.get('nsLater'), _soft, () => _close(visit)),
           ],
         ),
-      ),
-    );
+      ] else ...[
+        if (_writing) TellField(controller: _input, onDone: () => _write(visit), ink: _ink),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (_wantsTalk)
+              PaperButton(
+                label: l10n.get('companionTalk'),
+                filled: true,
+                color: const Color(0xFF9A5A3B),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
+              ),
+            if (!_writing) _link(l10n.get('companionMore'), _soft, () => setState(() => _writing = true)),
+            _link(l10n.get('nsOk'), _soft, () => setState(() => _reply = null)),
+          ],
+        ),
+      ],
+    ]);
   }
+
+  /// The coach's note: its face, what it says, and what's under it.
+  Widget _note(BuildContext context, String line, CoachMood mood, List<Widget> below) => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page + 10, 0),
+        child: StickyNote(
+          color: const Color(0xFFFCE3CF),
+          angle: 0,
+          edge: NoteEdge.torn,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CoachAvatar(size: 62, mood: mood),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.medium,
+                      layoutBuilder: (current, previous) =>
+                          Stack(alignment: AlignmentDirectional.topStart, children: [...previous, if (current != null) current]),
+                      child: Padding(
+                        key: ValueKey(line),
+                        padding: const EdgeInsets.only(top: 6),
+                        child: InkText(line, style: context.text.titleMedium?.copyWith(color: _ink, height: 1.5)),
+                      ),
+                    ),
+                  ),
+                  if (VoiceDevice.supported)
+                    IconButton(
+                      tooltip: AppLocalizations.of(context).get('companionHear'),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Doodle(Icons.volume_up_rounded, size: 20, color: _soft),
+                      onPressed: () => sayAloud(context, ref, line, asked: true),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...below,
+            ],
+          ),
+        ),
+      );
 
   Widget _link(String label, Color color, VoidCallback onTap) =>
       TextButton(style: TextButton.styleFrom(foregroundColor: color), onPressed: onTap, child: Text(label));
@@ -421,14 +554,14 @@ class _MomentsCardState extends ConsumerState<MomentsCard> {
 }
 
 /// How a moment reads: the user's words, or what they tapped.
-String momentText(Moment m, String lang, AppLocalizations l10n) {
+String momentText(Moment m, String lang, AppLocalizations l10n, {bool her = false}) {
   if (m.text.isNotEmpty) return m.text;
   if (m.kind.startsWith('mood_')) {
     final score = int.tryParse(m.kind.substring(5));
     return l10n.get(adultMoods.firstWhere((o) => o.score == score, orElse: () => adultMoods[1]).labelKey);
   }
   for (final a in [...activities, ...taskAnswers]) {
-    if (a.id == m.kind) return a.id.startsWith('task_') ? '${l10n.get('mainTask')}: ${a.name.of(lang)}' : a.name.of(lang);
+    if (a.id == m.kind) return a.id.startsWith('task_') ? '${l10n.get('mainTask')}: ${a.name.of(lang, her: her)}' : a.name.of(lang, her: her);
   }
   return '';
 }
@@ -442,7 +575,7 @@ class MomentTile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
-    final text = momentText(moment, lang, l10n);
+    final text = momentText(moment, lang, l10n, her: ref.watch(speaksToHerProvider));
     return GestureDetector(
       onLongPress: () => _remove(context, ref),
       child: Padding(

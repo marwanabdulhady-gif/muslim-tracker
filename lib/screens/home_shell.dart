@@ -141,6 +141,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (!mounted || about == null || !ref.read(onboardedProvider)) return;
     NotificationService.opened.value = null;
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
+    if (about == NotificationService.less) return _talkLess();
+    // Whatever it was about, the day starts with good morning.
+    if (about != 'morning' && !about.startsWith('azkar_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening':
         openToday(ref);
@@ -151,11 +154,33 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
       default:
         openToday(ref);
+        if (about.startsWith('step:')) {
+          ref.read(pinnedStepProvider.notifier).state = about.substring(5);
+        } else {
+          ref.read(talkNowProvider.notifier).state = true;
+          ref.read(showNoteProvider.notifier).state++;
+        }
         setState(() {
           _index = 0;
           _scrolled = 0;
         });
     }
+  }
+
+  /// "Talk to me less", tapped on one of the coach's messages: one level down,
+  /// and quiet after the lowest.
+  void _talkLess() {
+    final l10n = AppLocalizations.of(context);
+    final reminders = ref.read(remindersProvider.notifier), before = ref.read(remindersProvider);
+    final quiet = before.talk == TalkLevel.little;
+    final after = quiet ? before.copyWith(companion: false) : before.copyWith(talk: TalkLevel.values[before.talk.index - 1]);
+    reminders.set(after);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(quiet
+          ? l10n.get('companionOffDone', her: ref.read(speaksToHerProvider))
+          : l10n.fmt('companionLessDone', {'n': after.talk.perDay})),
+      action: SnackBarAction(label: l10n.get('undo'), onPressed: () => reminders.set(before)),
+    ));
   }
 
   /// The widget's 💧 button opens today and adds a glass of water.
@@ -214,7 +239,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           silatName: ref.read(relativesProvider).whoToNudge(dayKey(today))?.name,
         ),
         name: ref.read(companionPrefsProvider).name,
-        visits: ref.read(userRoleProvider) != UserRole.child,
+        role: ref.read(userRoleProvider),
+        habits: ref.read(habitsProvider),
+        page: isToday ? data : null,
         metToday: {
           for (final v in Visit.values)
             if (ref.read(visitsProvider.notifier).met(v, today)) v,
