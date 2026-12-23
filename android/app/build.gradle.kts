@@ -25,6 +25,22 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        externalNativeBuild {
+            cmake {
+                // The phones the offline coach runs on too.
+                abiFilters += listOf("arm64-v8a", "x86_64")
+                arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_static")
+                targets += "korrasti_speech"
+            }
+        }
+    }
+
+    // Speech to text (libkorrasti_speech.so).
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     // One fixed release key (kept by CI) so every new APK installs over

@@ -5,6 +5,7 @@ import '../data/suggested_tasks.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
 import '../widgets/heart/heart_widgets.dart';
+import '../screens/adhkar_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
@@ -204,6 +205,11 @@ class ChildFactory implements SectionFactory {
               ),
             ],
           ),
+          Row(children: [
+            Expanded(child: ReadAdhkarButton(morning: true, color: const Color(0xFFF59E0B))),
+            const SizedBox(width: 12),
+            Expanded(child: ReadAdhkarButton(morning: false, color: const Color(0xFF6366F1))),
+          ]),
         ],
       ),
     );

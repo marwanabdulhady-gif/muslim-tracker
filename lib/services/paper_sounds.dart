@@ -33,6 +33,8 @@ class PaperSounds {
 
   /// Counts what was asked for, so a tap knows if it already made a sound.
   static int played = 0;
+  /// Silent while the microphone is recording.
+  static bool muted = false;
   static DateTime _lastWrite = DateTime(0);
 
   static void play(PaperSound sound) {
@@ -43,7 +45,7 @@ class PaperSounds {
       _lastWrite = now;
     }
     played++;
-    if (!supported || !enabled) return;
+    if (muted || !supported || !enabled) return;
     _ch.invokeMethod<void>('play', sound.name).catchError((Object e) => debugPrint('sound: $e'));
   }
 

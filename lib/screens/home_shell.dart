@@ -17,9 +17,18 @@ import '../logic/next_step.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
 import '../services/shared_text.dart';
+import '../logic/companion.dart';
+import '../models/user_role.dart';
+import '../providers/companion_provider.dart';
+import '../services/photos/photo_store.dart';
+import '../widgets/companion/companion_card.dart';
+import '../widgets/companion/photos.dart';
+import 'adhkar_screen.dart';
+import 'morning_screen.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/sky/window_light.dart';
 import '../widgets/money/shared_message.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
@@ -42,6 +51,7 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
+  bool _greeting = false; // the good-morning page is up
   int _index = 0;
   Timer? _debounce;
 
@@ -103,6 +113,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
       SharedText.listen(_onSharedText);
+      NotificationService.opened.addListener(_onNotification);
+      if (NotificationService.opened.value != null) {
+        _onNotification();
+      } else {
+        _greet();
+      }
+      lostPhoto().then((photo) {
+        if (photo != null && mounted) keepDayPhoto(ref, photo);
+      });
       if (HomeWidgetSync.supported) {
         HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetTap);
         _widgetTaps = HomeWidget.widgetClicked.listen(_onWidgetTap);
@@ -113,6 +132,38 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   /// A message shared into the app: offer it as an expense.
   void _onSharedText(String text) {
     if (mounted && ref.read(onboardedProvider)) showSharedMessage(context, ref, text);
+  }
+
+  /// The first time the app is open after Fajr, the coach says good morning.
+  void _greet() {
+    if (!mounted || _greeting || !ref.read(onboardedProvider)) return;
+    if (ref.read(visitProvider) != Visit.morning || ModalRoute.of(context)?.isCurrent == false) return;
+    _greeting = true;
+    openToday(ref);
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MorningScreen())).whenComplete(() => _greeting = false);
+  }
+
+  /// Opens what a tapped notification was about.
+  void _onNotification() {
+    final about = NotificationService.opened.value;
+    if (!mounted || about == null || !ref.read(onboardedProvider)) return;
+    NotificationService.opened.value = null;
+    final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
+    switch (about) {
+      case 'azkar_morning' || 'azkar_evening':
+        openToday(ref);
+        nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(morning: about == 'azkar_morning')));
+      case 'morning' when ref.read(userRoleProvider) != UserRole.child:
+        if (_greeting) return;
+        openToday(ref);
+        nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
+      default:
+        openToday(ref);
+        setState(() {
+          _index = 0;
+          _scrolled = 0;
+        });
+    }
   }
 
   /// The widget's 💧 button opens today and adds a glass of water.
@@ -131,6 +182,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   void dispose() {
     paperRoutes.unsubscribe(this);
     SharedText.stop();
+    NotificationService.opened.removeListener(_onNotification);
     _hushTimer?.cancel();
     _debounce?.cancel();
     _widgetTaps?.cancel();
@@ -170,6 +222,16 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           silatDone: isToday && data.silatRahim,
           silatName: ref.read(relativesProvider).whoToNudge(dayKey(today))?.name,
         ),
+        name: ref.read(companionPrefsProvider).name,
+        visits: ref.read(userRoleProvider) != UserRole.child,
+        metToday: {
+          for (final v in Visit.values)
+            if (ref.read(visitsProvider.notifier).met(v, today)) v,
+        },
+        azkarToday: {
+          for (final e in data.azkar.entries)
+            if (isToday && e.value) e.key,
+        },
       );
     });
   }
@@ -197,6 +259,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(visitsProvider, (_, __) => _scheduleReminders());
+    ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
+    ref.listen(visitProvider, (_, next) {
+      if (next == Visit.morning) _greet();
+    });
     ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
     ref.listen(localeProvider, (_, __) => _scheduleReminders());
     ref.listen(dailyEntryProvider, (_, __) => _shareWithFamily());
@@ -224,6 +291,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
               child: NotebookPages(index: _index, pages: _pages),
             ),
           ),
+          const Positioned.fill(child: WindowLight()),
           if (said != null)
             PositionedDirectional(
               start: 56,

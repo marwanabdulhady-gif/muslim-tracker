@@ -13,17 +13,22 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
+import '../../logic/day_light.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/theme_mode_provider.dart';
+import '../../providers/voice_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
+import '../../services/voice/voice_device.dart' show VoiceStart;
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
+import '../../services/voice/speech_model.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/base.dart';
@@ -32,9 +37,11 @@ import '../journal/page_header.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../ui/cards.dart';
+import '../ui/paper_button.dart';
 import '../ui/paper_motion.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../voice/speech_widgets.dart';
 import 'local_model_widgets.dart';
 import '../journal/ink_text.dart';
 
@@ -77,17 +84,20 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
     };
     final mood = _reaction ?? widget.mood;
     final period = switch (mood) {
-      CoachMood.calm || CoachMood.care => const Duration(seconds: 3),
+      CoachMood.calm || CoachMood.care || CoachMood.dua || CoachMood.read || CoachMood.tea => const Duration(seconds: 3),
+      CoachMood.sleepy => const Duration(seconds: 4),
       CoachMood.think => const Duration(milliseconds: 2400),
       _ => const Duration(milliseconds: 1600),
     };
+    final light = ref.watch(paperLookProvider) == PaperLook.day ? ref.watch(dayLightProvider) : null;
+    final sky = light == null ? null : Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood),
+        painter: coachPainter(style, mood, sky),
         color: coachColor,
         size: widget.size,
         period: period,
@@ -110,15 +120,23 @@ CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {
       _ => CoachMood.happy,
     };
 
-/// The coach's everyday mood on the journal page, from today's page.
+/// What the coach is doing at this time of day.
+CoachMood moodForHour(DayLight light) => switch (light.part) {
+      DayPart.isha when (light.moon ?? 1) < 0.3 => CoachMood.read, // the evening
+      DayPart.night || DayPart.isha => CoachMood.sleepy,
+      DayPart.fajr || DayPart.maghrib => CoachMood.dua,
+      DayPart.duha => (light.sun ?? 0) < 0.25 ? CoachMood.wave : CoachMood.calm,
+      DayPart.dhuhr => CoachMood.read,
+      DayPart.asr => CoachMood.tea,
+    };
+
+/// The coach's everyday mood on the journal page: living the same hour as the
+/// user, and celebrating a full day.
 CoachMood moodForToday(WidgetRef ref) {
   final e = ref.watch(dailyEntryProvider);
   final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
-  final h = DateTime.now().hour;
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
-  if (fard >= 3) return CoachMood.happy;
-  if (h < 11 && fard <= 1) return CoachMood.wave;
-  return CoachMood.calm;
+  return moodForHour(ref.watch(dayLightProvider));
 }
 
 // ---------------------------------------------------------------- shared
@@ -327,7 +345,9 @@ class WeeklyReviewCard extends ConsumerWidget {
 // ---------------------------------------------------------------- phase 3: coach chat
 
 class CoachScreen extends ConsumerStatefulWidget {
-  const CoachScreen({super.key});
+  /// Something the user did (a voice note), to log as soon as it opens.
+  final String? log;
+  const CoachScreen({super.key, this.log});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
@@ -341,12 +361,57 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   LocalCoachNotifier? _local;
   bool _logMode = false; // "log what I did" instead of "ask"
   DayLog? _pendingLog; // understood, waiting for the user's OK
+  String? _toLog; // [CoachScreen.log], until the model is awake
+  bool _aloud = false; // the question was spoken, so the answer is too
+  late final VoiceNotifier _voice = ref.read(voiceProvider.notifier);
+
+  /// Adds the coach's answer, and reads it out if the question was spoken.
+  Future<void> _answer(Map<String, dynamic> message) async {
+    ref.read(aiDocProvider.notifier).addChat(message);
+    if (!_aloud || !mounted) return;
+    final how = await _voice.speak('${message['content']}', ref.read(localeProvider).languageCode);
+    if (mounted) showMicProblem(context, ref, how);
+  }
+
+  /// Listens, writes out what was said and sends it like a typed message.
+  Future<void> _talk() async {
+    if (!await ref.read(speechProvider.notifier).ready) {
+      if (mounted) await showSpeechModel(context);
+      return;
+    }
+    final VoiceStart how;
+    final String? words;
+    try {
+      (how, words) = await _voice.listen();
+    } on TimeoutException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('voiceTooSlow'))));
+      }
+      return;
+    }
+    if (!mounted) return;
+    showMicProblem(context, ref, how);
+    if (words == null) return;
+    if (words.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('talkNothing'))));
+      return;
+    }
+    await _send(spoken: words);
+  }
+
+  void _logWhenReady(LocalStage stage) {
+    final text = _toLog;
+    if (text == null || stage != LocalStage.ready || _sending) return;
+    _toLog = null;
+    _logMode = true;
+    ref.read(aiDocProvider.notifier).addChat({'role': 'user', 'content': text, 'local': true});
+    _logLocal(text);
+  }
 
   /// Log mode: the model turns what the user did into a [DayLog]; the user
   /// confirms before it's written into today's page.
   Future<void> _logLocal(String text) async {
     final l10n = AppLocalizations.of(context);
-    final doc = ref.read(aiDocProvider.notifier);
     setState(() {
       _sending = true;
       _pendingLog = null;
@@ -355,9 +420,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final log = await _local!.extractLog(text);
     if (!mounted) return;
     if (log == null || log.isEmpty) {
-      doc.addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.think.name});
+      _answer({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.think.name});
     } else {
-      doc.addChat({
+      _answer({
         'role': 'assistant',
         'local': true,
         'content': '${l10n.get('logIntro')}\n${log.describe(l10n).map((x) => '• $x').join('\n')}',
@@ -385,6 +450,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   @override
   void initState() {
     super.initState();
+    _voice; // needed in dispose, when ref no longer works
+    _toLog = widget.log;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
@@ -395,6 +462,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   void dispose() {
     _input.dispose();
     _scroll.dispose();
+    Future.microtask(_voice.leave);
     final local = _local;
     if (local != null) unawaited(local.release()); // free the model's memory
     super.dispose();
@@ -403,7 +471,6 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   /// A typed question, answered by the model on the phone.
   Future<void> _sendLocal(String text) async {
     final l10n = AppLocalizations.of(context);
-    final doc = ref.read(aiDocProvider.notifier);
     final local = _local!;
     setState(() {
       _sending = true;
@@ -424,7 +491,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       }
       final reply = cleanLocalReply(buf.toString());
       final picked = await local.pickAction(text, reply, l10n); // the model chooses a button
-      doc.addChat({
+      _answer({
         'role': 'assistant',
         'local': true,
         'content': reply.isEmpty ? l10n.get('ocUnknown') : reply,
@@ -477,10 +544,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   }
 
   /// A typed question: answered by the model on the phone or the smart coach.
-  Future<void> _send() async {
-    final text = _input.text.trim();
+  Future<void> _send({String? spoken}) async {
+    final text = spoken ?? _input.text.trim();
     if (text.isEmpty || _sending) return;
-    _input.clear();
+    if (spoken == null) _input.clear();
+    _aloud = spoken != null;
+    _voice.stopSpeaking();
     final doc = ref.read(aiDocProvider.notifier);
     // The model on the phone answers when there is one; the cloud coach otherwise.
     final stage = ref.read(localCoachProvider).stage;
@@ -488,7 +557,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     doc.addChat({'role': 'user', 'content': text, if (onPhone) 'local': true});
     if (stage == LocalStage.ready && onPhone) return _logMode ? _logLocal(text) : _sendLocal(text);
     if (onPhone) {
-      doc.addChat({'role': 'assistant', 'local': true, 'content': AppLocalizations.of(context).get('lcLoading'), 'mood': CoachMood.think.name});
+      _answer({'role': 'assistant', 'local': true, 'content': AppLocalizations.of(context).get('lcLoading'), 'mood': CoachMood.think.name});
       _toEnd();
       return;
     }
@@ -511,7 +580,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });
       final r = CoachReply.fromJson(data);
-      doc.addChat({
+      _answer({
         'role': 'assistant',
         'content': r.reply,
         'mood': CoachMood.happy.name,
@@ -537,6 +606,14 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final local = ref.watch(localCoachProvider);
     final onPhone = localModelsSupported && (local.stage == LocalStage.ready || local.stage == LocalStage.loading);
     final logMode = onPhone && _logMode;
+    final mic = ref.watch(voiceProvider.select((s) => s.mic));
+    final speaking = ref.watch(voiceProvider.select((s) => s.speaking));
+    final hearing = ref.watch(voiceProvider.select((s) => s.hearing));
+    if (_toLog != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _logWhenReady(ref.read(localCoachProvider).stage);
+      });
+    }
     Widget presetChip(String id) => TapScale(
           onTap: () => _ask(id),
           child: SketchBorder(
@@ -740,7 +817,31 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
               ]),
             ),
           if (!smart && !onPhone) SafeArea(top: false, child: const SizedBox(height: 8)),
-          if (smart || onPhone)
+          if (speaking || hearing)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: speaking
+                    ? PaperButton(label: '■ ${l10n.get('talkHush')}', color: coachColor, onTap: _voice.stopSpeaking)
+                    : Text(l10n.get('talkHearing'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
+              ),
+            ),
+          if ((smart || onPhone) && mic == MicUse.talk)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                child: RecordingBar(
+                  title: l10n.get('talkListening'),
+                  color: coachColor,
+                  doneLabel: l10n.get('voiceSave'),
+                  onDone: _voice.finishTalk,
+                  onCancel: _voice.cancelTalk,
+                ),
+              ),
+            )
+          else if (smart || onPhone)
             SafeArea(
               top: false,
               child: Padding(
@@ -763,7 +864,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  if (speechSupported)
+                    IconButton(
+                      tooltip: l10n.get('talk'),
+                      onPressed: _sending || hearing || mic != MicUse.none ? null : _talk,
+                      icon: const Doodle(Icons.mic_rounded, size: 26, color: coachColor),
+                    ),
+                  const SizedBox(width: 4),
                   IconButton.filled(
                     style: IconButton.styleFrom(backgroundColor: coachColor),
                     tooltip: l10n.get('cheerSend'),

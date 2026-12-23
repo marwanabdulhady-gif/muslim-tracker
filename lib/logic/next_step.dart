@@ -10,6 +10,7 @@ class StepAction {
   static const morningAzkar = 'morning_azkar';
   static const eveningAzkar = 'evening_azkar';
   static const finishTask = 'finish_task';
+  static const readAzkar = 'read_azkar'; // value: morning or evening
 }
 
 /// The most useful thing to do now, offered before the user asks.
@@ -19,13 +20,14 @@ class NextStep {
   final String key; // l10n key of the sentence
   final Map<String, Object> args;
   final CoachAction? action; // label is an l10n key
+  final CoachAction? lead; // a fuller way to do it, offered first
   final int weight;
 
   /// An observation about the past week rather than something due now: once
   /// answered, it stays away for the rest of the day.
   final bool isInsight;
 
-  const NextStep(this.id, this.emoji, this.key, {this.args = const {}, this.action, this.weight = 0, this.isInsight = false});
+  const NextStep(this.id, this.emoji, this.key, {this.args = const {}, this.action, this.lead, this.weight = 0, this.isInsight = false});
 }
 
 /// Glasses that would be on pace for eight by 10 pm, starting at 9 am.
@@ -63,10 +65,12 @@ List<NextStep> findNextSteps({
     final evening = !now.isBefore(schedule.asr);
     if (morning && today.azkar['morning'] != true) {
       out.add(const NextStep('azkar_am', '🌅', 'nsMorningAzkar',
+          lead: CoachAction(StepAction.readAzkar, 'nsReadAzkar', 'morning'),
           action: CoachAction(StepAction.morningAzkar, 'nsDidIt', ''), weight: 90));
     }
     if (evening && today.azkar['evening'] != true) {
       out.add(const NextStep('azkar_pm', '🌇', 'nsEveningAzkar',
+          lead: CoachAction(StepAction.readAzkar, 'nsReadAzkar', 'evening'),
           action: CoachAction(StepAction.eveningAzkar, 'nsDidIt', ''), weight: 85));
     }
     if (!today.quranRead && !now.isBefore(schedule.dhuhr) && !insights.any((i) => i.id == 'quran')) {

@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/docs/moments.dart';
 import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
+import '../logic/voice_audio.dart' show clock;
+import '../providers/voice_provider.dart';
+import '../services/voice/voice_device.dart';
+import '../widgets/companion/companion_card.dart';
+import '../screens/adhkar_screen.dart';
+import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
@@ -78,6 +85,8 @@ class AdultFactory implements SectionFactory {
     final renewed = heart.renewedOn(day).length;
     final fam = ref.watch(familyProvider);
     final spend = ref.watch(expensesProvider);
+    final moments = ref.watch(momentsProvider).on(day);
+    final recordings = ref.watch(voiceNotesProvider(day)).valueOrNull ?? const [];
 
     return [
       if (on(Habit.quran))
@@ -222,6 +231,25 @@ class AdultFactory implements SectionFactory {
         summary: data.reflection.trim().isEmpty ? l10n.get('reflectionHint') : data.reflection.trim(),
         build: (c) => const ReflectionCard(index: 2),
       ),
+      SectionDef(
+        id: 'moments',
+        title: l10n.get('momentsTitle'),
+        color: CategoryColors.streak,
+        emoji: '📷',
+        summary: moments.isEmpty ? l10n.get('momentsHint') : l10n.fmt('momentsCount', {'n': moments.length}),
+        build: (c) => const MomentsCard(index: 3),
+      ),
+      if (VoiceDevice.supported)
+        SectionDef(
+          id: 'voice',
+          title: l10n.get('voiceTitle'),
+          color: pen,
+          emoji: '🎙️',
+          summary: recordings.isEmpty
+              ? l10n.get('voiceHint')
+              : l10n.fmt('voiceCount', {'n': recordings.length, 't': clock(recordings.fold(Duration.zero, (a, n) => a + n.length))}),
+          build: (c) => const VoiceNotesCard(index: 3),
+        ),
     ];
   }
 
@@ -339,6 +367,11 @@ class AdultFactory implements SectionFactory {
               ),
             ],
           ),
+          Row(children: [
+            Expanded(child: ReadAdhkarButton(morning: true, color: CategoryColors.morning)),
+            const SizedBox(width: 12),
+            Expanded(child: ReadAdhkarButton(morning: false, color: CategoryColors.evening)),
+          ]),
           const SizedBox(height: 16),
           SalawatCounter(color: c),
         ],
