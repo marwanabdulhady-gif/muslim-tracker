@@ -37,6 +37,7 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+        SharedText.attach(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasPermission" -> result.success(granted())

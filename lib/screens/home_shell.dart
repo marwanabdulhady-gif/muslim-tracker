@@ -16,6 +16,7 @@ import '../services/home_widget_sync.dart';
 import '../logic/next_step.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
+import '../services/shared_text.dart';
 import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
@@ -28,6 +29,7 @@ import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/sky/window_light.dart';
+import '../widgets/money/shared_message.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
 import 'package:home_widget/home_widget.dart';
@@ -110,6 +112,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
+      SharedText.listen(_onSharedText);
       NotificationService.opened.addListener(_onNotification);
       if (NotificationService.opened.value != null) {
         _onNotification();
@@ -124,6 +127,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         _widgetTaps = HomeWidget.widgetClicked.listen(_onWidgetTap);
       }
     });
+  }
+
+  /// A message shared into the app: offer it as an expense.
+  void _onSharedText(String text) {
+    if (mounted && ref.read(onboardedProvider)) showSharedMessage(context, ref, text);
   }
 
   /// The first time the app is open after Fajr, the coach says good morning.
@@ -173,6 +181,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   @override
   void dispose() {
     paperRoutes.unsubscribe(this);
+    SharedText.stop();
     NotificationService.opened.removeListener(_onNotification);
     _hushTimer?.cancel();
     _debounce?.cancel();

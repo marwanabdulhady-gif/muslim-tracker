@@ -8,6 +8,7 @@ import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/bank_sms.dart';
 import '../../providers/app_providers.dart';
+import '../../services/shared_text.dart';
 import '../../services/sms_reader.dart';
 import '../../services/photos/photo_store.dart';
 import '../../theme/app_palette.dart';
@@ -18,6 +19,7 @@ import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/ink_text.dart';
+import 'shared_message.dart';
 
 const moneyColor = CategoryColors.money;
 
@@ -98,11 +100,11 @@ class ExpensePanel extends ConsumerWidget {
                 ),
               ),
             ),
-            if (SmsReader.supported) ...[
+            if (SmsReader.supported || SharedText.supported) ...[
               const SizedBox(width: 8),
               Expanded(
                 child: TapScale(
-                  onTap: () => showBankSheet(context, ref),
+                  onTap: () => SmsReader.supported ? showBankSheet(context, ref) : showShareHelp(context, ref),
                   child: SketchBorder(
                     color: p.border,
                     seed: 72,
@@ -234,13 +236,20 @@ class CategoryPicker extends StatelessWidget {
   }
 }
 
-/// Add or edit one expense.
-Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edit}) async {
+/// Add or edit one expense. [from] fills in a new one from a bank message the
+/// user shared; [hint] is a line about that message.
+Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edit, BankTxn? from, String? hint}) async {
   final l10n = AppLocalizations.of(context);
-  final day = dayKey(ref.read(currentDateProvider));
-  final amount = TextEditingController(text: edit == null ? '' : money(edit.amount).replaceAll(',', ''));
-  final note = TextEditingController(text: edit?.note ?? '');
-  var cat = edit?.category ?? 'food';
+  // A message can arrive while another day is open: it counts for its own day.
+  final fromMessage = from != null || hint != null;
+  DateTime date = from?.date ?? (fromMessage ? DateTime.now() : ref.read(currentDateProvider));
+  final currency = ref.read(expensesProvider).currency;
+  // An amount in another currency is left for the user to convert.
+  final fromAmount = from != null && (from.currency.isEmpty || from.currency == currency) ? from.amount : null;
+  final startAmount = edit?.amount ?? fromAmount;
+  final amount = TextEditingController(text: startAmount == null ? '' : money(startAmount).replaceAll(',', ''));
+  final note = TextEditingController(text: edit?.note ?? from?.merchant ?? '');
+  var cat = edit?.category ?? from?.category ?? 'food';
   String? error;
   XFile? receipt;
   Uint8List? shown;
@@ -260,11 +269,12 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
               children: [
                 InkText(edit == null ? '💸 ${l10n.get('addExpense')}' : '💸 ${l10n.get('editExpense')}',
                     style: context.text.headlineSmall),
+                if (hint != null) Text(hint, style: context.text.bodyMedium?.copyWith(color: context.palette.muted)),
                 const SizedBox(height: 8),
                 TextField(
                   key: const ValueKey('expense-amount'),
                   controller: amount,
-                  autofocus: edit == null,
+                  autofocus: startAmount == null,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩.,٫٬]'))],
                   style: context.text.headlineSmall?.copyWith(color: moneyColor),
@@ -276,6 +286,23 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   style: context.text.titleMedium,
                   decoration: InputDecoration(label: InkText('✎ ${l10n.get('spentOn')}')),
                 ),
+                if (fromMessage)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () async {
+                        final now = DateTime.now();
+                        final d = await showDatePicker(
+                          context: context,
+                          initialDate: date,
+                          firstDate: DateTime(now.year - 1, now.month, now.day),
+                          lastDate: now,
+                        );
+                        if (d != null && context.mounted) setState(() => date = d);
+                      },
+                      child: Text('📅 ${date.day}/${date.month}/${date.year}'),
+                    ),
+                  ),
                 if (edit != null && receipt == null)
                   Align(alignment: AlignmentDirectional.centerStart, child: KeptPhoto(name: receiptName(edit.id), width: 120, quiet: true)),
                 if (shown != null)
@@ -330,7 +357,8 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                         final n = ref.read(expensesProvider.notifier);
                         var id = edit?.id;
                         if (edit == null) {
-                          id = n.add(day, v, category: cat, note: note.text).id;
+                          id = n.add(dayKey(date), v,
+                              category: cat, note: note.text, source: from == null ? 'manual' : 'sms', ref: from?.ref ?? '').id;
                         } else {
                           n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim()));
                         }
