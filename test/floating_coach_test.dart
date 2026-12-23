@@ -126,19 +126,30 @@ void main() {
     });
   });
 
-  test('every question has a line in each tone, for him and for her', () {
+  test('every question has its lines from tender to firm, for him and for her', () {
     for (final key in askKeys) {
-      for (final lang in ['ar', 'en']) {
-        for (final her in [false, true]) {
-          final lines = askLines(key, what: 'العصر', name: 'سارة', lang: lang, her: her);
-          expect(lines.toSet(), hasLength(Tone.values.length), reason: key);
+      final count = key.startsWith('azkar') || key == 'quran' ? Tone.values.length : 2 * (Tone.values.length + 1);
+      for (final (lang, her) in [('ar', false), ('ar', true), ('en', false)]) {
+        for (final name in ['', 'سارة']) {
+          final lines = askLines(key, what: 'العصر', name: name, lang: lang, her: her);
+          expect(lines.toSet(), hasLength(count), reason: key);
           expect(lines.join(), isNot(contains('{')));
-          expect(lines.every((l) => l.contains('سارة')), isTrue, reason: key);
         }
       }
-      expect(askLines(key, what: '', name: '', lang: 'ar', her: true), isNot(askLines(key, what: '', name: '', lang: 'ar', her: false)));
+      final him = askLines(key, what: '', name: '', lang: 'ar', her: false), her = askLines(key, what: '', name: '', lang: 'ar', her: true);
+      for (var i = 0; i < count; i++) {
+        expect(her[i], isNot(him[i]), reason: '$key $i');
+      }
     }
     expect((laterReplies.length, doneReplies.length), (Tone.values.length, Tone.values.length));
+  });
+
+  test('warnings are quoted, and only for prayers', () {
+    final asks = planAsks(scheduleOf: (d) => PrayerSchedule.of(cities.first, d), now: DateTime(2026, 12, 23), level: TalkLevel.normal, days: 1);
+    for (final a in asks) {
+      expect(a.warnings.isNotEmpty, a.about == 'prayer', reason: a.key);
+      expect(a.encouragement.any((e) => e.about == 'warning'), isFalse);
+    }
   });
 
   group('the switch in settings', () {

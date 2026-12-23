@@ -69,13 +69,13 @@ class FloatingCoach {
 
   /// What to ask in the coming days; null stops the asking. [art] names the
   /// pictures it needs, which are only drawn when that name changes.
-  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, String art = '', Future<Map<String, Object>> Function()? draw}) async {
+  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, String art = '', Future<Map<String, Object>> Function()? draw}) async {
     if (!supported) return;
     try {
       if (asks != null && draw != null && await _ask<String>('art') != art) {
         await _ask<void>('saveArt', {'art': art, 'pictures': await draw()});
       }
-      await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices});
+      await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle});
     } catch (e) {
       debugPrint('floating coach questions: $e');
     }

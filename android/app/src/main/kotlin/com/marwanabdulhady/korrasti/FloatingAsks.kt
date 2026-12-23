@@ -19,7 +19,7 @@ class Ask(json: JSONObject) {
     val id: String = json.getString("id")
     val key: String = json.getString("key")
     val about: String = json.getString("about")
-    /** The same question in each of the coach's tones. */
+    /** The same question from tender to firm; for a prayer, then for its last minutes. */
     val words: List<String> = json.getJSONArray("words").let { a -> List(a.length()) { a.getString(it) } }
     val yes: String = json.getString("yes")
     val later: String = json.getString("later")
@@ -27,6 +27,7 @@ class Ask(json: JSONObject) {
     val skip: String = json.optString("skip")
     val until: Long = json.getLong("until")
     val times: List<Long> = json.getJSONArray("times").let { a -> List(a.length()) { a.getLong(it) } }
+    val warnings: List<String> = json.getJSONArray("warnings").let { a -> List(a.length()) { a.getString(it) } }
     val verses: List<String> = json.getJSONArray("verses").let { a -> List(a.length()) { a.getString(it) } }
 
     /** Its place in line when more than one waits: prayer always first. */
@@ -72,7 +73,10 @@ object FloatingAsks {
     }
 
     /** The open question that should come up by itself now, if any. */
-    fun due(context: Context): Ask? = open(context).firstOrNull { isDue(it, map(context, "asked")) }
+    fun due(context: Context): Ask? {
+        settle(context)
+        return open(context).firstOrNull { isDue(it, map(context, "asked")) }
+    }
 
     private fun isDue(ask: Ask, asked: JSONObject): Boolean {
         val now = System.currentTimeMillis()
@@ -81,37 +85,94 @@ object FloatingAsks {
         return ask.times.any { it <= now && it > last } && now - last > 10 * 60_000
     }
 
-    /** How the coach talks now: tender, caring, firm or playful, another each time it asks. */
-    fun tone(context: Context): Int = prefs(context).getInt("tone", 0) % 4
+    /**
+     * How firmly to ask: 0 tender, 1 caring, 2 playful, 3 firm. It grows each time the
+     * same thing is put off, and starts higher after prayers that were asked about and
+     * missed. A "yes" takes it back to tender.
+     *
+     * A prayer that offers "not today" may be off for a reason she needn't explain, so
+     * there silence never makes the coach firmer; only her own "not yet" does.
+     */
+    fun tone(context: Context, ask: Ask): Int {
+        val prayer = ask.about == "prayer"
+        val put = if (prayer && ask.skip.isNotEmpty()) {
+            map(context, "laters").optInt(ask.id, 0)
+        } else {
+            rounds(context, ask) + if (prayer) minOf(prefs(context).getInt("missed", 0), 2) else 0
+        }
+        return put.coerceAtMost(if (prefs(context).getBoolean("gentle", false)) 1 else 3)
+    }
 
-    fun nextTone(context: Context) = prefs(context).edit().putInt("tone", tone(context) + 1).apply()
+    /** Which of its lines to ask with now. */
+    fun line(context: Context, ask: Ask): Int {
+        val turn = prefs(context).getInt("turn", 0)
+        if (ask.words.size < 10) return tone(context, ask)
+        // Isha is only asked about until late at night, not until its time ends.
+        val ending = ask.key != "isha" && !(ask.skip.isNotEmpty() && tone(context, ask) == 0) && !prefs(context).getBoolean("gentle", false) && ask.until - System.currentTimeMillis() < 22 * 60_000
+        return (if (ending) 4 else tone(context, ask)) * 2 + turn % 2
+    }
+
+    /** Counts the prayers that were asked about and whose time went by without an answer. */
+    private fun settle(context: Context) {
+        val now = System.currentTimeMillis()
+        val counted = map(context, "counted")
+        val answers = map(context, "answers")
+        val closed = map(context, "closed")
+        var missed = prefs(context).getInt("missed", 0)
+        for (ask in plan(context)) {
+            if (ask.about != "prayer" || ask.until > now || rounds(context, ask) == 0) continue
+            if (counted.has(ask.id) || answers.has(ask.id) || closed.has(ask.id)) continue
+            counted.put(ask.id, true)
+            missed++
+        }
+        prefs(context).edit().putInt("missed", missed).putString("counted", counted.toString()).apply()
+    }
 
     fun asked(context: Context, ask: Ask) {
-        put(context, "asked", ask.id, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val again = now - map(context, "asked").optLong(ask.id, 0) > 10 * 60_000
+        put(context, "asked", ask.id, now)
+        // "Not yet" to a question that just came up is still the same time.
+        if (!again) return
         put(context, "rounds", ask.id, rounds(context, ask) + 1)
+        prefs(context).edit().putInt("turn", prefs(context).getInt("turn", 0) + 1).apply()
+    }
+
+    /** "Not yet": it comes back later. */
+    fun later(context: Context, ask: Ask) {
+        put(context, "laters", ask.id, map(context, "laters").optInt(ask.id, 0) + 1)
+        asked(context, ask)
     }
 
     /** How many times this one has come up already. */
     fun rounds(context: Context, ask: Ask): Int = map(context, "rounds").optInt(ask.id, 0)
 
     /** The next verse or hadith in turn, as a picture's name. */
-    fun nextVerse(context: Context, ask: Ask): String? {
-        if (ask.verses.isEmpty()) return null
-        val turn = prefs(context).getInt("verse_${ask.about}", 0)
-        prefs(context).edit().putInt("verse_${ask.about}", turn + 1).apply()
-        return "verse_" + ask.verses[turn % ask.verses.size]
+    fun nextVerse(context: Context, ask: Ask, tone: Int): String? {
+        val firm = tone >= 3 && ask.warnings.isNotEmpty()
+        val from = if (firm) ask.warnings else ask.verses
+        if (from.isEmpty()) return null
+        val counter = if (firm) "verse_warning" else "verse_${ask.about}"
+        val turn = prefs(context).getInt(counter, 0)
+        prefs(context).edit().putInt(counter, turn + 1).apply()
+        return "verse_" + from[turn % from.size]
     }
 
-    fun answer(context: Context, ask: Ask) {
+    fun answer(context: Context, ask: Ask, tone: Int) {
+        if (ask.about == "prayer") prefs(context).edit().putInt("missed", 0).apply()
         put(context, "answers", ask.id, System.currentTimeMillis())
-        put(context, "shown", ask.id, "${ask.key}_${tone(context)}")
+        put(context, "shown", ask.id, "${ask.key}_$tone")
         removeNotice(context)
         FloatingCoach.tellApp("answered")
     }
 
-    /** No more about this one today. */
+    /** No more about this today: for a prayer, about the day's other prayers either. */
     fun skip(context: Context, ask: Ask) {
+        val day = ask.id.substringBefore(' ')
         put(context, "closed", ask.id, true)
+        if (ask.about == "prayer") {
+            for (other in plan(context)) if (other.about == "prayer" && other.id.startsWith(day)) put(context, "closed", other.id, true)
+        }
         removeNotice(context)
     }
 
@@ -144,11 +205,15 @@ object FloatingAsks {
     }
 
     fun save(context: Context, args: Map<*, *>?) {
-        val edit = prefs(context).edit()
+        settle(context)
+        val before = plan(context).filter { it.about == "prayer" && it.until > System.currentTimeMillis() && it.times.first() <= System.currentTimeMillis() }
+        val edit = prefs(context).edit().putBoolean("gentle", args?.get("gentle") == true)
         edit.putString("asks", args?.get("asks") as? String ?: "[]").putBoolean("notices", args?.get("notices") == true).apply()
         // What was asked about old days isn't needed any more.
         val ids = plan(context).map { it.id }.toSet()
-        for (name in listOf("asked", "rounds", "closed")) {
+        // Written in the app itself: as good as a "yes" here.
+        if (args != null && before.any { it.id !in ids }) prefs(context).edit().putInt("missed", 0).apply()
+        for (name in listOf("asked", "rounds", "closed", "counted", "laters")) {
             val old = map(context, name)
             val kept = JSONObject()
             for (id in old.keys()) if (id in ids) kept.put(id, old.get(id))
@@ -218,7 +283,7 @@ object FloatingAsks {
             NOTE_ID,
             builder
                 .setSmallIcon(R.drawable.floating_note)
-                .setContentTitle(ask.words[tone(context)])
+                .setContentTitle(ask.words[line(context, ask)])
                 .setContentIntent(PendingIntent.getActivity(context, 3, open, fixed))
                 .setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, ask.yes, tap(AskAlarm.YES, 4)).build())
@@ -251,12 +316,10 @@ class AskAlarm : BroadcastReceiver() {
         val ask = intent?.getStringExtra("id")?.let { FloatingAsks.find(context, it) }
         when (intent?.action) {
             YES -> if (ask != null) {
-                FloatingAsks.answer(context, ask)
-                FloatingAsks.nextTone(context)
+                FloatingAsks.answer(context, ask, FloatingAsks.tone(context, ask))
             }
             LATER -> {
-                if (ask != null) FloatingAsks.asked(context, ask)
-                FloatingAsks.nextTone(context)
+                if (ask != null) FloatingAsks.later(context, ask)
                 FloatingAsks.removeNotice(context)
             }
         }

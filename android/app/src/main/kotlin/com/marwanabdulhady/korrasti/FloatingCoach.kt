@@ -379,7 +379,7 @@ class FloatingCoachService : Service() {
             return
         }
         val now = FloatingAsks.due(this) ?: return
-        val verse = if (FloatingAsks.rounds(this, now) > 0) FloatingAsks.nextVerse(this, now) else null
+        val verse = if (FloatingAsks.rounds(this, now) > 0) FloatingAsks.nextVerse(this, now, FloatingAsks.tone(this, now)) else null
         val column = column()
         fill(column, now, verse)
         val m = resources.displayMetrics
@@ -427,7 +427,6 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(hush)
         val open = question ?: return
         question = null
-        FloatingAsks.nextTone(this)
         main.post { windows.removeView(open) }
         lookForQuestion(4 * 60_000) // something else may be waiting its turn
     }
@@ -435,13 +434,14 @@ class FloatingCoachService : Service() {
     /** The question, a verse if it's time for one, and the answers to tap. */
     private fun fill(into: LinearLayout, ask: Ask, verse: String?) {
         into.removeAllViews()
-        val tone = FloatingAsks.tone(this)
-        into.addPicture("ask_${ask.key}_$tone", ask.words[tone])
+        val tone = FloatingAsks.tone(this, ask)
+        val line = FloatingAsks.line(this, ask)
+        into.addPicture("ask_${ask.key}_$line", ask.words[line])
         if (verse != null) into.addPicture(verse, null)
         into.addView(
             row().apply {
                 addButton(FloatingCoach.picture(context, "yes_${ask.about}"), ask.yes) {
-                    FloatingAsks.answer(context, ask)
+                    FloatingAsks.answer(context, ask, tone)
                     reply(into, listOf("done_${ask.key}_$tone"), 3500)
                 }
                 if (ask.together.isNotEmpty()) {
@@ -454,9 +454,9 @@ class FloatingCoachService : Service() {
                     }
                 }
                 addButton(FloatingCoach.picture(context, "not_yet"), ask.later) {
-                    FloatingAsks.asked(context, ask)
+                    FloatingAsks.later(context, ask)
                     // Something good to hear on the way, unless it was just there.
-                    reply(into, listOfNotNull("later_$tone", if (verse == null) FloatingAsks.nextVerse(context, ask) else null), if (verse == null) 12_000 else 3500)
+                    reply(into, listOfNotNull("later_$tone", if (verse == null) FloatingAsks.nextVerse(context, ask, minOf(tone, 2)) else null), if (verse == null) 12_000 else 3500)
                 }
             },
             wide(),

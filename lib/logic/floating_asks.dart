@@ -20,6 +20,10 @@ class FloatingAsk {
 
   List<Encouragement> get encouragement =>
       [for (final e in encouragements) if (e.about == about && (e.only.isEmpty || e.only.contains(key))) e];
+
+  /// Only for a prayer that has been put off again and again.
+  List<Encouragement> get warnings =>
+      about != 'prayer' ? const [] : [for (final e in encouragements) if (e.about == 'warning' && (e.only.isEmpty || e.only.contains(key))) e];
 }
 
 /// Everything the floating coach can ask about.
@@ -78,7 +82,7 @@ List<FloatingAsk> planAsks({
         add(k, night ? nightEnd : end, [
           for (final m in minutes) from.add(Duration(minutes: m)),
           // and once more while there's still time
-          if (night) from.add(const Duration(minutes: 150)) else end.subtract(const Duration(minutes: 25)),
+          if (night) from.add(const Duration(minutes: 150)) else end.subtract(const Duration(minutes: 20)),
         ]);
       }
     }

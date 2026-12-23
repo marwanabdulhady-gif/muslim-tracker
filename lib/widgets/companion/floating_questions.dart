@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../data/docs/heart.dart';
+import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../data/encouragements.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/coach_look.dart';
@@ -22,7 +24,7 @@ import '../journal/sketch.dart';
 import 'floating_pictures.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 2;
+const _artVersion = 3;
 
 /// Hands the phone what the coach should ask in the coming days. Returns
 /// whether it is asking.
@@ -67,9 +69,12 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
           'together': a.about == 'azkar' ? l10n.get('askTogether') : '',
           // A woman may not be praying these days, and needn't say why.
           'skip': a.about != 'prayer' || her ? l10n.get('askSkip') : '',
+          'warnings': [for (final e in a.warnings) e.id],
           'verses': [for (final e in a.encouragement) if (!(her && e.id == 'isha_group')) e.id],
         },
     ],
+    // After a low mood it stays gentle, however long it waits.
+    gentle: moodScore(ref.read(heartProvider).lastMood(dayKey(now)) ?? '') == 1,
     // A sound when the phone isn't in use, for those who asked for reminders.
     notices: ref.read(remindersProvider).prayers || ref.read(remindersProvider).companion,
     art: [_artVersion, lang, role.name, name, ratio, look.encode()].join(' '),

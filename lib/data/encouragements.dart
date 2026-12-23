@@ -2,14 +2,17 @@
 class Encouragement {
   final String id, text, sourceAr, sourceEn;
   final bool quran; // shown with the Quran's own letters
-  final String about; // 'prayer', 'quran' or 'azkar'
+
+  /// 'prayer', 'quran' or 'azkar'; 'warning' for a prayer put off again and again.
+  final String about;
   final List<String> only; // for these prayers; empty = any
   const Encouragement(this.id, this.text, {required this.about, this.quran = false, this.only = const [], required this.sourceAr, required this.sourceEn});
 
   String source(String lang) => lang == 'ar' ? sourceAr : sourceEn;
 }
 
-/// Hope, never threats. The words were cut by a script from published texts:
+/// The coach begins with hope; the warnings are only for a prayer put off again
+/// and again, and never for what isn't obligatory. The words were cut by a script from published texts:
 /// the Quran in the Uthmani script (Hafs), and al-Bukhari and Muslim in
 /// sunnah.com's numbering, so all the hadiths are sahih. Don't retype them by
 /// hand and don't let a model write new ones.
@@ -38,6 +41,21 @@ const encouragements = <Encouragement>[
   Encouragement('isha_group',
       'مَنْ صَلَّى الْعِشَاءَ فِي جَمَاعَةٍ فَكَأَنَّمَا قَامَ نِصْفَ اللَّيْلِ',
       about: 'prayer', only: ['isha'], sourceAr: 'رواه مسلم 656', sourceEn: 'Muslim 656'),
+  Encouragement('maun',
+      'فَوَیۡلࣱ لِّلۡمُصَلِّینَ ۝ ٱلَّذِینَ هُمۡ عَن صَلَاتِهِمۡ سَاهُونَ',
+      about: 'warning', quran: true, sourceAr: 'الماعون 4-5', sourceEn: 'Quran 107:4-5'),
+  Encouragement('ghayy',
+      'فَخَلَفَ مِنۢ بَعۡدِهِمۡ خَلۡفٌ أَضَاعُوا۟ ٱلصَّلَوٰةَ وَٱتَّبَعُوا۟ ٱلشَّهَوَٰتِۖ فَسَوۡفَ یَلۡقَوۡنَ غَیًّا',
+      about: 'warning', quran: true, sourceAr: 'مريم 59', sourceEn: 'Quran 19:59'),
+  Encouragement('saqar',
+      'مَا سَلَكَكُمۡ فِی سَقَرَ ۝ قَالُوا۟ لَمۡ نَكُ مِنَ ٱلۡمُصَلِّینَ',
+      about: 'warning', quran: true, sourceAr: 'المدثر 42-43', sourceEn: 'Quran 74:42-43'),
+  Encouragement('asr_lost',
+      'الَّذِي تَفُوتُهُ صَلاَةُ الْعَصْرِ كَأَنَّمَا وُتِرَ أَهْلَهُ وَمَالَهُ',
+      about: 'warning', only: ['asr'], sourceAr: 'رواه البخاري 552', sourceEn: 'Al-Bukhari 552'),
+  Encouragement('heaviest',
+      'إِنَّ أَثْقَلَ صَلاَةٍ عَلَى الْمُنَافِقِينَ صَلاَةُ الْعِشَاءِ وَصَلاَةُ الْفَجْرِ وَلَوْ يَعْلَمُونَ مَا فِيهِمَا لأَتَوْهُمَا وَلَوْ حَبْوًا',
+      about: 'warning', only: ['fajr', 'isha'], sourceAr: 'رواه مسلم 651', sourceEn: 'Muslim 651'),
   Encouragement('aqwam',
       'إِنَّ هَـٰذَا ٱلۡقُرۡءَانَ یَهۡدِی لِلَّتِی هِیَ أَقۡوَمُ',
       about: 'quran', quran: true, sourceAr: 'من الآية 9، الإسراء', sourceEn: 'From Quran 17:9'),
