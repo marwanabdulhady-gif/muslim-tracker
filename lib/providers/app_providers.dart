@@ -227,6 +227,9 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     _save();
   }
 
+  /// Puts a new to-do on tomorrow's page.
+  Future<void> addTodoTomorrow(String text) => _sendToTomorrow(todos: [text]);
+
   Future<void> _sendToTomorrow({String main = '', List<String> todos = const []}) async {
     final tomorrowId = _generateId(date.add(const Duration(days: 1)), role, userId);
     final existing = _box.get(tomorrowId);
@@ -258,7 +261,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
         map['todos'] = [...(map['todos'] as List? ?? const []), main];
       }
     }
-    map['todos'] = [...(map['todos'] as List? ?? const []), ...todos];
+    map['todos'] = {...(map['todos'] as List? ?? const []), ...todos}.toList();
     await settings.put('carry_$tomorrowId', map);
   }
 

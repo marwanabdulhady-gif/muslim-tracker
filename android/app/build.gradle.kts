@@ -62,6 +62,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // The coach's voices don't run on 32-bit phones.
+            excludes += "lib/armeabi-v7a/libonnxruntime*.so"
+            // The phone test build leaves out the emulator's half of the libraries.
+            if (project.hasProperty("armOnly")) excludes += "lib/x86_64/**"
         }
     }
 
@@ -83,5 +87,7 @@ flutter {
 }
 
 dependencies {
+    implementation(project(":hear"))
+    implementation(project(":voice"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

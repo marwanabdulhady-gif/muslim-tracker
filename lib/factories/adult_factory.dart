@@ -16,6 +16,7 @@ import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import '../screens/plan_screens.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -26,6 +27,7 @@ import '../widgets/stateful_text_field.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/inputs.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/water_glass.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
@@ -545,6 +547,11 @@ class AdultFactory implements SectionFactory {
             hint: l10n.get('addNew'),
             color: c,
             onSubmitted: (t) => notifier.updateRoleTask(t, false),
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperButton(label: '🗺️ ${l10n.get('plTitle')}', color: c, onTap: () => openPlans(context)),
           ),
         ],
       ),

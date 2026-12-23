@@ -123,9 +123,29 @@ jobs:
           echo "ANDROID_KEY_ALIAS=muslimleader"
         } >> "$GITHUB_ENV"
 
+    # The coach's voices are downloaded and prepared once (see build_voice.sh).
+    - name: Keep the coach's voices
+      uses: actions/cache@v4
+      with:
+        path: build/coach-voice
+        key: coach-voice-${{ hashFiles('android/voice/tool/*') }}
+
     - name: Build APK
-      run: flutter build apk --release
+      run: flutter build apk --release --dart-define=BANK_SMS=false
     
+    # Play Protect blocks APKs installed from a browser or chat app when they
+    # ask for any of these. A plugin can add one too, so check the built APK.
+    - name: Check the APK can be installed outside the Play Store
+      run: |
+        APK=build/app/outputs/flutter-apk/app-release.apk
+        TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        "$TOOLS/apksigner" verify --print-certs "$APK"
+        MANIFEST=$("$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml)
+        if echo "$MANIFEST" | grep -E 'permission\.(READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE)"'; then
+          echo "::error::The APK asks for a permission that Play Protect blocks on sideloaded apps"
+          exit 1
+        fi
+
     - name: Name the APK
       run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
 
@@ -150,3 +170,30 @@ jobs:
           (allow "Install unknown apps" for your browser if asked).
         files: build/app/outputs/flutter-apk/muslim-leader.apk
         make_latest: true
+
+    # Install test (this branch only, started by hand): the same app and key
+    # without the SMS permission. A pre-release, so "latest" doesn't change.
+    # For the phone alone: half the size without the emulator's half.
+    - name: Build the test APK for phones
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
+      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64 --android-project-arg=armOnly=true
+
+    - name: Check the test APK has the release key
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
+      run: |
+        TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        cd build/app/outputs/flutter-apk
+        "$TOOLS/apksigner" verify --print-certs app-release.apk | grep -q 6103f97d0146a0c18467828f3221cca0f91e8318f31bca5de5a83ccdda339ff6
+        cp app-release.apk korrasti-test.apk
+
+    - name: Publish the test APK
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: test-${{ github.run_number }}
+        target_commitish: ${{ github.sha }}
+        name: Korrasti install test ${{ github.run_number }} (no bank SMS)
+        body: Test build without the SMS permission, to find out why some phones refuse the app.
+        files: build/app/outputs/flutter-apk/korrasti-test.apk
+        prerelease: true
+        make_latest: false

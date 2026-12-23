@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../logic/voice_audio.dart';
+import '../models/user_role.dart';
 import '../services/paper_sounds.dart';
 import '../services/voice/speech_model.dart';
 import '../services/voice/voice_device.dart';
@@ -23,6 +25,22 @@ final voiceNotesProvider = FutureProvider.family<List<VoiceNote>, String>((ref, 
     return const [];
   }
 });
+
+/// Whether the coach talks in the woman's voice: a man hears a man and a woman
+/// or a child hears a woman, until the user picks one.
+class CoachWomanNotifier extends StateNotifier<bool> {
+  CoachWomanNotifier(UserRole role) : super(_box.get(_key) as bool? ?? role != UserRole.adultMale);
+  static const _key = 'coachVoiceWoman';
+  static Box get _box => Hive.box('settings');
+
+  void set(bool woman) {
+    state = woman;
+    _box.put(_key, woman);
+  }
+}
+
+final coachWomanProvider =
+    StateNotifierProvider<CoachWomanNotifier, bool>((ref) => CoachWomanNotifier(ref.watch(userRoleProvider)));
 
 enum MicUse { none, starting, note, talk }
 
@@ -281,7 +299,12 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
     final words = speakable(text);
     if (words.isEmpty) return VoiceStart.ok;
     state = state.copy(speaking: true);
-    final how = await _device.speak(words, lang);
+    final how = await _device.speak(
+      words,
+      lang,
+      woman: lang == 'ar' ? _ref.read(coachWomanProvider) : null, // the coach's own voices are Egyptian
+      toWoman: _ref.read(userRoleProvider) == UserRole.adultFemale,
+    );
     if (mounted && how != VoiceStart.ok) state = state.copy(speaking: false);
     return how;
   }

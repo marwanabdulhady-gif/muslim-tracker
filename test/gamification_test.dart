@@ -5,10 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:muslim_leader/factories/section_factory.dart';
+import 'package:muslim_leader/logic/coach_tools.dart';
 import 'package:muslim_leader/logic/day_score.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/logic/khatma.dart';
+import 'package:muslim_leader/data/docs/expenses.dart';
+import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
 import 'package:muslim_leader/data/docs/library.dart';
 import 'package:muslim_leader/data/docs/fitness.dart';
 import 'package:muslim_leader/data/training_plans.dart';
@@ -31,6 +34,7 @@ import 'package:muslim_leader/logic/offline_coach.dart';
 import 'package:muslim_leader/logic/day_log.dart';
 import 'package:muslim_leader/logic/bank_sms.dart';
 import 'package:muslim_leader/services/local_coach.dart';
+import 'package:muslim_leader/services/web_search.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/widgets/ai/coach_orb.dart';
@@ -291,10 +295,12 @@ void main() {
     expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
+  final web = _FakeWeb();
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai}) => ProviderScope(
         overrides: [
           if (ai != null) aiClientProvider.overrideWithValue(ai),
           localCoachProvider.overrideWith((ref) => _FakeLocal()),
+          webSearchProvider.overrideWithValue(web),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
           if (family != null) familyProvider.overrideWith((ref) => family),
         ],
@@ -753,8 +759,13 @@ void main() {
     final d = CoachData(history: [dayOf(now.subtract(const Duration(days: 1)), note: 'secret')], role: UserRole.adultMale, now: now, l10n: AppLocalizations(const Locale('ar')));
     final p = localSystemPrompt(d);
     expect(p, contains('العامية المصرية'));
-    expect(p, contains('ممنوع تكتب أحاديث'));
+    expect(p, contains('ممنوع آيات أو أحاديث'));
     expect(p, isNot(contains('secret')));
+    expect(p, isNot(contains('أرقام المستخدم'))); // only when asked about them
+    expect(localSystemPrompt(d, numbers: true), allOf(contains('أرقام المستخدم'), isNot(contains('secret'))));
+    expect(asksAboutSelf('إنت شايف إني ماشي كويس؟'), isTrue);
+    expect(asksAboutSelf('مديري زعقلي قدام الناس'), isFalse);
+    expect(asksAboutSelf('اقترح نشاط لحصة رياضيات'), isFalse); // maths, not sport
     expect(cleanLocalReply('خد بالك «حديث مش موجود» (رواه البخاري) وكمّل'), isNot(contains('«')));
     expect(cleanLocalReply('افتكر ${coachQuotes[1]}'), contains('أدومها'));
     final en = AppLocalizations(const Locale('en'));
@@ -799,47 +810,106 @@ void main() {
     expect(long.single['content'], 'q');
   });
 
-  test('day log: what was said becomes clean, safe data to confirm', () {
-    final log = DayLog.fromJson({
-      'prayers': [
-        {'name': 'asr', 'on_time': true, 'focused': false},
-        {'name': 'asr', 'on_time': true, 'focused': true}, // duplicate ignored
-        {'name': 'brunch', 'on_time': true, 'focused': true}, // not a prayer
-      ],
-      'quran_pages': 2,
-      'water_glasses': 999, // capped
-      'exercise_minutes': 0,
-      'exercise_type': '',
-      'azkar': ['morning', 'night'],
-      'done': ['غسلت سناني', ''],
-      'todo': [],
-      'spent': [
-        {'amount': 10, 'what': 'غدا'},
-        {'amount': -5, 'what': 'x'},
-      ],
-      'note': '',
+  test('day log: only what was said, in the user’s own words', () {
+    final ar = AppLocalizations(const Locale('ar'));
+    for (final (q, want) in [
+      ('صليت العصر ودفعت 10 ريال بنزين', '🕌 صليت العصر|💸 10 في بنزين'),
+      ('النهارده صليت الضهر والعصر في المسجد وشربت 3 كوبايات مية', '🕌 صليت الظهر|🕌 صليت العصر|💧 3 كوبايات مية'),
+      ('صليت الفجر متأخر والضهر في وقته', '🕌 صليت الفجر (متأخر)|🕌 صليت الظهر'),
+      ('صليت العشا بس كنت سرحان', '🕌 صليت العشاء بس من غير تركيز'),
+      ('كل الصلوات في وقتها الحمد لله', '🕌 صليت الفجر|🕌 صليت الظهر|🕌 صليت العصر|🕌 صليت المغرب|🕌 صليت العشاء'),
+      ('قريت صفحتين قرآن وأذكار الصبح', '📖 2 صفحات قرآن|أذكار الصباح'),
+      ('رحت الجيم ساعة ونص وبعدين كلمت أمي', '🏃 90 دقيقة رياضة (الجيم)|✓ كلمت أمي'),
+      ('دفعت خمسين ريال في البقالة وخمسة وعشرين مواصلات', '💸 50 في البقالة|💸 25 في مواصلات'),
+      ('دفعت 1,200 ريال إيجار الشقة', '💸 1200 في إيجار الشقة'),
+      ('غسلت العربية وناوي أكلم أخويا بالليل', '✓ غسلت العربية|☐ تعملها بعدين: أكلم أخويا بالليل'),
+      // not done, not theirs to tick
+      ('ما صليتش المغرب', '☐ لسه ما صليتش المغرب'),
+      ('هصلي العشا', '☐ تعملها بعدين: هصلي العشا'),
+      ('صليت سنة الفجر', '✓ صليت سنة الفجر'),
+      ('ما شربتش مية ولا اتمرنت', '✎ ما شربتش مية ولا اتمرنت'),
+      ('مشيت من الشغل الساعة 5', '✓ مشيت من الشغل الساعة 5'),
+    ]) {
+      expect(DayLog.fromWords(q).describe(ar).join('|'), want, reason: q);
+    }
+    expect(DayLog.fromWords('دفعت 50 ريال').describe(ar).single, isNot(endsWith('في ')));
+    // someone who wants to talk: nothing to tick, whatever the mode
+    for (final q in ['بصنا النهارده يعني كنت مضيق و ماعملتش ه تاخرت على الشغل فانا مش عارف اعمل اي', 'أنا زهقان ومش عايز أعمل حاجة', 'متضايق ولازم أعمل إيه؟']) {
+      expect(DayLog.fromWords(q).isTalk, isTrue, reason: q);
+      expect(wantsTalk(q), isTrue, reason: q);
+    }
+    expect(wantsTalk('صليت العصر ودفعت 10 ريال بنزين'), isFalse);
+    expect(DayLog.fromWords('').isEmpty, isTrue);
+  });
+
+  test('day log: a misheard sentence is asked about, never ticked', () {
+    final ar = AppLocalizations(const Locale('ar')), en = AppLocalizations(const Locale('en'));
+    // word for word what the phone heard, 2026-12-23
+    final log = DayLog.fromWords('انا ماصلتش ولا الظهر ولا الفقر ويارييت تصلي العصر يعني انا جبت فطار انا يوسف بخ وعشرين ريال وجبت اهوال صمول بسبعه ريال');
+    expect(log.prayers, isEmpty);
+    expect(log.done, isEmpty);
+    expect([for (final l in log.lines) '${l.log.describe(ar).single} <${l.heard}>'], [
+      '☐ لسه ما صليتش الظهر <>',
+      '☐ لسه ما صليتش الفجر <الفقر>',
+      '☐ تعملها بعدين: تصلي العصر <يارييت تصلي العصر يعني انا>',
+      '💸 20 في فطار يوسف <بخ وعشرين>',
+      '💸 7 في اهوال صمول <>',
+    ]);
+    expect(log.spent.map((s) => s.category), ['food', 'groceries']);
+    expect(DayLog.fromWords('صليت الفقر والضهر').lines.map((l) => l.heard), containsAll(['الفقر', '']));
+    // Gemma's correction doubts only the prayer it corrected
+    final fixed2 = DayLog.corrected('ما صليتش الضهر ولا الفطر', const {
+      'lines': [{'heard': 'ما صليتش الضهر ولا الفطر', 'means': 'ما صليتش الضهر ولا الفجر'}],
     });
-    expect(log.prayers.single.prayer, 'asr');
-    expect(log.prayers.single.focused, isFalse);
-    expect(log.water, 20);
-    expect(log.azkar, ['morning']);
-    expect(log.done, ['غسلت سناني']);
-    expect(log.spent.single.amount, 10);
-    final lines = log.describe(AppLocalizations(const Locale('ar')));
-    expect(lines.first, contains('العصر'));
-    expect(lines.first, contains('من غير تركيز'));
-    expect(lines, contains('💸 10 في غدا'));
-    expect(lines.any((l) => l.contains('{')), isFalse);
-    expect(DayLog.fromJson(const {}).isEmpty, isTrue);
-    // spoken spending keeps the model's category, or guesses one
-    final s2 = DayLog.fromJson({
-      'spent': [
-        {'amount': 50, 'what': 'بنزين', 'category': 'transport'},
-        {'amount': 20, 'what': 'صدقة', 'category': 'made-up'},
-      ],
-    }).spent;
-    expect(s2.first.category, 'transport');
-    expect(s2.last.category, 'charity');
+    expect({for (final l in fixed2.lines) l.log.missed.single: l.heard}, {'fajr': 'الفطر', 'dhuhr': ''});
+    // late, or not yet? asked
+    expect(DayLog.fromWords('صليت الضهر بس اتأخرت في العصر').lines.map((l) => (l.log.prayers.single.prayer, l.heard)), [('dhuhr', ''), ('asr', 'اتأخرت في العصر')]);
+    expect(DayLog.fromWords('فاتني الفجر').missed, ['fajr']);
+    expect(DayLog.fromWords('كنت عايز أروح الجيم').todo, isEmpty);
+    expect(DayLog.fromWords('مشيت تلت ساعة').exerciseMinutes, 20);
+    for (final q in ['ياريت أصلي العصر', 'يا ريت أصحى بدري', 'مصلتش العصر', 'ما صليتش العصر ولا المغرب']) {
+      final l = DayLog.fromWords(q);
+      expect(l.prayers, isEmpty, reason: q);
+      expect(l.done, isEmpty, reason: q);
+    }
+    // every line reads back as itself, and a correction is understood
+    for (final (l10n, q) in [
+      (ar, 'صليت الفجر متأخر والعصر في وقته وقريت 3 صفحات قرآن وشربت كوبايتين مية ومشيت نص ساعة وأذكار الصبح ودفعت 25 ريال في الفطار وما صليتش المغرب'),
+      (en, 'I prayed fajr late and read 3 pages and drank 2 glasses of water and walked 30 minutes and spent 25 riyals on lunch'),
+    ]) {
+      final lines = DayLog.fromWords(q).lines;
+      expect(lines.length, greaterThan(4));
+      for (final l in lines) {
+        expect(l.log.reread(l.log.say(l10n)).map((x) => x.log.describe(l10n).join()).join('|'), l.log.describe(l10n).join(), reason: l.log.say(l10n));
+      }
+    }
+    final fixed = log.lines[3].log.reread('دفعت 25 في الفطار').single;
+    expect(fixed.log.spent.single.amount, 25);
+    expect(fixed.heard, isEmpty);
+    expect(log.lines.first.log.reread('  '), isEmpty);
+  });
+
+  test('day log: the model may correct a misheard word, and nothing else', () {
+    final ar = AppLocalizations(const Locale('ar'));
+    List<String> read(String text, List<(String, String)> lines) => [
+          for (final l in DayLog.corrected(text, {
+            'lines': [for (final (h, m) in lines) {'heard': h, 'means': m}],
+          }).lines)
+            '${l.log.describe(ar).single} <${l.heard}>',
+        ];
+    // Gemma's real answers
+    expect(read('ودفعت خمسين ريال بنزيل', [('ودفعت خمسين ريال بنزيل', 'ودفعت خمسين ريال بنزين')]), ['💸 50 في بنزين <بنزيل>']);
+    expect(read('وكلمت المدير في الاكتماع', [('وكلمت المدير في الاكتماع', 'وكلمت المدير في الاجتماع')]), ['✓ كلمت المدير في الاجتماع <الاكتماع>']);
+    expect(read('واكلت كفتا عند امي', [('واكلت كفتا عند امي', 'وأكلت كفتة عند أمي')]), ['✓ اكلت كفتة عند امي <>']);
+    expect(read('جبت اهوال صمول بسبعه ريال', [('جبت اهوال صمول بسبعه ريال', 'جبت أهوائي صلاة بسبعة ريال')]), ['💸 7 في اهوال صمول <>']);
+    // a prayer, a number, "not" or a deed stays the user's
+    for (final (h, m) in [
+      ('صليت العصر', 'صليت العشا'), ('ما صليتش العصر', 'أنا صليت العصر'), ('دفعت 20 ريال بنزين', 'دفعت 25 ريال بنزين'), //
+      ('دفعت خمسه ريال شاي', 'دفعت خمسين ريال شاي'), ('ناوي اصلي العصر', 'صليت أصلي العصر'), ('صليت العصر', 'صليت العصر والمغرب'),
+    ]) {
+      expect(read(h, [(h, m)]), read(h, const []), reason: m);
+    }
+    expect(DayLog.corrected('صليت العصر', const {'lines': 'x'}).prayers.single.prayer, 'asr');
   });
 
   test('bank messages read by the model: only real amounts, only spending', () {
@@ -855,7 +925,7 @@ void main() {
     expect(bankTxnFromModel({'is_spending': false, 'amount': 75.5, 'currency': '', 'merchant': '', 'kind': 'purchase', 'category': 'food'}, m), isNull);
   });
 
-  testWidgets('coach: ready questions work for everyone offline; typing needs the smart coach', (tester) async {
+  testWidgets('coach: ready questions work for everyone offline; typing searches the journal and the web without a model', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -868,7 +938,21 @@ void main() {
     final offline = _FakeCoach(false);
     await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: offline));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TextField), findsNothing); // no typing without the smart coach
+    expect(findDrawn('🌐 The web'), findsOneWidget);
+    Future<void> say(String t) async {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await say('remind me tomorrow at 7 to call dad');
+    expect(find.byWidgetPredicate((w) => w is InkText && w.data.contains('⏰') && w.data.contains('call dad')), findsOneWidget);
+    expect(find.textContaining('I need the model'), findsNothing);
+    await say('How do I sleep earlier?');
+    expect(find.textContaining('I need the model'), findsOneWidget);
+    expect(offline.calls, isEmpty); // nothing left the phone
+    ProviderScope.containerOf(tester.element(find.byType(CoachScreen))).read(aiDocProvider.notifier).clearChat();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('I’m busy. What should I focus on?'));
     await tester.pump(const Duration(seconds: 1));
     expect(offline.calls, isEmpty); // answered on the phone
@@ -890,11 +974,69 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump(const Duration(seconds: 1));
     expect(fake.calls.single, 'chat');
+    await tester.pump(const Duration(seconds: 1)); // it scrolls to the answer
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Good week! One small step:'), findsOneWidget);
     expect(findDrawn('✓ Add a walk'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     Hive.box('settings').put('aiEnabled', false);
     Hive.box('settings').put('aiAccess', false);
+    await _drain(tester);
+  });
+
+  testWidgets('coach: searches the journal, and changes something only after a tap', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const CoachScreen(), ai: _FakeCoach(false)));
+    await tester.pump(const Duration(seconds: 1));
+    final container = ProviderScope.containerOf(tester.element(find.byType(CoachScreen)));
+    container.read(aiDocProvider.notifier).clearChat();
+    container.read(expensesProvider.notifier).add(dayKey(DateTime.now()), 45, category: 'food', note: 'pizza');
+    final local = container.read(localCoachProvider.notifier) as _FakeLocal;
+    local.tools = {
+      'please set my budget to 900': [const ToolCall('set_budget')],
+      'who is Ibn al-Haytham?': [const ToolCall('web_search', text: 'Ibn al-Haytham')],
+    };
+    local.ready();
+    await tester.pump();
+    Future<void> say(String t) async {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await say('how much did I spend on pizza this month?');
+    expect(find.textContaining('45 SAR'), findsOneWidget);
+
+    await say('please set my budget to 900');
+    expect(container.read(expensesProvider).monthlyBudget, 0);
+    await tester.ensureVisible(findDrawn('✓ Month’s budget: 900 SAR'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(findDrawn('✓ Month’s budget: 900 SAR'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(expensesProvider).monthlyBudget, 900);
+    await tester.pump(const Duration(seconds: 5));
+
+    // the web: the words are shown first, and nothing is sent until agreed
+    await say('who is Ibn al-Haytham?');
+    await tester.ensureVisible(findDrawn('✓ 🌐 Search the web: Ibn al-Haytham'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(findDrawn('✓ 🌐 Search the web: Ibn al-Haytham'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Only these words leave your phone'), findsOneWidget);
+    expect(web.asked, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(findDrawn('Answer here from Wikipedia'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(web.asked, ['Ibn al-Haytham']);
+    final said = container.read(aiDocProvider).chat.last;
+    expect(said['content'], contains('A scholar of optics.'));
+    expect(said['local'], true); // never passed on to the cloud coach
+    expect(tester.takeException(), isNull);
+    container.read(aiDocProvider.notifier).clearChat();
     await _drain(tester);
   });
 
@@ -933,6 +1075,32 @@ void main() {
     await tester.tap(findDrawn('✓ Save to today'));
     await tester.pump(const Duration(seconds: 1));
     expect(container.read(dailyEntryProvider).quranPages, before + 2);
+    // what isn't clear is off until the user says yes; any line can be changed
+    await tester.enterText(find.byType(TextField), 'I prayed fajt and I read 4 pages and I washed the car');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    expect(findDrawn('I heard “fajt”. Is this right?'), findsOneWidget);
+    expect([for (final c in tester.widgetList<Checkbox>(find.byType(Checkbox))) c.value], [false, true, true]);
+    await tester.tap(find.byTooltip('Change it').at(1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField).last, 'I read 3 pages');
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pump();
+    await tester.tap(findDrawn('✓ Save to today'));
+    await tester.pump(const Duration(seconds: 1));
+    final page = container.read(dailyEntryProvider);
+    expect(page.quranPages, before + 5);
+    expect(page.prayerStatus['fajr']?.fard ?? false, isFalse);
+    expect(page.roleSpecificTasks.keys, isNot(contains('washed the car')));
+    // talk while logging is answered, and nothing is ticked
+    await tester.enterText(find.byType(TextField), 'I was upset and late for work, what should I do?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    expect(findDrawn('✓ Save to today'), findsNothing);
+    expect(findDrawn('✎ Keep my words in today’s notes'), findsOneWidget);
+    expect(container.read(aiDocProvider).chat.last['content'], contains('One page after Fajr.'));
 
     // the model is gone: the cloud coach answers, without seeing that chat
     (container.read(localCoachProvider.notifier) as _FakeLocal).absent();
@@ -1095,13 +1263,24 @@ class _FakeLocal extends LocalCoachNotifier {
   @override
   Future<void> release() async {}
   @override
-  Future<DayLog?> extractLog(String text) async => const DayLog(quranPages: 2);
-  @override
   Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
+  /// What the model picks for a message; nothing means "just talk".
+  Map<String, List<ToolCall>> tools = {};
   @override
-  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+  Future<List<ToolCall>> pickTools(String question) async => tools[question] ?? const [];
+  @override
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat, int maxTokens = 260}) async* {
     yield 'Great idea! ';
     yield 'One page after Fajr. «made up saying» (رواه فلان)';
+  }
+}
+
+class _FakeWeb extends WebSearch {
+  final asked = <String>[];
+  @override
+  Future<List<WebPage>> find(String words) async {
+    asked.add(words);
+    return [(title: 'Ibn al-Haytham', text: 'A scholar of optics.', link: Uri.parse('https://en.wikipedia.org/wiki/X'))];
   }
 }
 
