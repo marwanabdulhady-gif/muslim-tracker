@@ -18,6 +18,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -304,6 +305,12 @@ class FloatingCoachService : Service() {
             setImageBitmap(picture)
             contentDescription = FloatingCoach.word(this@FloatingCoachService, "orbLabel")
             setOnClickListener { openCard() }
+            // It rests on the edge, where a swipe would otherwise mean "back".
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
+                }
+            }
         }
         val saved = FloatingCoach.prefs(this)
         val at = WindowManager.LayoutParams(
