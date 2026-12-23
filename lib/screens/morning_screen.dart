@@ -124,7 +124,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                       CoachAvatar(size: 96, mood: slept == null ? CoachMood.wave : (slept.score == 1 ? CoachMood.care : CoachMood.happy)),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: InkWrite(child: InkText(_line(), style: context.text.headlineMedium?.copyWith(color: p.ink))),
+                        child: InkWrite(child: InkText(_line(), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.2))),
                       ),
                       if (VoiceDevice.supported)
                         IconButton(
@@ -142,7 +142,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                       const SizedBox(height: 10),
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         for (final m in adultMoods)
-                          AnswerChip(emoji: m.emoji, label: l10n.get(m.labelKey), selected: slept == m, ink: p.ink, onTap: () => _sleep(m)),
+                          AnswerChip(emoji: m.emoji, label: l10n.get('slept${m.score}'), selected: slept == m, ink: p.ink, onTap: () => _sleep(m)),
                       ]),
                       if (slept != null)
                         Padding(

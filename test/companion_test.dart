@@ -22,7 +22,6 @@ import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/companion_provider.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
-import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
