@@ -64,6 +64,8 @@ android {
             useLegacyPackaging = true
             // The coach's voices don't run on 32-bit phones.
             excludes += "lib/armeabi-v7a/libonnxruntime*.so"
+            // The phone test build leaves out the emulator's half of the libraries.
+            if (project.hasProperty("armOnly")) excludes += "lib/x86_64/**"
         }
     }
 

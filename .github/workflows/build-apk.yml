@@ -176,7 +176,7 @@ jobs:
     # For the phone alone: half the size without the emulator's half.
     - name: Build the test APK for phones
       if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
-      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64
+      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64 --android-project-arg=armOnly=true
 
     - name: Check the test APK has the release key
       if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
