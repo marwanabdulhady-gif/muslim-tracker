@@ -10,6 +10,9 @@ import '../../providers/app_providers.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
+import '../companion/coach_moment.dart';
+import '../illustrations/coach_scenes.dart';
+import '../illustrations/figures.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
@@ -68,7 +71,7 @@ class RelativesPanel extends ConsumerWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: _c.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
-              const AnimatedEmoji('👵', motion: EmojiMotion.wiggle, size: 34, active: true),
+              const CoachPicture(CoachScene.hello, size: 96, doing: CoachMood.call),
               const SizedBox(width: 10),
               Expanded(child: Text(l10n.get('relativesEmpty'), style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4))),
             ]),

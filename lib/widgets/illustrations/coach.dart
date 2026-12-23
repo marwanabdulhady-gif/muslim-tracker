@@ -83,7 +83,55 @@ enum CoachMood {
   water(poseWater),
 
   /// Out at night with a lantern.
-  lantern(poseLantern);
+  lantern(poseLantern),
+
+  /// A present for you.
+  gift(poseGift),
+
+  /// Smells a flower and gives it to you.
+  flower(poseFlower),
+
+  /// "Help yourself": a plate of dates.
+  dates(poseDates),
+
+  /// Watering the plants.
+  pour(posePour),
+
+  /// "Well done."
+  thumb(poseThumb),
+
+  /// Jumping for joy.
+  jump(poseJump),
+
+  /// Looking for something.
+  search(poseSearch),
+
+  /// "I'm listening."
+  listen(poseListen),
+
+  /// "Shh."
+  hush(poseHush),
+
+  /// "I don't know."
+  shrug(poseShrug),
+
+  /// Showing its muscles.
+  strong(poseStrong),
+
+  /// Sweeping the floor.
+  sweep(poseSweep),
+
+  /// On the phone with family.
+  call(poseCall),
+
+  /// Laughing.
+  laugh(poseLaugh),
+
+  /// Counting its coins.
+  money(poseMoney),
+
+  /// "Oh no."
+  oops(poseOops);
 
   final CoachPose Function(double t) pose;
   const CoachMood(this.pose);
@@ -156,7 +204,7 @@ IlloPainterFn coachPainter(
 /// A small sign beside the coach, where the body alone doesn't say it.
 void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
   switch (mood) {
-    case CoachMood.cheer || CoachMood.clap || CoachMood.proud:
+    case CoachMood.cheer || CoachMood.clap || CoachMood.proud || CoachMood.jump || CoachMood.strong || CoachMood.thumb:
       final on = (1 - (t - 0.4).abs() * 2.6).clamp(0.0, 1.0);
       for (var i = 0; i < 5; i++) {
         if (i == 2) continue; // not over the head
@@ -164,7 +212,7 @@ void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
         sparkle(canvas, Offset(10.0 + i * 20, 22 + (i.isEven ? 6 : -8) - p * 12), 3.6 * math.sin(p * math.pi) * on,
             [c.accent, const Color(0xFFE8B04B), const Color(0xFFD9797F)][i % 3]);
       }
-    case CoachMood.hug || CoachMood.care || CoachMood.happy:
+    case CoachMood.hug || CoachMood.care || CoachMood.happy || CoachMood.gift || CoachMood.flower:
       // a heart or two let go
       for (var i = 0; i < 2; i++) {
         final p = ((t - 0.36 - i * 0.16) * 2.6).clamp(0.0, 1.0);

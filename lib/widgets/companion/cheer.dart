@@ -40,17 +40,20 @@ class CoachCheer {
 }
 
 /// Shows the coach's line for something just [finished].
-void cheerFor(BuildContext context, Finished finished, {required String lang, required bool her, required String name}) => CoachCheer.show(
+void cheerFor(BuildContext context, Finished finished, {required String lang, required bool her, required String name}) {
+  final today = DateTime.now();
+  CoachCheer.show(
       context,
-      cheerLine(finished, DateTime.now()).named(name).of(lang, her: her),
+      cheerLine(finished, today).named(name).of(lang, her: her),
       doing: switch (finished) {
-        Finished.prayers => CoachMood.happy,
-        Finished.quran => CoachMood.hug,
-        Finished.task => CoachMood.clap,
-        Finished.water => CoachMood.proud,
+        Finished.prayers => pickDaily(const [CoachMood.happy, CoachMood.flower], today),
+        Finished.quran => pickDaily(const [CoachMood.hug, CoachMood.gift], today),
+        Finished.task => pickDaily(const [CoachMood.clap, CoachMood.jump, CoachMood.thumb], today),
+        Finished.water => pickDaily(const [CoachMood.proud, CoachMood.strong, CoachMood.pour], today),
       },
       confetti: finished != Finished.prayers, // the fifth prayer brings its own
-    );
+  );
+}
 
 class _Cheer extends StatefulWidget {
   final String line;

@@ -336,6 +336,14 @@ void _hand(Canvas canvas, Offset w, double dir, Hand shape, Color skin, double s
         finger(5.2, 0.9, 0, 3.5, 1.05),
         finger(5, 2.6, -0.05, 3.1, 1.0),
       ], palm, over: [finger(2.4, 2.4, -0.25, 4.6, 1.15)]);
+    case Hand.thumb:
+      final palm = Path.combine(PathOperation.union, wrist(2.4), Path()..addRRect(RRect.fromLTRBR(0, -4, 7.6, 3.4, const Radius.circular(2.6))));
+      build([
+        for (var i = 0; i < 4; i++) finger(1.4 + i * 1.75, 1.2, math.pi / 2 + math.pi, 4.6, 0.95),
+      ], palm, over: [finger(5, 1.6, 0.12, 8.2, 1.35)]);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawLine(Offset(0.6 + i * 1.9, -3.6), Offset(0.6 + i * 1.9, -0.6), crease);
+      }
     case Hand.point:
       final palm = Path.combine(PathOperation.union, wrist(2.4), Path()..addRRect(RRect.fromLTRBR(0, -3.7, 6.6, 3.5, const Radius.circular(2.8))));
       build([
