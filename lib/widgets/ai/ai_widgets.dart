@@ -76,7 +76,10 @@ class CoachAvatar extends ConsumerStatefulWidget {
 }
 
 class _CoachAvatarState extends ConsumerState<CoachAvatar> {
-  static const _reactions = [CoachMood.hug, CoachMood.clap, CoachMood.come, CoachMood.cheer, CoachMood.proud, CoachMood.point];
+  static const _reactions = [
+    CoachMood.hug, CoachMood.flower, CoachMood.clap, CoachMood.laugh, CoachMood.dates, CoachMood.jump, //
+    CoachMood.gift, CoachMood.strong, CoachMood.pour, CoachMood.thumb, CoachMood.sweep, CoachMood.money, CoachMood.come, CoachMood.shrug,
+  ];
   CoachMood? _reaction;
   int _taps = 0;
 
@@ -150,8 +153,8 @@ CoachMood moodForToday(WidgetRef ref) {
 
 /// How the coach stands beside a suggestion: by its tone, or by what it's about.
 CoachMood moodForStep(String id, CoachTone tone) => switch (tone) {
-      CoachTone.sympathetic => CoachMood.care,
-      CoachTone.playful => id == 'water' ? CoachMood.water : CoachMood.come,
+      CoachTone.sympathetic => pickDaily(const [CoachMood.care, CoachMood.flower], DateTime.now(), id.length),
+      CoachTone.playful => id == 'water' ? CoachMood.water : pickDaily(const [CoachMood.come, CoachMood.laugh, CoachMood.oops], DateTime.now(), id.length),
       CoachTone.firm => CoachMood.watch,
       CoachTone.tender => switch (id) {
           'water' => CoachMood.water,
@@ -450,7 +453,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final log = await _local!.extractLog(text);
     if (!mounted) return;
     if (log == null || log.isEmpty) {
-      _answer({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.think.name});
+      _answer({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.shrug.name});
     } else {
       _answer({
         'role': 'assistant',
@@ -471,7 +474,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     ref.read(currentDateProvider.notifier).state = DateTime.now();
     log.applyTo(ref.read(dailyEntryProvider.notifier), ref.read(dailyEntryProvider), l10n,
         money: ref.read(expensesProvider.notifier), day: dayKey(DateTime.now()));
-    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logSaved'), 'mood': CoachMood.cheer.name});
+    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logSaved'), 'mood': CoachMood.thumb.name});
     HapticFeedback.mediumImpact();
     setState(() => _pendingLog = null);
     _toEnd();
