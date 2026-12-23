@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +23,7 @@ import '../ui/motion.dart';
 import '../ui/paper_motion.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
+import '../illustrations/flipbook.dart';
 
 String formatGregorian(DateTime date, String lang) =>
     DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(date);
@@ -197,9 +200,10 @@ class _ScoreRing extends StatelessWidget {
       ),
     );
     if (score.progress >= 1) {
-      ring = ring
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .rotate(begin: -0.01, end: 0.01, duration: 900.ms, curve: Curves.easeInOut);
+      ring = Flip(
+        builder: (context, page, child) => Transform.rotate(angle: 0.063 * math.sin(page / 9 * math.pi), child: child),
+        child: ring,
+      );
     }
     return ring;
   }
