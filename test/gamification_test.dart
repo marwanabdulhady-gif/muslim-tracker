@@ -759,8 +759,13 @@ void main() {
     final d = CoachData(history: [dayOf(now.subtract(const Duration(days: 1)), note: 'secret')], role: UserRole.adultMale, now: now, l10n: AppLocalizations(const Locale('ar')));
     final p = localSystemPrompt(d);
     expect(p, contains('العامية المصرية'));
-    expect(p, contains('ممنوع تكتب أحاديث'));
+    expect(p, contains('ممنوع آيات أو أحاديث'));
     expect(p, isNot(contains('secret')));
+    expect(p, isNot(contains('أرقام المستخدم'))); // only when asked about them
+    expect(localSystemPrompt(d, numbers: true), allOf(contains('أرقام المستخدم'), isNot(contains('secret'))));
+    expect(asksAboutSelf('إنت شايف إني ماشي كويس؟'), isTrue);
+    expect(asksAboutSelf('مديري زعقلي قدام الناس'), isFalse);
+    expect(asksAboutSelf('اقترح نشاط لحصة رياضيات'), isFalse); // maths, not sport
     expect(cleanLocalReply('خد بالك «حديث مش موجود» (رواه البخاري) وكمّل'), isNot(contains('«')));
     expect(cleanLocalReply('افتكر ${coachQuotes[1]}'), contains('أدومها'));
     final en = AppLocalizations(const Locale('en'));
@@ -805,47 +810,36 @@ void main() {
     expect(long.single['content'], 'q');
   });
 
-  test('day log: what was said becomes clean, safe data to confirm', () {
-    final log = DayLog.fromJson({
-      'prayers': [
-        {'name': 'asr', 'on_time': true, 'focused': false},
-        {'name': 'asr', 'on_time': true, 'focused': true}, // duplicate ignored
-        {'name': 'brunch', 'on_time': true, 'focused': true}, // not a prayer
-      ],
-      'quran_pages': 2,
-      'water_glasses': 999, // capped
-      'exercise_minutes': 0,
-      'exercise_type': '',
-      'azkar': ['morning', 'night'],
-      'done': ['غسلت سناني', ''],
-      'todo': [],
-      'spent': [
-        {'amount': 10, 'what': 'غدا'},
-        {'amount': -5, 'what': 'x'},
-      ],
-      'note': '',
-    });
-    expect(log.prayers.single.prayer, 'asr');
-    expect(log.prayers.single.focused, isFalse);
-    expect(log.water, 20);
-    expect(log.azkar, ['morning']);
-    expect(log.done, ['غسلت سناني']);
-    expect(log.spent.single.amount, 10);
-    final lines = log.describe(AppLocalizations(const Locale('ar')));
-    expect(lines.first, contains('العصر'));
-    expect(lines.first, contains('من غير تركيز'));
-    expect(lines, contains('💸 10 في غدا'));
-    expect(lines.any((l) => l.contains('{')), isFalse);
-    expect(DayLog.fromJson(const {}).isEmpty, isTrue);
-    // spoken spending keeps the model's category, or guesses one
-    final s2 = DayLog.fromJson({
-      'spent': [
-        {'amount': 50, 'what': 'بنزين', 'category': 'transport'},
-        {'amount': 20, 'what': 'صدقة', 'category': 'made-up'},
-      ],
-    }).spent;
-    expect(s2.first.category, 'transport');
-    expect(s2.last.category, 'charity');
+  test('day log: only what was said, in the user’s own words', () {
+    final ar = AppLocalizations(const Locale('ar'));
+    for (final (q, want) in [
+      ('صليت العصر ودفعت 10 ريال بنزين', '🕌 صليت العصر|💸 10 في بنزين'),
+      ('النهارده صليت الضهر والعصر في المسجد وشربت 3 كوبايات مية', '🕌 صليت الظهر|🕌 صليت العصر|💧 3 كوبايات مية'),
+      ('صليت الفجر متأخر والضهر في وقته', '🕌 صليت الفجر (متأخر)|🕌 صليت الظهر'),
+      ('صليت العشا بس كنت سرحان', '🕌 صليت العشاء بس من غير تركيز'),
+      ('كل الصلوات في وقتها الحمد لله', '🕌 صليت الفجر|🕌 صليت الظهر|🕌 صليت العصر|🕌 صليت المغرب|🕌 صليت العشاء'),
+      ('قريت صفحتين قرآن وأذكار الصبح', '📖 2 صفحات قرآن|أذكار الصباح'),
+      ('رحت الجيم ساعة ونص وبعدين كلمت أمي', '🏃 90 دقيقة رياضة (الجيم)|✓ كلمت أمي'),
+      ('دفعت خمسين ريال في البقالة وخمسة وعشرين مواصلات', '💸 50 في البقالة|💸 25 في مواصلات'),
+      ('دفعت 1,200 ريال إيجار الشقة', '💸 1200 في إيجار الشقة'),
+      ('غسلت العربية وناوي أكلم أخويا بالليل', '✓ غسلت العربية|☐ تعملها بعدين: أكلم أخويا بالليل'),
+      // not done, not theirs to tick
+      ('ما صليتش المغرب', '✎ ما صليتش المغرب'),
+      ('هصلي العشا', '☐ تعملها بعدين: هصلي العشا'),
+      ('صليت سنة الفجر', '✓ صليت سنة الفجر'),
+      ('ما شربتش مية ولا اتمرنت', '✎ ما شربتش مية ولا اتمرنت'),
+      ('مشيت من الشغل الساعة 5', '✓ مشيت من الشغل الساعة 5'),
+    ]) {
+      expect(DayLog.fromWords(q).describe(ar).join('|'), want, reason: q);
+    }
+    expect(DayLog.fromWords('دفعت 50 ريال').describe(ar).single, isNot(endsWith('في ')));
+    // someone who wants to talk: nothing to tick, whatever the mode
+    for (final q in ['بصنا النهارده يعني كنت مضيق و ماعملتش ه تاخرت على الشغل فانا مش عارف اعمل اي', 'أنا زهقان ومش عايز أعمل حاجة', 'متضايق ولازم أعمل إيه؟']) {
+      expect(DayLog.fromWords(q).isTalk, isTrue, reason: q);
+      expect(wantsTalk(q), isTrue, reason: q);
+    }
+    expect(wantsTalk('صليت العصر ودفعت 10 ريال بنزين'), isFalse);
+    expect(DayLog.fromWords('').isEmpty, isTrue);
   });
 
   test('bank messages read by the model: only real amounts, only spending', () {
@@ -1009,6 +1003,13 @@ void main() {
     await tester.tap(findDrawn('✓ Save to today'));
     await tester.pump(const Duration(seconds: 1));
     expect(container.read(dailyEntryProvider).quranPages, before + 2);
+    // talk while logging is answered, and nothing is ticked
+    await tester.enterText(find.byType(TextField), 'I was upset and late for work, what should I do?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    expect(findDrawn('✓ Save to today'), findsNothing);
+    expect(findDrawn('✎ Keep my words in today’s notes'), findsOneWidget);
+    expect(container.read(aiDocProvider).chat.last['content'], contains('One page after Fajr.'));
 
     // the model is gone: the cloud coach answers, without seeing that chat
     (container.read(localCoachProvider.notifier) as _FakeLocal).absent();
@@ -1170,8 +1171,6 @@ class _FakeLocal extends LocalCoachNotifier {
   Future<void> remove([LocalModelInfo? which]) async => onPhone.remove((which ?? model).id);
   @override
   Future<void> release() async {}
-  @override
-  Future<DayLog?> extractLog(String text) async => const DayLog(quranPages: 2);
   @override
   Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
   /// What the model picks for a message; nothing means "just talk".

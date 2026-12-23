@@ -412,30 +412,36 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   bool _logMode = false; // "log what I did" instead of "ask"
   DayLog? _pendingLog; // understood, waiting for the user's OK
 
-  /// Log mode: the model turns what the user did into a [DayLog]; the user
-  /// confirms before it's written into today's page.
-  Future<void> _logLocal(String text) async {
+  /// Shows what was understood; the user confirms before it's written into
+  /// today's page. Read by rules from the user's own words, never by the model.
+  void _offerLog(DayLog log) {
     final l10n = AppLocalizations.of(context);
-    final doc = ref.read(aiDocProvider.notifier);
-    setState(() {
-      _sending = true;
-      _pendingLog = null;
+    ref.read(aiDocProvider.notifier).addChat({
+      'role': 'assistant',
+      'local': true,
+      'content': '${l10n.get('logIntro')}\n${log.describe(l10n).map((x) => '• $x').join('\n')}',
+      'mood': CoachMood.happy.name,
     });
+    setState(() => _pendingLog = log);
     _toEnd();
-    final log = await _local!.extractLog(text);
-    if (!mounted) return;
-    if (log == null || log.isEmpty) {
-      doc.addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.think.name});
-    } else {
-      doc.addChat({
-        'role': 'assistant',
-        'local': true,
-        'content': '${l10n.get('logIntro')}\n${log.describe(l10n).map((x) => '• $x').join('\n')}',
-        'mood': CoachMood.happy.name,
-      });
-      _pendingLog = log;
+  }
+
+  /// Log mode. Someone who wants to talk gets an answer first, then may keep
+  /// their words as a note.
+  Future<void> _logLocal(String text) async {
+    final log = DayLog.fromWords(text);
+    setState(() => _pendingLog = null);
+    if (log.isTalk || wantsTalk(text)) {
+      if (ref.read(localCoachProvider).stage == LocalStage.ready) {
+        await _sendLocal(text, tools: false);
+      } else if (log.isTalk) {
+        ref.read(aiDocProvider.notifier).addChat(
+            {'role': 'assistant', 'local': true, 'content': AppLocalizations.of(context).get('logNothing'), 'mood': CoachMood.think.name});
+      }
+      if (!mounted) return;
     }
-    setState(() => _sending = false);
+    if (!log.isTalk) return _offerLog(log);
+    setState(() => _pendingLog = DayLog(note: text));
     _toEnd();
   }
 
@@ -481,13 +487,22 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     _toEnd();
     try {
       final box = currentToolbox(ref, l10n);
-      final calls = box.obvious(text) ?? await local.pickTools(text);
+      final plain = box.obvious(text);
+      final log = DayLog.fromWords(text);
+      if (plain == null && log.hasFacts && !wantsTalk(text)) {
+        _offerLog(log);
+        return true;
+      }
+      final calls = plain ?? await local.pickTools(text);
       if (!mounted) return true;
       if (calls.isEmpty) return false;
       final found = box.run(calls, text);
       if (found.isEmpty) return false;
       _showFound(found);
-      if (found.logDay && mounted) await _logLocal(text);
+      if (found.logDay) {
+        if (log.isTalk) return found.facts.isNotEmpty || found.actions.isNotEmpty;
+        _offerLog(log);
+      }
       return true;
     } finally {
       if (mounted) {
@@ -584,8 +599,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   }
 
   /// A typed question, answered by the model on the phone.
-  Future<void> _sendLocal(String text) async {
-    if (await _useTools(text) || !mounted) return;
+  Future<void> _sendLocal(String text, {bool tools = true}) async {
+    if (tools && await _useTools(text) || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final doc = ref.read(aiDocProvider.notifier);
     final local = _local!;
@@ -598,7 +613,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final buf = StringBuffer();
     Timer? flush;
     try {
-      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n), plan: activePlan(ref.read(plansProvider))), chat: recent)) {
+      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n), plan: activePlan(ref.read(plansProvider)), numbers: asksAboutSelf(text)), chat: recent)) {
         buf.write(piece);
         flush ??= Timer(const Duration(milliseconds: 90), () {
           flush = null;
@@ -669,10 +684,19 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     // The model on the phone answers when there is one; the cloud coach otherwise.
     final stage = ref.read(localCoachProvider).stage;
     final onPhone = localModelsSupported && (stage == LocalStage.ready || stage == LocalStage.loading);
+    // talk in log mode goes to the smart coach when that's the only one there
+    if (_logMode && !(stage != LocalStage.ready && ref.read(aiReadyProvider) && DayLog.fromWords(text).isTalk)) {
+      doc.addChat({'role': 'user', 'content': text, 'local': true});
+      return _logLocal(text);
+    }
     final found = stage == LocalStage.ready && onPhone ? null : _withoutModel(text);
     doc.addChat({'role': 'user', 'content': text, if (onPhone || found != null) 'local': true});
     if (found != null) return _showFound(found);
-    if (stage == LocalStage.ready && onPhone) return _logMode ? _logLocal(text) : _sendLocal(text);
+    if (!(stage == LocalStage.ready && onPhone)) {
+      final log = DayLog.fromWords(text);
+      if (log.hasFacts && !wantsTalk(text)) return _offerLog(log);
+    }
+    if (stage == LocalStage.ready && onPhone) return _sendLocal(text);
     if (onPhone) {
       doc.addChat({'role': 'assistant', 'local': true, 'content': AppLocalizations.of(context).get('lcLoading'), 'mood': CoachMood.think.name});
       _toEnd();
@@ -728,7 +752,6 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final smart = ref.watch(aiReadyProvider);
     final local = ref.watch(localCoachProvider);
     final onPhone = localModelsSupported && (local.stage == LocalStage.ready || local.stage == LocalStage.loading);
-    final logMode = onPhone && _logMode;
     Widget presetChip(String id) => TapScale(
           onTap: () => _ask(id),
           child: SketchBorder(
@@ -790,6 +813,11 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
             ]),
           ),
           if (localModelsSupported && local.stage != LocalStage.ready && local.stage != LocalStage.idle) const LocalModelCard(),
+          if (local.stage == LocalStage.ready && ref.read(localCoachProvider.notifier).model.id.startsWith('nile'))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+              child: PaperButton(color: coachColor, label: l10n.get('lcBetter'), onTap: () => showLocalModels(context)),
+            ),
           Expanded(
             child: chat.isEmpty
                 ? ListView(
@@ -912,7 +940,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       seed: 77,
                       fill: CategoryColors.prayer.withValues(alpha: 0.12),
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: InkText(l10n.get('logConfirm'),
+                      child: InkText(l10n.get(_pendingLog!.isTalk ? 'logKeepNote' : 'logConfirm'),
                           textAlign: TextAlign.center,
                           style: context.text.titleSmall?.copyWith(color: CategoryColors.prayer, fontWeight: FontWeight.w800)),
                     ),
@@ -927,9 +955,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
               child: Wrap(spacing: 8, children: [
-                if (onPhone)
-                  for (final log in [false, true])
-                    ChoiceChip(
+                for (final log in [false, true])
+                  ChoiceChip(
                     label: InkText(l10n.get(log ? 'logMode' : 'askMode')),
                     selected: _logMode == log,
                     selectedColor: coachColor.withValues(alpha: 0.18),
@@ -957,7 +984,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
-                        hintText: l10n.get(logMode ? 'logHint' : (smart || onPhone ? 'coachHint' : 'ctHint')),
+                        hintText: l10n.get(_logMode ? 'logHint' : (smart || onPhone ? 'coachHint' : 'ctHint')),
                         counterText: '',
                         filled: true,
                         fillColor: p.card,

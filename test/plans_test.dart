@@ -182,6 +182,8 @@ void main() {
         tester.view.devicePixelRatio = 3;
         addTearDown(tester.view.reset);
         final l10n = AppLocalizations(Locale(lang));
+        Hive.box('settings').put('localModel', 'nile4b'); // the hint is for those still on it
+        addTearDown(() => Hive.box('settings').delete('localModel'));
         await tester.pumpWidget(ProviderScope(
           overrides: [localCoachProvider.overrideWith((ref) => _FakeLocal(model))],
           child: MaterialApp(
@@ -206,7 +208,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull);
         expect(find.text(l10n.get(model ? 'plReview' : 'plTemplate')), findsOneWidget);
-        // the default model is weak at Arabic plans, and the page says which is better
+        // Nile-Chat is weak at Arabic plans, and the page says which is better
         expect(find.byWidgetPredicate((w) => w is InkText && w.data == '💡 ${l10n.get('plBetter')}'), model && lang == 'ar' ? findsOneWidget : findsNothing);
         expect(c.read(plansProvider), isEmpty); // only a draft so far
         final save = find.text(l10n.get('plSave'));
