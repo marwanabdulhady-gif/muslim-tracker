@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/encouragements.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_look.dart';
 import '../../logic/floating_asks.dart';
 import '../../logic/prayer_schedule.dart';
 import '../../models/daily_entry.dart';
@@ -48,6 +49,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     habits: ref.read(habitsProvider),
   );
   final n = name.isEmpty ? '' : l10n.fmt('floatName', {'n': name});
+  final look = ref.read(coachLookProvider);
   final ratio = floatingRatio();
   await FloatingCoach.plan(
     [
@@ -69,15 +71,15 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     ],
     // A sound when the phone isn't in use, for those who asked for reminders.
     notices: ref.read(remindersProvider).prayers || ref.read(remindersProvider).companion,
-    art: [_artVersion, lang, role.name, name, ratio].join(' '),
+    art: [_artVersion, lang, role.name, name, ratio, look.encode()].join(' '),
     draw: () async {
       const page = Size(FloatingPage.width, 4000), button = Size(200, 48);
       final pictures = <String, (Widget, Size)>{
         for (final k in askKeys) ...{
-          'ask_$k': (FloatingQuestion(role: role, words: askWords(l10n, k, n, her: her)), page),
-          'done_$k': (FloatingQuestion(role: role, words: l10n.fmt('askDone', {'p': askName(l10n, k)}), done: true), page),
+          'ask_$k': (FloatingQuestion(role: role, look: look, words: askWords(l10n, k, n, her: her)), page),
+          'done_$k': (FloatingQuestion(role: role, look: look, words: l10n.fmt('askDone', {'p': askName(l10n, k)}), done: true), page),
         },
-        'later': (FloatingQuestion(role: role, words: l10n.get('askLaterReply')), page),
+        'later': (FloatingQuestion(role: role, look: look, words: l10n.get('askLaterReply')), page),
         for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), page),
         for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
         'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
@@ -172,7 +174,8 @@ class FloatingQuestion extends StatelessWidget {
   final UserRole role;
   final String words;
   final bool done;
-  const FloatingQuestion({super.key, required this.role, required this.words, this.done = false});
+  final CoachLook look;
+  const FloatingQuestion({super.key, this.look = const CoachLook(), required this.role, required this.words, this.done = false});
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +183,7 @@ class FloatingQuestion extends StatelessWidget {
     return _Note(
       seed: 31,
       child: Row(children: [
-        floatingFace(role, done ? CoachMood.happy : CoachMood.calm, 52, p.accent),
+        floatingFace(role, done ? CoachMood.happy : CoachMood.calm, 52, p.accent, look),
         const SizedBox(width: 12),
         Expanded(child: Text(words, style: context.text.titleMedium?.copyWith(color: done ? p.pen : p.ink, fontWeight: FontWeight.w800, height: 1.4))),
       ]),

@@ -26,8 +26,11 @@ import 'package:muslim_leader/providers/companion_provider.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
+import 'package:muslim_leader/screens/coach_look_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
+import 'package:muslim_leader/screens/onboarding_screen.dart';
+import 'package:muslim_leader/screens/welcome_back_screen.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
 import 'package:muslim_leader/services/photos/photo_store.dart';
@@ -266,6 +269,59 @@ void main() {
       expect(find.byType(AdhkarScreen), findsOneWidget);
       expect(find.byType(MorningScreen), findsNothing);
       expect(NotificationService.opened.value, isNull);
+      await close(tester);
+    });
+
+    testWidgets('a new journal asks one thing at a time, and starts with what matters', (tester) async {
+      final c = await open(tester, const OnboardingScreen(), morning);
+      Future<void> go(String button) async {
+        await tester.tap(find.text(button));
+        await settle(tester);
+      }
+
+      await go('Woman');
+      await go('Continue');
+      await tester.enterText(find.byType(TextField), '  Sara ');
+      await tester.pump();
+      await go('Continue');
+      expect(find.textContaining('Nice to meet you, Sara'), findsOneWidget);
+      await go('Money');
+      await go('Home and family');
+      await go('Continue');
+      await go('Continue'); // the city
+      await go('Not now');
+      await go('Open my journal');
+      expect(c.read(onboardedProvider), isTrue);
+      expect(c.read(asksNameProvider), isFalse);
+      expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
+      expect(c.read(remindersProvider).companion, isFalse);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('dressing the coach is kept', (tester) async {
+      final c = await open(tester, const CoachLookScreen(), morning);
+      await tester.tap(find.text('Ghutra'));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Glasses'));
+      await tester.pump();
+      expect(c.read(coachLookProvider), const CoachLook(head: 1, glasses: true));
+      expect(CoachLook.decode(Hive.box('settings').get('coachLook') as String), c.read(coachLookProvider));
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('after days away it welcomes the user back once, instead of good morning', (tester) async {
+      await Hive.box('settings').put('lastOpened', now.subtract(const Duration(days: 4)).toIso8601String());
+      await open(tester, const HomeShell(), morning);
+      await settle(tester);
+      expect(find.byType(WelcomeBackScreen), findsOneWidget);
+      await tester.tap(find.text("Let's start"));
+      await settle(tester);
+      expect(find.byType(WelcomeBackScreen), findsNothing);
+      expect(find.byType(MorningScreen), findsNothing);
+      expect(tester.takeException(), isNull);
       await close(tester);
     });
 

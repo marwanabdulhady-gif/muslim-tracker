@@ -85,7 +85,9 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
 /// One note with the most useful next step, on top of the ones after it.
 /// Answering it slides the next one up.
 class NextStepCard extends ConsumerStatefulWidget {
-  const NextStepCard({super.key});
+  /// On the day's line, which has its own margins.
+  final bool inLine;
+  const NextStepCard({super.key, this.inLine = false});
 
   @override
   ConsumerState<NextStepCard> createState() => _NextStepCardState();
@@ -122,7 +124,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
     const soft = Color(0xFF6B5C33);
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page + 10, 0),
+      padding: widget.inLine ? EdgeInsets.zero : const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page + 10, 0),
       child: Stack(
         children: [
           if (steps.length > 1)
@@ -188,19 +190,19 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                               runSpacing: 6,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                if (step.lead case final lead?)
+                                // one button; anything else is a quiet link
+                                if (step.lead ?? step.action case final main?)
                                   PaperButton(
-                                    label: l10n.get(lead.label),
+                                    label: l10n.get(main.label),
                                     color: const Color(0xFF3F6350),
                                     filled: true,
-                                    onTap: () => runStep(context, ref, step, instead: lead),
+                                    onTap: () => runStep(context, ref, step, instead: main),
                                   ),
-                                if (step.action != null)
-                                  PaperButton(
-                                    label: l10n.get(step.action!.label),
-                                    color: const Color(0xFF3F6350),
-                                    filled: step.lead == null,
-                                    onTap: () => runStep(context, ref, step),
+                                if (step.lead != null && step.action != null)
+                                  TextButton(
+                                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
+                                    onPressed: () => runStep(context, ref, step),
+                                    child: Text(l10n.get(step.action!.label)),
                                   ),
                                 TextButton(
                                   style: TextButton.styleFrom(foregroundColor: soft),

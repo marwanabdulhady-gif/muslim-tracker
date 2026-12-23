@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_look.dart';
 import '../../logic/day_story.dart';
 import '../../logic/period_summary.dart' show westernDigits;
 import '../../models/user_role.dart';
@@ -50,16 +51,17 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final name = ref.read(companionPrefsProvider).name.trim();
   if (!force && !await FloatingCoach.isOn()) return;
 
+  final look = ref.read(coachLookProvider);
   final ratio = floatingRatio();
   final date = westernDigits(DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(today));
-  final page = FloatingPage(role: role, title: _title(l10n, story.isEmpty, name), date: date, lines: story);
-  final blank = FloatingPage(role: role, title: _title(l10n, true, name), date: '', lines: const []);
-  final key = [dayKey(today), lang, role.name, name, ratio, for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final page = FloatingPage(role: role, title: _title(l10n, story.isEmpty, name), date: date, lines: story, look: look);
+  final blank = FloatingPage(role: role, title: _title(l10n, true, name), date: '', lines: const [], look: look);
+  final key = [dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
     return {
-      'orb': await draw(FloatingOrb(role: role), const Size.square(FloatingOrb.size)),
+      'orb': await draw(FloatingOrb(role: role, look: look), const Size.square(FloatingOrb.size)),
       'day': await draw(page, const Size(FloatingPage.width, 4000)),
       'new_day': await draw(blank, const Size(FloatingPage.width, 4000)),
       'open': await draw(FloatingButtonLabel(l10n.get('floatOpen'), filled: true), const Size(200, 48)),
@@ -98,9 +100,9 @@ Widget _themed(Widget child, UserRole role, String lang) => Theme(
     );
 
 /// The coach's face in a circle.
-Widget floatingFace(UserRole role, CoachMood mood, double size, Color color) => ClipOval(
+Widget floatingFace(UserRole role, CoachMood mood, double size, Color color, CoachLook look) => ClipOval(
       child: Illustration(
-        painter: coachPainter(role == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man, mood),
+        painter: coachPainter(role == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man, mood, null, look),
         color: color,
         size: size,
       ),
@@ -110,7 +112,8 @@ Widget floatingFace(UserRole role, CoachMood mood, double size, Color color) => 
 class FloatingOrb extends StatelessWidget {
   static const size = 60.0;
   final UserRole role;
-  const FloatingOrb({super.key, required this.role});
+  final CoachLook look;
+  const FloatingOrb({super.key, required this.role, this.look = const CoachLook()});
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +133,7 @@ class FloatingOrb extends StatelessWidget {
           color: p.accent,
           track: p.border,
           seed: 24,
-          child: floatingFace(role, CoachMood.calm, size - 18, p.accent),
+          child: floatingFace(role, CoachMood.calm, size - 18, p.accent, look),
         ),
       ),
     );
@@ -143,7 +146,8 @@ class FloatingPage extends StatelessWidget {
   final UserRole role;
   final String title, date;
   final List<({String emoji, String text})> lines;
-  const FloatingPage({super.key, required this.role, required this.title, required this.date, required this.lines});
+  final CoachLook look;
+  const FloatingPage({super.key, this.look = const CoachLook(), required this.role, required this.title, required this.date, required this.lines});
 
   /// The same, for a screen reader.
   String get words => [title, for (final l in lines) l.text].join('\n');
@@ -168,7 +172,7 @@ class FloatingPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(children: [
-                  floatingFace(role, lines.isEmpty ? CoachMood.calm : CoachMood.happy, 58, p.accent),
+                  floatingFace(role, lines.isEmpty ? CoachMood.calm : CoachMood.happy, 58, p.accent, look),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

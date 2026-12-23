@@ -9,6 +9,7 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/dashboard/day_line_view.dart';
 import '../widgets/dashboard/hero_header.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -26,9 +27,10 @@ import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/doodle_icons.dart';
 
-/// "cards" = one-page overview (default), "full" = every section expanded.
+/// "line" = the day on one line (default), "cards" = one-page overview,
+/// "full" = every section expanded.
 final overviewModeProvider = StateProvider<String>(
-  (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'cards') as String,
+  (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'line') as String,
 );
 
 /// Today's journal page: the whole day at a glance; tap a note to zoom in.
@@ -41,14 +43,15 @@ class DashboardScreen extends ConsumerWidget {
     final role = ref.watch(userRoleProvider);
     final data = ref.watch(dailyEntryProvider);
     final date = ref.watch(currentDateProvider);
-    final mode = ref.watch(overviewModeProvider);
+    final adult = role != UserRole.child;
+    final chosen = ref.watch(overviewModeProvider);
+    final mode = !adult && chosen == 'line' ? 'cards' : chosen; // children keep their cards
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
-    final adult = role != UserRole.child;
     final period = ref.watch(periodProvider);
 
     final top = <Widget>[
-      if (adult) const NextPrayerCard(),
+      if (adult && mode != 'line') const NextPrayerCard(),
       if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
     ];
 
@@ -86,12 +89,16 @@ class DashboardScreen extends ConsumerWidget {
                           for (var i = 0; i < top.length; i++)
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
-                            const CompanionCard(),
-                            PaperIn(index: top.length, child: const NextStepCard()),
+                            if (mode != 'line') const CompanionCard(),
+                            if (mode != 'line') PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
-                          _ViewHeader(title: l10n.get('dayAtGlance')),
-                          if (mode == 'cards')
+                          _ViewHeader(title: l10n.get(mode == 'line' ? 'lineTitle' : 'dayAtGlance'), mode: mode, line: adult),
+                          if (mode == 'line') ...[
+                            const DayLineView(),
+                            if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
+                            SectionDoors(sections: defs),
+                          ] else if (mode == 'cards')
                             OverviewGrid(sections: defs)
                           else
                             for (var i = 0; i < defs.length; i++) ...[
@@ -114,17 +121,22 @@ class DashboardScreen extends ConsumerWidget {
 
 /// Group heading with a small cards / full-page switch.
 class _ViewHeader extends ConsumerWidget {
-  final String title;
-  const _ViewHeader({required this.title});
+  final String title, mode;
+  final bool line; // offers the day's line
+  const _ViewHeader({required this.title, required this.mode, required this.line});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final mode = ref.watch(overviewModeProvider);
     Widget opt(String m, IconData icon, String label) {
       final sel = mode == m;
-      return TapScale(
+      return Semantics(
+        button: true,
+        selected: sel,
+        label: label,
+        excludeSemantics: true,
+        child: TapScale(
         onTap: () {
           ref.read(overviewModeProvider.notifier).state = m;
           Hive.box('settings').put('overviewMode', m);
@@ -138,11 +150,13 @@ class _ViewHeader extends ConsumerWidget {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Doodle(icon, size: 16, color: sel ? p.pen : p.muted),
-            const SizedBox(width: 3),
-            Text(label, style: context.text.labelMedium?.copyWith(color: sel ? p.pen : p.muted)),
+            if (sel) ...[
+              const SizedBox(width: 3),
+              Text(label, style: context.text.labelMedium?.copyWith(color: p.pen)),
+            ],
           ]),
         ),
-      );
+      ));
     }
 
     return Padding(
@@ -163,6 +177,7 @@ class _ViewHeader extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
+          if (line) opt('line', Icons.timeline_rounded, l10n.get('viewLine')),
           opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
           opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
         ],

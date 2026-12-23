@@ -126,23 +126,47 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   }
 
-  testWidgets('nothing is logged until Save, then sharing it again warns', (tester) async {
+  testWidgets('a clear message is logged at once, and one tap corrects it', (tester) async {
     const text = 'شراء\nمبلغ: SAR 41\nلدى: Uber\nفي: 2026-01-02';
     final c = await open(tester, text);
-    final before = c.read(expensesProvider).items.length;
-    expect(find.text('41'), findsOneWidget);
-    expect(find.text('Uber'), findsOneWidget);
-    expect(c.read(expensesProvider).items.length, before);
     final day = dayKey(messageDate(text, DateTime.now()));
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
     final e = c.read(expensesProvider).items.last;
     expect([e.amount, e.note, e.category, e.source, e.day], [41.0, 'Uber', 'transport', 'sms', day]);
-    expect(e.ref, isNotEmpty);
+    expect(find.textContaining('41 SAR · Uber'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
 
-    await open(tester, text);
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('expense-amount')), '42');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(c.read(expensesProvider).items.last.amount, 42);
+
+    // The same message again never adds a second one by itself.
+    final n = c.read(expensesProvider).items.length;
+    final c2 = await open(tester, text);
     expect(find.text('You already added this message.'), findsOneWidget);
+    expect(c2.read(expensesProvider).items.length, n);
     await close(tester);
+  });
+
+  testWidgets('the note about a logged message goes away by itself', (tester) async {
+    await open(tester, 'شراء\nمبلغ: SAR 12\nلدى: Panda');
+    expect(find.text('Change'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Change'), findsNothing);
+    await close(tester);
+  });
+
+  test('a shop keeps the category the user last gave it', () {
+    const doc = ExpensesDoc(items: [
+      Expense(id: '1', day: '2026-12-01', amount: 5, category: 'family', note: 'Danube'),
+      Expense(id: '2', day: '2026-12-02', amount: 5, category: 'home', note: ' danube '),
+    ]);
+    expect(doc.categoryFor('DANUBE'), 'home');
+    expect(doc.categoryFor('Panda'), isNull);
+    expect(doc.categoryFor(''), isNull);
   });
 
   testWidgets('another currency: the user writes the amount in their own', (tester) async {
@@ -177,8 +201,7 @@ void main() {
     await open(tester, '', help: true);
     await tester.tap(find.text('Paste the message'));
     await tester.pumpAndSettle();
-    expect(find.text('73'), findsOneWidget);
-    expect(find.text('Danube'), findsOneWidget);
+    expect(find.textContaining('73 SAR · Danube'), findsOneWidget);
     await close(tester);
   });
 }
