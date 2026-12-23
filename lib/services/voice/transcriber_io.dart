@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -15,7 +16,9 @@ typedef _Error = Pointer<Utf8> Function(Pointer<Void>);
 
 /// Writes out a recording with the speech [model] (parakeet.cpp, built by
 /// android/app/src/main/cpp). Runs beside the app, and frees the model after.
-Future<String> transcribeWav(String model, String wav) => Isolate.run(() {
+/// Gives up between pieces once past the [limit].
+Future<String> transcribeWav(String model, String wav, Duration limit) => Isolate.run(() {
+      final clock = Stopwatch()..start();
       final lib = DynamicLibrary.open(Platform.isAndroid ? 'libkorrasti_speech.so' : Platform.environment['KORRASTI_SPEECH_LIB']!);
       final free = lib.lookupFunction<_FreeNative, _Free>('parakeet_capi_free');
       final freeString = lib.lookupFunction<_FreeNative, _Free>('parakeet_capi_free_string');
@@ -31,6 +34,7 @@ Future<String> transcribeWav(String model, String wav) => Isolate.run(() {
         final words = <String>[];
         for (final part in splitAtPauses(samples)) {
           if (part.length < voiceRate ~/ 5) continue;
+          if (clock.elapsed > limit) throw TimeoutException('transcribe', limit);
           final pcm = malloc<Float>(part.length);
           pcm.asTypedList(part.length).setAll(0, part);
           final out = hear(ctx, pcm, part.length, voiceRate, 0);

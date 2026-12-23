@@ -11,7 +11,6 @@ import '../../services/voice/speech_model.dart';
 import '../../services/voice/voice_files.dart';
 import '../../theme/app_palette.dart';
 import '../ai/ai_widgets.dart' show CoachScreen;
-import '../ai/local_model_widgets.dart' show showLocalModels;
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/paper.dart';
@@ -82,7 +81,8 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
       if (mounted) await showSpeechModel(context);
       return;
     }
-    if (!await _voice.write(n, day) && mounted) _say('voiceWriteFailed');
+    final problem = await _voice.write(n, day);
+    if (problem != null && mounted) _say(problem);
   }
 
   /// The model mishears some words, so they can be put right.

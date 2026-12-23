@@ -28,6 +28,7 @@ import '../../providers/voice_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
+import '../../services/voice/voice_device.dart' show VoiceStart;
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
 import '../../services/web_search.dart';
@@ -434,7 +435,16 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       if (mounted) await showSpeechModel(context);
       return;
     }
-    final (how, words) = await _voice.listen();
+    final VoiceStart how;
+    final String? words;
+    try {
+      (how, words) = await _voice.listen();
+    } on TimeoutException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('voiceTooSlow'))));
+      }
+      return;
+    }
     if (!mounted) return;
     showMicProblem(context, ref, how);
     if (words == null) return;

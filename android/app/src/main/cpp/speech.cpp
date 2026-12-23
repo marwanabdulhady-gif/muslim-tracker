@@ -5,6 +5,6 @@ void set_num_threads(int n);
 }
 
 // parakeet.cpp takes 8 threads by default. They wait for each other in a busy
-// loop, so on a phone, where some cores are slow or taken, that is many times
-// slower than the two fast cores nearly every phone has.
-[[maybe_unused]] static const bool threadsSet = (pk::set_num_threads(2), true);
+// loop, so when the phone's cores are taken even two are several times slower
+// than one. One is quick enough: the model is small.
+[[maybe_unused]] static const bool threadsSet = (pk::set_num_threads(1), true);

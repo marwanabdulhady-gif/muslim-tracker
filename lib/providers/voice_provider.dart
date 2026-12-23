@@ -169,21 +169,21 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
     if (draft != null) await _files.discard(draft);
   }
 
-  /// Turns a note into text. False if it didn't work.
-  Future<bool> write(VoiceNote note, String day) async {
-    if (state.writing.contains(note.path)) return true;
+  /// Turns a note into text. If that fails, the key of the message to show.
+  Future<String?> write(VoiceNote note, String day) async {
+    if (state.writing.contains(note.path)) return null;
     state = state.copy(writing: {...state.writing, note.path});
-    var ok = true;
+    String? problem;
     try {
-      await _files.saveText(note, await _ref.read(speechProvider.notifier).transcribe(note.path));
+      await _files.saveText(note, await _ref.read(speechProvider.notifier).transcribe(note.path, note.length));
     } catch (e) {
       debugPrint('transcribe: $e');
-      ok = false;
+      problem = e is TimeoutException ? 'voiceTooSlow' : 'voiceWriteFailed';
     }
-    if (!mounted) return ok;
+    if (!mounted) return problem;
     state = state.copy(writing: {...state.writing}..remove(note.path));
     _ref.invalidate(voiceNotesProvider(day));
-    return ok;
+    return problem;
   }
 
   /// Keeps the words as the person put them right.
@@ -239,7 +239,8 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
   // ----------------------------------------------------- talking to the coach
 
   /// Listens until the user stops talking and returns the words: '' if none
-  /// were made out, null if it was cancelled.
+  /// were made out, null if it was cancelled. A [TimeoutException] if the
+  /// phone was too slow to write them out.
   Future<(VoiceStart, String?)> listen() async {
     final how = await _open(MicUse.talk, talkFolder);
     if (how != VoiceStart.ok) return (how, null);
@@ -255,7 +256,9 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
     if (said == null) return (how, '');
     if (mounted) state = state.copy(hearing: true);
     try {
-      return (how, await _ref.read(speechProvider.notifier).transcribe(said.path));
+      return (how, await _ref.read(speechProvider.notifier).transcribe(said.path, said.length));
+    } on TimeoutException {
+      rethrow;
     } catch (e) {
       debugPrint('listen: $e');
       return (how, '');
