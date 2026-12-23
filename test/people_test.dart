@@ -37,26 +37,27 @@ void main() {
     expect([for (final id in ['a', 'b', 'c']) doc.misses(id, '2026-12-23')], [true, false, false]);
   });
 
-  test('an idea stays away for more than a week, and no two are the same', () {
-    expect(ideas.map((i) => i.id).toSet().length, ideas.length);
-    expect(ideas.map((i) => i.text.ar).toSet().length, ideas.length);
-    for (final someone in [true, false]) {
-      final seen = <String>{};
-      for (var d = 0; d < 9; d++) {
-        for (final i in ideasFor(DateTime(2026, 12, 23 + d), someone: someone)) {
-          expect(seen.add(i.id), isTrue, reason: '${i.id} came back on day $d');
-        }
+  test('there is an idea for every day of the year, and none comes back in between', () {
+    expect(ideas.length, 366);
+    expect(ideas.map((i) => i.id).toSet().length, 366);
+    expect(ideas.map((i) => i.text.ar).toSet().length, 366);
+    expect(ideas.map((i) => i.text.en).toSet().length, 366);
+    final first = {for (var d = 0; d < 366; d++) ideasFor(DateTime(2026, 12, 23 + d)).first.id};
+    expect(first.length, 366);
+    final seen = <String>{};
+    for (var d = 0; d < 50; d++) {
+      for (final i in ideasFor(DateTime(2026, 12, 23 + d))) {
+        expect(seen.add(i.id), isTrue, reason: '${i.id} came back on day $d');
       }
     }
   });
 
-  test('the ideas change with the day, and leave relatives out when there are none', () {
-    final day = DateTime(2026, 12, 23);
-    final a = ideasFor(day, someone: true), b = ideasFor(day.add(const Duration(days: 1)), someone: true);
-    expect(a.map((i) => i.id).toSet().length, 7);
-    expect(a.map((i) => i.id).toSet().intersection(b.map((i) => i.id).toSet()), isEmpty);
-    for (var d = 0; d < 20; d++) {
-      expect(ideasFor(day.add(Duration(days: d)), someone: false).where((i) => i.kind == IdeaKind.person), isEmpty);
+  test('without a relative to name, an idea is about anyone in the family', () {
+    for (final i in ideas) {
+      for (final lang in ['ar', 'en']) {
+        expect(ideaWords(i, lang), isNot(contains('{')));
+        expect(ideaWords(i, lang, her: true, who: 'منى'), isNot(contains('{')));
+      }
     }
   });
 
