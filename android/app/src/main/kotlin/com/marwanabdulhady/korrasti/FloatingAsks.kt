@@ -183,31 +183,42 @@ object FloatingAsks {
         return List(words.length()) { words.getString(it) }
     }
 
-    /** No prayer questions before the day that starts [days] from now. Kept on this phone only. */
+    /** The start of the day that is [days] from now. */
+    private fun midnight(days: Int): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_MONTH, days)
+    }.timeInMillis
+
+    /** Nothing about prayer or Quran before the day that starts [days] from now. Kept on this phone only. */
     fun rest(context: Context, days: Int) {
-        val until = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            add(Calendar.DAY_OF_MONTH, days)
-        }.timeInMillis
-        prefs(context).edit().putLong("restUntil", until).apply()
+        prefs(context).edit().putLong("restFrom", midnight(0)).putLong("restUntil", midnight(days)).apply()
         setAlarm(context)
+        FloatingCoach.tellApp("answered")
     }
 
-    /** When the rest ends, or 0 when there is none. */
-    fun restUntil(context: Context): Long =
-        prefs(context).getLong("restUntil", 0).takeIf { it > System.currentTimeMillis() } ?: 0
+    /** The last rest, over or not: its first day and the day it ends. */
+    fun lastRest(context: Context): List<Long>? {
+        val until = prefs(context).getLong("restUntil", 0)
+        return if (until == 0L) null else listOf(prefs(context).getLong("restFrom", 0), until)
+    }
 
-    private fun resting(context: Context, ask: Ask) = ask.about == "prayer" && ask.times.first() < restUntil(context)
+    fun isResting(context: Context) = prefs(context).getLong("restUntil", 0) > System.currentTimeMillis()
 
-    /** Asks about prayer again, from now on. */
+    private fun resting(context: Context, ask: Ask) =
+        ask.about != "azkar" && ask.times.first() < prefs(context).getLong("restUntil", 0)
+
+    /** Asks about prayer again, from today on. */
     fun endRest(context: Context) {
         val closed = map(context, "closed")
         for (ask in plan(context)) if (ask.about == "prayer") closed.remove(ask.id)
-        prefs(context).edit().remove("restUntil").putString("closed", closed.toString()).apply()
+        val edit = prefs(context).edit().putString("closed", closed.toString())
+        if (prefs(context).getLong("restFrom", 0) < midnight(0)) edit.putLong("restUntil", midnight(0)) else edit.remove("restFrom").remove("restUntil")
+        edit.apply()
         setAlarm(context)
+        FloatingCoach.tellApp("answered")
     }
 
     /** Answered on [date] but not on the drawn page yet: the names of their pictures. */
@@ -249,7 +260,7 @@ object FloatingAsks {
         // Written in the app itself: as good as a "yes" here.
         if (args != null && before.any { it.id !in ids }) {
             prefs(context).edit().putInt("missed", 0).apply()
-            if (restUntil(context) > 0) endRest(context)
+            if (isResting(context)) endRest(context)
         }
         for (name in listOf("asked", "rounds", "closed", "counted", "laters")) {
             val old = map(context, name)

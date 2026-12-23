@@ -5,6 +5,7 @@ import '../data/suggested_tasks.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
 import '../widgets/heart/heart_widgets.dart';
+import '../data/adhkar.dart';
 import '../screens/adhkar_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
@@ -206,9 +207,20 @@ class ChildFactory implements SectionFactory {
             ],
           ),
           Row(children: [
-            Expanded(child: ReadAdhkarButton(morning: true, color: const Color(0xFFF59E0B))),
+            Expanded(child: ReadAdhkarButton(AdhkarTime.morning, color: const Color(0xFFF59E0B))),
             const SizedBox(width: 12),
-            Expanded(child: ReadAdhkarButton(morning: false, color: const Color(0xFF6366F1))),
+            Expanded(child: ReadAdhkarButton(AdhkarTime.evening, color: const Color(0xFF6366F1))),
+          ]),
+          Row(children: [
+            Expanded(
+              child: CheckRow(
+                label: l10n.get('sleepAzkar'),
+                color: const Color(0xFF6366F1),
+                checked: data.azkar['sleep'] ?? false,
+                onTap: () => notifier.updateAzkar('sleep', !(data.azkar['sleep'] ?? false)),
+              ),
+            ),
+            ReadAdhkarButton(AdhkarTime.sleep, color: const Color(0xFF6366F1)),
           ]),
         ],
       ),

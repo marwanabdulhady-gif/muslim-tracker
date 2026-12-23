@@ -5,9 +5,13 @@ import '../data/docs/heart.dart';
 import '../data/docs/moments.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../logic/coach_look.dart';
+import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
+import '../logic/day_score.dart';
+import '../logic/prayer_rest.dart';
 import '../logic/prayer_schedule.dart';
 import '../models/user_role.dart';
+import '../services/floating_coach.dart';
 import 'app_providers.dart';
 import 'preferences_provider.dart';
 
@@ -63,6 +67,41 @@ final toldEarlierProvider = Provider<Told?>((ref) {
 
 /// Whether [slot]'s mood on [day] was a low one.
 bool wasLow(HeartDoc heart, DateTime day, String slot) => moodScore(heart.moodsOn(dayKey(day))[slot] ?? '') == 1;
+
+/// Whether today, or last night, was hard on the user: the coach is only kind.
+final gentleProvider = Provider<bool>((ref) {
+  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final heart = ref.watch(heartProvider);
+  return wasLow(heart, now, 'morning') || wasLow(heart, now, 'night') || wasLow(heart, DateTime(now.year, now.month, now.day - 1), 'night');
+});
+
+/// The last days a woman asked not to be reminded of prayer; see [PrayerRest].
+final prayerRestProvider = StateNotifierProvider<PrayerRestNotifier, PrayerRest?>((ref) => PrayerRestNotifier(ref.watch(speaksToHerProvider)));
+
+class PrayerRestNotifier extends StateNotifier<PrayerRest?> {
+  final bool her;
+  PrayerRestNotifier(this.her) : super(null) {
+    look();
+  }
+
+  /// It is set from outside the app, so ask the phone each time.
+  Future<void> look() async {
+    final rest = her ? await FloatingCoach.rest() : null;
+    if (mounted && rest != state) state = rest;
+  }
+}
+
+/// How the coach speaks today about something still open, by its id.
+final coachToneProvider = Provider.family<CoachTone, String>((ref, id) {
+  final role = ref.watch(userRoleProvider);
+  if (role == UserRole.child) return CoachTone.tender;
+  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  ref.watch(dailyEntryProvider);
+  final history = HistoryRepo.forRole(role);
+  final rest = ref.watch(prayerRestProvider);
+  return toneFor(id, missesBefore(id, now, (d) => rest?.covers(d) ?? false ? null : HistoryRepo.onDay(history, d)),
+      gentle: ref.watch(gentleProvider), her: role == UserRole.adultFemale);
+});
 
 /// Today's visits that were answered or waved away. Kept on this phone.
 class VisitsNotifier extends StateNotifier<Set<String>> {
@@ -123,6 +162,7 @@ final openingProvider = Provider<Say?>((ref) {
     task: ref.watch(openTaskProvider),
     told: ref.watch(toldEarlierProvider),
     sleptBadly: wasLow(ref.watch(heartProvider), now, 'morning'),
+    gentle: ref.watch(gentleProvider),
   );
 });
 

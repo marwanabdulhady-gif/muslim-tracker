@@ -180,7 +180,7 @@ object FloatingCoach {
                     FloatingCoachService.running?.refresh()
                     result.success(null)
                 }
-                "restUntil" -> result.success(FloatingAsks.restUntil(context))
+                "rest" -> result.success(FloatingAsks.lastRest(context))
                 "endRest" -> {
                     FloatingAsks.endRest(context)
                     result.success(null)
@@ -770,7 +770,7 @@ class FloatingCoachService : Service() {
                 addView(top, wide())
             }
             addView(paper, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
-            if (FloatingAsks.restUntil(context) > 0) {
+            if (FloatingAsks.isResting(context)) {
                 addView(
                     row().apply {
                         addButton(FloatingCoach.picture(context, "rest_end"), FloatingAsks.restWords(context).lastOrNull() ?: "") {

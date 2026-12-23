@@ -167,17 +167,17 @@ void main() {
     });
   });
 
-  test('adhkar: both sets hold together', () {
-    for (final m in [true, false]) {
-      final list = adhkarFor(morning: m);
+  test('adhkar: every set holds together', () {
+    for (final time in AdhkarTime.values) {
+      final list = adhkarFor(time);
       expect(list.length, greaterThan(8));
       expect({for (final d in list) d.id}.length, list.length);
       expect(list.first.id, 'kursi');
       expect(list.every((d) => d.times > 0 && d.sourceAr.isNotEmpty && d.sourceEn.isNotEmpty), isTrue);
     }
     String letters(Iterable<Dhikr> l) => l.map((d) => d.text).join().replaceAll(RegExp('[^\u0621-\u064A ]'), '');
-    expect(letters(adhkarFor(morning: false)), isNot(contains('أصبحنا وأصبح')));
-    expect(letters(adhkarFor(morning: true)), isNot(contains('أمسينا وأمسى')));
+    expect(letters(adhkarFor(AdhkarTime.evening)), isNot(contains('أصبحنا وأصبح')));
+    expect(letters(adhkarFor(AdhkarTime.morning)), isNot(contains('أمسينا وأمسى')));
   });
 
   group('in the app', () {
@@ -301,12 +301,20 @@ void main() {
 
     testWidgets('dressing the coach is kept', (tester) async {
       final c = await open(tester, const CoachLookScreen(), morning);
-      await tester.tap(find.text('Ghutra'));
+      await tester.scrollUntilVisible(find.text('Short'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Short'));
+      await tester.pump();
+      await tester.tap(find.text('Short'));
+      await tester.tap(find.text('Clothes'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Moroccan'));
+      await tester.pump();
+      await tester.tap(find.text('Moroccan'));
       await tester.pump();
       await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Glasses'));
       await tester.pump();
-      expect(c.read(coachLookProvider), const CoachLook(head: 1, glasses: true));
+      expect(c.read(coachLookProvider), const CoachLook(person: 2, height: -1, glasses: true));
       expect(CoachLook.decode(Hive.box('settings').get('coachLook') as String), c.read(coachLookProvider));
       expect(tester.takeException(), isNull);
       await close(tester);
@@ -485,8 +493,8 @@ void main() {
     });
 
     testWidgets('adhkar: tapping counts, ticks the day at the end, and picks up where it stopped', (tester) async {
-      final c = await open(tester, const AdhkarScreen(morning: true), morning);
-      final list = adhkarFor(morning: true);
+      final c = await open(tester, const AdhkarScreen(AdhkarTime.morning), morning);
+      final list = adhkarFor(AdhkarTime.morning);
       Future<void> say(int times) async {
         for (var i = 0; i < times; i++) {
           await tester.tapAt(tester.getCenter(find.byType(PageView)));
@@ -497,7 +505,7 @@ void main() {
 
       await say(list[0].times);
       await close(tester);
-      final again = await open(tester, const AdhkarScreen(morning: true), morning);
+      final again = await open(tester, const AdhkarScreen(AdhkarTime.morning), morning);
       expect(find.text('1 / ${list.length}'), findsOneWidget);
       for (final d in list.skip(1)) {
         await say(d.times);
@@ -525,14 +533,16 @@ void main() {
 
   group('the coach\'s look', () {
     test('is kept as it was chosen', () {
-      const look = CoachLook(clothes: 3, head: 2, headColor: 5, glasses: true, beard: false);
+      const look = CoachLook(person: 4, skin: 0, clothes: 3, head: 2, headColor: 5, hair: 3, height: 1, build: -1,
+          age: CoachAge.elder, beard: CoachBeard.long, glasses: true);
       expect(CoachLook.decode(look.encode()), look);
     });
 
     test('falls back to the usual one when what was saved makes no sense', () {
       expect(CoachLook.decode(''), const CoachLook());
       expect(CoachLook.decode('x,1,2'), const CoachLook());
-      expect(CoachLook.decode('99,9,99,0,1'), const CoachLook(clothes: 7, head: 2, headColor: 7));
+      expect(CoachLook.decode('9,9,99,-7,9,9,5,-5,9,9,0'),
+          const CoachLook(person: 4, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
     });
   });
 }

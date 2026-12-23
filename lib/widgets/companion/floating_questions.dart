@@ -24,7 +24,7 @@ import '../journal/sketch.dart';
 import 'floating_pictures.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 3;
+const _artVersion = 4;
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];

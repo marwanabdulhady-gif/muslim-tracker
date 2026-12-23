@@ -8,7 +8,7 @@ enum StopKind { prayer, azkar, quran, task, moment }
 /// One thing on the day's line.
 class DayStop {
   final StopKind kind;
-  final String id; // the prayer's key, or 'morning' and 'evening' for adhkar
+  final String id; // the prayer's key, or the adhkar's time
   final DateTime? at; // null: some time today
   final bool done;
   final Moment? moment;
@@ -42,6 +42,7 @@ DayLine layDay({
   final prayer = current != null && entry.prayerStatus[current]?.fard != true ? current : null;
 
   final morning = entry.azkar['morning'] == true, evening = entry.azkar['evening'] == true;
+  final sleep = entry.azkar['sleep'] == true;
   final task = entry.mainTask.trim().isNotEmpty && habits.contains('tasks');
   final stops = [
     for (final k in fardPrayers)
@@ -51,6 +52,7 @@ DayLine layDay({
         DayStop(StopKind.azkar, 'morning', at: schedule.fajr.add(const Duration(minutes: 30)), done: morning),
       if (evening || now.isBefore(schedule.nextFajr))
         DayStop(StopKind.azkar, 'evening', at: schedule.asr.add(const Duration(minutes: 30)), done: evening),
+      if (sleep || now.isBefore(schedule.nextFajr)) DayStop(StopKind.azkar, 'sleep', at: schedule.bedtime, done: sleep),
       DayStop(StopKind.quran, 'quran', at: schedule.maghrib.add(const Duration(minutes: 30)), done: entry.quranRead),
     ],
     for (final m in moments) DayStop(StopKind.moment, m.id, at: m.at, done: true, moment: m),

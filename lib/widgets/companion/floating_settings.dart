@@ -21,7 +21,6 @@ class FloatingCoachRow extends ConsumerStatefulWidget {
 class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with WidgetsBindingObserver {
   bool _on = false;
   bool _asked = false; // sent to the phone's settings, not back yet
-  bool _resting = false; // no prayer questions for some days
   bool _refused = false; // came back without it being allowed
 
   @override
@@ -50,13 +49,7 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
       if (mounted) setState(() => _refused = true);
     }
     final on = await FloatingCoach.isOn();
-    final resting = on && await FloatingCoach.restUntil() != null;
-    if (mounted && (on != _on || resting != _resting)) {
-      setState(() {
-        _on = on;
-        _resting = resting;
-      });
-    }
+    if (mounted && on != _on) setState(() => _on = on);
   }
 
   Future<void> _turnOn() async {
@@ -117,14 +110,14 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
               ref.read(companionPrefsProvider.notifier).set(prefs.copyWith(asks: !prefs.asks));
             },
           ),
-        if (_on && _resting)
+        if (_on && (ref.watch(prayerRestProvider)?.covers(DateTime.now()) ?? false))
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: PaperButton(
               label: l10n.get('restEnd'),
               onTap: () async {
                 await FloatingCoach.endRest();
-                if (mounted) setState(() => _resting = false);
+                await ref.read(prayerRestProvider.notifier).look();
               },
             ),
           ),

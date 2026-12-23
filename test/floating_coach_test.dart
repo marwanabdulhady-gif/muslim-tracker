@@ -16,6 +16,7 @@ import 'package:muslim_leader/logic/companion.dart' show TalkLevel;
 import 'package:muslim_leader/logic/day_story.dart';
 import 'package:muslim_leader/logic/floating_asks.dart';
 import 'package:muslim_leader/logic/floating_talk.dart';
+import 'package:muslim_leader/logic/prayer_rest.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -142,6 +143,11 @@ void main() {
       }
     }
     expect((laterReplies.length, doneReplies.length), (Tone.values.length, Tone.values.length));
+  });
+
+  test('a rest covers its days and not the day it ends', () {
+    final rest = PrayerRest(DateTime(2026, 12, 23), DateTime(2026, 12, 26));
+    expect([for (var d = 22; d <= 26; d++) rest.covers(DateTime(2026, 12, d, 13))], [false, true, true, true, false]);
   });
 
   test('warnings are quoted, and only for prayers', () {

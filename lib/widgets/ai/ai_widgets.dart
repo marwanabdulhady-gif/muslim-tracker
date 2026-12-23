@@ -10,6 +10,7 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_tone.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
@@ -35,6 +36,7 @@ import '../../services/voice/speech_model.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/base.dart';
+import '../illustrations/coach_pose.dart';
 import '../illustrations/figures.dart';
 import '../journal/page_header.dart';
 import '../journal/paper.dart';
@@ -61,8 +63,8 @@ final coachSkyProvider = Provider<Color?>((ref) {
 
 /// The coach for this profile: a girl in a hijab for the woman's profile,
 /// a bearded man for the man's (faceless, like the journal's figures).
-/// It shows how it feels with its body ([mood]); with [react] a tap makes it
-/// jump for joy for a moment.
+/// It shows how it feels with its body ([mood]); with [react] it answers each
+/// tap with something else.
 class CoachAvatar extends ConsumerStatefulWidget {
   final double size;
   final CoachMood mood;
@@ -74,14 +76,15 @@ class CoachAvatar extends ConsumerStatefulWidget {
 }
 
 class _CoachAvatarState extends ConsumerState<CoachAvatar> {
+  static const _reactions = [CoachMood.hug, CoachMood.clap, CoachMood.come, CoachMood.cheer, CoachMood.proud, CoachMood.point];
   CoachMood? _reaction;
   int _taps = 0;
 
   void _poke() {
     HapticFeedback.lightImpact();
     final tap = ++_taps;
-    setState(() => _reaction = tap.isOdd ? CoachMood.cheer : CoachMood.happy);
-    Future.delayed(const Duration(milliseconds: 2400), () {
+    setState(() => _reaction = _reactions[(tap - 1) % _reactions.length]);
+    Future.delayed(coachLoop * 0.9, () {
       if (mounted && tap == _taps) setState(() => _reaction = null);
     });
   }
@@ -94,23 +97,19 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
       _ => FigureStyle.man,
     };
     final mood = _reaction ?? widget.mood;
-    final period = switch (mood) {
-      CoachMood.calm || CoachMood.care || CoachMood.dua || CoachMood.read || CoachMood.tea => const Duration(seconds: 3),
-      CoachMood.write => const Duration(milliseconds: 3600),
-      CoachMood.sleepy => const Duration(seconds: 4),
-      CoachMood.think => const Duration(milliseconds: 2400),
-      _ => const Duration(milliseconds: 1600),
-    };
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood, ref.watch(coachSkyProvider), ref.watch(coachLookProvider)),
+        painter: coachPainter(style,
+            mood: mood, sky: ref.watch(coachSkyProvider), look: ref.watch(coachLookProvider), close: widget.size < 60),
         color: coachColor,
         size: widget.size,
-        period: period,
+        period: coachLoop,
+        smooth: true,
+        still: coachStill,
       ),
     );
     if (!widget.react) return avatar;
@@ -148,6 +147,21 @@ CoachMood moodForToday(WidgetRef ref) {
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
   return moodForHour(ref.watch(dayLightProvider));
 }
+
+/// How the coach stands beside a suggestion: by its tone, or by what it's about.
+CoachMood moodForStep(String id, CoachTone tone) => switch (tone) {
+      CoachTone.sympathetic => CoachMood.care,
+      CoachTone.playful => id == 'water' ? CoachMood.water : CoachMood.come,
+      CoachTone.firm => CoachMood.watch,
+      CoachTone.tender => switch (id) {
+          'water' => CoachMood.water,
+          'quran' => CoachMood.read,
+          'task_set' || 'reflection' => CoachMood.write,
+          'azkar_sleep' => CoachMood.lantern,
+          _ when id.startsWith('azkar') => CoachMood.dua,
+          _ => CoachMood.point,
+        },
+    };
 
 // ---------------------------------------------------------------- shared
 

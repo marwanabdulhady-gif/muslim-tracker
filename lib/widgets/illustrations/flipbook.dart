@@ -4,48 +4,67 @@ import 'package:flutter/widgets.dart';
 
 /// The one hand that turns every moving drawing's pages, ten a second. The
 /// screen is only drawn again when a page turns, and when nobody has touched
-/// it for a while the drawings rest, to spare the battery.
+/// it for a while the drawings rest, to spare the battery. People move at three
+/// times that ([beat]): a body needs it to look alive.
 class Flipbook with WidgetsBindingObserver {
   Flipbook._();
   static final _hand = Flipbook._();
 
   static const page = Duration(milliseconds: 100);
+  static const _beats = 3; // in a page
+  static final beat = page ~/ _beats;
 
   /// How long the drawings go on after the last touch.
   static const patience = Duration(seconds: 30);
 
-  final _books = <VoidCallback>{};
+  final _books = <VoidCallback>{}, _smooth = <VoidCallback>{};
   Timer? _timer;
-  int _untouched = 0; // pages since the last touch
+  bool _quick = false; // the timer beats, rather than turning pages
+  int _beat = 0;
+  int _untouched = 0; // beats since the last touch
   bool _away = false; // the app isn't on the screen
 
-  static void open(VoidCallback turn) {
+  static void open(VoidCallback turn, {bool smooth = false}) {
     final h = _hand;
-    if (h._books.isEmpty) {
+    if (h._empty) {
       final binding = WidgetsBinding.instance;
       binding.addObserver(h);
       binding.pointerRouter.addGlobalRoute(h._touched);
       final state = binding.lifecycleState;
       h._away = state != null && state != AppLifecycleState.resumed;
     }
-    h._books.add(turn);
+    (smooth ? h._smooth : h._books).add(turn);
     h._wake(); // something new to look at
   }
 
   static void close(VoidCallback turn) {
     final h = _hand;
-    if (!h._books.remove(turn) || h._books.isNotEmpty) return;
+    if (!(h._books.remove(turn) | h._smooth.remove(turn))) return;
+    if (!h._empty) {
+      if (h._timer != null) h._start();
+      return;
+    }
     h._rest();
     WidgetsBinding.instance
       ..removeObserver(h)
       ..pointerRouter.removeGlobalRoute(h._touched);
   }
 
+  bool get _empty => _books.isEmpty && _smooth.isEmpty;
+
   void _touched(PointerEvent _) => _wake();
 
   void _wake() {
     _untouched = 0;
-    if (!_away) _timer ??= Timer.periodic(page, _turn);
+    if (!_away) _start();
+  }
+
+  void _start() {
+    final quick = _smooth.isNotEmpty;
+    if (_timer != null && quick == _quick) return;
+    _timer?.cancel();
+    _quick = quick;
+    _timer = Timer.periodic(quick ? beat : page, _turn);
   }
 
   void _rest() {
@@ -54,8 +73,11 @@ class Flipbook with WidgetsBindingObserver {
   }
 
   void _turn(Timer _) {
-    if (++_untouched * page.inMilliseconds > patience.inMilliseconds) return _rest();
-    for (final turn in _books.toList()) {
+    final step = _quick ? 1 : _beats;
+    _untouched += step;
+    _beat += step;
+    if (_untouched * page.inMilliseconds > patience.inMilliseconds * _beats) return _rest();
+    for (final turn in [..._smooth, if (_beat % _beats < step) ..._books]) {
       turn();
     }
   }
@@ -73,6 +95,9 @@ mixin FlipbookState<T extends StatefulWidget> on State<T> {
   final page = ValueNotifier(0);
   bool _open = false;
 
+  /// Whether it moves at every beat.
+  bool get smooth => false;
+
   void _next() => page.value++;
 
   @override
@@ -81,7 +106,7 @@ mixin FlipbookState<T extends StatefulWidget> on State<T> {
     final seen = TickerMode.valuesOf(context).enabled && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (seen == _open) return;
     _open = seen;
-    seen ? Flipbook.open(_next) : Flipbook.close(_next);
+    seen ? Flipbook.open(_next, smooth: smooth) : Flipbook.close(_next);
   }
 
   @override

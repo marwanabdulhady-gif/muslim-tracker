@@ -6,7 +6,9 @@ import '../data/docs/heart.dart';
 import '../data/docs/relatives.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
+import '../logic/coach_tone.dart';
 import '../logic/next_step.dart';
+import 'companion_provider.dart';
 import '../logic/prayer_schedule.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
@@ -78,9 +80,10 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     ),
   );
   final pinned = ref.watch(pinnedStepProvider);
+  final resting = ref.watch(prayerRestProvider)?.covers(now) ?? false;
   final waiting = [
     for (final s in steps)
-      if (!(snoozed[s.id]?.isAfter(now) ?? false)) s,
+      if (!(resting && mayBeExcused(s.id)) && !(snoozed[s.id]?.isAfter(now) ?? false)) s,
   ];
   return [...waiting.where((s) => s.id == pinned), ...waiting.where((s) => s.id != pinned)];
 });

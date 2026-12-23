@@ -39,6 +39,12 @@ class Illustration extends StatefulWidget {
   final Duration period;
   final bool done;
 
+  /// Moves at every beat of the flip book, for people.
+  final bool smooth;
+
+  /// The moment of the loop shown when animations are off.
+  final double still;
+
   const Illustration({
     super.key,
     required this.painter,
@@ -46,6 +52,8 @@ class Illustration extends StatefulWidget {
     this.size = 84,
     this.period = const Duration(seconds: 4),
     this.done = false,
+    this.smooth = false,
+    this.still = 0,
   });
 
   @override
@@ -67,8 +75,11 @@ class _IllustrationState extends State<Illustration> with SingleTickerProviderSt
     }
   }
 
+  @override
+  bool get smooth => widget.smooth;
+
   /// Drawn like a flip book: about ten pictures a second.
-  int get _frames => math.max(1, (widget.period.inMilliseconds / Flipbook.page.inMilliseconds).round());
+  int get _frames => math.max(1, (widget.period.inMicroseconds / (smooth ? Flipbook.beat : Flipbook.page).inMicroseconds).round());
 
   @override
   void dispose() {
@@ -87,8 +98,9 @@ class _IllustrationState extends State<Illustration> with SingleTickerProviderSt
           size: Size.square(widget.size),
           painter: _IlloPainter(
             widget.painter,
-            reduce ? 0 : page.value % _frames,
+            reduce ? (widget.still * _frames).floor() : page.value % _frames,
             _frames,
+            smooth ? 6 : 2,
             Curves.easeOutBack.transform(_done.value).clamp(0.0, 1.2),
             colors,
           ),
@@ -100,16 +112,16 @@ class _IllustrationState extends State<Illustration> with SingleTickerProviderSt
 
 class _IlloPainter extends CustomPainter {
   final IlloPainterFn fn;
-  final int frame, frames;
+  final int frame, frames, hold; // frames until the hand changes
   final double done;
   final IlloColors c;
-  _IlloPainter(this.fn, this.frame, this.frames, this.done, this.c);
+  _IlloPainter(this.fn, this.frame, this.frames, this.hold, this.done, this.c);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 100, size.height / 100);
-    fn(CrayonCanvas(canvas, paper: c.paper, ink: c.ink, hand: (frame ~/ 2) % 3), const Size(100, 100), frame / frames, done, c);
+    fn(CrayonCanvas(canvas, paper: c.paper, ink: c.ink, hand: (frame ~/ hold) % 3), const Size(100, 100), frame / frames, done, c);
     canvas.restore();
   }
 

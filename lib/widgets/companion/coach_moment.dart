@@ -8,6 +8,7 @@ import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
+import '../illustrations/coach_pose.dart';
 import '../illustrations/coach_scenes.dart';
 import '../illustrations/figures.dart';
 import '../journal/cover.dart';
@@ -17,7 +18,8 @@ class CoachPicture extends ConsumerWidget {
   final CoachScene scene;
   final double size;
   final CoachLook? look; // to try one on; otherwise the user's own
-  const CoachPicture(this.scene, {super.key, this.size = 200, this.look});
+  final CoachMood? doing; // something else than usual in that scene
+  const CoachPicture(this.scene, {super.key, this.size = 200, this.look, this.doing});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,10 +30,13 @@ class CoachPicture extends ConsumerWidget {
     };
     return ExcludeSemantics(
       child: Illustration(
-        painter: coachScenePainter(scene, style, look ?? ref.watch(coachLookProvider), ref.watch(coachSkyProvider)),
+        key: ValueKey(doing),
+        painter: coachScenePainter(scene, style, look ?? ref.watch(coachLookProvider), ref.watch(coachSkyProvider), doing),
         color: coachColor,
         size: size,
-        period: const Duration(milliseconds: 3600),
+        period: coachLoop,
+        smooth: true,
+        still: coachStill,
       ),
     );
   }
@@ -41,13 +46,14 @@ class CoachPicture extends ConsumerWidget {
 /// most one thing to do.
 class CoachMoment extends StatelessWidget {
   final CoachScene scene;
+  final CoachMood? doing;
   final String title;
   final String? line;
   final double size;
   final String? button;
   final VoidCallback? onPressed;
 
-  const CoachMoment({super.key, required this.scene, required this.title, this.line, this.size = 200, this.button, this.onPressed});
+  const CoachMoment({super.key, required this.scene, this.doing, required this.title, this.line, this.size = 200, this.button, this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +61,7 @@ class CoachMoment extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CoachPicture(scene, size: size),
+        CoachPicture(scene, size: size, doing: doing),
         const SizedBox(height: 18),
         Text(title, textAlign: TextAlign.center, style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 32, height: 1.2)),
         if (line != null) ...[

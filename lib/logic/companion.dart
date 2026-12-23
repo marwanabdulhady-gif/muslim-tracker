@@ -1,5 +1,7 @@
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'coach_tone.dart';
+import 'day_score.dart' show fardPrayers;
 import 'next_step.dart';
 import 'prayer_schedule.dart';
 
@@ -162,6 +164,22 @@ const _nights = [
   Say('قبل ما تنام{n}، يومك كان إزاي؟', 'Before you sleep{n}, how was your day?', 'قبل ما تنامي{n}، يومك كان إزاي؟'),
 ];
 
+/// Lighter openings, every third day, unless things are heavy.
+const _light = {
+  Visit.morning: Say('صحصح يا وحش، يوم جديد{n}!', 'Rise and shine, champ. A new day{n}!', 'صحصحي يا قمر، يوم جديد{n}!'),
+  Visit.noon: Say('إيه يا وحش، اليوم غالبك ولا إنت اللي غالبه؟', 'So, champ: is the day winning, or are you?', 'إيه يا قمر، اليوم غالبك ولا إنتِ اللي غالباه؟'),
+  Visit.evening: Say('لسه فيك بطارية{n} ولا نشحنك شاي؟', 'Any battery left{n}, or shall we charge you with tea?', 'لسه فيكِ بطارية{n} ولا نشحنك شاي؟'),
+  Visit.night: Say('الموبايل تعب منك النهارده{n}. وإنت، يومك كان إزاي؟', 'Your phone is tired of you today{n}. And you, how was your day?', 'الموبايل تعب منك النهارده{n}. وإنتِ، يومك كان إزاي؟'),
+};
+
+/// Openings for someone having a hard time.
+const _soft = {
+  Visit.morning: Say('صباح الهدوء{n}. النهارده على مهلك.', 'A calm morning{n}. Take today slowly.'),
+  Visit.noon: Say('أنا جنبك{n}. عامل إيه دلوقتي؟', "I'm right here{n}. How are you now?", 'أنا جنبك{n}. عاملة إيه دلوقتي؟'),
+  Visit.evening: Say('طمّني عليك{n}، أخف شوية من الصبح؟', 'How are you{n}, a little lighter than this morning?', 'طمّنيني عليكِ{n}، أخف شوية من الصبح؟'),
+  Visit.night: Say('عدّيت اليوم{n}، ودي لوحدها كفاية. حاسس بإيه؟', "You made it through the day{n}, and that's enough. How do you feel?", 'عدّيتي اليوم{n}، ودي لوحدها كفاية. حاسة بإيه؟'),
+};
+
 /// What the coach picks up on from the last thing the user said they were
 /// doing, before asking about now.
 const _followUps = {
@@ -191,14 +209,19 @@ typedef Told = ({String kind, String text});
 
 /// The coach's opening words on [day]: other ones each day, by the user's
 /// [name], and picking up on what's known: the unfinished main [task], the
-/// last thing they [told] it, or a bad night ([sleptBadly]).
-Say opening(Visit visit, {required DateTime day, String name = '', String task = '', Told? told, bool sleptBadly = false}) {
+/// last thing they [told] it, or a bad night ([sleptBadly]). Every few days it
+/// jokes a little; when things are heavy ([gentle]) it's only kind.
+Say opening(Visit visit, {required DateTime day, String name = '', String task = '', Told? told, bool sleptBadly = false, bool gentle = false}) {
   final since = told == null || (told.kind == 'note' && (told.text.trim().isEmpty || told.text.length > 60)) ? null : _followUps[told.kind];
+  final light = !gentle && pickDaily(const [false, false, true], day, visit.index);
   final line = switch (visit) {
-    Visit.morning => pickDaily(_mornings, day),
+    Visit.night when sleptBadly => _afterBadSleep,
     Visit.evening when task.isNotEmpty => pickDaily(_taskLines, day).about(task),
-    Visit.night => sleptBadly ? _afterBadSleep : pickDaily(_nights, day),
-    _ when since != null => since.about(told!.text.trim()),
+    Visit.noon || Visit.evening when since != null => since.about(told!.text.trim()),
+    _ when gentle => _soft[visit]!,
+    _ when light => _light[visit]!,
+    Visit.morning => pickDaily(_mornings, day),
+    Visit.night => pickDaily(_nights, day),
     Visit.noon => pickDaily(_noons, day),
     Visit.evening => pickDaily(_evenings, day, 1),
   };
@@ -269,6 +292,7 @@ const _bodies = {
 const _stepLines = {
   'azkar_am': (Say('لسه وقت أذكار الصبح{n}', 'Still time for morning adhkar{n}'), Say('دقايق قليلة، نقولها سوا؟', 'A few minutes. Shall we say them together?')),
   'azkar_pm': (Say('مساء الفل{n}', 'Good evening{n}'), Say('قلت أذكار المسا؟ نقولها سوا؟', 'Have you said the evening adhkar? Together?', 'قلتِ أذكار المسا؟ نقولها سوا؟')),
+  'azkar_sleep': (Say('تصبح على خير{n}', 'Good night{n}', 'تصبحي على خير{n}'), Say('نقول أذكار النوم سوا قبل ما تنام؟', 'Shall we say the sleep adhkar together first?', 'نقول أذكار النوم سوا قبل ما تنامي؟')),
   'quran': (Say('وردك مستنيك{n}', 'Your Quran is waiting{n}', 'وردك مستنيكِ{n}'), Say('ولو صفحة واحدة النهارده.', 'Even one page today.')),
   'task_set': (
     Say('إيه أهم حاجة النهارده{n}؟', 'What matters most today{n}?'),
@@ -284,7 +308,8 @@ const _stepLines = {
 /// Everything the coach says on one day from outside the app, at calm times
 /// between the prayers. [today] is the day's page as far as it's known, so
 /// what's done isn't asked about; [met] are the visits already answered.
-/// [quiet] are suggestions other reminders already bring.
+/// [quiet] are suggestions other reminders already bring. [toneOf] tells how to
+/// say a suggestion; [gentle] keeps the greetings kind after a hard day.
 List<Touch> planTouches({
   required PrayerSchedule schedule,
   required int wakeAt,
@@ -295,6 +320,8 @@ List<Touch> planTouches({
   Set<Visit> met = const {},
   Set<String> quiet = const {},
   String name = '',
+  CoachTone Function(String step)? toneOf,
+  bool gentle = false,
 }) {
   final s = schedule, day = schedule.day;
   final visits = planVisits(s, wakeAt);
@@ -316,7 +343,7 @@ List<Touch> planTouches({
       if (met.contains(visit)) continue;
       final body = visit == Visit.evening && !taskOpen ? _bodies[Visit.noon]! : _bodies[visit]!;
       if (visit == Visit.evening) said.add('task_done');
-      out.add(Touch(at, opening(visit, day: day, name: name), pickDaily(body, day), visit == Visit.morning ? 'morning' : 'talk'));
+      out.add(Touch(at, opening(visit, day: day, name: name, gentle: gentle), pickDaily(body, day), visit == Visit.morning ? 'morning' : 'talk'));
       continue;
     }
     if (nearVisit(at)) continue;
@@ -328,7 +355,7 @@ List<Touch> planTouches({
       out.add(Touch(at, pickDaily(_noons, day, 1).named(name), pickDaily(_bodies[Visit.noon]!, day, 1), 'talk'));
     } else {
       said.add(step.id);
-      final (title, body) = _stepLines[step.id]!;
+      final (title, body) = nudgeFor(step.id, toneOf?.call(step.id) ?? CoachTone.tender) ?? _stepLines[step.id]!;
       out.add(Touch(at, title.named(name), body, 'step:${step.id}'));
     }
   }
@@ -358,3 +385,37 @@ int daysAway(DateTime last, DateTime now) =>
 /// Back after some days: glad to see them, and never a word about what was missed.
 const welcomeBack = Say('وحشتني{n}', 'I missed you{n}', 'وحشتيني{n}');
 const welcomeBackLine = Say('كُرّاستك زي ما سبتها. نبدأ بحاجة واحدة صغيرة؟', 'Your journal is just as you left it. Shall we start with one small thing?', 'كُرّاستك زي ما سبتيها. نبدأ بحاجة واحدة صغيرة؟');
+
+/// Things worth a small celebration.
+enum Finished { prayers, quran, task, water }
+
+/// What [after] finished that [before], the same day's page, hadn't.
+Finished? finishedNow(DailyEntry before, DailyEntry after) {
+  if (before.id != after.id) return null;
+  bool five(DailyEntry e) => fardPrayers.every((k) => e.prayerStatus[k]?.fard == true);
+  if (!five(before) && five(after)) return Finished.prayers;
+  if (!before.quranRead && after.quranRead) return Finished.quran;
+  if (!before.mainTaskCompleted && after.mainTaskCompleted && after.mainTask.trim().isNotEmpty) return Finished.task;
+  if (before.waterIntake < 8 && after.waterIntake >= 8) return Finished.water;
+  return null;
+}
+
+Say cheerLine(Finished f, DateTime day) => pickDaily(_cheers[f]!, day);
+
+const _cheers = {
+  Finished.prayers: [
+    Say('الخمس صلوات كملوا. تقبّل الله{n}', 'All five prayers. May Allah accept them{n}'),
+    Say('يومك اتبارك بصلاتك{n}. تقبّل الله.', 'Five out of five{n}. May Allah accept them.'),
+  ],
+  Finished.quran: [
+    Say('خلّصت وردك{n}! ربنا يتقبّل.', 'Your reading is done{n}! May Allah accept it.', 'خلّصتي وردك{n}! ربنا يتقبّل.'),
+    Say('نوّرت يومك بالقرآن{n}.', 'You lit up your day with Quran{n}.', 'نوّرتي يومك بالقرآن{n}.'),
+  ],
+  Finished.task: [
+    Say('خلّصتها! عاش{n}.', 'Done! Well played{n}.', 'خلّصتيها! عاش{n}.'),
+    Say('أهم حاجة النهارده خلصت{n}. ارتاح شوية.', "Today's main thing is done{n}. Take a break.", 'أهم حاجة النهارده خلصت{n}. ارتاحي شوية.'),
+  ],
+  Finished.water: [
+    Say('8 كوبايات! جسمك بيشكرك{n}.', 'Eight glasses! Your body thanks you{n}.'),
+  ],
+};

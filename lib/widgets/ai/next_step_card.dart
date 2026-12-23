@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
+import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
+import '../../logic/coach_tone.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
 import '../../providers/app_providers.dart';
@@ -22,8 +24,11 @@ import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
 import '../journal/ink_text.dart';
 
-/// The suggestion as a sentence.
-String stepText(AppLocalizations l10n, NextStep step, {bool her = false}) {
+/// The suggestion as a sentence, firmer when the same thing keeps being left.
+String stepText(AppLocalizations l10n, NextStep step, {bool her = false, CoachTone tone = CoachTone.tender, String name = ''}) {
+  if (nudgeFor(step.id, tone) case final nudge? when !step.args.containsKey('p')) {
+    return inOneLine(nudge, l10n.locale.languageCode, her: her, name: name);
+  }
   final args = {...step.args};
   if (args['p'] case final String prayer) args['p'] = l10n.get(prayer);
   return l10n.fmt(step.key, args, her: her);
@@ -50,6 +55,7 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       ..showSnackBar(SnackBar(
         content: InkText(l10n.get('nsRecorded')),
         duration: const Duration(seconds: 3),
+        persist: false, // a bar with a button stays until it's closed otherwise
         action: SnackBarAction(
           label: l10n.get('undo'),
           onPressed: () {
@@ -70,8 +76,10 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       record((day, done) => day.updateAzkar('morning', done));
     case StepAction.eveningAzkar:
       record((day, done) => day.updateAzkar('evening', done));
+    case StepAction.sleepAzkar:
+      record((day, done) => day.updateAzkar('sleep', done));
     case StepAction.readAzkar:
-      await AdhkarScreen.open(context, morning: action.value == 'morning');
+      await AdhkarScreen.open(context, AdhkarTime.values.byName(action.value));
     case StepAction.finishTask:
       record((day, done) => day.updateMainTaskCompleted(done));
     default:
@@ -168,7 +176,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForToday(ref)),
+                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForStep(step.id, ref.watch(coachToneProvider(step.id)))),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -180,7 +188,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                           ),
                           const SizedBox(height: 2),
                           InkText(
-                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her)}',
+                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}',
                             style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
                           ),
                           if (step != null) ...[

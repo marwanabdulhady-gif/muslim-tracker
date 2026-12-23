@@ -102,7 +102,7 @@ Widget _themed(Widget child, UserRole role, String lang) => Theme(
 /// The coach's face in a circle.
 Widget floatingFace(UserRole role, CoachMood mood, double size, Color color, CoachLook look) => ClipOval(
       child: Illustration(
-        painter: coachPainter(role == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man, mood, null, look),
+        painter: coachPainter(role == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man, mood: mood, look: look, close: true),
         color: color,
         size: size,
       ),

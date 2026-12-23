@@ -25,7 +25,7 @@ void main() {
     final line = layDay(entry: entry(prayed: ['fajr', 'dhuhr'], task: 'Slides'), schedule: s, now: s.asr.add(const Duration(minutes: 5)), habits: all);
     expect(line.prayer, 'asr');
     expect(ids(line.before), ['fajr', 'dhuhr']); // morning adhkar are over, and not held against them
-    expect(ids(line.ahead), ['task', 'evening', 'maghrib', 'quran', 'isha']);
+    expect(ids(line.ahead), ['task', 'evening', 'maghrib', 'quran', 'isha', 'sleep']);
   });
 
   test('a prayer logged moves behind, and a missed one stays open', () {
@@ -37,7 +37,7 @@ void main() {
   test('something done early is already behind', () {
     final line = layDay(entry: entry(task: 'Slides', done: true).copyWith(quranRead: true), schedule: s, now: s.dhuhr, habits: all);
     expect(ids(line.before), containsAll(['quran', 'task']));
-    expect(ids(line.ahead), ['asr', 'evening', 'maghrib', 'isha']);
+    expect(ids(line.ahead), ['asr', 'evening', 'maghrib', 'isha', 'sleep']);
   });
 
   test('a past day is all behind, a coming one all ahead', () {

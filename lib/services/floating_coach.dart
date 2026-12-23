@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../logic/prayer_rest.dart';
+
 /// Something the user told the coach outside the app: [key] of [day], [at] a time.
 typedef FloatingAnswer = ({String id, DateTime day, String key, DateTime at});
 
@@ -81,12 +83,12 @@ class FloatingCoach {
     }
   }
 
-  /// Until when she asked not to be asked about prayer; null when she didn't.
-  /// It stays on the phone, and nothing says why.
-  static Future<DateTime?> restUntil() async {
-    final at = await _ask<int>('restUntil') ?? 0;
-    return at == 0 ? null : DateTime.fromMillisecondsSinceEpoch(at);
-  }
+  /// The last days she asked not to be asked about prayer, over or not. It
+  /// stays on the phone, and nothing says why.
+  static Future<PrayerRest?> rest() async => switch (await _ask<List<Object?>>('rest')) {
+        [final int from, final int until] => PrayerRest(DateTime.fromMillisecondsSinceEpoch(from), DateTime.fromMillisecondsSinceEpoch(until)),
+        _ => null,
+      };
 
   static Future<void> endRest() => _ask<void>('endRest');
 
