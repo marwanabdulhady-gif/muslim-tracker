@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
+import '../../logic/coach_tone.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
 import '../../providers/app_providers.dart';
@@ -23,8 +24,11 @@ import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
 import '../journal/ink_text.dart';
 
-/// The suggestion as a sentence.
-String stepText(AppLocalizations l10n, NextStep step, {bool her = false}) {
+/// The suggestion as a sentence, firmer when the same thing keeps being left.
+String stepText(AppLocalizations l10n, NextStep step, {bool her = false, CoachTone tone = CoachTone.tender, String name = ''}) {
+  if (nudgeFor(step.id, tone) case final nudge? when !step.args.containsKey('p')) {
+    return inOneLine(nudge, l10n.locale.languageCode, her: her, name: name);
+  }
   final args = {...step.args};
   if (args['p'] case final String prayer) args['p'] = l10n.get(prayer);
   return l10n.fmt(step.key, args, her: her);
@@ -184,7 +188,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                           ),
                           const SizedBox(height: 2),
                           InkText(
-                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her)}',
+                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}',
                             style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
                           ),
                           if (step != null) ...[

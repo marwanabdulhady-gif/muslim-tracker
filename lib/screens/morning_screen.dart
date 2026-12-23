@@ -64,7 +64,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
 
   String _line() {
     final lang = ref.read(localeProvider).languageCode;
-    return opening(Visit.morning, day: DateTime.now(), name: ref.read(companionPrefsProvider).name).of(lang, her: ref.read(speaksToHerProvider));
+    return opening(Visit.morning, day: DateTime.now(), name: ref.read(companionPrefsProvider).name, gentle: ref.read(gentleProvider)).of(lang, her: ref.read(speaksToHerProvider));
   }
 
   void _hear({bool asked = false}) =>

@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
@@ -19,6 +20,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
 ///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, sleep
 ///    azkar at bedtime, until they're ticked; tapping one opens the adhkar
+///  • both grow firmer when the same one keeps being left, and a prayer then
+///    gets one more call 25 min before its time ends (not Isha)
 ///  • the coach's messages through the day, as many as the user chose
 /// Scheduled three days ahead and rebuilt whenever the day's log changes.
 class NotificationService {
@@ -88,6 +91,8 @@ class NotificationService {
     UserRole role = UserRole.adultMale,
     Set<String>? habits,
     DailyEntry? page,
+    List<DailyEntry> history = const [],
+    bool gentle = false,
     Set<Visit> metToday = const {},
     Set<String> azkarToday = const {},
   }) async {
@@ -126,8 +131,15 @@ class NotificationService {
         );
       }
 
+      final first = DateTime(now.year, now.month, now.day);
+      DailyEntry? pageOf(DateTime d) => isSameDay(d, now) ? page : HistoryRepo.onDay(history, d);
+
       for (var offset = 0; offset < 3; offset++) {
-        final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+        final day = DateTime(now.year, now.month, now.day + offset);
+        final kind = gentle && offset == 0;
+        CoachTone toneOf(String step) => role == UserRole.child
+            ? CoachTone.tender
+            : toneFor(step, missesAhead(step, day, first, pageOf), gentle: kind, her: her);
         final s = PrayerSchedule.of(city, day);
         if (prayers) {
           for (final k in fardPrayers) {
@@ -135,26 +147,35 @@ class NotificationService {
               id++;
               continue;
             }
+            final tone = toneOf('prayer_$k');
+            String title(CoachNudge n) => n.$1.named(name).of(lang, her: her).replaceAll('{p}', l10n.get(k));
+            final nudge = nudgeFor('prayer_$k', tone);
             await at(
               s.timeOf(k)!.add(const Duration(minutes: 20)),
-              l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}, her: her),
-              l10n.get('notifPrayerBody', her: her),
+              nudge == null ? l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}, her: her) : title(nudge),
+              nudge == null ? l10n.get('notifPrayerBody', her: her) : nudge.$2.of(lang, her: her),
               'prayer_reminders',
               l10n.get('prayerReminders'),
             );
+            // Isha's time runs through the night: nobody is woken for it.
+            if (lastCall(tone) case final last? when k != 'isha') {
+              await at(s.windowOf(k)!.$2.subtract(const Duration(minutes: 25)), title(last), last.$2.of(lang, her: her), 'prayer_reminders',
+                  l10n.get('prayerReminders'));
+            }
           }
         }
         if (azkar) {
-          for (final (part, time, title) in [
-            ('morning', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
-            ('evening', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
-            ('sleep', s.bedtime, 'notifSleep'),
+          for (final (part, step, time, title) in [
+            ('morning', 'azkar_am', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
+            ('evening', 'azkar_pm', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
+            ('sleep', 'azkar_sleep', s.bedtime, 'notifSleep'),
           ]) {
             if (offset == 0 && azkarToday.contains(part)) {
               id++;
               continue;
             }
-            await at(time, l10n.get(title), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'), 'azkar_$part');
+            final nudge = nudgeFor(step, toneOf(step));
+            await at(time, nudge?.$1.named(name).of(lang, her: her) ?? l10n.get(title), nudge?.$2.of(lang, her: her) ?? l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'), 'azkar_$part');
           }
         }
         if (prefs.companion && role != UserRole.child) {
@@ -168,6 +189,8 @@ class NotificationService {
             met: offset == 0 ? metToday : const {},
             quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water) 'water'},
             name: name,
+            toneOf: toneOf,
+            gentle: kind,
           );
           for (final t in touches) {
             // The user is here now: nothing to add for a while.

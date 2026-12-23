@@ -257,6 +257,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         role: ref.read(userRoleProvider),
         habits: ref.read(habitsProvider),
         page: isToday ? data : null,
+        history: HistoryRepo.forRole(ref.read(userRoleProvider)),
+        gentle: ref.read(gentleProvider),
         metToday: {
           for (final v in Visit.values)
             if (ref.read(visitsProvider.notifier).met(v, today)) v,
