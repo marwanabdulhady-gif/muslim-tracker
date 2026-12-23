@@ -22,6 +22,7 @@ import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart';
+import '../widgets/wellbeing/wellbeing_card.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
@@ -91,6 +92,7 @@ class DashboardScreen extends ConsumerWidget {
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
                             if (mode != 'line') const CompanionCard(),
+                            if (mode != 'line') const WellbeingCard(),
                             if (mode != 'line') PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
@@ -98,6 +100,7 @@ class DashboardScreen extends ConsumerWidget {
                           if (mode == 'line') ...[
                             const DayLineView(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
+                            if (DateUtils.isSameDay(date, DateTime.now())) const WellbeingCard(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const IdeaDoor(),
                             SectionDoors(sections: defs),
                           ] else if (mode == 'cards')
