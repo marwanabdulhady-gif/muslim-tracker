@@ -117,6 +117,13 @@ class ExpensesDoc {
     return m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   }
 
+  /// The category this shop's latest spending has, if it was ever logged.
+  String? categoryFor(String shop) {
+    final name = shop.trim().toLowerCase();
+    if (name.isEmpty) return null;
+    return items.where((e) => e.note.trim().toLowerCase() == name).lastOrNull?.category;
+  }
+
   double monthTotal(DateTime d) {
     final prefix = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-';
     return items.where((e) => e.day.startsWith(prefix)).fold(0, (a, e) => a + e.amount);
