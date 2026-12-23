@@ -1,20 +1,40 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../logic/day_light.dart';
+import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../models/user_role.dart';
+import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
-import '../journal/sketch.dart';
+import '../../theme/app_tokens.dart';
+import '../ai/ai_widgets.dart';
+import '../illustrations/base.dart';
+import '../illustrations/figures.dart';
+import '../journal/ink_text.dart';
+import '../ui/motion.dart';
 
-/// The sky outside, coloured in at the top of today's page. The sun crosses
-/// it from sunrise to Maghrib and the moon after that, in tonight's shape;
-/// clouds drift, birds pass and stars come out in between.
+/// The hour outside, in layers of cut paper: the sky in sheets around the sun
+/// or tonight's moon, a city, and in front the coach's roof.
+///
+/// The coach does what the hour is for. The five lanterns are the day's
+/// prayers, lit as they're recorded, and the plant grows with each glass of
+/// water.
 class SkyStrip extends ConsumerWidget {
-  static const height = 112.0;
-  const SkyStrip({super.key});
+  static const height = 204.0, lowHeight = 128.0;
+
+  /// Only the sky and the city, for pages that need the room.
+  final bool low;
+  const SkyStrip({super.key, this.low = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,24 +42,135 @@ class SkyStrip extends ConsumerWidget {
     final now = currentTime(ref);
     // The Hijri day turns at Maghrib.
     final night = light.part == DayPart.maghrib || light.part == DayPart.isha ? now.add(const Duration(days: 1)) : now;
-    return ExcludeSemantics(
-      child: SkyPicture(light: light, moonDay: HijriCalendar.fromDate(night).hDay),
+    final moonDay = HijriCalendar.fromDate(night).hDay;
+    if (low) return ExcludeSemantics(child: SkyPicture(light: light, moonDay: moonDay));
+    final (prayers, water) = ref.watch(dailyEntryProvider.select((e) => (e.prayerStatus, e.waterIntake)));
+    final picture = ExcludeSemantics(
+      child: SkyPicture(
+        light: light,
+        moonDay: moonDay,
+        roof: Roof(
+          lanterns: [for (final k in fardPrayers) prayers[k]?.fard == true],
+          water: water,
+          coach: switch (ref.watch(userRoleProvider)) {
+            UserRole.adultFemale => FigureStyle.woman,
+            UserRole.child => FigureStyle.kid,
+            _ => FigureStyle.man,
+          },
+          mood: moodForToday(ref),
+        ),
+      ),
+    );
+    final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
+    final says = ref.watch(asksNameProvider)
+        ? AppLocalizations.of(context).get('companionAskName', her: her)
+        : ref.watch(openingProvider)?.of(lang, her: her);
+    return LayoutBuilder(
+      builder: (context, box) => Stack(children: [
+        picture,
+        Positioned(
+          left: 14,
+          width: box.maxWidth * 0.78 - 44,
+          top: 84,
+          height: 104,
+          child: AnimatedSwitcher(
+            duration: AppMotion.medium,
+            child: says == null
+                ? const SizedBox.shrink()
+                : _Speech(key: ValueKey(says), text: says, onTap: () => ref.read(showNoteProvider.notifier).state++),
+          ),
+        ),
+      ]),
     );
   }
+}
+
+/// What the coach on the roof is saying, on a slip of paper. Tapping it goes
+/// to the note where it can be answered.
+class _Speech extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+  const _Speech({super.key, required this.text, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerRight,
+        child: Semantics(
+          button: true,
+          child: TapScale(
+            onTap: onTap,
+            child: CustomPaint(
+              painter: _SpeechPainter(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 9, 24, 10),
+                child: InkText(
+                  text,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.35),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ).animate().fadeIn(delay: 500.ms, duration: 260.ms).scaleXY(begin: 0.7, delay: 500.ms, duration: 420.ms, curve: Curves.easeOutBack, alignment: Alignment.centerRight);
+}
+
+class _SpeechPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tail = 11.0;
+    final body = Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width - tail, size.height), const Radius.circular(15)));
+    final y = size.height / 2;
+    final tip = Path()
+      ..moveTo(size.width - tail - 1, y - 9)
+      ..quadraticBezierTo(size.width - tail + 3, y - 1, size.width, y + 3)
+      ..quadraticBezierTo(size.width - tail + 2, y + 5, size.width - tail - 1, y + 8)
+      ..close();
+    _sheet(canvas, Path.combine(PathOperation.union, body, tip), const Color(0xFFFFFBF2), from: const Offset(0, 2), edge: 0.6);
+  }
+
+  @override
+  bool shouldRepaint(_SpeechPainter old) => false;
+}
+
+/// What's on the coach's roof.
+class Roof {
+  final List<bool> lanterns;
+  final int water; // glasses
+  final FigureStyle coach;
+  final CoachMood mood;
+  const Roof({required this.lanterns, required this.water, required this.coach, required this.mood});
 }
 
 class SkyPicture extends StatefulWidget {
   final DayLight light;
   final int moonDay; // day of the Hijri month
-  const SkyPicture({super.key, required this.light, required this.moonDay});
+  final Roof? roof;
+  const SkyPicture({super.key, required this.light, required this.moonDay, this.roof});
 
   @override
   State<SkyPicture> createState() => _SkyPictureState();
 }
 
 class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateMixin {
-  static const _seconds = 96, _fps = 8;
+  static const _seconds = 96, _fps = 10;
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: _seconds))..repeat();
+  final _litAt = <int, int>{}; // lantern: the frame it was lit in
+  bool _greeted = false;
+
+  int get _frame => (_c.value * _seconds * _fps).floor();
+
+  @override
+  void didUpdateWidget(SkyPicture old) {
+    super.didUpdateWidget(old);
+    final was = old.roof?.lanterns, now = widget.roof?.lanterns;
+    if (was == null || now == null) return;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] && !was[i]) _litAt[i] = _frame;
+      if (!now[i]) _litAt.remove(i);
+    }
+  }
 
   @override
   void dispose() {
@@ -47,327 +178,522 @@ class _SkyPictureState extends State<SkyPicture> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  void _poke() {
+    HapticFeedback.lightImpact();
+    setState(() => _greeted = true);
+    Future.delayed(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _greeted = false);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final ink = context.palette.ink;
-    final dark = context.isDark;
+    final light = widget.light, roof = widget.roof;
+    final paper = context.palette.paper;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    Widget moving(CustomPainter Function(int frame) painter) => RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => CustomPaint(painter: painter(still ? 40 : _frame)),
+          ),
+        );
     return SizedBox(
-      height: SkyStrip.height,
+      height: roof == null ? SkyStrip.lowHeight : SkyStrip.height,
       width: double.infinity,
       child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            RepaintBoundary(child: CustomPaint(painter: _SkyPainter(widget.light, context.palette.paper))),
-            RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _c,
-                builder: (context, _) => CustomPaint(
-                  painter: _MovingPainter(widget.light, widget.moonDay, still ? 40 : (_c.value * _seconds * _fps).floor(), _seconds * _fps),
+        child: LayoutBuilder(
+          builder: (context, box) => Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(child: CustomPaint(painter: _SheetsPainter(light, widget.moonDay))),
+              moving((f) => _DriftPainter(light, f, _seconds * _fps, roof != null)),
+              RepaintBoundary(child: CustomPaint(painter: _CityPainter(light, paper, roof != null))),
+              if (roof != null) ...[
+                Positioned(
+                  left: box.maxWidth * 0.78 - 62,
+                  top: SkyStrip.height * 0.33,
+                  child: GestureDetector(
+                    onTap: _poke,
+                    child: Illustration(
+                      key: ValueKey(_greeted),
+                      painter: _cutOut(coachPainter(roof.coach, _greeted ? CoachMood.wave : roof.mood, const Color(0x00000000))),
+                      color: coachColor,
+                      size: 124,
+                      period: Duration(milliseconds: _greeted ? 1600 : 3200),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            RepaintBoundary(child: CustomPaint(painter: _LandPainter(widget.light, ink, dark))),
-          ],
+                IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _RoofPainter(light, paper)))),
+                IgnorePointer(child: moving((f) => _LanternsPainter(light, roof.lanterns, Map.of(_litAt), roof.water, rtl, f))),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-const _ink = Color(0xFF22304A);
+/// A figure cut out of white paper, with a thin border left around it.
+IlloPainterFn _cutOut(IlloPainterFn figure) => (canvas, size, t, done, c) {
+      canvas.saveLayer(
+        null,
+        Paint()
+          ..colorFilter = const ColorFilter.mode(Color(0xFFFFFBF2), BlendMode.srcIn)
+          ..imageFilter = ui.ImageFilter.dilate(radiusX: 1.5, radiusY: 1.5),
+      );
+      figure(canvas, size, t, done, c);
+      canvas.restore();
+      figure(canvas, size, t, done, c);
+    };
 
-/// Where the ground is at [x] (0 to 1), as a fraction of the height.
-double _ground(double x) => 0.84 + 0.05 * math.sin(x * 5.2 + 0.6) + 0.02 * math.sin(x * 13);
+// ---------------------------------------------------------------- paper
 
-/// Crayon going back and forth from the horizon up.
-class _SkyPainter extends CustomPainter {
-  final DayLight light;
-  final Color paper;
-  _SkyPainter(this.light, this.paper);
+const _shade = Color(0xFF1B2240);
+
+Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+
+/// The darkest paper of the hour.
+Color _deep(DayLight l) => _mix(const Color(0xFF35507A), const Color(0xFF141B38), l.stars);
+
+/// One sheet of cut paper: its shadow on the sheets behind, the sheet, and the
+/// lighter cut edge. A moving sheet has a plain shadow, which is cheap to draw
+/// again and again.
+void _sheet(Canvas c, Path p, Color color, {double lift = 1, Offset from = const Offset(0, -2), double edge = 0.35, bool moves = false}) {
+  final shadow = Paint()..color = _shade.withValues(alpha: moves ? 0.14 : 0.26);
+  if (!moves) shadow.maskFilter = MaskFilter.blur(BlurStyle.normal, 3.2 * lift);
+  c.drawPath(p.shift(from * lift), shadow);
+  c.drawPath(p, Paint()..color = color);
+  c.drawPath(
+    p,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..color = _mix(color, Colors.white, 0.55).withValues(alpha: edge),
+  );
+}
+
+Path _union(Path a, Path b) => Path.combine(PathOperation.union, a, b);
+
+/// Where the sun or the moon stands.
+Offset _orb(DayLight l, Size s) {
+  final u = l.sun ?? l.moon ?? 0.5;
+  return Offset(s.width * (0.12 + 0.76 * u), s.height * (0.62 - 0.40 * math.sin(math.pi * u)));
+}
+
+/// Sheets of sky with a hole cut around the sun, each deeper one lighter.
+class _SheetsPainter extends CustomPainter {
+  final DayLight l;
+  final int moonDay;
+  _SheetsPainter(this.l, this.moonDay);
+
+  Path _ring(Offset c, double r, int seed) {
+    final p = Path();
+    for (var i = 0; i <= 72; i++) {
+      final a = i * math.pi / 36;
+      final d = r * (1 + 0.035 * math.sin(a * 3 + seed * 1.7) + 0.022 * math.sin(a * 5 + seed));
+      final o = c + Offset(math.cos(a) * d * 1.12, math.sin(a) * d);
+      i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+    }
+    return p..close();
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(paper, light.skyTop, 0.72)!, Color.lerp(paper, light.skyLow, 0.72)!],
-        ).createShader(rect),
-    );
-    final rnd = math.Random(11);
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.1
-      ..strokeCap = StrokeCap.round;
-    const slope = 9.0;
-    for (double y = -slope; y < size.height + slope; y += 3.7) {
-      final path = Path()..moveTo(-4, y + rnd.nextDouble() * 1.5);
-      for (double x = 0; x < size.width; x += 38) {
-        path.quadraticBezierTo(x + 19, y - slope * (x + 19) / size.width + (rnd.nextDouble() - 0.5) * 3.4, x + 38,
-            y - slope * (x + 38) / size.width + (rnd.nextDouble() - 0.5) * 2);
-      }
-      final t = (y / size.height).clamp(0.0, 1.0);
-      pen.color = Color.lerp(light.skyTop, light.skyLow, Curves.easeIn.transform(t))!.withValues(alpha: 0.5 + rnd.nextDouble() * 0.35);
-      canvas.drawPath(path, pen);
+    final o = _orb(l, size), near = _mix(l.skyLow, Colors.white, 0.12 * (1 - l.stars));
+    canvas.drawRect(Offset.zero & size, Paint()..color = l.skyTop);
+    const n = 5;
+    for (var i = 0; i < n; i++) {
+      _sheet(canvas, _ring(o, 250 - i * 47.0, i), _mix(l.skyTop, near, Curves.easeOut.transform((i + 1) / n)), lift: 1.5, from: Offset.zero, edge: 0.28);
+    }
+    if (l.sun case final double u) {
+      final low = (u - 0.5).abs() * 2;
+      _sheet(canvas, Path()..addOval(Rect.fromCircle(center: o, radius: 21)), _mix(const Color(0xFFFFF0B8), const Color(0xFFFFC56B), low), from: Offset.zero, edge: 0.9);
+    } else {
+      _sheet(canvas, moonShape(o, 18, moonDay), const Color(0xFFFFEFC2), from: Offset.zero, edge: 0.9);
     }
   }
 
   @override
-  bool shouldRepaint(_SkyPainter old) => old.light != light || old.paper != paper;
+  bool shouldRepaint(_SheetsPainter old) => old.l != l || old.moonDay != moonDay;
 }
 
-/// Hills, a small mosque, houses and a palm, with the windows lit after dark.
-class _LandPainter extends CustomPainter {
-  final DayLight light;
-  final Color ink;
-  final bool dark;
-  _LandPainter(this.light, this.ink, this.dark);
+/// Stars, clouds and birds, and the call to prayer from the minaret.
+class _DriftPainter extends CustomPainter {
+  final DayLight l;
+  final int frame, frames;
+  final bool roof;
+  _DriftPainter(this.l, this.frame, this.frames, this.roof);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    double gy(double x) => _ground(x / w) * h;
-    final line = Sketch.pen(dark ? const Color(0xFF10182C) : _ink, width: 1.5);
-    final lit = light.stars > 0.3;
-    final lamp = Paint()..color = const Color(0xFFFFD66E);
-
-    void shape(Path p, Color c) {
-      canvas.drawPath(p, Paint()..color = c);
-      canvas.save();
-      canvas.clipPath(p);
-      final b = p.getBounds();
-      final crayon = Paint()
-        ..color = Color.lerp(c, _ink, 0.16)!.withValues(alpha: 0.55)
-        ..strokeWidth = 1.4;
-      for (double x = b.left - b.height; x < b.right; x += 4.2) {
-        canvas.drawLine(Offset(x, b.bottom), Offset(x + b.height * 0.8, b.top), crayon);
-      }
-      canvas.restore();
-      canvas.drawPath(p, line);
-    }
-
-    Color shade(Color c) => Color.lerp(c, const Color(0xFF2A3658), light.stars * 0.55)!;
-    final wall = shade(const Color(0xFFF1E2C4)), dome = shade(const Color(0xFF7FB3A2)), roof = shade(const Color(0xFFD99B74));
-
-    // the mosque
-    final m = w * 0.27, base = gy(m) + 4;
-    shape(Path()..addRect(Rect.fromLTRB(m - 20, base - 20, m + 20, base)), wall);
-    shape(
-      Path()
-        ..moveTo(m - 15, base - 20)
-        ..cubicTo(m - 20, base - 34, m - 6, base - 38, m, base - 45)
-        ..cubicTo(m + 6, base - 38, m + 20, base - 34, m + 15, base - 20)
-        ..close(),
-      dome,
-    );
-    final t = m + 30;
-    shape(Path()..addRect(Rect.fromLTRB(t - 4.5, base - 50, t + 4.5, base)), wall);
-    shape(Path()..addRect(Rect.fromLTRB(t - 7, base - 53, t + 7, base - 48)), wall);
-    shape(
-      Path()
-        ..moveTo(t - 4, base - 53)
-        ..quadraticBezierTo(t - 5, base - 60, t, base - 67)
-        ..quadraticBezierTo(t + 5, base - 60, t + 4, base - 53)
-        ..close(),
-      dome,
-    );
-    final door = Path()
-      ..moveTo(m - 4.5, base)
-      ..lineTo(m - 4.5, base - 8)
-      ..quadraticBezierTo(m, base - 15, m + 4.5, base - 8)
-      ..lineTo(m + 4.5, base)
-      ..close();
-    canvas.drawPath(door, lit ? lamp : (Paint()..color = const Color(0xFF8A6A48)));
-    canvas.drawPath(door, line);
-
-    // houses
-    for (final (x, ww, hh) in [(0.64, 22.0, 18.0), (0.71, 17.0, 25.0)]) {
-      final l = w * x, b = gy(l) + 5;
-      shape(Path()..addRect(Rect.fromLTWH(l, b - hh, ww, hh)), Color.lerp(wall, roof, x > 0.7 ? 0.25 : 0.55)!);
-      for (var i = 0; i < 2; i++) {
-        final r = Rect.fromLTWH(l + 4 + i * (ww - 12), b - hh + 5, 4, 5);
-        canvas.drawRect(r, lit ? lamp : (Paint()..color = const Color(0xFF7C8AA0)));
-        canvas.drawRect(r, Sketch.pen(line.color, width: 0.8));
+    final w = size.width, h = size.height, t = frame / 10, day = 1 - l.stars, loop = frame / frames;
+    if (l.stars > 0.05) {
+      final r = math.Random(8), o = _orb(l, size);
+      for (var i = 0; i < 30; i++) {
+        final p = Offset(r.nextDouble() * w, r.nextDouble() * h * 0.55);
+        final z = (1 + r.nextDouble() * 2) * (0.75 + 0.25 * math.sin(t * 1.3 + i));
+        if ((p - o).distance < 32) continue;
+        final star = Path();
+        for (var k = 0; k < 8; k++) {
+          final q = p + Offset.fromDirection(k * math.pi / 4, k.isEven ? z * 1.5 : z * 0.45);
+          k == 0 ? star.moveTo(q.dx, q.dy) : star.lineTo(q.dx, q.dy);
+        }
+        canvas.drawPath(star..close(), Paint()..color = const Color(0xFFFFE9B0).withValues(alpha: l.stars * 0.9));
       }
     }
+    final cloud = _mix(_mix(l.skyTop, const Color(0xFF7A86B4), 0.5), _mix(l.skyLow, Colors.white, 0.75), day);
+    for (final (at, y, z, laps) in [(0.12, 0.22, 0.9, 1), (0.62, 0.36, 0.72, 2), (0.9, 0.15, 0.58, 1)]) {
+      final c = Offset(((at + loop * laps) % 1.0) * (w + 140) - 70, h * y);
+      var p = Path()..addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(0, 6 * z), width: 78 * z, height: 13 * z), Radius.circular(7 * z)));
+      for (final (dx, dy, r) in [(-14.0, 0.0, 12.0), (6.0, -5.0, 16.0), (22.0, 2.0, 9.0)]) {
+        p = _union(p, Path()..addOval(Rect.fromCircle(center: c + Offset(dx, dy) * z, radius: r * z)));
+      }
+      _sheet(canvas, p, cloud, from: const Offset(0, 2.4), moves: true);
+    }
+    // birds leave in the morning and come home before Maghrib
+    if (l.stars < 0.4) {
+      final u = (t % 32) / 24;
+      for (var i = 0; i < 3 && u < 1; i++) {
+        final b = Offset(u * (w + 80) - 40 - i * 13, h * 0.32 - 12 * math.sin(u * 3) + (i == 1 ? -7 : 2));
+        final f = math.sin(t * 7 + i) * 4;
+        canvas.drawPath(
+          Path()
+            ..moveTo(b.dx - 7, b.dy - f)
+            ..quadraticBezierTo(b.dx - 2, b.dy - 2, b.dx, b.dy)
+            ..quadraticBezierTo(b.dx + 2, b.dy - 2, b.dx + 7, b.dy - f)
+            ..quadraticBezierTo(b.dx, b.dy + 1, b.dx - 7, b.dy - f),
+          Paint()..color = _deep(l).withValues(alpha: 0.75),
+        );
+      }
+    }
+    if (l.adhan) {
+      final k = roof ? 1.0 : _CityPainter.lowScale;
+      final from = Offset(w * _CityPainter.mosque + 62 * k, h * 0.88 - 92 * k);
+      for (var i = 0; i < 3; i++) {
+        final u = (t / 2.2 + i / 3) % 1;
+        canvas.drawCircle(
+          from,
+          8 + u * 34,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = _mix(Colors.white, const Color(0xFFFFDF9A), l.stars).withValues(alpha: 0.7 * (1 - u)),
+        );
+      }
+    }
+  }
 
-    // a palm
-    final px = w * 0.86, pb = gy(px) + 4;
-    final trunk = Path()
-      ..moveTo(px, pb)
-      ..quadraticBezierTo(px + 5, pb - 18, px + 1, pb - 34);
-    canvas.drawPath(trunk, Sketch.pen(shade(const Color(0xFF9A7448)), width: 4));
-    final leaf = Sketch.pen(shade(const Color(0xFF5E9263)), width: 2.8);
-    for (final (dx, dy) in [(-19.0, 2.0), (-14.0, -10.0), (-3.0, -15.0), (10.0, -12.0), (19.0, -2.0), (13.0, 8.0), (-11.0, 9.0)]) {
-      canvas.drawPath(
+  @override
+  bool shouldRepaint(_DriftPainter old) => old.frame != frame || old.l != l;
+}
+
+void _dome(Path p, double x, double base, double w, double h, {bool finial = true}) {
+  final r = w / 2;
+  p.addPath(
+      Path()
+        ..moveTo(x - r * .92, base)
+        ..cubicTo(x - r * 1.25, base - h * .5, x - r * .5, base - h * .72, x, base - h)
+        ..cubicTo(x + r * .5, base - h * .72, x + r * 1.25, base - h * .5, x + r * .92, base)
+        ..close(),
+      Offset.zero);
+  if (finial) {
+    p.addRect(Rect.fromCenter(center: Offset(x, base - h - 3), width: 1.3, height: 8));
+    p.addOval(Rect.fromCircle(center: Offset(x, base - h - 7), radius: 1.8));
+  }
+}
+
+
+void _minaret(Path p, double x, double base, double w, double h) {
+  p.addRect(Rect.fromLTRB(x - w / 2, base - h, x + w / 2, base));
+  p.addRect(Rect.fromLTRB(x - w * .85, base - h * .62, x + w * .85, base - h * .62 + 3));
+  p.addRect(Rect.fromLTRB(x - w * .85, base - h, x + w * .85, base - h + 3));
+  p.addRect(Rect.fromLTRB(x - w * .33, base - h - 9, x + w * .33, base - h));
+  _dome(p, x, base - h - 8, w * .9, 10, finial: false);
+  p.addRect(Rect.fromCenter(center: Offset(x, base - h - 20), width: 1.2, height: 7));
+}
+
+
+Path _hill(Size s, double y, double amp, double phase) {
+  final p = Path()..moveTo(-10, s.height + 10);
+  for (double x = -10; x <= s.width + 10; x += 6) {
+    p.lineTo(x, y + amp * math.sin(x / s.width * 4.4 + phase) + amp * .3 * math.sin(x / s.width * 11 + phase));
+  }
+  return p
+    ..lineTo(s.width + 10, s.height + 10)
+    ..close();
+}
+
+
+Path _palm(Offset b, double z, double sway) {
+  final top = b + Offset(5 * z + sway, -52 * z);
+  var p = Path()
+    ..moveTo(b.dx - 3.4 * z, b.dy + 4)
+    ..quadraticBezierTo(b.dx + 4 * z, b.dy - 24 * z, top.dx - 1.8 * z, top.dy)
+    ..lineTo(top.dx + 1.8 * z, top.dy)
+    ..quadraticBezierTo(b.dx + 9 * z, b.dy - 24 * z, b.dx + 3.4 * z, b.dy + 4)
+    ..close();
+  for (final (dx, dy) in [(-30.0, 8.0), (-25.0, -9.0), (-9.0, -19.0), (12.0, -18.0), (27.0, -6.0), (29.0, 11.0), (-17.0, 19.0), (16.0, 20.0)]) {
+    final e = top + Offset(dx * z + sway, dy * z);
+    final m = Offset((top.dx + e.dx) / 2, math.min(top.dy, e.dy) - 4 * z);
+    final n = Offset(-(e - top).dy, (e - top).dx) / (e - top).distance * 4.2 * z;
+    p = _union(
+        p,
         Path()
-          ..moveTo(px + 1, pb - 34)
-          ..quadraticBezierTo(px + 1 + dx * 0.6, pb - 38 + dy - 4, px + 1 + dx, pb - 32 + dy),
-        leaf,
+          ..moveTo(top.dx, top.dy)
+          ..quadraticBezierTo(m.dx + n.dx, m.dy + n.dy, e.dx, e.dy)
+          ..quadraticBezierTo(m.dx - n.dx, m.dy - n.dy, top.dx, top.dy)
+          ..close());
+  }
+  return p;
+}
+
+
+/// Two rows of the city, with the mosque in the nearer one. After dark the
+/// windows are lit. Without a roof there are palms in front, and the page.
+class _CityPainter extends CustomPainter {
+  static const mosque = 0.31; // from the left, as a fraction of the width
+  static const lowScale = 0.72;
+
+  final DayLight l;
+  final Color paper;
+  final bool roof;
+  _CityPainter(this.l, this.paper, this.roof);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    var s = size;
+    if (!roof) {
+      canvas.scale(lowScale);
+      s = size / lowScale;
+    }
+    final w = s.width, h = s.height, deep = _deep(l);
+    final far = _mix(l.skyLow, deep, 0.22), mid = _mix(l.skyLow, deep, 0.46);
+
+    final back = Path();
+    for (final (x, ww, hh) in [(0.05, 30.0, 22.0), (0.15, 22.0, 32.0), (0.40, 34.0, 18.0), (0.52, 24.0, 30.0), (0.66, 30.0, 22.0), (0.93, 34.0, 28.0)]) {
+      back.addRect(Rect.fromLTWH(w * x - ww / 2, h * 0.74 - hh, ww, hh + 10));
+    }
+    _dome(back, w * 0.40, h * 0.74 - 18, 24, 18);
+    _minaret(back, w * 0.56, h * 0.76, 6, 48);
+    _minaret(back, w * 0.10, h * 0.76, 5, 42);
+    _sheet(canvas, _union(_hill(s, h * 0.72, 4, 0.4), back), far, lift: 1.1);
+
+    final mx = w * mosque;
+    final m = Path()..addRect(Rect.fromLTRB(mx - 52, h * 0.82 - 30, mx + 52, h * 0.9));
+    _dome(m, mx, h * 0.82 - 38, 52, 42);
+    m.addRect(Rect.fromLTRB(mx - 26, h * 0.82 - 40, mx + 26, h * 0.82 - 28));
+    _dome(m, mx - 38, h * 0.82 - 29, 20, 16);
+    _dome(m, mx + 38, h * 0.82 - 29, 20, 16);
+    _minaret(m, mx - 62, h * 0.88, 9, 84);
+    _minaret(m, mx + 62, h * 0.88, 9, 84);
+    const houses = [(0.66, 34.0, 28.0), (0.76, 28.0, 40.0), (0.98, 40.0, 30.0)];
+    for (final (x, ww, hh) in houses) {
+      m.addRect(Rect.fromLTWH(w * x - ww / 2, h * 0.84 - hh, ww, hh + 10));
+    }
+    _sheet(canvas, _union(_hill(s, h * 0.81, 5, 1.8), m), mid, lift: 1.4);
+
+    // windows, cut through to the lamp behind
+    void window(double x, double y, double ww, double hh) {
+      final q = Path()
+        ..moveTo(x - ww / 2, y)
+        ..lineTo(x - ww / 2, y - hh * 0.6)
+        ..quadraticBezierTo(x - ww / 2, y - hh * 0.85, x, y - hh)
+        ..quadraticBezierTo(x + ww / 2, y - hh * 0.85, x + ww / 2, y - hh * 0.6)
+        ..lineTo(x + ww / 2, y)
+        ..close();
+      if (l.stars > 0.4) {
+        canvas.drawPath(
+          q,
+          Paint()
+            ..color = const Color(0xFFFFC45A).withValues(alpha: 0.5 * l.stars)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+        );
+      }
+      canvas.drawPath(q, Paint()..color = _mix(_mix(mid, l.skyLow, 0.55), const Color(0xFFFFCF70), l.stars));
+    }
+
+    window(mx, h * 0.82 + 2, 15, 24);
+    for (final dx in [-38.0, -24.0, 24.0, 38.0]) {
+      window(mx + dx, h * 0.82 - 8, 6, 12);
+    }
+    for (final (x, _, hh) in houses) {
+      for (final dx in [-6.0, 6.0]) {
+        window(w * x + dx, h * 0.84 - hh + 14, 5, 7);
+      }
+    }
+    if (!roof) {
+      var front = _hill(s, h * 0.885, 5, 3.4);
+      for (final (x, z) in [(0.88, 1.0), (0.79, 0.72), (0.05, 0.8)]) {
+        front = _union(front, _palm(Offset(w * x, h * 0.9), z, 0));
+      }
+      _sheet(canvas, front, _mix(_mix(l.land, deep, 0.30), deep, 0.22), lift: 1.8);
+    }
+    canvas.restore();
+    _grain(canvas, size);
+    if (!roof) _tornPage(canvas, size, paper);
+  }
+
+  @override
+  bool shouldRepaint(_CityPainter old) => old.l != l || old.paper != paper || old.roof != roof;
+}
+
+void _grain(Canvas c, Size s) {
+  final r = math.Random(3);
+  List<Offset> dots() => [for (var i = 0; i < 400; i++) Offset(r.nextDouble() * s.width, r.nextDouble() * s.height)];
+  c.drawPoints(ui.PointMode.points, dots(), Paint()..color = Colors.white.withValues(alpha: 0.13)..strokeWidth = 1);
+  c.drawPoints(ui.PointMode.points, dots(), Paint()..color = _shade.withValues(alpha: 0.07)..strokeWidth = 1);
+}
+
+/// The page below, torn along its top edge, lying over the picture.
+void _tornPage(Canvas c, Size s, Color paper) {
+  final r = math.Random(21);
+  final p = Path()..moveTo(-10, s.height + 10);
+  for (double x = -10; x <= s.width + 10; x += 5) {
+    p.lineTo(x, s.height - 9 + 2.4 * math.sin(x / 37) + r.nextDouble() * 2.6);
+  }
+  p
+    ..lineTo(s.width + 10, s.height + 10)
+    ..close();
+  c.drawPath(
+    p.shift(const Offset(0, -3)),
+    Paint()
+      ..color = _shade.withValues(alpha: 0.3)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+  );
+  c.drawPath(p.shift(const Offset(0, -2)), Paint()..color = _mix(paper, Colors.white, 0.5));
+  c.drawPath(p, Paint()..color = paper);
+}
+
+/// Where the top of the roof's wall is, as a fraction of the height.
+const _wallTop = 0.85;
+
+/// The wall the coach leans on.
+class _RoofPainter extends CustomPainter {
+  final DayLight l;
+  final Color paper;
+  _RoofPainter(this.l, this.paper);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, y = size.height * _wallTop;
+    var wall = Path()..addRect(Rect.fromLTRB(-10, y, w + 10, size.height + 10));
+    for (double x = -4; x < w + 20; x += 34) {
+      wall = _union(wall, Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y - 9, 21, 16), const Radius.circular(3))));
+    }
+    _sheet(canvas, wall, _mix(_mix(const Color(0xFFE9CFAE), l.skyLow, 0.25), const Color(0xFF3C4674), l.stars * 0.72), lift: 2);
+    _tornPage(canvas, size, paper);
+  }
+
+  @override
+  bool shouldRepaint(_RoofPainter old) => old.l != l || old.paper != paper;
+}
+
+/// Five lanterns on a rope, Fajr first in the reading direction, and the
+/// plant on the wall.
+class _LanternsPainter extends CustomPainter {
+  final DayLight l;
+  final List<bool> on;
+  final Map<int, int> litAt;
+  final int water;
+  final bool rtl;
+  final int frame;
+  _LanternsPainter(this.l, this.on, this.litAt, this.water, this.rtl, this.frame);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, t = frame / 10;
+    Offset rope(double u) => Offset(w * u, 10 + 22 * math.sin(math.pi * u));
+    final line = Path()..moveTo(0, 10);
+    for (var i = 1; i <= 25; i++) {
+      line.lineTo(rope(i / 25).dx, rope(i / 25).dy);
+    }
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..color = _mix(_deep(l), Colors.white, l.stars * 0.5).withValues(alpha: 0.75),
+    );
+    for (var i = 0; i < on.length; i++) {
+      final at = rope(rtl ? 0.87 - i * 0.17 : 0.11 + i * 0.17);
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      final age = litAt[i] == null ? null : (frame - litAt[i]!) / 14; // 0 to 1 while it's being lit
+      final fresh = age != null && age >= 0 && age < 1;
+      canvas.rotate(math.sin(t * 1.1 + i * 1.3) * (fresh ? 0.07 + 0.16 * (1 - age) : 0.07));
+      _lantern(canvas, on[i], t + i, fresh ? age : null);
+      canvas.restore();
+    }
+    _plant(canvas, Offset(w * 0.10, size.height * _wallTop - 8), t);
+  }
+
+  void _lantern(Canvas canvas, bool lit, double t, double? age) {
+    const middle = Offset(0, 17);
+    if (lit) {
+      canvas.drawCircle(
+        middle,
+        24,
+        Paint()
+          ..shader = RadialGradient(colors: [const Color(0xFFFFCB62).withValues(alpha: 0.35 + 0.4 * l.stars), const Color(0x00FFCB62)])
+              .createShader(Rect.fromCircle(center: middle, radius: 24)),
       );
     }
-
-    // the ground in front, coloured in and fading into the page
-    final land = Path()..moveTo(-4, gy(0));
-    for (double x = 0; x <= w + 8; x += 8) {
-      land.lineTo(x, gy(x));
+    if (age != null) {
+      final ray = Paint()
+        ..color = const Color(0xFFF2B33D).withValues(alpha: 1 - age)
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      for (var k = 0; k < 8; k++) {
+        final d = Offset.fromDirection(k * math.pi / 4 + 0.2);
+        canvas.drawLine(middle + d * (13 + 14 * age), middle + d * (18 + 18 * age), ray);
+      }
     }
-    final field = Path.from(land)
-      ..lineTo(w + 8, h + 4)
-      ..lineTo(-4, h + 4)
-      ..close();
-    canvas.drawPath(field, Paint()..color = Color.lerp(light.land, Colors.white, dark ? 0 : 0.25)!);
-    canvas.save();
-    canvas.clipPath(field);
-    final grass = Paint()
-      ..color = light.land
-      ..strokeWidth = 2.2;
-    for (double x = -30; x < w; x += 4.6) {
-      canvas.drawLine(Offset(x, h + 2), Offset(x + 22, h * 0.72), grass);
-    }
-    canvas.restore();
-    canvas.drawPath(land, line);
+    final metal = _mix(const Color(0xFFB98A3E), const Color(0xFF8C7040), l.stars);
+    canvas.drawLine(Offset.zero, const Offset(0, 6), Paint()..color = metal..strokeWidth = 1.4);
+    Path shape(List<Offset> half) => Path()..addPolygon([...half, for (final p in half.reversed) Offset(-p.dx, p.dy)], true);
+    _sheet(canvas, shape(const [Offset(3, 6), Offset(8, 13), Offset(6, 26)]), metal, from: const Offset(0, 1.5), moves: true);
     canvas.drawPath(
-      Path()
-        ..moveTo(-4, h - 1.2)
-        ..quadraticBezierTo(w * 0.3, h - 2.4, w * 0.55, h - 1.2)
-        ..quadraticBezierTo(w * 0.8, h, w + 4, h - 1.6),
-      Sketch.pen(ink.withValues(alpha: 0.7), width: 1.4),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LandPainter old) => old.light != light || old.ink != ink || old.dark != dark;
-}
-
-/// Sun, moon, stars, clouds and birds, drawn like a flip book.
-class _MovingPainter extends CustomPainter {
-  final DayLight light;
-  final int moonDay, frame, frames;
-  _MovingPainter(this.light, this.moonDay, this.frame, this.frames);
-
-  Offset _arc(double t, Size s) => Offset(s.width * (0.08 + 0.84 * t), s.height * (0.66 - 0.44 * math.sin(math.pi * t)));
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final loop = frame / frames;
-    final hand = (frame ~/ 2) % 3; // the hand shakes a little
-
-    if (light.stars > 0.05) {
-      final rnd = math.Random(5);
-      for (var i = 0; i < 26; i++) {
-        final at = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h * 0.62);
-        final twinkle = 0.55 + 0.45 * math.sin(frame * 0.16 + i * 1.9);
-        final r = (0.9 + rnd.nextDouble() * 1.5) * (0.7 + 0.5 * twinkle);
-        final p = Paint()
-          ..color = const Color(0xFFFFF0BF).withValues(alpha: light.stars * twinkle)
-          ..strokeWidth = 1
-          ..strokeCap = StrokeCap.round;
-        canvas.drawLine(at.translate(-r, 0), at.translate(r, 0), p);
-        canvas.drawLine(at.translate(0, -r), at.translate(0, r), p);
-      }
-    }
-
-    if (light.sun case final double t) _sun(canvas, _arc(t, size), hand);
-    if (light.moon case final double t) _moon(canvas, _arc(t, size), light.stars);
-
-    final day = 1 - light.stars;
-    for (final (at, y, s, laps) in [(0.05, 0.2, 1.0, 1), (0.48, 0.36, 0.72, 2), (0.78, 0.13, 0.85, 1)]) {
-      final x = ((at + loop * laps) % 1.0) * (w + 90) - 45;
-      _cloud(canvas, Offset(x, h * y), s, Color.lerp(const Color(0xFF8E9AC0), Colors.white, day)!.withValues(alpha: 0.35 + 0.55 * day), day);
-    }
-
-    // birds leave in the morning and come home before Maghrib
-    if (light.stars < 0.4) {
-      for (final (start, dir) in [(0.10, 1), (0.62, -1)]) {
-        final u = (loop - start) / 0.24;
-        if (u < 0 || u > 1) continue;
-        final x = (dir > 0 ? u : 1 - u) * (w + 80) - 40;
-        for (var i = 0; i < 4; i++) {
-          final flap = (frame + i * 2) % 5 < 2 ? -1.0 : 1.0;
-          final c = Offset(x - dir * (i * 11.0), h * 0.3 - 10 * math.sin(u * 3) + (i.isEven ? 1 : -1) * i * 3.0);
-          canvas.drawPath(
-            Path()
-              ..moveTo(c.dx - 5, c.dy - 2.4 * flap)
-              ..quadraticBezierTo(c.dx - 2, c.dy - 2.6 * flap, c.dx, c.dy)
-              ..quadraticBezierTo(c.dx + 2, c.dy - 2.6 * flap, c.dx + 5, c.dy - 2.4 * flap),
-            Sketch.pen(_ink.withValues(alpha: 0.8), width: 1.4),
-          );
-        }
-      }
-    }
-
-    // the call to prayer from the minaret
-    if (light.adhan) {
-      final top = Offset(w * 0.27 + 30, _ground(0.27) * h - 52);
-      for (var i = 0; i < 3; i++) {
-        final u = ((frame / 14 + i / 3) % 1);
-        for (final side in [0.0, math.pi]) {
-          canvas.drawArc(Rect.fromCircle(center: top, radius: 10 + u * 20), side - 0.5, 1, false,
-              Sketch.pen((light.stars > 0.4 ? const Color(0xFFFFE9A8) : _ink).withValues(alpha: 0.75 * (1 - u)), width: 1.6));
-        }
-      }
-    }
-  }
-
-  void _sun(Canvas canvas, Offset c, int hand) {
-    const gold = Color(0xFFF7B733);
-    canvas.drawCircle(
-      c,
-      40,
+      shape(const [Offset(1.8, 9), Offset(5, 14), Offset(3.8, 23)]),
       Paint()
-        ..shader = RadialGradient(colors: [const Color(0xFFFFE08A).withValues(alpha: 0.55), const Color(0x00FFE08A)])
-            .createShader(Rect.fromCircle(center: c, radius: 40)),
+        ..color = lit
+            ? _mix(const Color(0xFFFFD873), const Color(0xFFFFF0B4), 0.5 + 0.5 * math.sin(t * 5))
+            : _mix(const Color(0xFF9AA3B5), const Color(0xFF4B5379), l.stars),
     );
-    final turn = frame * 0.012;
-    for (var i = 0; i < 10; i++) {
-      final a = turn + i * math.pi / 5;
-      final d = Offset(math.cos(a), math.sin(a));
-      canvas.drawLine(c + d * 17, c + d * (21.5 + (i + hand).remainder(3)), Sketch.pen(const Color(0xFFE8952B), width: 2));
-    }
-    canvas.drawCircle(c, 12.5, Paint()..color = const Color(0xFFFFD25E));
-    canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: 12.5)));
-    for (double x = -24; x < 14; x += 3.6) {
-      canvas.drawLine(c + Offset(x + hand * 0.4, 14), c + Offset(x + 13, -14), Sketch.pen(gold, width: 2));
-    }
-    canvas.restore();
-    canvas.drawCircle(c + Offset(hand * 0.3, 0), 12.7, Sketch.pen(const Color(0xFFB8701C), width: 1.5));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-7, 25, 7, 28.5), const Radius.circular(1.5)), Paint()..color = metal);
   }
 
-  void _moon(Canvas canvas, Offset c, double shine) {
-    const r = 12.0;
-    canvas.drawCircle(
-      c,
-      32,
-      Paint()
-        ..shader = RadialGradient(colors: [const Color(0xFFFFF3C4).withValues(alpha: 0.4 * shine), const Color(0x00FFF3C4)])
-            .createShader(Rect.fromCircle(center: c, radius: 32)),
-    );
-    canvas.drawPath(moonShape(c, r, moonDay), Paint()..color = const Color(0xFFFFEDB0).withValues(alpha: 0.35 + 0.65 * shine));
-    canvas.drawPath(moonShape(c, r, moonDay), Sketch.pen(const Color(0xFFC9A44C).withValues(alpha: 0.35 + 0.65 * shine), width: 1.2));
-  }
-
-  void _cloud(Canvas canvas, Offset c, double s, Color color, double day) {
-    final p = Path()
-      ..moveTo(c.dx - 22 * s, c.dy + 6 * s)
-      ..quadraticBezierTo(c.dx - 31 * s, c.dy - 3 * s, c.dx - 18 * s, c.dy - 5 * s)
-      ..quadraticBezierTo(c.dx - 13 * s, c.dy - 16 * s, c.dx - 1 * s, c.dy - 9 * s)
-      ..quadraticBezierTo(c.dx + 11 * s, c.dy - 15 * s, c.dx + 15 * s, c.dy - 4 * s)
-      ..quadraticBezierTo(c.dx + 29 * s, c.dy - 3 * s, c.dx + 22 * s, c.dy + 6 * s)
-      ..close();
-    canvas.drawPath(p, Paint()..color = color);
-    canvas.drawPath(p, Sketch.pen(_ink.withValues(alpha: 0.2 + 0.35 * day), width: 1.3));
+  void _plant(Canvas canvas, Offset at, double t) {
+    final root = at.translate(0, -17), leaves = 1 + water.clamp(0, 8);
+    for (var i = 0; i < leaves; i++) {
+      final a = -math.pi / 2 + (i - (leaves - 1) / 2) * math.min(0.36, 2.6 / leaves) + math.sin(t * 0.9 + i) * 0.03;
+      final end = root + Offset.fromDirection(a, i.isEven ? 30 : 23);
+      final side = Offset.fromDirection(a + math.pi / 2, 6), half = Offset.lerp(root, end, 0.55)!;
+      final leaf = Path()
+        ..moveTo(root.dx, root.dy)
+        ..quadraticBezierTo((half + side).dx, (half + side).dy, end.dx, end.dy)
+        ..quadraticBezierTo((half - side).dx, (half - side).dy, root.dx, root.dy)
+        ..close();
+      _sheet(canvas, leaf, _mix(i.isEven ? const Color(0xFF6FA36E) : const Color(0xFF8DBB7B), const Color(0xFF2F4A5C), l.stars * 0.6), from: const Offset(0, -1), moves: true);
+    }
+    // eight glasses: it flowers
+    if (water >= 8) {
+      final top = root.translate(math.sin(t * 0.9) * 0.8, -36);
+      canvas.drawLine(root, top, Paint()..color = const Color(0xFF6FA36E)..strokeWidth = 1.8);
+      for (var k = 0; k < 5; k++) {
+        canvas.drawCircle(top + Offset.fromDirection(k * math.pi * 0.4 - 1.57, 4.4), 3.5, Paint()..color = _mix(const Color(0xFFE58A93), const Color(0xFF9A6C93), l.stars * 0.6));
+      }
+      canvas.drawCircle(top, 2.6, Paint()..color = const Color(0xFFFFD873));
+    }
+    final pot = Path()..addPolygon([at.translate(-13, -17), at.translate(13, -17), at.translate(9, 2), at.translate(-9, 2)], true);
+    _sheet(canvas, pot, _mix(const Color(0xFFC9764F), const Color(0xFF6A4A58), l.stars * 0.6), moves: true);
   }
 
   @override
-  bool shouldRepaint(_MovingPainter old) => old.frame != frame || old.light != light || old.moonDay != moonDay;
+  bool shouldRepaint(_LanternsPainter old) =>
+      old.frame != frame || old.l != l || old.water != water || old.rtl != rtl || !listEquals(old.on, on);
 }
 
 /// The lit part of the moon on [day] of the Hijri month: a thin crescent at

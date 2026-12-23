@@ -7,6 +7,7 @@ import '../../logic/day_score.dart';
 import '../../logic/next_step.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -92,7 +93,7 @@ class CoachBubble extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${step.emoji} ${stepText(l10n, step)}', style: context.text.bodyLarge?.copyWith(height: 1.4)),
+                    Text('${step.emoji} ${stepText(l10n, step, her: ref.watch(speaksToHerProvider))}', style: context.text.bodyLarge?.copyWith(height: 1.4)),
                     if (step.action != null) ...[
                       const SizedBox(height: 8),
                       PaperButton(

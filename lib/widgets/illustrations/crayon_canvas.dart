@@ -189,6 +189,8 @@ class CrayonCanvas implements Canvas {
   @override
   void save() => _c.save();
   @override
+  void saveLayer(Rect? bounds, Paint paint) => _c.saveLayer(bounds, paint);
+  @override
   void restore() => _c.restore();
   @override
   void translate(double dx, double dy) => _c.translate(dx, dy);
