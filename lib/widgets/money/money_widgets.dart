@@ -242,14 +242,15 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
   final l10n = AppLocalizations.of(context);
   // A message can arrive while another day is open: it counts for its own day.
   final fromMessage = from != null || hint != null;
-  DateTime date = from?.date ?? (fromMessage ? DateTime.now() : ref.read(currentDateProvider));
+  final showDate = fromMessage || edit?.source == 'sms';
+  DateTime date = DateTime.tryParse(edit?.day ?? '') ?? from?.date ?? (fromMessage ? DateTime.now() : ref.read(currentDateProvider));
   final currency = ref.read(expensesProvider).currency;
   // An amount in another currency is left for the user to convert.
   final fromAmount = from != null && (from.currency.isEmpty || from.currency == currency) ? from.amount : null;
   final startAmount = edit?.amount ?? fromAmount;
   final amount = TextEditingController(text: startAmount == null ? '' : money(startAmount).replaceAll(',', ''));
   final note = TextEditingController(text: edit?.note ?? from?.merchant ?? '');
-  var cat = edit?.category ?? from?.category ?? 'food';
+  var cat = edit?.category ?? ref.read(expensesProvider).categoryFor(from?.merchant ?? '') ?? from?.category ?? 'food';
   String? error;
   XFile? receipt;
   Uint8List? shown;
@@ -286,7 +287,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   style: context.text.titleMedium,
                   decoration: InputDecoration(label: InkText('✎ ${l10n.get('spentOn')}')),
                 ),
-                if (fromMessage)
+                if (showDate)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
@@ -360,7 +361,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                           id = n.add(dayKey(date), v,
                               category: cat, note: note.text, source: from == null ? 'manual' : 'sms', ref: from?.ref ?? '').id;
                         } else {
-                          n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim()));
+                          n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim(), day: dayKey(date)));
                         }
                         if (receipt != null) keepReceipt(ref, id!, receipt!);
                         HapticFeedback.lightImpact();
@@ -515,6 +516,10 @@ class _BankImportListState extends ConsumerState<BankImportList> {
       if (!mounted) return;
       setState(() {
         _found = found;
+        for (final f in found) {
+          final usual = doc.categoryFor(f.merchant);
+          if (usual != null) _cats[f.ref] = usual;
+        }
         _picked.addAll(found.map((f) => f.ref));
       });
       // The model takes a while: what it finds is added to the list when ready.

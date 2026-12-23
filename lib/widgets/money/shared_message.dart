@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/expenses.dart';
+import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/bank_sms.dart';
 import '../../theme/app_palette.dart';
@@ -10,8 +11,9 @@ import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import 'money_widgets.dart';
 
-/// Opens the expense sheet filled in from a message the user shared or pasted.
-/// Nothing is saved until they tap Save.
+/// Logs the spending in a message the user shared or pasted, and says so with
+/// a way to change or delete it. The expense sheet opens instead when the user
+/// has to decide: no clear amount, another currency, or a message seen before.
 Future<void> showSharedMessage(BuildContext context, WidgetRef ref, String text) async {
   final l10n = AppLocalizations.of(context);
   final read = readSharedMessage(text, DateTime.now());
@@ -26,12 +28,40 @@ Future<void> showSharedMessage(BuildContext context, WidgetRef ref, String text)
     case SharedKind.spending:
       final t = read.txn!;
       final doc = ref.read(expensesProvider);
+      final category = doc.categoryFor(t.merchant) ?? t.category;
       final foreign = t.currency.isNotEmpty && t.currency != doc.currency;
+      final seen = doc.smsSeen.contains(t.ref);
+      if (!seen && !foreign) {
+        final e = ref
+            .read(expensesProvider.notifier)
+            .add(dayKey(t.date), t.amount, category: category, note: t.merchant, source: 'sms', ref: t.ref);
+        HapticFeedback.lightImpact();
+        final what = [
+          '${money(t.amount)} ${l10n.get('cur_${doc.currency}')}',
+          if (t.merchant.isNotEmpty) t.merchant,
+          catLabel(category, l10n),
+          '${t.date.day}/${t.date.month}',
+        ].join(' · ');
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(l10n.fmt('sharedAdded', {'what': what})),
+            duration: const Duration(seconds: 8),
+            persist: false, // a bar with a button stays up otherwise
+            action: SnackBarAction(
+              label: l10n.get('sharedChange'),
+              onPressed: () {
+                if (context.mounted) showExpenseSheet(context, ref, edit: e);
+              },
+            ),
+          ));
+        return;
+      }
       await showExpenseSheet(
         context,
         ref,
         from: t,
-        hint: doc.smsSeen.contains(t.ref)
+        hint: seen
             ? l10n.get('sharedAgain')
             : foreign
                 ? l10n.fmt('sharedOtherCurrency', {
