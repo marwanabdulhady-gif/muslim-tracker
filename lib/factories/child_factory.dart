@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/illustrations/habit_icons.dart';
 import '../data/suggested_tasks.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -66,7 +67,7 @@ class ChildFactory implements SectionFactory {
         id: 'quran',
         title: l10n.get('quranZone'),
         color: const Color(0xFF10B981),
-        painter: quranPainter,
+        painter: mushafPainter,
         progress: quranDone / 3,
         summary: '📖 $quranDone / 3',
         build: (c) => _quran(c, ref, data, 2),
@@ -104,7 +105,7 @@ class ChildFactory implements SectionFactory {
         id: 'water',
         title: l10n.get('waterTracker'),
         color: const Color(0xFF0EA5E9),
-        painter: waterDropPainter,
+        painter: glassPainter,
         progress: (data.waterIntake / 8).clamp(0.0, 1.0),
         summary: '💧 ${data.waterIntake} / 8',
         build: (c) => _water(c, ref, data, 1),
@@ -167,7 +168,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('quranZone'),
-      illustration: Illustration(painter: quranPainter, color: c, size: 90, done: done == 3, period: const Duration(seconds: 5)),
+      illustration: Illustration(painter: mushafPainter, color: c, size: 90, done: done == 3, period: const Duration(seconds: 5)),
       color: c,
       progress: done / 3,
       child: Column(
@@ -396,7 +397,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('waterTracker'),
-      illustration: Illustration(painter: waterDropPainter, color: const Color(0xFF0EA5E9), size: 64, done: data.waterIntake >= 8, period: const Duration(seconds: 2)),
+      illustration: Illustration(painter: glassPainter, color: const Color(0xFF0EA5E9), size: 64, done: data.waterIntake >= 8, period: const Duration(seconds: 2)),
       color: const Color(0xFF0EA5E9),
       progress: (data.waterIntake / 8).clamp(0.0, 1.0),
       child: Row(

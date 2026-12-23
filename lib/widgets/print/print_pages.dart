@@ -13,6 +13,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/base.dart';
 import '../illustrations/figures.dart';
+import '../illustrations/habit_icons.dart';
 import '../illustrations/scenes.dart';
 import '../journal/decor.dart';
 import '../journal/paper.dart';
@@ -421,7 +422,7 @@ class DayPrintPage extends StatelessWidget {
           index: n++,
           title: d.t('quranZone'),
           color: CategoryColors.quran,
-          painter: quranPainter,
+          painter: mushafPainter,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _check(context, v(e?.quranRead), d.t('quranWord'), CategoryColors.quran, seed: 1),
             const SizedBox(height: 3),
@@ -493,7 +494,7 @@ class DayPrintPage extends StatelessWidget {
           index: n++,
           title: d.t('waterTracker'),
           color: CategoryColors.water,
-          painter: waterDropPainter,
+          painter: glassPainter,
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (var i = 0; i < 8; i++)
               Doodle(e != null && i < e.waterIntake ? Icons.water_drop : Icons.water_drop_outlined, color: CategoryColors.water, size: 20),
@@ -515,7 +516,7 @@ class DayPrintPage extends StatelessWidget {
           index: n++,
           title: d.t('parentsCorner'),
           color: CategoryColors.family,
-          painter: familyPainter,
+          painter: parentsPainter,
           child: Row(children: [
             SketchCheckbox(checked: v(e?.silatRahim) == true, color: CategoryColors.family, boxColor: p.muted.withValues(alpha: 0.8), size: 18),
             const SizedBox(width: 6),
@@ -527,7 +528,7 @@ class DayPrintPage extends StatelessWidget {
           index: n++,
           title: d.t('knowledgeZone'),
           color: CategoryColors.knowledge,
-          painter: knowledgePainter,
+          painter: growingBookPainter,
           child: Row(children: [
             SketchCheckbox(checked: v(e?.knowledgeCompleted) == true, color: CategoryColors.knowledge, boxColor: p.muted.withValues(alpha: 0.8), size: 18),
             const SizedBox(width: 6),

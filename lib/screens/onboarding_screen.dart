@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/illustrations/habit_icons.dart';
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/companion.dart';
@@ -236,7 +237,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       Care.faith => prayerPainter(style),
                       Care.money => walletPainter,
                       Care.body => fitnessPainter(style),
-                      Care.family => familyPainter,
+                      Care.family => parentsPainter,
                       Care.work => targetPainter,
                     },
                     color: switch (c) {

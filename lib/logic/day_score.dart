@@ -11,7 +11,11 @@ const householdKeys = ['cleaning', 'cooking', 'laundry', 'childcare', 'groceries
 const kidActivityKeys = ['nap', 'food', 'play', 'homework', 'reading', 'helping'];
 
 /// True for keys of the user's own to-do items (not built-in habit keys).
+/// A small habit the user picked, ticked once a day. See data/habit_pack.dart.
+bool isHabitKey(String key) => key.startsWith('habit:');
+
 bool isCustomTodoKey(String key) =>
+    !isHabitKey(key) &&
     !_parentsKeys.contains(key) &&
     !householdKeys.contains(key) &&
     !kidActivityKeys.contains(key) &&
@@ -95,6 +99,11 @@ class DayScore {
     if (on('knowledge')) item(d.knowledgeCompleted, 10);
 
     d.roleSpecificTasks.forEach((key, done) {
+      if (isHabitKey(key)) {
+        // helps the day when it's done, and never holds it back
+        if (done) item(true, 5);
+        return;
+      }
       final String area;
       if (_parentsKeys.contains(key)) {
         area = 'parents';

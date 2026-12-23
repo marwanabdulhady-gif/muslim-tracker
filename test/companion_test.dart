@@ -15,6 +15,13 @@ import 'package:muslim_leader/screens/ideas_screen.dart';
 import 'package:muslim_leader/screens/agreed_screen.dart';
 import 'package:muslim_leader/logic/family_look.dart';
 import 'package:muslim_leader/data/ideas.dart';
+import 'package:muslim_leader/logic/day_score.dart';
+import 'package:muslim_leader/providers/my_habits_provider.dart';
+import 'package:muslim_leader/providers/us_provider.dart';
+import 'package:muslim_leader/screens/habit_pack_screen.dart';
+import 'package:muslim_leader/services/cloud_backup.dart';
+import 'package:muslim_leader/widgets/habits/my_habits_card.dart';
+import 'package:muslim_leader/widgets/heart/us_card.dart';
 import 'package:muslim_leader/data/docs/relatives.dart';
 import 'package:muslim_leader/data/docs/meetings.dart';
 import 'package:muslim_leader/data/adhkar.dart';
@@ -313,6 +320,79 @@ void main() {
       await settle(tester);
       expect(find.byType(NewsScreen), findsOneWidget);
       expect(NewsScreen.waiting, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('a habit is picked from the pack, done with the coach, and never holds the day back', (tester) async {
+      final c = await open(tester, const HabitPackScreen(), morning);
+      final before = DayScore.of(c.read(dailyEntryProvider), UserRole.adultMale, habits: c.read(habitsProvider));
+      expect(c.read(myHabitsProvider), isEmpty);
+      await tester.tap(find.text('Brush my teeth'));
+      await settle(tester);
+      expect(c.read(myHabitsProvider).map((h) => h.id), ['habit:teeth']);
+      int total() => DayScore.of(c.read(dailyEntryProvider), UserRole.adultMale, habits: c.read(habitsProvider)).total;
+      expect(total(), before.total);
+      await tester.pumpWidget(const SizedBox());
+      await close(tester);
+
+      final d = await open(tester, const Scaffold(body: SingleChildScrollView(child: MyHabitsCard())), morning);
+      await settle(tester);
+      expect(find.text("Let's brush our teeth together, just two minutes."), findsOneWidget);
+      await tester.ensureVisible(find.text('Brush my teeth').last);
+      await tester.tap(find.text('Brush my teeth').last);
+      await settle(tester);
+      expect(d.read(dailyEntryProvider).roleSpecificTasks['habit:teeth'], isTrue);
+      expect(find.text('All done, well done!'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a habit of the user\'s own keeps its name, drawing and hour', (tester) async {
+      final c = await open(tester, const HabitPackScreen(), morning);
+      await tester.scrollUntilVisible(find.textContaining('Make a habit of your own'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.textContaining('Make a habit of your own'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Add it to my day'));
+      await tester.tap(find.text('Add it to my day'));
+      await settle(tester);
+      expect(find.text('Write its name first'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Call mum');
+      await tester.tap(find.text('Add it to my day'));
+      await settle(tester);
+      final mine = c.read(myHabitsProvider).single;
+      expect((mine.name.en, mine.own, mine.private, mine.from), ('Call mum', true, true, 18 * 60));
+      expect(HabitPrefsNotifier().state.own.single.name, 'Call mum');
+      await close(tester);
+    });
+
+    testWidgets("a married woman's corner opens only when she asks, stays on the phone, and forgets when closed", (tester) async {
+      Hive.box('settings').put('userRole', UserRole.adultFemale.index);
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: Column(children: [UsInvitation(), UsCard()]))), morning);
+      expect(find.text('My husband and I'), findsNothing);
+      await tester.tap(find.text('Open it'));
+      await settle(tester);
+      expect(find.text('My husband and I'), findsOneWidget);
+      await tester.ensureVisible(find.text('Molokhia'));
+      await tester.tap(find.text('Molokhia'));
+      await tester.ensureVisible(find.text('I intend it'));
+      await tester.tap(find.text('I intend it'));
+      await settle(tester);
+      final day = c.read(usProvider).day(dayKey(c.read(currentDateProvider)));
+      expect((day.food, day.renewed), ('Molokhia', true));
+      expect(CloudBackup.isBackedUp(UsNotifier.keyFor('guest')), isFalse);
+      c.read(usProvider.notifier).home(17 * 60);
+      expect(c.read(usProvider).remindsAt, isNull);
+      c.read(usProvider.notifier).remind(true);
+      expect(c.read(usProvider).remindsAt, 16 * 60 + 20);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Close this corner'));
+      await tester.tap(find.text('Close this corner'));
+      await settle(tester);
+      await tester.tap(find.text('Close this corner').last);
+      await settle(tester);
+      expect(c.read(usProvider).on, isFalse);
+      expect('${Hive.box('settings').get(UsNotifier.keyFor('guest'))}', isNot(contains('Molokhia')));
+      expect(untilHome(110, 'ar'), 'فاضل ساعة و50 دقيقة على رجوعه');
+      expect(untilHome(185, 'ar'), 'فاضل 3 ساعات و5 دقايق على رجوعه');
       await close(tester);
     });
 

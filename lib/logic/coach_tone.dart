@@ -34,6 +34,7 @@ bool? _left(String id, DailyEntry page) => switch (id) {
       'task_set' => page.mainTask.trim().isEmpty,
       'task_done' => page.mainTask.trim().isEmpty ? null : !page.mainTaskCompleted,
       'water' => page.waterIntake < 4,
+      _ when id.startsWith('habit:') => page.roleSpecificTasks[id] != true,
       _ when id.startsWith('prayer_') => page.prayerStatus[id.substring(7)]?.fard != true,
       _ => null,
     };
@@ -46,6 +47,7 @@ bool _used(DailyEntry page) =>
     page.quranRead ||
     page.mainTask.trim().isNotEmpty ||
     page.waterIntake > 0 ||
+    page.roleSpecificTasks.entries.any((e) => e.value && e.key.startsWith('habit:')) ||
     page.reflection.trim().isNotEmpty;
 
 /// How many days in a row before [day] the user left [id] open. [pageOf] gives
@@ -59,10 +61,11 @@ int missesBefore(String id, DateTime day, DailyEntry? Function(DateTime day) pag
     if (page == null || !_used(page) || _left(id, page) != true) break;
     n++;
   }
-  // The sleep adhkar came later than the rest: pages from before can't tell.
-  if (id == 'azkar_sleep' && n > 0) {
+  // The sleep adhkar and the small habits came later than the rest: pages from
+  // before can't tell.
+  if ((id == 'azkar_sleep' || id.startsWith('habit:')) && n > 0) {
     final before = pageOf(DateTime(day.year, day.month, day.day - n - 1));
-    if (before == null || before.azkar['sleep'] != true) return 0;
+    if (before == null || _left(id, before) != false) return 0;
   }
   return n;
 }
@@ -83,7 +86,7 @@ typedef CoachNudge = (Say title, Say body);
 /// Tender ones are where they always were. It may show on a locked phone, so
 /// no line says for how long. The jokes are about the phone and the busy day,
 /// never about worship itself.
-CoachNudge? nudgeFor(String id, CoachTone tone) => _nudges[id.startsWith('prayer_') ? 'prayer' : id]?[tone];
+CoachNudge? nudgeFor(String id, CoachTone tone) => _nudges[id.startsWith('prayer_') ? 'prayer' : id.startsWith('habit:') ? 'habit' : id]?[tone];
 
 /// Said shortly before a prayer's time ends, to someone who keeps letting it
 /// go by; null while the tone is still a gentle one.
@@ -106,6 +109,21 @@ String inOneLine(CoachNudge nudge, String lang, {bool her = false, String name =
 }
 
 const _nudges = <String, Map<CoachTone, CoachNudge>>{
+  // the user's own small habits; which one isn't said, it may be private
+  'habit': {
+    CoachTone.sympathetic: (
+      Say('عارف إن يومك زحمة{n}', 'I know your day is full{n}', 'عارفة إن يومك زحمة{n}'),
+      Say('دقيقتين صغيرين لعادتك، وأعملها معاك.', 'Two small minutes for your habit. I will do it with you.', 'دقيقتين صغيرين لعادتك، وأعملها معاكي.')
+    ),
+    CoachTone.playful: (
+      Say('عادتك بتسأل عليك يا وحش', 'Your habit is asking about you, champ', 'عادتك بتسأل عليكي يا قمر'),
+      Say('بتقول إن الموبايل خدك منها. نصالحها؟', 'It says the phone stole you away. Shall we make up?', 'بتقول إن الموبايل خدك منها. نصالحها؟')
+    ),
+    CoachTone.firm: (
+      Say('قوم اعملها دلوقتي{n}', 'Get up and do it now{n}', 'قومي اعمليها دلوقتي{n}'),
+      Say('إنت اللي اخترتها لنفسك. دقيقتين وتبقى خلصت.', 'You chose it for yourself. Two minutes and it is done.', 'إنتي اللي اخترتيها لنفسك. دقيقتين وتبقي خلصتي.')
+    ),
+  },
   'prayer': {
     CoachTone.sympathetic: (
       Say('{p} مستنياك{n}', '{p} is waiting for you{n}', 'يلا يا قمر، {p} مستنياكِ'),

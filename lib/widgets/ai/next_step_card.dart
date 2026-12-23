@@ -27,7 +27,8 @@ import '../journal/ink_text.dart';
 /// The suggestion as a sentence, firmer when the same thing keeps being left.
 String stepText(AppLocalizations l10n, NextStep step, {bool her = false, CoachTone tone = CoachTone.tender, String name = ''}) {
   if (nudgeFor(step.id, tone) case final nudge? when !step.args.containsKey('p')) {
-    return inOneLine(nudge, l10n.locale.languageCode, her: her, name: name);
+    final line = inOneLine(nudge, l10n.locale.languageCode, her: her, name: name);
+    return step.args['h'] == null ? line : '${step.args['h']} $line';
   }
   final args = {...step.args};
   if (args['p'] case final String prayer) args['p'] = l10n.get(prayer);
@@ -80,6 +81,8 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       record((day, done) => day.updateAzkar('sleep', done));
     case StepAction.readAzkar:
       await AdhkarScreen.open(context, AdhkarTime.values.byName(action.value));
+    case StepAction.doHabit:
+      record((day, done) => day.updateRoleTask(action.value, done));
     case StepAction.finishTask:
       record((day, done) => day.updateMainTaskCompleted(done));
     default:

@@ -130,6 +130,9 @@ enum CoachMood {
   /// Counting its coins.
   money(poseMoney),
 
+  /// Brushing its teeth.
+  brush(poseBrush),
+
   /// "Oh no."
   oops(poseOops);
 

@@ -37,6 +37,19 @@ void main() {
     expect([for (final id in ['a', 'b', 'c']) doc.misses(id, '2026-12-23')], [true, false, false]);
   });
 
+  test('an idea stays away for more than a week, and no two are the same', () {
+    expect(ideas.map((i) => i.id).toSet().length, ideas.length);
+    expect(ideas.map((i) => i.text.ar).toSet().length, ideas.length);
+    for (final someone in [true, false]) {
+      final seen = <String>{};
+      for (var d = 0; d < 9; d++) {
+        for (final i in ideasFor(DateTime(2026, 12, 23 + d), someone: someone)) {
+          expect(seen.add(i.id), isTrue, reason: '${i.id} came back on day $d');
+        }
+      }
+    }
+  });
+
   test('the ideas change with the day, and leave relatives out when there are none', () {
     final day = DateTime(2026, 12, 23);
     final a = ideasFor(day, someone: true), b = ideasFor(day.add(const Duration(days: 1)), someone: true);
