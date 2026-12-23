@@ -19,11 +19,13 @@ class CoachPicture extends ConsumerWidget {
   final double size;
   final CoachLook? look; // to try one on; otherwise the user's own
   final CoachMood? doing; // something else than usual in that scene
-  const CoachPicture(this.scene, {super.key, this.size = 200, this.look, this.doing});
+  final bool? her; // for someone else than the coach
+  const CoachPicture(this.scene, {super.key, this.size = 200, this.look, this.doing, this.her});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final style = switch (ref.watch(userRoleProvider)) {
+      _ when her != null => her! ? FigureStyle.woman : FigureStyle.man,
       UserRole.adultFemale => FigureStyle.woman,
       UserRole.child => FigureStyle.kid,
       _ => FigureStyle.man,
@@ -63,7 +65,7 @@ class CoachMoment extends StatelessWidget {
       children: [
         CoachPicture(scene, size: size, doing: doing),
         const SizedBox(height: 18),
-        Text(title, textAlign: TextAlign.center, style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 32, height: 1.2)),
+        Text(title, textAlign: TextAlign.center, style: bigTitle(context)),
         if (line != null) ...[
           const SizedBox(height: 8),
           Text(line!, textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.5)),
@@ -76,3 +78,7 @@ class CoachMoment extends StatelessWidget {
     );
   }
 }
+
+/// The one line a page is about: thick and friendly, read at a glance.
+TextStyle bigTitle(BuildContext context, {Color? color, double size = 28}) =>
+    context.text.titleSmall!.copyWith(color: color ?? context.palette.ink, fontSize: size, height: 1.35);

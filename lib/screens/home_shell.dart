@@ -31,6 +31,7 @@ import '../data/docs/moments.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 import 'morning_screen.dart';
+import 'news_screen.dart';
 import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
@@ -45,6 +46,7 @@ import '../data/docs/synced_doc.dart';
 import '../data/family/family.dart';
 import '../logic/day_score.dart';
 import '../logic/habit_reminders.dart';
+import '../data/docs/meetings.dart';
 import '../data/docs/relatives.dart';
 import '../widgets/journal/doodle_icons.dart';
 
@@ -155,7 +157,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (!mounted || _greeting || !ref.read(onboardedProvider)) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
     final morning = ref.read(visitProvider) == Visit.morning;
-    if (!_back && !morning) return;
+    if (!_back && !morning) {
+      if (!NewsScreen.waiting) return;
+      _greeting = true;
+      NewsScreen.open(context).whenComplete(() {
+        _greeting = false;
+        _greet(); // the morning may have come meanwhile
+      });
+      return;
+    }
     _greeting = true;
     openToday(ref);
     if (_back) {
@@ -180,6 +190,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      case 'meeting':
+        openToday(ref);
+        setState(() => _index = 0);
       case 'morning' when ref.read(userRoleProvider) != UserRole.child:
         if (_greeting) return;
         openToday(ref);
@@ -294,6 +307,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         page: isToday ? data : null,
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
+        meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         metToday: {
           for (final v in Visit.values)
             if (ref.read(visitsProvider.notifier).met(v, today)) v,
@@ -332,6 +346,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(coachLookProvider, (_, __) => _scheduleReminders());
     ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
+    ref.listen(meetingsProvider, (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());

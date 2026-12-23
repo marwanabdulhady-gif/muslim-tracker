@@ -9,6 +9,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
+import 'package:muslim_leader/screens/news_screen.dart';
+import 'package:muslim_leader/screens/ideas_screen.dart';
+import 'package:muslim_leader/screens/agreed_screen.dart';
+import 'package:muslim_leader/logic/family_look.dart';
+import 'package:muslim_leader/data/ideas.dart';
+import 'package:muslim_leader/data/docs/relatives.dart';
+import 'package:muslim_leader/data/docs/meetings.dart';
 import 'package:muslim_leader/data/adhkar.dart';
 import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/data/docs/expenses.dart';
@@ -194,7 +202,7 @@ void main() {
       await Hive.box('settings').clear();
       await Hive.box('user_docs').clear();
       await Hive.box<DailyEntry>('daily_entries').clear();
-      Hive.box('settings').putAll({'onboarded': true, 'companionMet': true});
+      Hive.box('settings').putAll({'onboarded': true, 'companionMet': true, 'newsSeen': 99});
       NotificationService.opened.value = null;
       photos = _Photos();
     });
@@ -296,6 +304,74 @@ void main() {
       expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
       expect(c.read(remindersProvider).companion, isFalse);
       expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('what is new shows once', (tester) async {
+      Hive.box('settings').put('newsSeen', 0);
+      await open(tester, const HomeShell(), DateTime(2026, 12, 23, 3));
+      await settle(tester);
+      expect(find.byType(NewsScreen), findsOneWidget);
+      expect(NewsScreen.waiting, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('an idea is turned over, and a liked one joins the day', (tester) async {
+      final c = await open(tester, const IdeasScreen(), morning);
+      final cards = c.read(ideasProvider).cards;
+      final i = cards.indexWhere((x) => x.kind == IdeaKind.todo);
+      for (var n = 0; n < i; n++) {
+        await tester.tap(find.text('Another'));
+        await settle(tester);
+      }
+      await tester.tap(find.text('I like it'));
+      await settle(tester);
+      expect(c.read(dailyEntryProvider).roleSpecificTasks[cards[i].text.en], isFalse);
+      expect(find.text(cards[i].text.en), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('a meeting is agreed from the sheet, and can be cancelled and undone', (tester) async {
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
+      c.read(relativesProvider.notifier).add('Mona', 'maternalAunt');
+      await settle(tester);
+      await tester.tap(find.textContaining('We set a time'));
+      await settle(tester);
+      await tester.tap(find.text('Agreed'));
+      await settle(tester);
+      expect(find.text('Write who it is with'), findsOneWidget);
+      await tester.tap(find.text('Mona').last);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Agreed'));
+      await tester.tap(find.text('Agreed'));
+      await settle(tester);
+      expect(c.read(meetingsProvider).single.who, 'Mona');
+      expect(find.byType(AgreedScreen), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      expect(c.read(meetingsProvider), isEmpty);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(c.read(meetingsProvider), hasLength(1));
+      await close(tester);
+    });
+
+    testWidgets('a relative is dressed before being added', (tester) async {
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
+      await tester.tap(find.textContaining('＋'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'Grandma');
+      await tester.tap(find.text('Change how they look'));
+      await settle(tester);
+      await tester.tap(find.text('Child'));
+      await settle(tester);
+      await tester.tap(find.text('Looks good'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(lookOf(c.read(relativesProvider).people.single).age, CoachAge.kid);
+      expect(find.text('Grandma'), findsOneWidget);
       await close(tester);
     });
 
