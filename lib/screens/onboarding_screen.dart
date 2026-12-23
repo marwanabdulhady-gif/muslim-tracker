@@ -1,29 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/companion.dart';
 import '../logic/prayer_schedule.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/companion_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_themes.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/companion/coach_moment.dart';
+import '../widgets/companion/companion_card.dart';
 import '../widgets/habit_meta.dart';
 import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/coach_scenes.dart';
+import '../widgets/illustrations/figures.dart';
+import '../widgets/illustrations/scenes.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
 import '../services/location_service.dart';
+import '../services/paper_sounds.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
 
-/// First-run setup, written like the first pages of a new journal:
-/// 1) who it's for  2) which habits to track (start small)  3) your city.
+/// One question on each page.
+enum _Ask { who, name, cares, city, talk }
+
+/// The first pages of a new journal: the coach gets to know its owner, one
+/// question a page. Everything can be changed later in the settings.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -32,192 +44,317 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  int _step = 0;
-  late Set<String> _habits = {...Habit.starter};
+  _Ask _at = _Ask.who;
+  final _name = TextEditingController();
+  final _cares = {Care.faith};
+  TalkLevel? _talk = TalkLevel.normal; // null: not for now
+  bool _finishing = false;
 
-  bool get _isKid => ref.read(userRoleProvider) == UserRole.child;
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
-  List<int> get _steps => _isKid ? [0, 2] : [0, 1, 2];
+  List<_Ask> get _pages => ref.read(userRoleProvider) == UserRole.child ? const [_Ask.who, _Ask.city] : _Ask.values;
 
-  void _next() {
-    final steps = _steps;
-    final i = steps.indexOf(_step);
-    if (i < steps.length - 1) {
-      setState(() => _step = steps[i + 1]);
-    } else {
-      if (!_isKid) ref.read(habitsProvider.notifier).set(_habits);
-      ref.read(onboardedProvider.notifier).complete();
+  Future<void> _next() async {
+    FocusScope.of(context).unfocus();
+    if (_at == _Ask.name) {
+      final name = _name.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+      ref.read(companionPrefsProvider.notifier).set(ref.read(companionPrefsProvider).copyWith(name: name, met: true));
     }
+    final i = _pages.indexOf(_at);
+    if (i < _pages.length - 1) {
+      PaperSounds.play(PaperSound.check);
+      setState(() => _at = _pages[i + 1]);
+      return;
+    }
+    if (_finishing) return;
+    setState(() => _finishing = true);
+    if (_at == _Ask.talk) {
+      ref.read(habitsProvider.notifier).set(habitsFor(_cares, her: ref.read(speaksToHerProvider)));
+      final talk = _talk;
+      if (talk != null) {
+        ref.read(remindersProvider.notifier).set(ref.read(remindersProvider).copyWith(talk: talk));
+        await letItTalk(context, ref);
+      }
+    }
+    if (mounted) ref.read(onboardedProvider.notifier).complete();
   }
 
   void _back() {
-    final steps = _steps;
-    final i = steps.indexOf(_step);
-    if (i > 0) setState(() => _step = steps[i - 1]);
+    final i = _pages.indexOf(_at);
+    if (i > 0) setState(() => _at = _pages[i - 1]);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final steps = _steps;
-    final index = steps.indexOf(_step).clamp(0, steps.length - 1);
-    final last = index == steps.length - 1;
+    ref.watch(userRoleProvider);
+    final pages = _pages;
+    final index = pages.indexOf(_at);
+    final last = index == pages.length - 1;
 
-    final page = switch (_step) {
-      0 => const _WelcomeStep(),
-      1 => _HabitsStep(selected: _habits, onChanged: (h) => setState(() => _habits = h)),
-      _ => const _CityStep(),
-    };
-
-    return Scaffold(
-      body: PaperBackground(
-        kind: _step == 1 ? PaperKind.dots : PaperKind.ruled,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 520),
-                  transitionBuilder: (c, a) => PageTurn(animation: a, child: c),
-                  layoutBuilder: (cur, prev) => Stack(children: [...prev, if (cur != null) cur]),
-                  child: KeyedSubtree(key: ValueKey(_step), child: page),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: Row(
-                  children: [
-                    if (index > 0)
-                      TextButton(onPressed: _back, child: Text(l10n.get('back')))
-                    else
-                      const SizedBox(width: 64),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(steps.length, (i) {
-                          final on = i == index;
-                          return AnimatedContainer(
-                            duration: AppMotion.medium,
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            width: on ? 22 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: on ? p.pen : p.border,
-                              borderRadius: BorderRadius.circular(8),
+    return PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Scaffold(
+        body: PaperBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (index > 0)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(onPressed: _back, child: Text(l10n.get('back'))),
+                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < pages.length; i++)
+                            AnimatedContainer(
+                              duration: AppMotion.medium,
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              width: i == index ? 22 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(color: i <= index ? p.pen : p.border, borderRadius: BorderRadius.circular(8)),
                             ),
-                          );
-                        }),
+                        ],
                       ),
-                    ),
-                    SizedBox(
-                      width: 130,
-                      child: InkButton(label: last ? l10n.get('start') : l10n.get('next'), onPressed: _next),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 520),
+                    transitionBuilder: (c, a) => PageTurn(animation: a, child: c),
+                    layoutBuilder: (cur, prev) => Stack(children: [...prev, if (cur != null) cur]),
+                    child: KeyedSubtree(key: ValueKey(_at), child: _page(context)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(48, 8, 28, 20),
+                  child: ValueListenableBuilder(
+                    valueListenable: _name,
+                    builder: (context, name, _) => InkButton(
+                      label: l10n.get(last ? 'startOpen' : (_at == _Ask.name && name.text.trim().isEmpty ? 'companionNameSkip' : 'next')),
+                      loading: _finishing,
+                      onPressed: _next,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-// ------------------------------------------------------------------ step 1
-
-class _WelcomeStep extends ConsumerWidget {
-  const _WelcomeStep();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget _page(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
-    return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 28, 24, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: InkStamp(center: '☾', ring: l10n.get('appTitle'), color: p.accent, size: 110, angle: -0.1)
-                .animate()
-                .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
-                .fadeIn(),
-          ),
-          const SizedBox(height: 22),
-          Text(l10n.get('welcomeTitle'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 140),
-          const SizedBox(height: 8),
-          Text(l10n.get('welcomeSub'), style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.6)),
-          const SizedBox(height: 28),
-          Text(l10n.get('whoAreYou'), style: context.text.headlineSmall),
-          const SizedBox(height: 12),
-          Row(
+    final her = ref.watch(speaksToHerProvider);
+
+    switch (_at) {
+      case _Ask.who:
+        return _Question(
+          scene: CoachScene.hello,
+          title: l10n.get('askWho', her: her),
+          line: l10n.get('askWhoSub'),
+          child: Row(
             children: [
-              for (final r in UserRole.values) ...[
+              for (final (r, emoji, label) in const [
+                (UserRole.adultMale, '👨', 'man'),
+                (UserRole.adultFemale, '🧕', 'woman'),
+                (UserRole.child, '🧒', 'child'),
+              ]) ...[
                 Expanded(
                   child: _Choice(
-                    emoji: switch (r) {
-                      UserRole.adultMale => '👨',
-                      UserRole.adultFemale => '🧕',
-                      UserRole.child => '🧒',
-                    },
-                    label: l10n.get(switch (r) {
-                      UserRole.adultMale => 'man',
-                      UserRole.adultFemale => 'woman',
-                      UserRole.child => 'child',
-                    }),
+                    emoji: emoji,
+                    label: l10n.get(label),
                     selected: role == r,
                     seed: r.index,
                     onTap: () => ref.read(userRoleProvider.notifier).setRole(r),
                   ),
                 ),
-                if (r != UserRole.values.last) const SizedBox(width: 10),
+                if (r != UserRole.child) const SizedBox(width: 10),
               ],
             ],
           ),
+        );
+      case _Ask.name:
+        return _Question(
+          scene: CoachScene.hello,
+          title: l10n.get('askName', her: her),
+          child: SketchBorder(
+            color: p.pen,
+            width: 2,
+            seed: 4,
+            fill: p.card,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextField(
+              controller: _name,
+              textAlign: TextAlign.center,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.words,
+              inputFormatters: [LengthLimitingTextInputFormatter(24)],
+              onSubmitted: (_) => _next(),
+              style: context.text.headlineMedium?.copyWith(color: p.pen),
+              decoration: InputDecoration(
+                hintText: l10n.get('companionNameHint'),
+                hintStyle: context.text.titleMedium?.copyWith(color: p.muted),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
+            ),
+          ),
+        );
+      case _Ask.cares:
+        final name = ref.watch(companionPrefsProvider).name;
+        final style = her ? FigureStyle.woman : FigureStyle.man;
+        return _Question(
+          title: '${name.isEmpty ? '' : '${l10n.fmt('niceToMeet', {'n': name})}\n'}${l10n.get('askCares', her: her)}',
+          line: l10n.get('askCaresSub', her: her),
+          child: Column(
+            children: [
+              for (final c in Care.values)
+                _Answer(
+                  picture: Illustration(
+                    painter: switch (c) {
+                      Care.faith => prayerPainter(style),
+                      Care.money => walletPainter,
+                      Care.body => fitnessPainter(style),
+                      Care.family => familyPainter,
+                      Care.work => targetPainter,
+                    },
+                    color: switch (c) {
+                      Care.faith => CategoryColors.prayer,
+                      Care.money => CategoryColors.money,
+                      Care.body => CategoryColors.fitness,
+                      Care.family => CategoryColors.family,
+                      Care.work => CategoryColors.tasks,
+                    },
+                    size: 40,
+                  ),
+                  label: l10n.get('care_${c.name}', her: her),
+                  selected: _cares.contains(c),
+                  onTap: () => setState(() => _cares.contains(c) ? _cares.remove(c) : _cares.add(c)),
+                ),
+            ],
+          ),
+        );
+      case _Ask.city:
+        return _Question(
+          title: l10n.get('askCity', her: her),
+          line: l10n.get('myCitySub'),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
+          ),
+        );
+      case _Ask.talk:
+        return _Question(
+          scene: CoachScene.rest,
+          title: l10n.get('askTalk', her: her),
+          line: l10n.get('askTalkSub', her: her),
+          child: Column(
+            children: [
+              for (final (level, emoji, label) in const [
+                (TalkLevel.little, '🌱', 'talk_little'),
+                (TalkLevel.normal, '🌿', 'talk_normal'),
+                (TalkLevel.lots, '🌳', 'talk_lots'),
+                (null, '🌙', 'nsLater'),
+              ])
+                _Answer(
+                  picture: EmojiGlyph(emoji, size: 28),
+                  label: l10n.get(label),
+                  selected: _talk == level,
+                  onTap: () => setState(() => _talk = level),
+                ),
+            ],
+          ),
+        );
+    }
+  }
+}
+
+/// One page: the coach, its question, and the answers.
+class _Question extends StatelessWidget {
+  final CoachScene? scene;
+  final String title;
+  final String? line;
+  final Widget child;
+  const _Question({this.scene, required this.title, this.line, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SingleChildScrollView(
+      padding: const EdgeInsetsDirectional.fromSTEB(48, 16, 28, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (scene case final scene?) ...[Center(child: CoachPicture(scene, size: 180)), const SizedBox(height: 12)],
+          Text(title, textAlign: TextAlign.center, style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 32, height: 1.25)),
+          if (line != null) ...[
+            const SizedBox(height: 6),
+            Text(line!, textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.5)),
+          ],
+          const SizedBox(height: 22),
+          child,
         ],
       ),
     );
   }
 }
 
-// ------------------------------------------------------------------ step 2
-
-class _HabitsStep extends ConsumerWidget {
-  final Set<String> selected;
-  final ValueChanged<Set<String>> onChanged;
-  const _HabitsStep({required this.selected, required this.onChanged});
+/// A line to tick, with its little drawing.
+class _Answer extends StatelessWidget {
+  final Widget picture;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Answer({required this.picture, required this.label, required this.selected, required this.onTap});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
+  Widget build(BuildContext context) {
     final p = context.palette;
-    final female = ref.watch(userRoleProvider) == UserRole.adultFemale;
-    final metas = HabitMeta.forRole(female: female);
-    return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(48, 24, 20, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.get('myHabits'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 110),
-          const SizedBox(height: 6),
-          Text(l10n.get('myHabitsSub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 18),
-          HabitGrid(
-            metas: metas,
-            selected: selected,
-            onToggle: (id) {
-              if (id == Habit.prayer) return;
-              final next = {...selected};
-              next.contains(id) ? next.remove(id) : next.add(id);
-              onChanged(next);
-            },
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TapScale(
+        onTap: onTap,
+        scale: 0.98,
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: SketchBorder(
+            color: selected ? p.pen : p.border,
+            width: selected ? 2.2 : 1.3,
+            seed: label.length,
+            fill: selected ? p.highlighter : p.card,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                SizedBox.square(dimension: 40, child: Center(child: picture)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(label, style: context.text.titleMedium?.copyWith(color: p.ink))),
+                SketchCheckbox(checked: selected, color: p.pen, boxColor: p.muted, size: 24, seed: label.length),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -292,34 +429,6 @@ class HabitGrid extends StatelessWidget {
         ],
       );
     });
-  }
-}
-
-// ------------------------------------------------------------------ step 3
-
-class _CityStep extends ConsumerWidget {
-  const _CityStep();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 24, 20, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.get('myCity'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 100),
-          const SizedBox(height: 6),
-          Text(l10n.get('myCitySub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 16),
-          const CityPicker(),
-          const SizedBox(height: 18),
-          const PrayerTimesPreview(),
-        ],
-      ),
-    );
   }
 }
 
