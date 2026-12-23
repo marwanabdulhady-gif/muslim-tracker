@@ -8,6 +8,7 @@ import 'package:llamadart/llamadart.dart';
 
 import '../data/docs/plans.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/day_log.dart';
 import '../logic/bank_sms.dart';
 import '../logic/coach_tools.dart';
 import '../logic/day_score.dart';
@@ -378,6 +379,19 @@ class LocalCoachNotifier extends StateNotifier<LocalCoachState> {
   /// The tools that fit [question]; empty when it only needs an answer.
   Future<List<ToolCall>> pickTools(String question) async =>
       settleCalls(toolCallsFrom(await askJson(system: toolPrompt, user: question, schema: toolSchema, maxTokens: 200, temp: 0)), question);
+
+  /// What the user said about the day, with misheard words corrected when the
+  /// model is awake. Slow or no answer: the words as they are.
+  Future<DayLog> readDay(String text) async {
+    final plain = DayLog.fromWords(text);
+    if (state.stage != LocalStage.ready || plain.isTalk) return plain;
+    final tooLong = Timer(const Duration(seconds: 45), stop);
+    try {
+      return DayLog.corrected(text, await askJson(system: tidyPrompt, user: text, schema: tidySchema, maxTokens: 700, temp: 0));
+    } finally {
+      tooLong.cancel();
+    }
+  }
 
   /// Bank messages the fixed rules couldn't read: the model pulls out the
   /// spending (JSON locked to [bankSmsSchema]). Loads the model if needed and

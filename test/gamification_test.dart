@@ -824,7 +824,7 @@ void main() {
       ('دفعت 1,200 ريال إيجار الشقة', '💸 1200 في إيجار الشقة'),
       ('غسلت العربية وناوي أكلم أخويا بالليل', '✓ غسلت العربية|☐ تعملها بعدين: أكلم أخويا بالليل'),
       // not done, not theirs to tick
-      ('ما صليتش المغرب', '✎ ما صليتش المغرب'),
+      ('ما صليتش المغرب', '☐ لسه ما صليتش المغرب'),
       ('هصلي العشا', '☐ تعملها بعدين: هصلي العشا'),
       ('صليت سنة الفجر', '✓ صليت سنة الفجر'),
       ('ما شربتش مية ولا اتمرنت', '✎ ما شربتش مية ولا اتمرنت'),
@@ -840,6 +840,76 @@ void main() {
     }
     expect(wantsTalk('صليت العصر ودفعت 10 ريال بنزين'), isFalse);
     expect(DayLog.fromWords('').isEmpty, isTrue);
+  });
+
+  test('day log: a misheard sentence is asked about, never ticked', () {
+    final ar = AppLocalizations(const Locale('ar')), en = AppLocalizations(const Locale('en'));
+    // word for word what the phone heard, 2026-12-23
+    final log = DayLog.fromWords('انا ماصلتش ولا الظهر ولا الفقر ويارييت تصلي العصر يعني انا جبت فطار انا يوسف بخ وعشرين ريال وجبت اهوال صمول بسبعه ريال');
+    expect(log.prayers, isEmpty);
+    expect(log.done, isEmpty);
+    expect([for (final l in log.lines) '${l.log.describe(ar).single} <${l.heard}>'], [
+      '☐ لسه ما صليتش الظهر <>',
+      '☐ لسه ما صليتش الفجر <الفقر>',
+      '☐ تعملها بعدين: تصلي العصر <يارييت تصلي العصر يعني انا>',
+      '💸 20 في فطار يوسف <بخ وعشرين>',
+      '💸 7 في اهوال صمول <>',
+    ]);
+    expect(log.spent.map((s) => s.category), ['food', 'groceries']);
+    expect(DayLog.fromWords('صليت الفقر والضهر').lines.map((l) => l.heard), containsAll(['الفقر', '']));
+    // Gemma's correction doubts only the prayer it corrected
+    final fixed2 = DayLog.corrected('ما صليتش الضهر ولا الفطر', const {
+      'lines': [{'heard': 'ما صليتش الضهر ولا الفطر', 'means': 'ما صليتش الضهر ولا الفجر'}],
+    });
+    expect({for (final l in fixed2.lines) l.log.missed.single: l.heard}, {'fajr': 'الفطر', 'dhuhr': ''});
+    // late, or not yet? asked
+    expect(DayLog.fromWords('صليت الضهر بس اتأخرت في العصر').lines.map((l) => (l.log.prayers.single.prayer, l.heard)), [('dhuhr', ''), ('asr', 'اتأخرت في العصر')]);
+    expect(DayLog.fromWords('فاتني الفجر').missed, ['fajr']);
+    expect(DayLog.fromWords('كنت عايز أروح الجيم').todo, isEmpty);
+    expect(DayLog.fromWords('مشيت تلت ساعة').exerciseMinutes, 20);
+    for (final q in ['ياريت أصلي العصر', 'يا ريت أصحى بدري', 'مصلتش العصر', 'ما صليتش العصر ولا المغرب']) {
+      final l = DayLog.fromWords(q);
+      expect(l.prayers, isEmpty, reason: q);
+      expect(l.done, isEmpty, reason: q);
+    }
+    // every line reads back as itself, and a correction is understood
+    for (final (l10n, q) in [
+      (ar, 'صليت الفجر متأخر والعصر في وقته وقريت 3 صفحات قرآن وشربت كوبايتين مية ومشيت نص ساعة وأذكار الصبح ودفعت 25 ريال في الفطار وما صليتش المغرب'),
+      (en, 'I prayed fajr late and read 3 pages and drank 2 glasses of water and walked 30 minutes and spent 25 riyals on lunch'),
+    ]) {
+      final lines = DayLog.fromWords(q).lines;
+      expect(lines.length, greaterThan(4));
+      for (final l in lines) {
+        expect(l.log.reread(l.log.say(l10n)).map((x) => x.log.describe(l10n).join()).join('|'), l.log.describe(l10n).join(), reason: l.log.say(l10n));
+      }
+    }
+    final fixed = log.lines[3].log.reread('دفعت 25 في الفطار').single;
+    expect(fixed.log.spent.single.amount, 25);
+    expect(fixed.heard, isEmpty);
+    expect(log.lines.first.log.reread('  '), isEmpty);
+  });
+
+  test('day log: the model may correct a misheard word, and nothing else', () {
+    final ar = AppLocalizations(const Locale('ar'));
+    List<String> read(String text, List<(String, String)> lines) => [
+          for (final l in DayLog.corrected(text, {
+            'lines': [for (final (h, m) in lines) {'heard': h, 'means': m}],
+          }).lines)
+            '${l.log.describe(ar).single} <${l.heard}>',
+        ];
+    // Gemma's real answers
+    expect(read('ودفعت خمسين ريال بنزيل', [('ودفعت خمسين ريال بنزيل', 'ودفعت خمسين ريال بنزين')]), ['💸 50 في بنزين <بنزيل>']);
+    expect(read('وكلمت المدير في الاكتماع', [('وكلمت المدير في الاكتماع', 'وكلمت المدير في الاجتماع')]), ['✓ كلمت المدير في الاجتماع <الاكتماع>']);
+    expect(read('واكلت كفتا عند امي', [('واكلت كفتا عند امي', 'وأكلت كفتة عند أمي')]), ['✓ اكلت كفتة عند امي <>']);
+    expect(read('جبت اهوال صمول بسبعه ريال', [('جبت اهوال صمول بسبعه ريال', 'جبت أهوائي صلاة بسبعة ريال')]), ['💸 7 في اهوال صمول <>']);
+    // a prayer, a number, "not" or a deed stays the user's
+    for (final (h, m) in [
+      ('صليت العصر', 'صليت العشا'), ('ما صليتش العصر', 'أنا صليت العصر'), ('دفعت 20 ريال بنزين', 'دفعت 25 ريال بنزين'), //
+      ('دفعت خمسه ريال شاي', 'دفعت خمسين ريال شاي'), ('ناوي اصلي العصر', 'صليت أصلي العصر'), ('صليت العصر', 'صليت العصر والمغرب'),
+    ]) {
+      expect(read(h, [(h, m)]), read(h, const []), reason: m);
+    }
+    expect(DayLog.corrected('صليت العصر', const {'lines': 'x'}).prayers.single.prayer, 'asr');
   });
 
   test('bank messages read by the model: only real amounts, only spending', () {
@@ -1005,6 +1075,25 @@ void main() {
     await tester.tap(findDrawn('✓ Save to today'));
     await tester.pump(const Duration(seconds: 1));
     expect(container.read(dailyEntryProvider).quranPages, before + 2);
+    // what isn't clear is off until the user says yes; any line can be changed
+    await tester.enterText(find.byType(TextField), 'I prayed fajt and I read 4 pages and I washed the car');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(seconds: 1));
+    expect(findDrawn('I heard “fajt”. Is this right?'), findsOneWidget);
+    expect([for (final c in tester.widgetList<Checkbox>(find.byType(Checkbox))) c.value], [false, true, true]);
+    await tester.tap(find.byTooltip('Change it').at(1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField).last, 'I read 3 pages');
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pump();
+    await tester.tap(findDrawn('✓ Save to today'));
+    await tester.pump(const Duration(seconds: 1));
+    final page = container.read(dailyEntryProvider);
+    expect(page.quranPages, before + 5);
+    expect(page.prayerStatus['fajr']?.fard ?? false, isFalse);
+    expect(page.roleSpecificTasks.keys, isNot(contains('washed the car')));
     // talk while logging is answered, and nothing is ticked
     await tester.enterText(find.byType(TextField), 'I was upset and late for work, what should I do?');
     await tester.testTextInput.receiveAction(TextInputAction.send);

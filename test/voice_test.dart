@@ -279,6 +279,7 @@ void main() {
     talk(30);
     await container.read(voiceProvider.notifier).finishNote();
     await tester.pumpAndSettle();
+    coach.absent();
     await tester.tap(find.textContaining('Log it in my day')); // written out by itself
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 500));
@@ -400,6 +401,7 @@ class _Speech extends SpeechNotifier {
 }
 
 class _Coach extends LocalCoachNotifier {
+  void absent() => state = const LocalCoachState(LocalStage.absent);
   void ready() => state = const LocalCoachState(LocalStage.ready);
   @override
   Future<void> open() async {}

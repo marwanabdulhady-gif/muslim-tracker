@@ -24,6 +24,13 @@ class DayLog {
   final List<({num amount, String what, String category})> spent;
   final String note;
 
+  /// Prayers the user said they did not pray. Never ticked.
+  final List<String> missed;
+
+  /// What wasn't clear, by item ("spent:0"), with the words that were heard.
+  /// Nothing here is saved unless the user says yes to it.
+  final Map<String, String> doubts;
+
   const DayLog({
     this.prayers = const [],
     this.quranPages = 0,
@@ -35,15 +42,88 @@ class DayLog {
     this.todo = const [],
     this.spent = const [],
     this.note = '',
+    this.missed = const [],
+    this.doubts = const {},
   });
 
   factory DayLog.fromWords(String text) => _read(text);
+
+  /// [text] read by the same rules, after the model's word corrections (its
+  /// answer to [tidyPrompt]). Whatever rests on one is a doubt.
+  factory DayLog.corrected(String text, Map<String, dynamic>? json) {
+    final fix = _corrected(text, json);
+    return _read(fix.text, fix.heard);
+  }
 
   /// Something counted: a prayer, pages, water, exercise, adhkar or spending.
   bool get hasFacts => prayers.isNotEmpty || quranPages > 0 || water > 0 || exerciseMinutes > 0 || azkar.isNotEmpty || spent.isNotEmpty;
 
   /// Nothing to write but feelings: that is talk, not a log.
-  bool get isTalk => !hasFacts && done.isEmpty && todo.isEmpty;
+  bool get isTalk => !hasFacts && done.isEmpty && todo.isEmpty && missed.isEmpty;
+
+  /// One log for each thing said, so each can be kept, changed or dropped.
+  List<({DayLog log, String heard})> get lines {
+    ({DayLog log, String heard}) one(DayLog log, [String key = '']) => (log: log, heard: doubts[key] ?? '');
+    return [
+      for (final p in prayers) one(DayLog(prayers: [p]), 'prayer:${p.prayer}'),
+      for (final p in missed) one(DayLog(missed: [p]), 'missed:$p'),
+      if (quranPages > 0) one(DayLog(quranPages: quranPages), 'quran'),
+      if (water > 0) one(DayLog(water: water), 'water'),
+      if (exerciseMinutes > 0) one(DayLog(exerciseMinutes: exerciseMinutes, exercise: exercise), 'exercise'),
+      for (final a in azkar) one(DayLog(azkar: [a]), 'azkar:$a'),
+      for (final (i, d) in done.indexed) one(DayLog(done: [d]), 'done:$i'),
+      for (final (i, t) in todo.indexed) one(DayLog(todo: [t]), 'todo:$i'),
+      for (final (i, x) in spent.indexed) one(DayLog(spent: [x]), 'spent:$i'),
+      if (note.isNotEmpty) one(DayLog(note: note)),
+    ];
+  }
+
+  /// Puts chosen [lines] back together.
+  static DayLog join(Iterable<DayLog> all) => DayLog(
+        prayers: [for (final l in all) ...l.prayers],
+        missed: [for (final l in all) ...l.missed],
+        quranPages: all.fold(0, (a, l) => a + l.quranPages),
+        water: all.fold(0, (a, l) => a + l.water),
+        exerciseMinutes: all.fold(0, (a, l) => a + l.exerciseMinutes),
+        exercise: all.map((l) => l.exercise).lastWhere((x) => x.isNotEmpty, orElse: () => ''),
+        azkar: {for (final l in all) ...l.azkar}.toList(),
+        done: [for (final l in all) ...l.done],
+        todo: [for (final l in all) ...l.todo],
+        spent: [for (final l in all) ...l.spent],
+        note: [for (final l in all) if (l.note.isNotEmpty) l.note].join('، '),
+      );
+
+  /// One line as a sentence the user can correct; [reread] understands it again.
+  String say(AppLocalizations l10n) {
+    if (prayers.isNotEmpty) {
+      final p = prayers.first;
+      return l10n.fmt(p.focused ? (p.onTime ? 'logSayPrayer' : 'logSayPrayerLate') : 'logSayPrayerUnfocused', {'p': l10n.get(p.prayer)});
+    }
+    if (missed.isNotEmpty) return l10n.fmt('logSayMissed', {'p': l10n.get(missed.first)});
+    if (quranPages > 0) return l10n.fmt('logSayQuran', {'n': quranPages});
+    if (water > 0) return l10n.fmt('logSayWater', {'n': water});
+    if (exerciseMinutes > 0) return l10n.fmt('logSayExercise', {'n': exerciseMinutes, 'a': exercise}).trim();
+    if (azkar.isNotEmpty) return l10n.get(azkar.first == 'morning' ? 'morningAzkar' : 'eveningAzkar');
+    if (spent.isNotEmpty) {
+      final n = spent.first.amount;
+      return l10n.fmt('logSaySpent', {'n': n == n.roundToDouble() ? n.round() : n, 'w': spent.first.what}).trim();
+    }
+    return [...done, ...todo, note].firstWhere((x) => x.isNotEmpty, orElse: () => '');
+  }
+
+  /// This line after the user changed its words. A task stays the kind it was
+  /// when the new words don't say otherwise.
+  List<({DayLog log, String heard})> reread(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return const [];
+    final log = DayLog.fromWords(t);
+    if (!log.hasFacts && log.missed.isEmpty) {
+      if (done.isNotEmpty && log.todo.isEmpty) return [(log: DayLog(done: [t]), heard: '')];
+      if (todo.isNotEmpty) return [(log: DayLog(todo: [t]), heard: '')];
+      if (log.isTalk) return [(log: DayLog(note: t), heard: '')];
+    }
+    return log.lines;
+  }
 
   bool get isEmpty => isTalk && note.isEmpty;
 
@@ -53,6 +133,7 @@ class DayLog {
     return [
       for (final p in prayers)
         l10n.fmt(p.focused ? (p.onTime ? 'logPrayer' : 'logPrayerLate') : 'logPrayerUnfocused', {'p': l10n.get(p.prayer)}),
+      for (final p in missed) l10n.fmt('logMissed', {'p': l10n.get(p)}),
       if (quranPages > 0) l10n.fmt('logQuran', {'n': quranPages}),
       if (water > 0) l10n.fmt('logWater', {'n': water}),
       if (exerciseMinutes > 0) l10n.fmt('logExercise', {'n': exerciseMinutes, 'a': exercise.isEmpty ? '' : ' ($exercise)'}),
@@ -87,6 +168,11 @@ class DayLog {
         ),
       );
     }
+    for (final p in missed) {
+      final old = e.prayerStatus[p];
+      if (old == null || !old.fard) continue;
+      n.updatePrayer(p, PrayerDetails(sunnahBefore: old.sunnahBefore, sunnahAfter: old.sunnahAfter));
+    }
     if (quranPages > 0) {
       n.updateQuranRead(true);
       n.updateQuranPages(e.quranPages + quranPages);
@@ -120,7 +206,6 @@ class DayLog {
   }
 }
 
-
 // ---------------------------------------------------------------- reading it
 
 /// One word: as written, folded, and its value if it is a number.
@@ -145,11 +230,11 @@ const _prayerNames = {
 
 final _digits = RegExp(r'^[بل]?(\d+(?:[.,]\d+)?)$');
 final _negated = RegExp(r"^(?:ما?\p{L}{3,}ش|ما|مش|مو|لسه|ولا|نسيت|فاتني|فاتتني|not|didn't|didnt|forgot|no)$", unicode: true);
-final _planned = RegExp(r'^(?:عايز|عاوز|عايزه|ناوي|ناويه|لازم|نفسي|المفروض|محتاج|بكره|بكرا|هبقي|فكرني|ضيف|ضيفلي|حط|حطلي|زود|خلي|remind|add|set|will|want|need|tomorrow|should|plan)$'
+final _planned = RegExp(r'^(?:عايز|عاوز|عايزه|ناوي|ناويه|لازم|نفسي|المفروض|محتاج|يا?ريي*ت|بكره|بكرا|هبقي|فكرني|ضيف|ضيفلي|حط|حطلي|زود|خلي|remind|add|set|will|want|need|tomorrow|should|plan)$'
     r'|^ه(?:صل|شر|قر|تم|عم|رو|كل|دف|شت|جي|خل|ذاك|زور|نام|بد|حض|غس|رت|كت|ساف|قاب|شوف|سجل|راجع)');
 // words that end like "I did", and aren't something done
 const _notDeeds = {
-  'كنت', 'وقت', 'بيت', 'بنت', 'موت', 'صوت', 'نت', 'انت', 'اخت', 'زيت', 'تلت', 'سكت', 'تحت', 'سبت', 'بقيت', 'لقيت', 'حسيت', 'زهقت', 'تعبت', 'زعلت', //
+  'ريت', 'ياريت', 'يارييت', 'كنت', 'وقت', 'بيت', 'بنت', 'موت', 'صوت', 'نت', 'انت', 'اخت', 'زيت', 'تلت', 'سكت', 'تحت', 'سبت', 'بقيت', 'لقيت', 'حسيت', 'زهقت', 'تعبت', 'زعلت', //
   'اتضايقت', 'اضايقت', 'اتخنقت', 'خفت', 'قلقت', 'اتاخرت', 'تاخرت', 'فرحت', 'اتبسطت', 'عرفت', 'فكرت', 'حبيت', 'كرهت', 'نسيت', 'ندمت', 'كويت', 'سرحت', 'بجد',
 };
 const _englishDeeds = {'went', 'read', 'drank', 'ate', 'ran', 'did', 'made', 'bought', 'met', 'wrote', 'paid', 'spent', 'took', 'slept', 'swam'};
@@ -158,6 +243,42 @@ const _spendVerbs = {'صرفت', 'دفعت', 'اشتريت', 'شريت', 'جبت
 final _currency = RegExp(r'^(?:ريال|ريالات|جنيه|جنيهات|جنيهه|دولار|sar|egp|riyals?|pounds?|dollars?)$');
 final _pages = RegExp(r'^(?:صفح\p{L}*|pages?)$', unicode: true);
 final _glasses = RegExp(r'^(?:كوباي\p{L}*|كباي\p{L}*|كوب|اكواب|كاس|كاسات|glass|glasses|cups?)$', unicode: true);
+
+const _openers = {'انا', 'النهارده', 'يعني', 'الصبح', 'الضهر', 'بالليل', 'امبارح', 'الحمد', 'لله', 'وانا', 'i', 'today', 'and'};
+
+/// What people buy, as they say it; shops are in [guessCategory].
+const _bought = {
+  'food': ['فطار', 'غدا', 'عشا', 'اكل', 'قهوه', 'شاي', 'ساندوتش', 'سندوتش', 'وجبه', 'عصير', 'lunch', 'breakfast', 'dinner', 'food'],
+  'groceries': ['عيش', 'صمول', 'خبز', 'لبن', 'حليب', 'جبنه', 'بيض', 'خضار', 'فاكهه', 'تفاح', 'رز', 'لحمه', 'فراخ', 'groceries', 'bread', 'milk'],
+  'transport': ['تاكسي', 'مواصلات', 'اتوبيس', 'ميكروباص', 'taxi', 'bus'],
+  'home': ['ايجار', 'rent'],
+  'health': ['دوا', 'دواء', 'صيدليه', 'دكتور', 'medicine', 'doctor'],
+  'charity': ['صدقه', 'زكاه', 'charity'],
+};
+
+String _categoryOf(String what) {
+  final words = {for (final w in what.split(' ').map(foldText)) ...[w, _bare(w)]};
+  for (final e in _bought.entries) {
+    if (e.value.any(words.contains)) return e.key;
+  }
+  return guessCategory(what);
+}
+
+/// The prayer whose name is one letter away from [w].
+String? _nearPrayer(String w) {
+  if (w.length < 3 || w.length > 5) return null;
+  for (final e in _prayerNames.entries) {
+    for (final n in e.value) {
+      if (n == w) return null;
+    }
+  }
+  final hits = <String>{
+    for (final e in _prayerNames.entries)
+      for (final n in e.value)
+        if (n.length == w.length && [for (var i = 0; i < n.length; i++) if (n[i] != w[i]) i].length == 1) e.key,
+  };
+  return hits.length == 1 ? hits.first : null;
+}
 
 String _bare(String w) {
   var x = w.replaceFirst(RegExp('^[وف](?=.{3,})'), '');
@@ -209,9 +330,11 @@ List<List<_Word>> _clauses(String text) {
         continue;
       }
       final joined = w.t.startsWith('و') && w.t.length > 2 && (w.n != null || _starts(w.t.substring(1)) || (_isPrayer(w.t) && now.any((x) => RegExp('تاخر|قضا|وقته|جماعه|مسجد|late').hasMatch(x.t))));
-      final second = _deed(w.t) && !const {'ولا', 'ما'}.contains(now.lastOrNull?.t) && now.any((x) => _deed(x.t) || _negated.hasMatch(x.t) || x.t == 'كنت');
-      if (joined || second) close();
-      now.add(joined ? (raw: w.raw.replaceFirst('و', ''), t: w.n != null ? w.t : w.t.substring(1), n: w.n) : w);
+      final second = _deed(w.t) && !const {'ولا', 'ما'}.contains(now.lastOrNull?.t) && now.any((x) => _deed(x.t) || _negated.hasMatch(x.t) || _planned.hasMatch(x.t) || x.t == 'كنت');
+      // "جبت فطار … وعشرين ريال": the price of what was just bought
+      final price = w.n != null && now.any((x) => _spendVerbs.contains(x.t)) && !now.any((x) => x.n != null);
+      if ((joined && !price) || second) close();
+      now.add(joined && !price ? (raw: w.raw.replaceFirst('و', ''), t: w.n != null ? w.t : w.t.substring(1), n: w.n) : w);
     }
     close();
   }
@@ -227,6 +350,7 @@ int? _minutes(List<_Word> c) {
     if (RegExp(r'^(?:ساعه|ساعات|hours?)$').hasMatch(t)) {
       if (before?.t == 'نص' || before?.t == 'half') return 30;
       if (before?.t == 'ربع') return 15;
+      if (before?.t == 'تلت' || before?.t == 'ثلث') return 20;
       final whole = ((before?.n ?? 1) * 60).round();
       final after = i + 1 < c.length ? c[i + 1].t : '';
       return whole + (after == 'ونص' ? 30 : after == 'وربع' ? 15 : 0);
@@ -246,7 +370,7 @@ int _count(List<_Word> c, RegExp unit) {
   return 0;
 }
 
-DayLog _read(String text) {
+DayLog _read(String text, [Map<String, String> fixed = const {}]) {
   final prayers = <String, ({String prayer, bool onTime, bool focused})>{};
   var last = <String>[]; // the prayers just named, for "… بس كنت سرحان"
   var pages = 0, water = 0, minutes = 0;
@@ -254,8 +378,42 @@ DayLog _read(String text) {
   var spending = false;
   final azkar = <String>{}, done = <String>[], todo = <String>[], notes = <String>[];
   final spent = <({num amount, String what, String category})>[];
+  final missed = <String>[];
+  final doubts = <String, String>{};
+
+  // what each clause added, to doubt it when a word in it was corrected
+  Map<String, Object> sofar() => {
+        for (final e in prayers.entries) 'prayer:${e.key}': e.value,
+        for (final m in missed) 'missed:$m': m,
+        for (final a in azkar) 'azkar:$a': a,
+        for (final (i, x) in done.indexed) 'done:$i': x,
+        for (final (i, x) in todo.indexed) 'todo:$i': x,
+        for (final (i, x) in spent.indexed) 'spent:$i': x,
+        'quran': pages,
+        'water': water,
+        'exercise': minutes,
+      };
+  var before = sofar();
+  var heard = '';
+  var wrong = <String>{}; // prayers whose own name was corrected
+  void doubt() {
+    final now = sofar();
+    if (heard.isNotEmpty) {
+      now.forEach((k, v) {
+        final other = wrong.isNotEmpty && RegExp('^(?:prayer|missed):').hasMatch(k) && !wrong.contains(k.split(':').last);
+        if (before[k] != v && !other) doubts.putIfAbsent(k, () => heard);
+      });
+    }
+    before = now;
+  }
 
   for (final c in _clauses(text)) {
+    doubt();
+    wrong = {
+      for (final e in _prayerNames.entries)
+        if (c.any((w) => (fixed[w.t] ?? fixed['و${w.t}']) != null && e.value.contains(_bare(w.t)))) e.key,
+    };
+    heard = [for (final w in c) fixed[w.t] ?? fixed['و${w.t}'] ?? ''].where((w) => w.isNotEmpty).join('، ');
     final t = [for (final w in c) w.t];
     final bare = [for (final w in t) _bare(w)];
     bool any(Iterable<String> w) => w.any((x) => bare.contains(x) || t.contains(x));
@@ -279,13 +437,37 @@ DayLog _read(String text) {
         if (any(e.value)) e.key,
     ];
     if (named.isEmpty && verb && any(['صبح'])) named = ['fajr'];
+    // "الفقر" beside praying is probably a misheard "الفجر": ask
+    final guessed = <String, String>{};
+    if (verb || noun || t.any((w) => RegExp(r'^م?ا?صل[يى]?ت(?:ش|ي)?$').hasMatch(w)) || t.any((w) => RegExp(r'^[اتنه]صلي$').hasMatch(w))) {
+      for (final w in c) {
+        final near = _nearPrayer(_bare(w.t));
+        if (near != null && !named.contains(near)) guessed[near] = w.raw;
+      }
+    }
     if (any(['كل', 'خمس', 'جميع', 'all']) && noun) named = [..._prayerNames.keys];
     final told = verb || (last.isNotEmpty && _isPrayer(t.first)) || ((noun || named.isNotEmpty) && (wandered || any(['وقته', 'وقتها', 'حاضر', 'جماعه', 'مسجد', 'قضا']) || (noun && late)));
-    if (named.isNotEmpty && told && !no && !plan && !any(['سنه', 'نافله', 'تراويح', 'وتر', 'ضحي', 'ركعتين'])) {
+    // "صليت الضهر بس اتأخرت في العصر": prayed late, or not yet? ask
+    final perhaps = !told && !no && !plan && late && last.isNotEmpty && named.length == 1;
+    final notPrayed = no && t.any((w) => RegExp(r'^ما?صل|^صل[ي]?تش|^فاتت?ني$').hasMatch(w)) && t.every((w) => !w.startsWith('صليت') || w.endsWith('ش'));
+    if ((named.isNotEmpty || guessed.isNotEmpty) && notPrayed) {
+      missed.addAll([...named, ...guessed.keys].where((p) => !missed.contains(p)));
+      for (final g in guessed.entries) {
+        doubts['missed:${g.key}'] = g.value;
+      }
+      last = [];
+      used = true;
+    } else if ((named.isNotEmpty || (verb && guessed.isNotEmpty)) && (told || perhaps) && !no && !plan && !any(['سنه', 'نافله', 'تراويح', 'وتر', 'ضحي', 'ركعتين'])) {
       for (final p in named) {
         prayers[p] = (prayer: p, onTime: !late, focused: !wandered);
+        if (perhaps) doubts['prayer:$p'] = said();
       }
-      last = named;
+      for (final g in guessed.entries) {
+        if (prayers.containsKey(g.key)) continue;
+        prayers[g.key] = (prayer: g.key, onTime: !late, focused: !wandered);
+        doubts['prayer:${g.key}'] = g.value;
+      }
+      last = [...named, ...guessed.keys];
       used = true;
     } else if (named.isEmpty && last.isNotEmpty && (wandered || (late && c.length <= 2))) {
       for (final p in last) {
@@ -322,7 +504,7 @@ DayLog _read(String text) {
         final m = _minutes(c);
         if (m != null && m > 0 && m <= 600) {
           minutes += m;
-          sport = any(['مشيت']) ? 'مشي' : any(['جريت']) ? 'جري' : any(['سبحت']) ? 'سباحة' : [for (final w in c) if (const ['جيم', 'كوره', 'عجله', 'gym'].contains(_bare(w.t))) w.raw].firstOrNull ?? sport;
+          sport = any(['مشيت']) ? 'مشي' : any(['جريت']) ? 'جري' : any(['سبحت']) ? 'سباحة' : [for (final w in c) if (const ['جيم', 'كوره', 'عجله', 'gym', 'مشي', 'جري', 'سباحه'].contains(_bare(w.t))) w.raw].firstOrNull ?? sport;
           used = true;
         }
       }
@@ -331,13 +513,16 @@ DayLog _read(String text) {
       if (amounts.isNotEmpty && (paid || money || (spending && c.first.n != null)) && !part(['مرتب', 'قبضت', 'استلمت', 'ميزاني', 'salary', 'budget'])) {
         final what = [
           for (final w in c)
-            if (w.n == null && !_currency.hasMatch(w.t) && !_spendVerbs.contains(w.t) && !const {'في', 'علي', 'ب', 'بـ', 'من', 'ل', 'عند', 'انا', 'النهارده', 'for', 'on', 'in', 'at', 'i', 'the', 'a', 'today'}.contains(w.t)) w.raw,
+            if (w.n == null && w.t.length > 2 && !_currency.hasMatch(w.t) && !_spendVerbs.contains(w.t) && !const {'في', 'علي', 'ب', 'بـ', 'من', 'ل', 'عند', 'انا', 'النهارده', 'for', 'on', 'in', 'at', 'i', 'the', 'a', 'today'}.contains(w.t)) w.raw,
         ].take(5).join(' ');
         // "3 تفاحات بـ 15 ريال": the amount is the one beside the currency
         final at = c.indexWhere((w) => _currency.hasMatch(w.t));
         final amount = (at > 0 ? c[at - 1].n : null) ?? amounts.last.n!;
         if (amount > 0) {
-          spent.add((amount: amount, what: what, category: guessCategory(what)));
+          // "بخ وعشرين" was "خمسة وعشرين" or the like: the number is cut
+          final cut = c.indexWhere((w) => w.n == amount && w.t.startsWith('و') && amount >= 20);
+          if (cut > 0) doubts['spent:${spent.length}'] = '${c[cut - 1].raw} ${c[cut].raw}';
+          spent.add((amount: amount, what: what, category: _categoryOf(what)));
           used = spending = true;
         }
       } else {
@@ -347,17 +532,25 @@ DayLog _read(String text) {
     if (used) continue;
 
     const small = {'انا', 'النهارده', 'يعني', 'i', 'today'};
-    if (t.any(_questions.contains)) {
+    // a wish that is over ("كنت عايز أروح") is a note, not a task
+    if (t.any(_questions.contains) || (plan && t.contains('كنت'))) {
       notes.add(said());
     } else if (plan && !no) {
-      final x = said({...small, 'عايز', 'عاوز', 'عايزه', 'ناوي', 'ناويه', 'لازم', 'نفسي', 'المفروض', 'محتاج'});
-      if (x.isNotEmpty) todo.add(x);
+      final x = said({...small, 'عايز', 'عاوز', 'عايزه', 'ناوي', 'ناويه', 'لازم', 'نفسي', 'المفروض', 'محتاج', 'ياريت', 'يارييت', 'ريت', 'يا'});
+      if (x.isNotEmpty) {
+        if (t.any((w) => RegExp(r'^يا?ريي*ت$|^wish$').hasMatch(w))) doubts['todo:${todo.length}'] = said();
+        todo.add(x);
+      }
     } else if (!no && t.any(_deed)) {
+      // a word that only looks like "I did" must not tick anything by itself
+      final first = t.firstWhere((w) => !_openers.contains(w), orElse: () => '');
+      if (!_deed(first)) doubts['done:${done.length}'] = said();
       done.add(said(small));
     } else if (c.length > 1 || no) {
       notes.add(said());
     }
   }
+  doubt();
   return DayLog(
     prayers: prayers.values.toList(),
     quranPages: pages.clamp(0, 604),
@@ -368,8 +561,97 @@ DayLog _read(String text) {
     done: done.take(8).toList(),
     todo: todo.take(8).toList(),
     spent: spent,
+    missed: missed,
+    doubts: doubts,
     note: notes.join('، '),
   );
+}
+
+// ------------------------------------------------- misheard words, by the model
+
+/// Asks the model on the phone to write misheard words as they were meant. It
+/// only ever corrects words: [DayLog.corrected] checks each one, and the rules
+/// above decide what was done.
+const tidyPrompt = '''المستخدم مصري وحكى يومه بصوته، والموبايل كتب الكلام وفيه كلمات اتسمعت غلط: كلمة اتكتبت بدلها كلمة شبهها في النطق ومعناها مش راكب.
+قسّم الكلام لجمل قصيرة بالترتيب، من أوله لآخره من غير ما تسيب حاجة. لكل جملة:
+heard: الكلام زي ما هو مكتوب بالحرف.
+means: نفس الكلمات بنفس الترتيب، بس الكلمة اللي اتسمعت غلط مكتوبة صح (اسم صلاة، أكلة، مكان، شغل).
+أمثلة:
+heard «شربت كوباية نية» means «شربت كوباية مية»
+heard «صليت المغرف في المسجل» means «صليت المغرب في المسجد»
+ما تزودش كلام المستخدم ما قالهوش، وما تغيرش الأرقام.''';
+
+const tidySchema = {
+  'type': 'object',
+  'properties': {
+    'lines': {
+      'type': 'array',
+      'maxItems': 14,
+      'items': {
+        'type': 'object',
+        'properties': {
+          'heard': {'type': 'string'},
+          'means': {'type': 'string'},
+        },
+        'required': ['heard', 'means'],
+      },
+    },
+  },
+  'required': ['lines'],
+};
+
+/// Letters to change to get from [a] to [b].
+int _apart(String a, String b) {
+  var row = [for (var j = 0; j <= b.length; j++) j];
+  for (var i = 1; i <= a.length; i++) {
+    final next = [i];
+    for (var j = 1; j <= b.length; j++) {
+      next.add([row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)].reduce((x, y) => x < y ? x : y));
+    }
+    row = next;
+  }
+  return row.last;
+}
+
+/// Words the rules decide by: whether it was done, how much, which prayer.
+/// The model may not change one, nor write one that wasn't there.
+bool _fixedWord(String t) =>
+    _digits.hasMatch(t) ||
+    _numberWords.containsKey(t) ||
+    _numberWords.containsKey(t.replaceFirst(RegExp('^[بو]'), '')) ||
+    _negated.hasMatch(t) ||
+    _planned.hasMatch(t) ||
+    _joins.contains(t) ||
+    _questions.contains(t) ||
+    _currency.hasMatch(t) ||
+    _deed(t.replaceFirst(RegExp('^و'), ''));
+
+/// [text] with the model's corrections that hold up, and what was heard for
+/// each corrected word (by its folded form).
+({String text, Map<String, String> heard}) _corrected(String text, Map<String, dynamic>? json) {
+  String fold(String w) => foldText(w).replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+  List<String> split(Object? x) => '${x ?? ''}'.split(RegExp(r'\s+')).where((w) => fold(w).isNotEmpty).toList();
+  final words = text.split(RegExp(r'(?<=\s)')); // each keeps the space after it
+  final heard = <String, String>{};
+  var at = 0;
+  for (final line in json?['lines'] is List ? json!['lines'] as List : const []) {
+    if (line is! Map) continue;
+    final from = split(line['heard']), to = split(line['means']);
+    if (from.length != to.length) continue; // words added or lost
+    for (var i = 0; i < from.length; i++) {
+      final a = fold(from[i]), b = fold(to[i]);
+      final k = words.indexWhere((w) => fold(w) == a, at);
+      if (k < 0) continue;
+      at = k + 1;
+      if (a == b || a.length < 3 || _apart(a, b) > (a.length > 6 ? 2 : 1)) continue;
+      if (_fixedWord(a) || _fixedWord(b) || _isPrayer(a)) continue;
+      words[k] = words[k].replaceFirst(words[k].trim(), to[i]);
+      // "كفتا" is only another spelling of "كفتة"
+      String stem(String w) => w.replaceFirst(RegExp(r'[اهي]$'), '');
+      if (stem(a) != stem(b)) heard[b] = from[i];
+    }
+  }
+  return (text: words.join(), heard: heard);
 }
 
 /// The user wants an answer, or to be heard: not only to log.

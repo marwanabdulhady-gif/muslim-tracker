@@ -412,6 +412,124 @@ class WeeklyReviewCard extends ConsumerWidget {
 
 // ---------------------------------------------------------------- phase 3: coach chat
 
+/// One thing the coach understood; [heard] is what wasn't clear in it.
+class LogLine {
+  final DayLog log;
+  final String heard;
+  final bool keep;
+  const LogLine(this.log, this.heard, {bool? keep}) : keep = keep ?? heard == '';
+}
+
+/// What was understood, a line for each thing: tick it, change it or leave it.
+class _LogReview extends StatelessWidget {
+  final List<LogLine> lines;
+  final ValueChanged<List<LogLine>> onChanged;
+  final VoidCallback onSave, onCancel;
+  const _LogReview({required this.lines, required this.onChanged, required this.onSave, required this.onCancel});
+
+  void _put(int i, List<LogLine> now) => onChanged([...lines.take(i), ...now, ...lines.skip(i + 1)]);
+
+  Future<void> _edit(BuildContext context, int i) async {
+    final text = await showDialog<String>(context: context, builder: (_) => _LineEditor(lines[i].log.say(AppLocalizations.of(context))));
+    if (text == null || !context.mounted) return;
+    // the user's own correction needs no second question
+    _put(i, [for (final l in lines[i].log.reread(text)) LogLine(l.log, l.heard, keep: true)]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final any = lines.any((l) => l.keep);
+    final talk = lines.length == 1 && lines.first.log.isTalk;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (!talk)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.36),
+            child: SingleChildScrollView(
+              child: Column(children: [
+                for (final (i, l) in lines.indexed)
+                  Row(children: [
+                    Checkbox(
+                      value: l.keep,
+                      activeColor: CategoryColors.prayer,
+                      onChanged: (v) => _put(i, [LogLine(l.log, l.heard, keep: v)]),
+                    ),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        InkText(l.log.describe(l10n).join().replaceFirst(RegExp('^[☐✓✎] '), ''), style: context.text.bodyLarge?.copyWith(color: l.keep ? p.ink : p.muted)),
+                        if (l.heard.isNotEmpty)
+                          InkText(l10n.fmt('logHeard', {'t': l.heard}), style: context.text.bodyMedium?.copyWith(color: coachColor)),
+                      ]),
+                    ),
+                    IconButton(
+                      tooltip: l10n.get('logEdit'),
+                      icon: const InkText('✎'),
+                      onPressed: () => _edit(context, i),
+                    ),
+                  ]),
+              ]),
+            ),
+          ),
+        Row(children: [
+          Expanded(
+            child: Opacity(
+              opacity: any ? 1 : 0.45,
+              child: TapScale(
+                onTap: any ? onSave : null,
+                child: SketchBorder(
+                  color: CategoryColors.prayer,
+                  seed: 77,
+                  fill: CategoryColors.prayer.withValues(alpha: 0.12),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: InkText(l10n.get(talk ? 'logKeepNote' : 'logConfirm'),
+                      textAlign: TextAlign.center,
+                      style: context.text.titleSmall?.copyWith(color: CategoryColors.prayer, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(onPressed: onCancel, child: Text(l10n.get('cancel'))),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _LineEditor extends StatefulWidget {
+  final String text;
+  const _LineEditor(this.text);
+
+  @override
+  State<_LineEditor> createState() => _LineEditorState();
+}
+
+class _LineEditorState extends State<_LineEditor> {
+  late final _text = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.get('logEdit')),
+      content: TextField(controller: _text, autofocus: true, minLines: 1, maxLines: 3, onSubmitted: (x) => Navigator.pop(context, x)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.get('cancel'))),
+        TextButton(onPressed: () => Navigator.pop(context, _text.text), child: Text(l10n.get('save'))),
+      ],
+    );
+  }
+}
+
 class CoachScreen extends ConsumerStatefulWidget {
   /// Something the user did (a voice note), to log as soon as it opens.
   final String? log;
@@ -428,16 +546,16 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   String? _streaming; // the on-device coach's answer while it writes it
   LocalCoachNotifier? _local;
   bool _logMode = false; // "log what I did" instead of "ask"
-  DayLog? _pendingLog; // understood, waiting for the user's OK
+  List<LogLine>? _pendingLog; // understood, waiting for the user's OK
   String? _toLog; // [CoachScreen.log], until the model is awake
   bool _aloud = false; // the question was spoken, so the answer is too
   late final VoiceNotifier _voice = ref.read(voiceProvider.notifier);
 
   /// Adds the coach's answer, and reads it out if the question was spoken.
-  Future<void> _answer(Map<String, dynamic> message) async {
+  Future<void> _answer(Map<String, dynamic> message, {String? speak}) async {
     ref.read(aiDocProvider.notifier).addChat(message);
     if (!_aloud || !mounted) return;
-    final how = await _voice.speak('${message['content']}', ref.read(localeProvider).languageCode);
+    final how = await _voice.speak(speak ?? '${message['content']}', ref.read(localeProvider).languageCode);
     if (mounted) showMicProblem(context, ref, how);
   }
 
@@ -470,8 +588,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   void _logWhenReady(LocalStage stage) {
     final text = _toLog;
     if (text == null || _sending) return;
-    // only an answer to talk needs the model
-    if (DayLog.fromWords(text).isTalk && (stage == LocalStage.idle || stage == LocalStage.loading)) return;
+    // the model answers talk and corrects misheard words
+    if (stage == LocalStage.loading || (stage == LocalStage.idle && (localModelsSupported || DayLog.fromWords(text).isTalk))) return;
     _toLog = null;
     _logMode = true;
     ref.read(aiDocProvider.notifier).addChat({'role': 'user', 'content': text, 'local': true});
@@ -479,24 +597,35 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   }
 
   /// Shows what was understood; the user confirms before it's written into
-  /// today's page. Read by rules from the user's own words, never by the model.
+  /// today's page. Read by rules from the user's own words; the model only
+  /// corrects misheard ones. What isn't clear stays off until they say yes.
   void _offerLog(DayLog log) {
     final l10n = AppLocalizations.of(context);
     _answer({
       'role': 'assistant',
       'local': true,
-      'content': '${l10n.get('logIntro')}\n${log.describe(l10n).map((x) => '• $x').join('\n')}',
+      'content': l10n.get('logReview'),
       'mood': CoachMood.happy.name,
-    });
-    setState(() => _pendingLog = log);
+    }, speak: [l10n.get('logReview'), ...log.describe(l10n)].join('\n'));
+    setState(() => _pendingLog = [for (final l in log.lines) LogLine(l.log, l.heard)]);
     _toEnd();
   }
 
   /// Log mode. Someone who wants to talk gets an answer first, then may keep
   /// their words as a note.
   Future<void> _logLocal(String text) async {
-    final log = DayLog.fromWords(text);
-    setState(() => _pendingLog = null);
+    setState(() {
+      _pendingLog = null;
+      _sending = true;
+    });
+    _toEnd();
+    final DayLog log;
+    try {
+      log = await ref.read(localCoachProvider.notifier).readDay(text);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+    if (!mounted) return;
     if (log.isTalk || wantsTalk(text)) {
       if (ref.read(localCoachProvider).stage == LocalStage.ready) {
         await _sendLocal(text, tools: false);
@@ -507,18 +636,19 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       if (!mounted) return;
     }
     if (!log.isTalk) return _offerLog(log);
-    setState(() => _pendingLog = DayLog(note: text));
+    setState(() => _pendingLog = [LogLine(DayLog(note: text), '')]);
     _toEnd();
   }
 
   void _saveLog() {
-    final log = _pendingLog;
-    if (log == null) return;
+    final kept = [for (final l in _pendingLog ?? const <LogLine>[]) if (l.keep) l.log];
+    if (kept.isEmpty) return;
+    final log = DayLog.join(kept);
     final l10n = AppLocalizations.of(context);
     ref.read(currentDateProvider.notifier).state = DateTime.now();
     log.applyTo(ref.read(dailyEntryProvider.notifier), ref.read(dailyEntryProvider), l10n,
         money: ref.read(expensesProvider.notifier), day: dayKey(DateTime.now()));
-    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logSaved'), 'mood': CoachMood.cheer.name});
+    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': [l10n.get('logSaved'), for (final x in log.describe(l10n)) '• $x'].join('\n'), 'mood': CoachMood.cheer.name});
     HapticFeedback.mediumImpact();
     setState(() => _pendingLog = null);
     _toEnd();
@@ -559,7 +689,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       final plain = box.obvious(text);
       final log = DayLog.fromWords(text);
       if (plain == null && log.hasFacts && !wantsTalk(text)) {
-        _offerLog(log);
+        final read = await local.readDay(text);
+        if (mounted) _offerLog(read);
         return true;
       }
       final calls = plain ?? await local.pickTools(text);
@@ -570,7 +701,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       _showFound(found);
       if (found.logDay) {
         if (log.isTalk) return found.facts.isNotEmpty || found.actions.isNotEmpty;
-        _offerLog(log);
+        final read = await local.readDay(text);
+        if (mounted) _offerLog(read);
       }
       return true;
     } finally {
@@ -995,7 +1127,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     },
                   ),
           ),
-          if (chat.isNotEmpty)
+          if (chat.isNotEmpty && _pendingLog == null)
             SizedBox(
               height: 52,
               child: ListView.separated(
@@ -1007,26 +1139,11 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
               ),
             ),
           if (_pendingLog != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-              child: Row(children: [
-                Expanded(
-                  child: TapScale(
-                    onTap: _saveLog,
-                    child: SketchBorder(
-                      color: CategoryColors.prayer,
-                      seed: 77,
-                      fill: CategoryColors.prayer.withValues(alpha: 0.12),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: InkText(l10n.get(_pendingLog!.isTalk ? 'logKeepNote' : 'logConfirm'),
-                          textAlign: TextAlign.center,
-                          style: context.text.titleSmall?.copyWith(color: CategoryColors.prayer, fontWeight: FontWeight.w800)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(onPressed: () => setState(() => _pendingLog = null), child: Text(l10n.get('cancel'))),
-              ]),
+            _LogReview(
+              lines: _pendingLog!,
+              onChanged: (lines) => setState(() => _pendingLog = lines.isEmpty ? null : lines),
+              onSave: _saveLog,
+              onCancel: () => setState(() => _pendingLog = null),
             ),
           Align(
             alignment: AlignmentDirectional.centerStart,
