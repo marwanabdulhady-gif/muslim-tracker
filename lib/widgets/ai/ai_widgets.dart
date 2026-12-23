@@ -18,7 +18,9 @@ import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
+import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/theme_mode_provider.dart';
 import '../../providers/voice_provider.dart';
@@ -399,6 +401,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     await _send(spoken: words);
   }
 
+  String _hello(AppLocalizations l10n) {
+    final name = ref.watch(companionPrefsProvider).name.trim();
+    final hello = l10n.get('coachHello', her: ref.watch(speaksToHerProvider));
+    return name.isEmpty ? hello : hello.replaceFirst('!', l10n.isRtl ? ' يا $name!' : ' $name!');
+  }
+
   void _logWhenReady(LocalStage stage) {
     final text = _toLog;
     if (text == null || stage != LocalStage.ready || _sending) return;
@@ -468,6 +476,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.dispose();
   }
 
+  /// So the model says the user's name, and speaks to a woman as a woman.
+  String _who() => whoItIs(ref.read(companionPrefsProvider).name,
+      her: ref.read(speaksToHerProvider), lang: ref.read(localeProvider).languageCode);
+
   /// A typed question, answered by the model on the phone.
   Future<void> _sendLocal(String text) async {
     final l10n = AppLocalizations.of(context);
@@ -481,7 +493,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final buf = StringBuffer();
     Timer? flush;
     try {
-      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)), chat: recent)) {
+      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)) + _who(), chat: recent)) {
         buf.write(piece);
         flush ??= Timer(const Duration(milliseconds: 90), () {
           flush = null;
@@ -680,7 +692,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     children: [
                       const Center(child: _CoachSeal()),
                       const SizedBox(height: 10),
-                      Text(l10n.get('coachHello'),
+                      Text(_hello(l10n),
                           textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
                       const SizedBox(height: 16),
                       for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),

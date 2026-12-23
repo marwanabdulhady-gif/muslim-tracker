@@ -4,18 +4,24 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../logic/day_light.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
 import '../illustrations/figures.dart';
+import '../journal/ink_text.dart';
+import '../ui/motion.dart';
 
 /// The hour outside, in layers of cut paper: the sky in sheets around the sun
 /// or tonight's moon, a city, and in front the coach's roof.
@@ -39,7 +45,7 @@ class SkyStrip extends ConsumerWidget {
     final moonDay = HijriCalendar.fromDate(night).hDay;
     if (low) return ExcludeSemantics(child: SkyPicture(light: light, moonDay: moonDay));
     final (prayers, water) = ref.watch(dailyEntryProvider.select((e) => (e.prayerStatus, e.waterIntake)));
-    return ExcludeSemantics(
+    final picture = ExcludeSemantics(
       child: SkyPicture(
         light: light,
         moonDay: moonDay,
@@ -55,7 +61,77 @@ class SkyStrip extends ConsumerWidget {
         ),
       ),
     );
+    final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
+    final says = ref.watch(asksNameProvider)
+        ? AppLocalizations.of(context).get('companionAskName', her: her)
+        : ref.watch(openingProvider)?.of(lang, her: her);
+    return LayoutBuilder(
+      builder: (context, box) => Stack(children: [
+        picture,
+        Positioned(
+          left: 14,
+          width: box.maxWidth * 0.78 - 44,
+          top: 84,
+          height: 104,
+          child: AnimatedSwitcher(
+            duration: AppMotion.medium,
+            child: says == null
+                ? const SizedBox.shrink()
+                : _Speech(key: ValueKey(says), text: says, onTap: () => ref.read(showNoteProvider.notifier).state++),
+          ),
+        ),
+      ]),
+    );
   }
+}
+
+/// What the coach on the roof is saying, on a slip of paper. Tapping it goes
+/// to the note where it can be answered.
+class _Speech extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+  const _Speech({super.key, required this.text, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerRight,
+        child: Semantics(
+          button: true,
+          child: TapScale(
+            onTap: onTap,
+            child: CustomPaint(
+              painter: _SpeechPainter(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 9, 24, 10),
+                child: InkText(
+                  text,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.35),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ).animate().fadeIn(delay: 500.ms, duration: 260.ms).scaleXY(begin: 0.7, delay: 500.ms, duration: 420.ms, curve: Curves.easeOutBack, alignment: Alignment.centerRight);
+}
+
+class _SpeechPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tail = 11.0;
+    final body = Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width - tail, size.height), const Radius.circular(15)));
+    final y = size.height / 2;
+    final tip = Path()
+      ..moveTo(size.width - tail - 1, y - 9)
+      ..quadraticBezierTo(size.width - tail + 3, y - 1, size.width, y + 3)
+      ..quadraticBezierTo(size.width - tail + 2, y + 5, size.width - tail - 1, y + 8)
+      ..close();
+    _sheet(canvas, Path.combine(PathOperation.union, body, tip), const Color(0xFFFFFBF2), from: const Offset(0, 2), edge: 0.6);
+  }
+
+  @override
+  bool shouldRepaint(_SpeechPainter old) => false;
 }
 
 /// What's on the coach's roof.

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/habit_reminders.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_palette.dart';
@@ -108,6 +109,7 @@ class _NudgeTile extends ConsumerWidget {
     final r = ref.watch(remindersProvider);
     final on = _on(r);
     final lang = ref.watch(localeProvider).languageCode;
+    final her = ref.watch(speaksToHerProvider);
     final sample = pickNudge(kind.nudge, DateTime.now(), salt: index);
 
     return AnimatedContainer(
@@ -171,9 +173,9 @@ class _NudgeTile extends ConsumerWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(sample.title(lang),
+                                      Text(sample.title(lang, her: her),
                                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
-                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
+                                      Text(sample.body(lang, her: her), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
                                     ],
                                   ),
                                 ),
@@ -182,7 +184,7 @@ class _NudgeTile extends ConsumerWidget {
                                   onTap: () {
                                     final t = pickNudge(kind.nudge, DateTime.now(), salt: DateTime.now().second);
                                     showNudgeBubble(context, kind.emoji, t.title(lang), t.body(lang), kind.color);
-                                    NotificationService.showNow(kind.nudge, t, lang);
+                                    NotificationService.showNow(kind.nudge, t, lang, her: ref.read(speaksToHerProvider));
                                   },
                                   child: SketchBorder(
                                     color: kind.color,
