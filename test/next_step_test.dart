@@ -115,7 +115,7 @@ void main() {
     setUp(() async {
       await Hive.box('settings').clear();
       await Hive.box<DailyEntry>('daily_entries').clear();
-      Hive.box('settings').put('onboarded', true);
+      Hive.box('settings').putAll({'onboarded': true, 'newsSeen': 99});
       PaperSounds.played = 0;
     });
     tearDownAll(Hive.close);

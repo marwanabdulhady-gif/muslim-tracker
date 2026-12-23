@@ -1,9 +1,10 @@
+import '../data/docs/meetings.dart';
 import '../data/docs/moments.dart';
 import '../models/daily_entry.dart';
 import 'day_score.dart' show fardPrayers;
 import 'prayer_schedule.dart';
 
-enum StopKind { prayer, azkar, quran, task, moment }
+enum StopKind { prayer, azkar, quran, task, moment, meeting }
 
 /// One thing on the day's line.
 class DayStop {
@@ -12,7 +13,8 @@ class DayStop {
   final DateTime? at; // null: some time today
   final bool done;
   final Moment? moment;
-  const DayStop(this.kind, this.id, {this.at, this.done = false, this.moment});
+  final Meeting? meeting;
+  const DayStop(this.kind, this.id, {this.at, this.done = false, this.moment, this.meeting});
 }
 
 /// The day split by [now]: what has been, and what is ahead.
@@ -35,6 +37,7 @@ DayLine layDay({
   required DateTime now,
   required Set<String> habits,
   List<Moment> moments = const [],
+  List<Meeting> meetings = const [],
 }) {
   final today = DateTime(now.year, now.month, now.day) == schedule.day;
   final gone = !today && schedule.day.isBefore(now);
@@ -55,6 +58,8 @@ DayLine layDay({
       if (sleep || now.isBefore(schedule.nextFajr)) DayStop(StopKind.azkar, 'sleep', at: schedule.bedtime, done: sleep),
       DayStop(StopKind.quran, 'quran', at: schedule.maghrib.add(const Duration(minutes: 30)), done: entry.quranRead),
     ],
+    for (final m in meetings)
+      if (DateTime(m.at.year, m.at.month, m.at.day) == schedule.day) DayStop(StopKind.meeting, m.id, at: m.at, done: !m.at.isAfter(now), meeting: m),
     for (final m in moments) DayStop(StopKind.moment, m.id, at: m.at, done: true, moment: m),
   ]..sort((a, b) => a.at!.compareTo(b.at!));
 

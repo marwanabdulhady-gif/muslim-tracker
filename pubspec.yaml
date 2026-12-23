@@ -36,6 +36,7 @@ dependencies:
   ffi: ^2.1.4
   # Photos of receipts and of the day, through the phone's own camera app: no permission.
   image_picker: ^1.2.4
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

@@ -98,6 +98,7 @@ class NotificationService {
     Set<String> azkarToday = const {},
     bool floatingAsks = false,
     PrayerRest? rest,
+    List<DateTime> meetings = const [],
   }) async {
     if (!supported) return;
     await init();
@@ -108,9 +109,25 @@ class NotificationService {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
       await _scheduleOnce();
-      if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));
       final now = DateTime.now();
+      // An hour before. Who and where stay off the lock screen.
+      final soon = [for (final m in meetings) m.subtract(const Duration(hours: 1))].where((t) => t.isAfter(now)).take(20);
+      for (final (i, t) in soon.indexed) {
+        await _plugin.zonedSchedule(
+          id: 2100 + i,
+          title: l10n.get('meetSoon'),
+          body: l10n.get('meetSoonBody', her: her),
+          scheduledDate: tz.TZDateTime.from(t.toUtc(), tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails('meetings', l10n.get('meetings'), importance: Importance.high, priority: Priority.high),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          payload: 'meeting',
+        );
+      }
+      if (!prefs.any) return;
       var id = 100;
 
       Future<void> at(DateTime when, String title, String body, String channel, String channelName, [String? payload, String? lessLabel]) async {

@@ -21,7 +21,19 @@ import '../widgets/ui/motion.dart';
 /// Making the coach one's own: its age, height, body and beard on one page,
 /// its clothes on the other. As it looks here, it looks everywhere in the app.
 class CoachLookScreen extends ConsumerStatefulWidget {
-  const CoachLookScreen({super.key});
+  /// Someone else to dress than the coach.
+  final CoachLook? look;
+  final bool her;
+  final String? title;
+  final ValueChanged<CoachLook>? onChanged;
+
+  const CoachLookScreen({super.key})
+      : look = null,
+        her = false,
+        title = null,
+        onChanged = null;
+
+  const CoachLookScreen.of({super.key, required CoachLook this.look, required this.her, required String this.title, required ValueChanged<CoachLook> this.onChanged});
 
   static Future<void> open(BuildContext context) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CoachLookScreen()));
@@ -32,20 +44,28 @@ class CoachLookScreen extends ConsumerStatefulWidget {
 
 class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
   bool _clothes = false;
+  late CoachLook? _other = widget.look;
   CoachMood _doing = CoachMood.wave;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final her = ref.watch(speaksToHerProvider);
-    final look = ref.watch(coachLookProvider);
+    final other = _other;
+    final toHer = ref.watch(speaksToHerProvider);
+    final her = other == null ? toHer : widget.her;
+    final CoachLook look = other ?? ref.watch(coachLookProvider);
     final own = coachOwn(look, her: her);
 
     void wear(CoachLook next) {
       HapticFeedback.selectionClick();
       PaperSounds.play(PaperSound.check);
-      ref.read(coachLookProvider.notifier).set(next);
+      if (other == null) {
+        ref.read(coachLookProvider.notifier).set(next);
+      } else {
+        setState(() => _other = next);
+        widget.onChanged!(next);
+      }
     }
 
     Widget part(String title, Widget child) => Padding(
@@ -126,16 +146,16 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(48, 12, 28, 0),
                 child: Column(children: [
-                  Text(l10n.get('lookTitle', her: her), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 32)),
+                  Text(widget.title ?? l10n.get('lookTitle', her: her), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 32)),
                   Semantics(
                     button: true,
-                    label: l10n.get('lookMove', her: her),
+                    label: l10n.get('lookMove', her: toHer),
                     child: TapScale(
                       onTap: () => setState(() => _doing = CoachMood.values[(_doing.index + 1) % CoachMood.values.length]),
-                      child: CoachPicture(CoachScene.hello, size: MediaQuery.sizeOf(context).height < 700 ? 150 : 200, doing: _doing),
+                      child: CoachPicture(CoachScene.hello, size: MediaQuery.sizeOf(context).height < 700 ? 150 : 200, doing: _doing, look: other, her: other == null ? null : her),
                     ),
                   ),
-                  Text(l10n.get('lookMove', her: her), style: context.text.bodyMedium?.copyWith(color: p.muted)),
+                  if (other == null) Text(l10n.get('lookMove', her: her), style: context.text.bodyMedium?.copyWith(color: p.muted)),
                   const SizedBox(height: 8),
                   Row(children: [
                     for (final clothes in [false, true])
@@ -200,7 +220,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                       ),
                     ] else ...[
                       part(
-                        l10n.get('lookPerson', her: her),
+                        l10n.get(other == null ? 'lookPerson' : 'lookFrom', her: her),
                         choices(CoachLook.people, look.person, (i) => l10n.get('lookPerson$i', her: her),
                             (i) => look.copyWith(person: i, head: -1, headColor: -1, clothes: -1, skin: -1)),
                       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/docs/meetings.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../factories/section_factory.dart';
@@ -13,6 +14,7 @@ import '../../providers/next_step_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
+import '../../screens/agreed_screen.dart';
 import '../../screens/section_screen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -53,6 +55,7 @@ class _DayLineViewState extends ConsumerState<DayLineView> {
       now: now,
       habits: ref.watch(habitsProvider),
       moments: ref.watch(momentsProvider).on(dayKey(day)),
+      meetings: ref.watch(meetingsProvider),
     );
     ref.listen(pinnedStepProvider, (_, id) {
       if (id != null) scrollHere(context);
@@ -222,6 +225,7 @@ class _Stop extends ConsumerWidget {
       StopKind.prayer => (prayerDoodle(stop.id), l10n.get(stop.id)),
       StopKind.azkar => ('🤲', l10n.get('${stop.id}Azkar')),
       StopKind.quran => ('📖', l10n.get('lineQuran')),
+      StopKind.meeting => ('🤝', meetingLine(stop.meeting!, l10n)),
       StopKind.task => ('🎯', ref.watch(dailyEntryProvider).mainTask.trim()),
       StopKind.moment => moment!.photo.isNotEmpty && moment.text.isEmpty
           ? ('📷', l10n.get('momentsPhoto'))
@@ -234,6 +238,8 @@ class _Stop extends ConsumerWidget {
         setFard(context, ref, stop.id, true);
       } else if (stop.kind == StopKind.azkar && !stop.done) {
         AdhkarScreen.open(context, AdhkarTime.values.byName(stop.id));
+      } else if (stop.meeting case final m?) {
+        AgreedScreen.open(context, m);
       } else {
         _open(
           context,
@@ -242,6 +248,7 @@ class _Stop extends ConsumerWidget {
             StopKind.azkar || StopKind.quran => 'quran',
             StopKind.task => 'tasks',
             StopKind.moment => 'moments',
+            StopKind.meeting => 'parents',
           },
         );
       }
