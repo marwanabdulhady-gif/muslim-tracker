@@ -36,6 +36,8 @@ dependencies:
   ffi: ^2.1.4
   # Photos of receipts and of the day, through the phone's own camera app: no permission.
   image_picker: ^1.2.4
+  # The user's own AI key, encrypted on the phone: no permission.
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

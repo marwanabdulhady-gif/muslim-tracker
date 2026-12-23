@@ -12,6 +12,7 @@ import '../ui/cards.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart' show coachColor;
 import '../journal/ink_text.dart';
+import 'coach_api_widgets.dart';
 
 /// What the offline coach is doing now: progress, waking up, or an error.
 /// Empty when there is nothing to say.
@@ -291,6 +292,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          const ApiRow(),
           Text(l10n.get('lcChoose'), style: context.text.titleLarge?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(l10n.get('lcKeepOpen'), style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),

@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import 'bank_sms.dart' show normalizeDigits;
+import 'day_log.dart';
 import 'day_score.dart';
 import 'insights.dart';
 import 'period_summary.dart' show weekStart, westernDigits;
@@ -157,6 +158,13 @@ List<String> _keywords(String s) =>
 bool _holds(String hay, List<String> words) {
   final h = _words(hay);
   return words.every((w) => h.any((x) => x.startsWith(w) || _stem(x).startsWith(w)));
+}
+
+/// Whether [text] holds all of [words], in any Arabic spelling. No words: yes.
+bool holdsWords(String text, String words) {
+  final all = _words(words);
+  final w = [for (final x in all) if (!_emptyWords.contains(x)) _stem(x)];
+  return _holds(text, w.isEmpty ? all : w);
 }
 
 /// True when the message may need a tool, so it's worth asking the model
@@ -476,7 +484,8 @@ class ToolResult {
   final List<String> facts; // written by the app, never by the model
   final List<CoachAction> actions; // each one runs only when tapped
   final bool logDay; // the message tells what the user did: use the day log
-  const ToolResult({this.facts = const [], this.actions = const [], this.logDay = false});
+  final String logText; // only these words of it, or '' for all
+  const ToolResult({this.facts = const [], this.actions = const [], this.logDay = false, this.logText = ''});
   bool get isEmpty => facts.isEmpty && actions.isEmpty && !logDay;
 }
 
@@ -585,7 +594,7 @@ class CoachToolbox {
       final known = expenseCategories.any((c) => _keywords(_t(c.labelKey)).any(what.contains)) || expenses.items.any((e) => _holds(e.note, what));
       return known ? [ToolCall('look_spending', text: what.join(' '))] : null;
     }
-    if (t.startsWith(RegExp(r'(?:انا\s+)?(?:خلصت|شطبت|finished|i finished)\s')) && !question.contains(RegExp('[؟?]')) && _openTodo(question) != null) {
+    if (t.startsWith(RegExp(r'(?:انا\s+)?(?:خلصت|شطبت|finished|i finished)\s')) && !question.contains(RegExp('[؟?]')) && openTodo(question) != null) {
       return [ToolCall('finish_todo', text: question.trim())];
     }
     final about = RegExp(r'(?:كتبت|كتبته|كتبتها)\s+(?:\S+\s+)?عن\s+(.+)$').firstMatch(question.replaceAll(RegExp('[؟?.]'), '').trim());
@@ -595,6 +604,70 @@ class CoachToolbox {
     if (area != null && area != 'tasks' && !spend && !met && (how || when || compare)) return [ToolCall('look_days', area: area)];
     return null;
   }
+
+  /// A message whose every part is plain, answered without the model: one
+  /// request, or several joined with "و" ("صرفت كام الشهر ده وفكرني…").
+  ToolResult? plain(String question) {
+    final whole = obvious(question);
+    if (whole != null) return run(whole, question);
+    final parts = [
+      for (final x in question.split(_nextRequest))
+        if (x.trim().isNotEmpty) x.trim().replaceFirst(RegExp(r'^و\s?(?=\S{3})'), ''),
+    ];
+    if (parts.length < 2 || parts.length > 4) return null;
+    final facts = <String>{}, logs = <String>[];
+    final actions = <CoachAction>[];
+    for (final x in parts) {
+      final calls = obvious(x);
+      if (calls != null) {
+        final r = run(calls, x);
+        facts.addAll(r.facts);
+        actions.addAll(r.actions);
+      } else if (!x.contains(RegExp('[؟?]')) && DayLog.fromWords(x).hasFacts) {
+        logs.add(x);
+      } else {
+        return null; // one unclear part: leave the whole message to the model
+      }
+    }
+    if (logs.length == parts.length) return null; // all of it is the day's log
+    return ToolResult(facts: facts.toList(), actions: actions, logDay: logs.isNotEmpty, logText: logs.join('، '));
+  }
+
+  static final _nextRequest = RegExp(
+      r'\s+(?=و\s?(?:فكر|ذكر|نبه|ضيف|صرف|دفع|صل[يّ]|شرب|قري|كلم|زر|[إا]تمر|افتح|كام|آخر مر|اخر مر))');
+
+  /// "وامبارح؟", "طب والقرآن؟", "وبابا؟": the whole question, filled in from
+  /// the one before it. Null when [q] isn't a follow-up.
+  String? followUp(String q, String before) {
+    final bare = foldText(q).replaceAll(RegExp('[؟?.!،]'), ' ').trim();
+    final said = _words(q);
+    if (said.isEmpty || said.length > 6 || !RegExp(r'^(?:طب|طيب|و|and |what about|how about)').hasMatch(bare)) return null;
+    if (obvious(q) != null || DayLog.fromWords(q).hasFacts) return null;
+    final last = obvious(before);
+    if (last == null || last.length != 1) return null;
+    final text = bare.replaceFirst(RegExp(r'^(?:طب|طيب)\s+'), '').replaceFirst(RegExp(r'^(?:و\s?|and (?:what about )?|what about |how about )'), '').trim();
+    if (text.isEmpty) return null;
+    final newTime = rangeInText(text, now) != null, oldTime = _timePhrase(before);
+    final tool = last.single.tool;
+    final what = _keywords(text).where((w) => !_timeWords.contains(w)).toList();
+    if (newTime && (tool == 'look_days' || tool == 'look_spending')) {
+      final area = _areaIn(text);
+      if (area == null) return '${foldText(before).replaceAll(_time, ' ').replaceAll(RegExp(r'\s+'), ' ').trim()} $text';
+      return tool == 'look_days' ? 'كام $text' : null;
+    }
+    if (tool == 'look_days' && _areaIn(text) != null) {
+      return _asksLastTime(before) ? 'آخر مرة $text امتى' : 'كام $text $oldTime'.trim();
+    }
+    if (tool == 'look_family' && _who(text).isNotEmpty) return 'كلمت $text امتى';
+    if (tool == 'look_spending' && what.isNotEmpty) {
+      final asked = 'صرفت كام على ${what.join(' ')} $oldTime'.trim();
+      return obvious(asked) == null ? null : asked;
+    }
+    return null;
+  }
+
+  static final _time = RegExp('(?:في\\s+)?(?:اول امبارح|امبارح|النهارده|انهارده|(?:اخر|last|past)\\s+(?:\\d+\\s*)?\\S+|(?:ال)?(?:اسبوع|شهر)(?:\\s+(?:ده|اللي فات|الي فات|الماضي|اللي قبله))?|السنه(?: دي)?|(?:this|last)\\s+\\S+|yesterday|today)');
+  static String _timePhrase(String q) => _asksLastTime(q) ? '' : _time.firstMatch(foldText(q))?[0] ?? '';
 
   /// Runs what was chosen for [question].
   ToolResult run(List<ToolCall> calls, String question) {
@@ -909,7 +982,7 @@ class CoachToolbox {
         if (text.isEmpty) return (null, _t('ctWhatTask'));
         return (button('set_main_task', 'ctMainTask', text), null);
       case 'finish_todo':
-        final best = _openTodo(text);
+        final best = openTodo(text);
         return best == null ? (null, _t('ctNoSuchTask', {'t': text})) : (button('finish_todo', 'ctFinish', best), null);
       case 'remind':
         final at = timeInText(question, now);
@@ -955,9 +1028,8 @@ class CoachToolbox {
     return const ['prayer', 'water', 'azkar', 'exercise'].contains(area) ? area : null;
   }
 
-  /// A short task, without the "remind me to" and the time around it.
   /// Today's unfinished task that shares the most words with [text].
-  String? _openTodo(String text) {
+  String? openTodo(String text) {
     final page = _pages(DayRange(_today, _today, '')).firstOrNull?.$2;
     final open = [
       if (page != null && page.mainTask.trim().isNotEmpty && !page.mainTaskCompleted) page.mainTask,
@@ -968,6 +1040,7 @@ class CoachToolbox {
     return open.where((s) => score(s) > 0).fold<String?>(null, (a, s) => a == null || score(s) > score(a) ? s : a);
   }
 
+  /// A short task, without the "remind me to" and the time around it.
   String _task(String s) {
     var x = s.trim();
     x = x.replaceFirst(RegExp(r'^(?:فكرني|ذكرني|نبهني|ضيف(?:لي)?|حط(?:لي)?|زود(?:لي)?|سجل(?:لي)?|remind me(?: to)?|add)\s+(?:(?:في|على|ع)\s+(?:المهام|مهامي)\s+)?(?:مهمة\s+|إني\s+|اني\s+)?', caseSensitive: false), '');

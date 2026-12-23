@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:io';
 
 import 'dart:async';
@@ -14,6 +15,7 @@ import 'package:muslim_leader/models/user_role.dart';
 /// file I/O in the fake-async zone, which never finishes once the test ends, so
 /// the box stays locked and closing or deleting it waits forever.
 Future<void> openTestBoxes() async {
+  FlutterSecureStorage.setMockInitialValues({});
   if (!Hive.isAdapterRegistered(0)) Hive.registerAdapter(UserRoleAdapter());
   if (!Hive.isAdapterRegistered(1)) Hive.registerAdapter(PrayerDetailsAdapter());
   if (!Hive.isAdapterRegistered(2)) Hive.registerAdapter(DailyEntryAdapter());

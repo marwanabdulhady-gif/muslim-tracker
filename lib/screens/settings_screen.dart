@@ -25,6 +25,7 @@ import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/ai/coach_api_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
@@ -130,6 +131,7 @@ class SettingsScreen extends ConsumerWidget {
       const SizedBox(height: 26),
       if (role != UserRole.child) ...[const CompanionSettingsCard(index: 8), const SizedBox(height: 26)],
       const AiSettingsCard(),
+      const ApiSettingsCard(),
       const LocalModelsSettingsCard(),
       const FunRemindersCard(index: 7),
       const SizedBox(height: 26),
