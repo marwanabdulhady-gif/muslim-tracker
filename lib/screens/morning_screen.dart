@@ -10,7 +10,6 @@ import '../logic/companion.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
 import '../providers/preferences_provider.dart';
-import '../services/notification_service.dart';
 import '../services/voice/voice_device.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -63,7 +62,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
 
   String _line() {
     final lang = ref.read(localeProvider).languageCode;
-    return opening(Visit.morning, name: ref.read(companionPrefsProvider).name).of(lang);
+    return opening(Visit.morning, day: DateTime.now(), name: ref.read(companionPrefsProvider).name).of(lang, her: ref.read(speaksToHerProvider));
   }
 
   void _hear({bool asked = false}) =>
@@ -75,7 +74,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     if (ref.read(heartProvider).moodsOn(day)['morning'] != m.emoji) ref.read(heartProvider.notifier).setMood(day, 'morning', m.emoji);
     setState(() => _slept = m);
     if (ref.read(companionPrefsProvider).aloud) {
-      sayAloud(context, ref, replyToMood(m.score, morning: true).of(ref.read(localeProvider).languageCode));
+      sayAloud(context, ref, replyToMood(m.score, morning: true).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)));
     }
   }
 
@@ -85,22 +84,16 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     if (text != ref.read(dailyEntryProvider).mainTask.trim()) ref.read(dailyEntryProvider.notifier).updateMainTask(text);
   }
 
-  /// Turns the coach's messages and the adhkar reminders on together.
-  Future<void> _remindMe() async {
-    final reminders = ref.read(remindersProvider.notifier);
-    if (!await NotificationService.requestPermission()) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
-      return;
-    }
-    reminders.set(ref.read(remindersProvider).copyWith(azkar: true, companion: true));
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
     final prefs = ref.watch(remindersProvider);
+    final asksName = ref.watch(companionPrefsProvider.select((c) => c.asksName));
+    final her = ref.watch(speaksToHerProvider);
+    final now = DateTime.now();
+    final hardDay = wasLow(ref.watch(heartProvider), DateTime(now.year, now.month, now.day - 1), 'night');
     final entry = ref.watch(dailyEntryProvider);
     final asksTasks = ref.watch(habitsProvider).contains(Habit.tasks);
     final slept = _slept;
@@ -134,6 +127,16 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                         ),
                     ],
                   ),
+                  if (hardDay)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text(afterHardDay.of(lang, her: her), style: context.text.titleMedium?.copyWith(color: p.pen, height: 1.5)),
+                    ),
+                  if (asksName) ...[
+                    const SizedBox(height: 24),
+                    Text(l10n.get('companionAskName', her: her), style: head),
+                    NameField(ink: p.ink),
+                  ],
                   const SizedBox(height: 24),
                   PaperIn(
                     index: i++,
@@ -147,7 +150,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                       if (slept != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
-                          child: Text(replyToMood(slept.score, morning: true).of(lang), style: context.text.bodyLarge?.copyWith(color: p.pen)),
+                          child: Text(replyToMood(slept.score, morning: true).of(lang, her: her), style: context.text.bodyLarge?.copyWith(color: p.pen)),
                         ).animate(key: ValueKey(slept)).fadeIn(duration: 300.ms),
                     ]),
                   ),
@@ -179,7 +182,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                         child: Row(children: [
                           Expanded(child: Text(l10n.get('morningRemind'), style: context.text.bodyLarge?.copyWith(color: p.ink))),
                           const SizedBox(width: 10),
-                          PaperButton(label: l10n.get('morningRemindYes'), onTap: _remindMe),
+                          PaperButton(label: l10n.get('morningRemindYes'), onTap: () => letItTalk(context, ref, adhkar: true)),
                         ]),
                       ),
                     ),

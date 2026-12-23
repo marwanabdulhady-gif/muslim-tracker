@@ -10,6 +10,8 @@ import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
+import '../models/daily_entry.dart';
+import '../models/user_role.dart';
 import '../providers/preferences_provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -17,15 +19,18 @@ import 'package:hive_flutter/hive_flutter.dart';
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
 ///  • morning azkar 40 min after Fajr, evening azkar 30 min after Asr, until
 ///    they're ticked; tapping one opens the adhkar
-///  • the coach's good morning and two check-ins, until answered
+///  • the coach's messages through the day, as many as the user chose
 /// Scheduled three days ahead and rebuilt whenever the day's log changes.
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
 
-  /// What the tapped notification is about: 'morning', 'talk',
-  /// 'azkar_morning' or 'azkar_evening'. Whoever handles it clears it.
+  /// What the tapped notification is about: 'morning', 'talk', 'step:' and a
+  /// suggestion's id, 'azkar_morning', 'azkar_evening', or [less] when its
+  /// "talk to me less" button was tapped. Whoever handles it clears it.
   static final opened = ValueNotifier<String?>(null);
+
+  static const less = 'less';
 
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -42,15 +47,17 @@ class NotificationService {
             requestSoundPermission: false,
           ),
         ),
-        onDidReceiveNotificationResponse: (r) => opened.value = r.payload,
+        onDidReceiveNotificationResponse: (r) => opened.value = _about(r),
       );
       final launch = await _plugin.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp ?? false) opened.value = launch!.notificationResponse?.payload;
+      if (launch?.didNotificationLaunchApp ?? false) opened.value = _about(launch!.notificationResponse);
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
     }
   }
+
+  static String? _about(NotificationResponse? r) => r?.actionId == less ? less : r?.payload;
 
   /// Asks the OS for permission; returns true when granted (or not needed).
   static Future<bool> requestPermission() async {
@@ -78,14 +85,16 @@ class NotificationService {
     required String lang,
     TodaySoFar today = const TodaySoFar(),
     String name = '',
+    UserRole role = UserRole.adultMale,
+    Set<String>? habits,
+    DailyEntry? page,
     Set<Visit> metToday = const {},
-    bool visits = true,
     Set<String> azkarToday = const {},
   }) async {
     if (!supported) return;
     await init();
     if (!_ready) return;
-    final prayers = prefs.prayers, azkar = prefs.azkar;
+    final prayers = prefs.prayers, azkar = prefs.azkar, her = role == UserRole.adultFemale;
     try {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
@@ -95,7 +104,7 @@ class NotificationService {
       final now = DateTime.now();
       var id = 100;
 
-      Future<void> at(DateTime when, String title, String body, String channel, String channelName, [String? payload]) async {
+      Future<void> at(DateTime when, String title, String body, String channel, String channelName, [String? payload, String? lessLabel]) async {
         id++;
         if (!when.isAfter(now)) return;
         await _plugin.zonedSchedule(
@@ -105,7 +114,13 @@ class NotificationService {
           scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           notificationDetails: NotificationDetails(
-            android: AndroidNotificationDetails(channel, channelName, importance: Importance.high, priority: Priority.high),
+            android: AndroidNotificationDetails(
+              channel,
+              channelName,
+              importance: Importance.high,
+              priority: Priority.high,
+              actions: lessLabel == null ? null : [AndroidNotificationAction(less, lessLabel, showsUserInterface: true)],
+            ),
             iOS: const DarwinNotificationDetails(),
           ),
           payload: payload,
@@ -123,8 +138,8 @@ class NotificationService {
             }
             await at(
               s.timeOf(k)!.add(const Duration(minutes: 20)),
-              l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}),
-              l10n.get('notifPrayerBody'),
+              l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}, her: her),
+              l10n.get('notifPrayerBody', her: her),
               'prayer_reminders',
               l10n.get('prayerReminders'),
             );
@@ -142,22 +157,31 @@ class NotificationService {
             await at(time, l10n.get(title), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'), 'azkar_$part');
           }
         }
-        if (prefs.companion && visits) {
-          for (final (visit, time) in planVisits(s, prefs.wakeAt)) {
-            if (offset == 0 && metToday.contains(visit)) {
-              id++;
-              continue;
-            }
-            final (title, body) = invitation(visit, name: name);
-            await at(time, title.of(lang), body.of(lang), 'companion', l10n.get('companionTitle'), visit == Visit.morning ? 'morning' : 'talk');
+        if (prefs.companion && role != UserRole.child) {
+          final touches = planTouches(
+            schedule: s,
+            wakeAt: prefs.wakeAt,
+            level: prefs.talk,
+            today: (offset == 0 ? page : null) ?? DailyEntry.createDefault(''),
+            role: role,
+            habits: habits,
+            met: offset == 0 ? metToday : const {},
+            quiet: {if (azkar) ...['azkar_am', 'azkar_pm'], if (prefs.water) 'water'},
+            name: name,
+          );
+          for (final t in touches) {
+            // The user is here now: nothing to add for a while.
+            if (t.at.isBefore(now.add(const Duration(minutes: 20)))) continue;
+            await at(t.at, t.title.of(lang, her: her), t.body.of(lang, her: her), 'companion', l10n.get('companionTitle'), t.opens,
+                l10n.get('companionLess', her: her));
           }
         }
       }
       for (final n in planHabitNudges(prefs, now, today)) {
         await _plugin.zonedSchedule(
           id: n.id,
-          title: n.text.title(lang),
-          body: n.text.body(lang),
+          title: n.text.title(lang, her: her),
+          body: n.text.body(lang, her: her),
           scheduledDate: tz.TZDateTime.from(n.when.toUtc(), tz.UTC),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           notificationDetails: _details(n.kind, l10n),
@@ -184,6 +208,7 @@ class NotificationService {
   static Future<void> _scheduleAiNudge() async {
     try {
       final box = Hive.box('settings');
+      if (box.get('remindCompanion') == true) return; // the coach already talks through the day
       final at = DateTime.tryParse(box.get('aiNudgeAt', defaultValue: '') as String);
       if (at == null || !at.isAfter(DateTime.now())) return;
       await _plugin.zonedSchedule(
@@ -259,15 +284,15 @@ class NotificationService {
   }
 
   /// Shows one nudge right away ("try it").
-  static Future<void> showNow(Nudge kind, NudgeText text, String lang) async {
+  static Future<void> showNow(Nudge kind, NudgeText text, String lang, {bool her = false}) async {
     if (!supported) return;
     await init();
     if (!_ready) return;
     try {
       await _plugin.show(
         id: 999,
-        title: text.title(lang),
-        body: text.body(lang),
+        title: text.title(lang, her: her),
+        body: text.body(lang, her: her),
         notificationDetails: _details(kind, AppLocalizations(Locale(lang))),
       );
     } catch (e) {

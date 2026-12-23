@@ -38,11 +38,12 @@ class CompanionSettingsCard extends ConsumerWidget {
     final p = context.palette;
     final reminders = ref.watch(remindersProvider);
     final prefs = ref.watch(companionPrefsProvider);
+    final her = ref.watch(speaksToHerProvider);
     final wake = TimeOfDay(hour: reminders.wakeAt ~/ 60, minute: reminders.wakeAt % 60);
     return SectionCard(
       index: index,
       title: l10n.get('companionTitle'),
-      subtitle: l10n.get('companionSub'),
+      subtitle: l10n.get('companionSub', her: her),
       emoji: '💬',
       color: CategoryColors.streak,
       child: Column(
@@ -62,7 +63,20 @@ class CompanionSettingsCard extends ConsumerWidget {
             checked: reminders.companion,
             onTap: () => _toggle(context, ref),
           ),
-          if (reminders.companion)
+          if (reminders.companion) ...[
+            const SizedBox(height: 6),
+            Text(l10n.get('companionTalkLevel'), style: context.text.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final t in TalkLevel.values)
+                AnswerChip(
+                  emoji: switch (t) { TalkLevel.little => '🌱', TalkLevel.normal => '🌿', TalkLevel.lots => '🌳' },
+                  label: l10n.get('talk_${t.name}'),
+                  selected: reminders.talk == t,
+                  ink: p.ink,
+                  onTap: () => ref.read(remindersProvider.notifier).set(ref.read(remindersProvider).copyWith(talk: t)),
+                ),
+            ]),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
@@ -77,6 +91,7 @@ class CompanionSettingsCard extends ConsumerWidget {
                 ),
               ]),
             ),
+          ],
           if (VoiceDevice.supported)
             CheckRow(
               label: l10n.get('companionAloud'),
@@ -89,7 +104,7 @@ class CompanionSettingsCard extends ConsumerWidget {
                 if (on) {
                   // Let them hear it now, and learn at once if the phone has no voice.
                   final lang = ref.read(localeProvider).languageCode;
-                  sayAloud(context, ref, opening(Visit.noon, name: prefs.name).of(lang), asked: true);
+                  sayAloud(context, ref, opening(Visit.noon, day: DateTime.now(), name: prefs.name).of(lang, her: her), asked: true);
                 }
               },
             ),

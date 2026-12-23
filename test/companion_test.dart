@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -22,6 +23,7 @@ import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/companion_provider.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
@@ -79,19 +81,85 @@ void main() {
       }
     });
 
-    test('every line is written in both languages, with and without a name', () {
+    test('every line is written in both languages, for a man and a woman, with and without a name', () {
+      const told = [(kind: 'work', text: ''), (kind: 'note', text: 'اجتماع')];
       final lines = [
-        for (final v in Visit.values) ...[opening(v), opening(v, name: 'سلمى', task: 'x'), invitation(v).$1, invitation(v).$2],
+        for (var d = 0; d < 12; d++)
+          for (final v in Visit.values) ...[
+            opening(v, day: DateTime(2026, 1, 1 + d)),
+            opening(v, day: DateTime(2026, 1, 1 + d), name: 'سلمى', task: 'عرض', told: told[d % 2], sleptBadly: d.isOdd),
+          ],
         for (final a in [...activities, ...taskAnswers]) ...[a.name, ...a.replies],
         for (var i = 1; i <= 4; i++) ...[replyToMood(i, morning: true), replyToMood(i, morning: false)],
-        ...noteReplies,
+        ...noteReplies, afterHardDay, pleased('سلمى'), pleased(''),
       ];
       for (final l in lines) {
+        for (final words in [l.ar, l.of('ar', her: true), l.en]) {
+          expect(words, isNot(contains('{')), reason: words);
+        }
         expect(l.ar, matches(RegExp('[\u0621-\u064A]')));
         expect(l.en, isNot(matches(RegExp('^[\u0621-\u064A]'))));
       }
-      expect(opening(Visit.morning).ar, 'صباح الخير');
-      expect(opening(Visit.morning, name: ' سلمى ').ar, 'صباح الخير يا سلمى');
+    });
+
+    test('it calls people by name, in their own gender, with other words each day', () {
+      final days = [for (var d = 1; d <= 12; d++) DateTime(2026, 3, d)];
+      final him = {for (final d in days) opening(Visit.evening, day: d, name: ' مروان ').of('ar')};
+      final her = {for (final d in days) opening(Visit.evening, day: d, name: 'سارة').of('ar', her: true)};
+      expect(him, contains('إزيك يا مروان؟ عملت إيه النهارده؟'));
+      expect(her, contains('إزيك يا سارة؟ عملتِ إيه النهارده؟'));
+      expect({for (final d in days) opening(Visit.morning, day: d, name: 'مروان').ar}, contains('صباح الفل يا مروان'));
+      expect(him.length, greaterThan(2));
+      expect(opening(Visit.noon, day: days[0]).ar, isNot(opening(Visit.noon, day: days[1]).ar));
+      expect(opening(Visit.noon, day: days[0]).ar, isNot(contains(' يا ')));
+    });
+
+    test('it picks up on what it was told, and a long note is not read back', () {
+      final day = DateTime(2026, 3, 1);
+      expect(opening(Visit.evening, day: day, told: (kind: 'road', text: '')).en, contains('arrive safely'));
+      expect(opening(Visit.evening, day: day, told: (kind: 'note', text: 'عندي اجتماع')).ar, contains('«عندي اجتماع»'));
+      expect(opening(Visit.evening, day: day, told: (kind: 'note', text: 'x' * 80)).en, isNot(contains('xxx')));
+      expect(opening(Visit.evening, day: day, task: 'Slides', told: (kind: 'road', text: '')).en, contains('Slides'));
+      expect(opening(Visit.night, day: day, sleptBadly: true).en, contains("hadn't slept well"));
+    });
+  });
+
+  group('messages through the day', () {
+    final blank = DailyEntry.createDefault('');
+    List<Touch> plan({TalkLevel level = TalkLevel.normal, DailyEntry? page, Set<Visit> met = const {}, Set<String> quiet = const {}, int wakeAt = 7 * 60}) =>
+        planTouches(schedule: s, wakeAt: wakeAt, level: level, today: page ?? blank, role: UserRole.adultMale, met: met, quiet: quiet, name: 'مروان');
+
+    test('as many as chosen, in order, never crowded, between Fajr and the night', () {
+      for (final level in TalkLevel.values) {
+        for (var h = 4; h < 14; h++) {
+          final t = plan(level: level, wakeAt: h * 60);
+          expect(t.length, lessThanOrEqualTo(level.perDay));
+          for (var i = 1; i < t.length; i++) {
+            expect(t[i].at.difference(t[i - 1].at), greaterThanOrEqualTo(const Duration(minutes: 30)), reason: '$level woke at $h');
+          }
+          expect(t.first.at.isAfter(s.fajr), isTrue);
+          expect(t.last.at.isAfter(s.isha.add(const Duration(minutes: 80))), isFalse);
+        }
+      }
+      expect(plan(level: TalkLevel.little).length, 3);
+      expect(plan().length, 5);
+      expect(plan(level: TalkLevel.lots).length, 7);
+    });
+
+    test('what is done, answered or reminded elsewhere is left alone', () {
+      Iterable<String> steps(List<Touch> t) => t.map((x) => x.opens).where((o) => o.startsWith('step:'));
+      expect(steps(plan(level: TalkLevel.lots)), contains('step:azkar_am'));
+      final done = blank.copyWith(azkar: {'morning': true, 'evening': true}, quranRead: true, mainTask: 'x', waterIntake: 8);
+      expect(steps(plan(level: TalkLevel.lots, page: done)), isEmpty);
+      expect(steps(plan(level: TalkLevel.lots, quiet: {'azkar_am', 'azkar_pm'})).where((o) => o.contains('azkar')), isEmpty);
+      expect(plan(met: {Visit.noon, Visit.evening}).length, 3);
+    });
+
+    test('nothing private is written on a locked phone', () {
+      final page = blank.copyWith(mainTask: 'سر كبير', azkar: {'morning': true});
+      for (final t in plan(level: TalkLevel.lots, page: page)) {
+        expect('${t.title.ar}${t.body.ar}', isNot(contains('سر كبير')));
+      }
     });
   });
 
@@ -122,7 +190,7 @@ void main() {
       await Hive.box('settings').clear();
       await Hive.box('user_docs').clear();
       await Hive.box<DailyEntry>('daily_entries').clear();
-      Hive.box('settings').put('onboarded', true);
+      Hive.box('settings').putAll({'onboarded': true, 'companionMet': true});
       NotificationService.opened.value = null;
       photos = _Photos();
     });
@@ -143,7 +211,7 @@ void main() {
         child: MaterialApp(
           theme: AppThemes.getTheme(UserRole.adultMale, lang: lang),
           locale: Locale(lang),
-          localizationsDelegates: const [AppLocalizations.delegate, DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
+          localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
           supportedLocales: const [Locale('en'), Locale('ar')],
           navigatorObservers: [paperRoutes],
           home: home,
@@ -201,8 +269,9 @@ void main() {
     });
 
     testWidgets('the coach asks, answers, and writes it in the day', (tester) async {
+      final asks = opening(Visit.noon, day: now).en;
       final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: Column(children: [CompanionCard(), MomentsCard()]))), s.dhuhr.add(minute));
-      expect(find.textContaining("How's your day going"), findsOneWidget);
+      expect(find.text(asks), findsOneWidget);
       await tester.tap(find.text('Studying'));
       await settle(tester);
       expect(find.text(pickReply(activities[1].replies, now).en), findsOneWidget);
@@ -211,7 +280,7 @@ void main() {
       expect(find.text('Studying'), findsOneWidget); // now a line of the day
       await tester.tap(find.text('OK'));
       await settle(tester);
-      expect(find.textContaining("How's your day going"), findsNothing);
+      expect(find.text(asks), findsNothing);
       expect(tester.takeException(), isNull);
       await close(tester);
     });
@@ -238,10 +307,71 @@ void main() {
       await close(tester);
 
       await Hive.box('settings').clear();
+      await Hive.box('settings').put('companionMet', true);
       await open(tester, card, s.isha.add(minute));
       await tester.tap(find.text('Not now'));
       await settle(tester);
       expect(find.byType(AnswerChip), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('it asks for the name once, uses it, and offers to talk through the day', (tester) async {
+      const card = Scaffold(body: SingleChildScrollView(child: CompanionCard()));
+      await Hive.box('settings').put('companionMet', false);
+      final c = await open(tester, card, s.dhuhr.add(minute));
+      expect(find.byType(NameField), findsOneWidget);
+      expect(find.byType(AnswerChip), findsNothing);
+      await tester.enterText(find.byType(TextField), ' Marwan ');
+      await tester.tap(find.byTooltip('Save'));
+      await settle(tester);
+      expect(find.textContaining('Lovely to meet you, Marwan'), findsOneWidget);
+      await tester.tap(find.text('Yes, talk to me'));
+      await settle(tester);
+      expect(c.read(remindersProvider).companion, isTrue);
+      expect(find.text(opening(Visit.noon, day: now, name: 'Marwan').en), findsOneWidget);
+      await close(tester);
+
+      await open(tester, card, s.dhuhr.add(minute));
+      expect(find.byType(NameField), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('passing on the name is respected', (tester) async {
+      await Hive.box('settings').put('companionMet', false);
+      await open(tester, const Scaffold(body: SingleChildScrollView(child: CompanionCard())), s.dhuhr.add(minute));
+      await tester.tap(find.text('No need for a name'));
+      await settle(tester);
+      expect(find.byType(NameField), findsNothing);
+      expect(find.byType(AnswerChip), findsWidgets);
+      await close(tester);
+    });
+
+    testWidgets('a woman is spoken to as a woman', (tester) async {
+      await Hive.box('settings').putAll({'userRole': UserRole.adultFemale.index, 'companionName': 'سارة', 'locale': 'ar'});
+      await open(tester, const Scaffold(body: SingleChildScrollView(child: CompanionCard())), s.asr.add(minute), lang: 'ar');
+      expect(find.text(opening(Visit.evening, day: now, name: 'سارة').of('ar', her: true)), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a tapped message opens the talk, and "less" turns it down until it is quiet', (tester) async {
+      await Hive.box('settings').put('remindCompanion', true);
+      final c = await open(tester, const HomeShell(), s.dhuhr.add(minute));
+      c.read(visitsProvider.notifier).close(Visit.noon, now);
+      await settle(tester);
+      expect(find.byType(CompanionCard), findsOneWidget);
+      expect(find.byType(AnswerChip), findsNothing);
+      NotificationService.opened.value = 'talk';
+      await settle(tester);
+      expect(find.byType(AnswerChip), findsWidgets);
+      expect(tester.getRect(find.byType(CompanionCard)).top, lessThan(500)); // scrolled into view
+
+      NotificationService.opened.value = NotificationService.less;
+      await settle(tester);
+      expect(c.read(remindersProvider).talk, TalkLevel.little);
+      expect(c.read(remindersProvider).companion, isTrue);
+      NotificationService.opened.value = NotificationService.less;
+      await settle(tester);
+      expect(c.read(remindersProvider).companion, isFalse);
       await close(tester);
     });
 

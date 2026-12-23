@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/docs/heart.dart';
+import '../data/docs/moments.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../logic/companion.dart';
 import '../logic/prayer_schedule.dart';
@@ -12,9 +14,14 @@ import 'preferences_provider.dart';
 class CompanionPrefs {
   final String name; // what to call the user; empty = no name
   final bool aloud; // says its words, not only writes them
-  const CompanionPrefs({this.name = '', this.aloud = false});
+  final bool met; // was asked for the name, and answered or passed
+  const CompanionPrefs({this.name = '', this.aloud = false, this.met = false});
 
-  CompanionPrefs copyWith({String? name, bool? aloud}) => CompanionPrefs(name: name ?? this.name, aloud: aloud ?? this.aloud);
+  /// The coach asks for the name once.
+  bool get asksName => !met && name.trim().isEmpty;
+
+  CompanionPrefs copyWith({String? name, bool? aloud, bool? met}) =>
+      CompanionPrefs(name: name ?? this.name, aloud: aloud ?? this.aloud, met: met ?? this.met);
 }
 
 class CompanionPrefsNotifier extends StateNotifier<CompanionPrefs> {
@@ -22,15 +29,37 @@ class CompanionPrefsNotifier extends StateNotifier<CompanionPrefs> {
       : super(CompanionPrefs(
           name: Hive.box('settings').get('companionName', defaultValue: '') as String,
           aloud: Hive.box('settings').get('companionAloud', defaultValue: false) as bool,
+          met: Hive.box('settings').get('companionMet', defaultValue: false) as bool,
         ));
 
   void set(CompanionPrefs prefs) {
     state = prefs;
-    Hive.box('settings').putAll({'companionName': prefs.name.trim(), 'companionAloud': prefs.aloud});
+    Hive.box('settings').putAll({'companionName': prefs.name.trim(), 'companionAloud': prefs.aloud, 'companionMet': prefs.met});
   }
 }
 
 final companionPrefsProvider = StateNotifierProvider<CompanionPrefsNotifier, CompanionPrefs>((ref) => CompanionPrefsNotifier());
+
+/// Whether the coach speaks to a woman: Arabic changes with it.
+final speaksToHerProvider = Provider<bool>((ref) => ref.watch(userRoleProvider) == UserRole.adultFemale);
+
+/// The user tapped a message from the coach, so its card asks about now even
+/// if this part of the day was already answered.
+final talkNowProvider = StateProvider<bool>((ref) => false);
+
+/// The last thing the user told the coach today, once it's two hours old.
+final toldEarlierProvider = Provider<Told?>((ref) {
+  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final last = ref
+      .watch(momentsProvider)
+      .on(dayKey(now))
+      .where((m) => now.difference(m.at) >= const Duration(hours: 2) && !m.kind.startsWith('mood_') && !m.kind.startsWith('task_') && m.kind != 'photo')
+      .lastOrNull;
+  return last == null ? null : (kind: last.kind, text: last.text);
+});
+
+/// Whether [slot]'s mood on [day] was a low one.
+bool wasLow(HeartDoc heart, DateTime day, String slot) => moodScore(heart.moodsOn(dayKey(day))[slot] ?? '') == 1;
 
 /// Today's visits that were answered or waved away. Kept on this phone.
 class VisitsNotifier extends StateNotifier<Set<String>> {
@@ -59,3 +88,41 @@ final visitProvider = Provider<Visit?>((ref) {
   final visit = visitAt(PrayerSchedule.of(ref.watch(cityProvider), now), now);
   return visit == null || ref.read(visitsProvider.notifier).met(visit, now) ? null : visit;
 });
+
+/// What the coach's note on the Today page asks about now, if anything. The
+/// morning has its own page.
+final noteVisitProvider = Provider<Visit?>((ref) {
+  final waiting = ref.watch(visitProvider);
+  if (waiting != null && waiting != Visit.morning) return waiting;
+  return ref.watch(talkNowProvider) ? Visit.noon : null;
+});
+
+/// Whether the coach still has to ask what to call the user. Adults only.
+final asksNameProvider = Provider<bool>(
+    (ref) => ref.watch(userRoleProvider) != UserRole.child && ref.watch(companionPrefsProvider.select((c) => c.asksName)));
+
+/// The main task, while it's today's and open.
+final openTaskProvider = Provider<String>((ref) {
+  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final entry = ref.watch(dailyEntryProvider);
+  return dayKey(ref.watch(currentDateProvider)) == dayKey(now) && !entry.mainTaskCompleted ? entry.mainTask.trim() : '';
+});
+
+/// The words the coach opens with now, if it has something to ask.
+final openingProvider = Provider<Say?>((ref) {
+  final visit = ref.watch(noteVisitProvider);
+  if (visit == null) return null;
+  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  return opening(
+    visit,
+    day: now,
+    name: ref.watch(companionPrefsProvider).name,
+    task: ref.watch(openTaskProvider),
+    told: ref.watch(toldEarlierProvider),
+    sleptBadly: wasLow(ref.watch(heartProvider), now, 'morning'),
+  );
+});
+
+/// Counts the times the user asked to see the coach's note: it scrolls into
+/// view each time.
+final showNoteProvider = StateProvider<int>((ref) => 0);
