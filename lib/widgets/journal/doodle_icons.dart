@@ -185,6 +185,13 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(15, 13), Offset(20, 13)]);
     p.line(const [Offset(15, 17), Offset(19, 17)]);
   },
+  Icons.timeline_rounded: (p) {
+    p.line(const [Offset(6, 3), Offset(6, 21)]);
+    p.path(Path()..addOval(Rect.fromCircle(center: const Offset(6, 12), radius: 2.6)));
+    p.line(const [Offset(11, 6), Offset(19, 6)]);
+    p.line(const [Offset(12, 12), Offset(21, 12)]);
+    p.line(const [Offset(11, 18), Offset(18, 18)]);
+  },
   Icons.edit_note_rounded: (p) {
     p.line(const [Offset(3.5, 6), Offset(13, 6)]);
     p.line(const [Offset(3.5, 10.5), Offset(13, 10.5)]);

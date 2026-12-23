@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/news.dart' show newsId;
 import '../data/cities.dart';
 import '../logic/companion.dart' show TalkLevel;
 
@@ -18,10 +19,24 @@ class Habit {
   static const money = 'money'; // adults: expense tracker
 
   static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money];
-
-  /// Suggested light start for new users ("start small").
-  static const starter = {prayer, quran, parents, water};
 }
+
+/// What a new user may care about most, in their words; each opens a few
+/// habit areas.
+enum Care { faith, money, body, family, work }
+
+/// The habit areas to start with. Prayer is always there.
+Set<String> habitsFor(Set<Care> cares, {required bool her}) => {
+      Habit.prayer,
+      for (final c in cares)
+        ...switch (c) {
+          Care.faith => const {Habit.quran},
+          Care.money => const {Habit.money},
+          Care.body => const {Habit.fitness, Habit.water, Habit.selfCare},
+          Care.family => {Habit.parents, if (her) Habit.household},
+          Care.work => const {Habit.tasks, Habit.knowledge},
+        },
+    };
 
 Box get _settings => Hive.box('settings');
 
@@ -207,6 +222,7 @@ class OnboardedNotifier extends StateNotifier<bool> {
 
   void complete() {
     state = true;
-    _settings.put('onboarded', true);
+    // everything is new to someone new
+    _settings.putAll({'onboarded': true, 'newsSeen': newsId});
   }
 }

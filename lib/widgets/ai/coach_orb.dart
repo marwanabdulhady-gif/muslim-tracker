@@ -93,7 +93,7 @@ class CoachBubble extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${step.emoji} ${stepText(l10n, step, her: ref.watch(speaksToHerProvider))}', style: context.text.bodyLarge?.copyWith(height: 1.4)),
+                    Text('${step.emoji} ${stepText(l10n, step, her: ref.watch(speaksToHerProvider), tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}', style: context.text.bodyLarge?.copyWith(height: 1.4)),
                     if (step.action != null) ...[
                       const SizedBox(height: 8),
                       PaperButton(

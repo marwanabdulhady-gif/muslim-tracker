@@ -12,6 +12,12 @@ class PrayerSchedule {
   final DateTime day;
   final DateTime fajr, sunrise, dhuhr, asr, maghrib, isha, nextFajr;
 
+  /// When the day is winding down: two hours after Isha, and not past eleven.
+  DateTime get bedtime {
+    final late = isha.add(const Duration(hours: 2)), eleven = DateTime(day.year, day.month, day.day, 23);
+    return late.isBefore(eleven) ? late : (isha.isAfter(eleven) ? isha : eleven);
+  }
+
   PrayerSchedule._(this.day, this.fajr, this.sunrise, this.dhuhr, this.asr, this.maghrib, this.isha, this.nextFajr);
 
   factory PrayerSchedule.of(City city, DateTime day) {

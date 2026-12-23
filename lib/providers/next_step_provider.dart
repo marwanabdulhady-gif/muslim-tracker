@@ -12,6 +12,7 @@ import '../logic/prayer_schedule.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
+import 'my_habits_provider.dart';
 import 'preferences_provider.dart';
 
 /// Steps the user put off, and until when. Kept on this phone only.
@@ -70,6 +71,7 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     now: now,
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),
     plan: activePlan(ref.watch(plansProvider)),
+    mine: role == UserRole.child ? const [] : ref.watch(habitTimesProvider),
     insights: findInsights(
       history: history,
       now: now,

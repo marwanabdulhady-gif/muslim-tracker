@@ -46,6 +46,14 @@ void main() {
       expect(ids(at(afterIsha, today: evening)).first, 'reflection');
     });
 
+    test('offers the sleep azkar at bedtime, until they are said', () {
+      final late = schedule.bedtime.add(const Duration(minutes: 5));
+      expect(ids(at(afterIsha)), isNot(contains('azkar_sleep')));
+      expect(ids(at(late)), contains('azkar_sleep'));
+      expect(ids(at(late, today: blank.copyWith(azkar: {'sleep': true}))), isNot(contains('azkar_sleep')));
+      expect(late.day, schedule.day.day);
+    });
+
     test('drops what is done and asks about an unfinished task', () {
       final busy = blank.copyWith(mainTask: 'Slides', quranRead: true, waterIntake: 8, azkar: {'morning': true, 'evening': true});
       expect(ids(at(afterFajr, today: busy)), isEmpty);
@@ -107,7 +115,7 @@ void main() {
     setUp(() async {
       await Hive.box('settings').clear();
       await Hive.box<DailyEntry>('daily_entries').clear();
-      Hive.box('settings').put('onboarded', true);
+      Hive.box('settings').putAll({'onboarded': true, 'newsSeen': 99});
       PaperSounds.played = 0;
     });
     tearDownAll(Hive.close);
