@@ -131,7 +131,7 @@ String _merchant(String body) {
     final m = p.firstMatch(body);
     if (m == null) continue;
     var s = m.group(1)!.trim();
-    s = s.split(RegExp(r'\s+(?:بتاريخ|في\s+\d|on\s+\d|بمبلغ|مبلغ|amount|at\s+\d|الساعة|date)', caseSensitive: false)).first;
+    s = s.split(RegExp(r'\s+(?:بتاريخ|في\s*:?\s*\d|on\s*:?\s*\d|بمبلغ|مبلغ|amount|at\s+\d|الساعة|date)', caseSensitive: false)).first;
     s = s.replaceAll(RegExp(r'[\*\.,;:،]+$'), '').trim();
     if (RegExp(r'^\d').hasMatch(s) || s.length < 2) continue;
     return s.length > 40 ? s.substring(0, 40) : s;

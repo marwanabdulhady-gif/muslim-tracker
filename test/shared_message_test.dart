@@ -49,6 +49,11 @@ void main() {
       expect(readSharedMessage('شراء\nمبلغ: 45.50\nلدى: Danube', now).txn!.amount, 45.5);
     });
 
+    test('in a one-line message the date is not part of the shop', () {
+      final r = readSharedMessage('شراء مبلغ: SAR 45.50 لدى: HUNGERSTATION في: 26/12/21 13:05', now);
+      expect(r.txn!.merchant, 'HUNGERSTATION');
+    });
+
     test('codes, money coming in and other text are told apart', () {
       expect(readSharedMessage('رمز التحقق: 482913 لعملية شراء بمبلغ 45 SAR', now).kind, SharedKind.code);
       expect(readSharedMessage('إيداع راتب\nمبلغ: 12,000 SAR', now).kind, SharedKind.notSpending);
@@ -94,7 +99,7 @@ void main() {
     messenger.setMockMethodCallHandler(ch, null);
   });
 
-  Future<ProviderContainer> open(WidgetTester tester, String text) async {
+  Future<ProviderContainer> open(WidgetTester tester, String text, {bool help = false}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -106,7 +111,7 @@ void main() {
         localizationsDelegates: const [AppLocalizations.delegate],
         supportedLocales: const [Locale('en')],
         home: Scaffold(
-          body: Consumer(builder: (c, ref, _) => TextButton(onPressed: () => showSharedMessage(c, ref, text), child: const Text('go'))),
+          body: Consumer(builder: (c, ref, _) => TextButton(onPressed: () => help ? showShareHelp(c, ref) : showSharedMessage(c, ref, text), child: const Text('go'))),
         ),
       ),
     ));
@@ -161,6 +166,19 @@ void main() {
     expect(find.textContaining("couldn't read"), findsOneWidget);
     final today = DateTime.now();
     expect(find.textContaining('${today.day}/${today.month}/${today.year}'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('pasting a copied message works like sharing it', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform,
+        (c) async => c.method == 'Clipboard.getData' ? {'text': 'شراء\nمبلغ: SAR 73\nلدى: Danube'} : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await open(tester, '', help: true);
+    await tester.tap(find.text('Paste the message'));
+    await tester.pumpAndSettle();
+    expect(find.text('73'), findsOneWidget);
+    expect(find.text('Danube'), findsOneWidget);
     await close(tester);
   });
 }
