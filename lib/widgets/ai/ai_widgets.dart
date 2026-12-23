@@ -564,10 +564,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
 
   /// Listens, writes out what was said and sends it like a typed message.
   Future<void> _talk() async {
-    if (!await ref.read(speechProvider.notifier).ready) {
-      if (mounted) await showSpeechModel(context);
-      return;
-    }
+    if (!await speechReady(context, ref) || !mounted) return;
     final VoiceStart how;
     final String? words;
     try {

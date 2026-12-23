@@ -123,6 +123,13 @@ jobs:
           echo "ANDROID_KEY_ALIAS=muslimleader"
         } >> "$GITHUB_ENV"
 
+    # The coach's voices are downloaded and prepared once (see build_voice.sh).
+    - name: Keep the coach's voices
+      uses: actions/cache@v4
+      with:
+        path: build/coach-voice
+        key: coach-voice-${{ hashFiles('android/voice/tool/*') }}
+
     - name: Build APK
       run: flutter build apk --release --dart-define=BANK_SMS=false
     
@@ -166,13 +173,18 @@ jobs:
 
     # Install test (this branch only, started by hand): the same app and key
     # without the SMS permission. A pre-release, so "latest" doesn't change.
+    # For the phone alone: half the size without the emulator's half.
+    - name: Build the test APK for phones
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
+      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64
+
     - name: Check the test APK has the release key
       if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
       run: |
         TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
         cd build/app/outputs/flutter-apk
-        "$TOOLS/apksigner" verify --print-certs muslim-leader.apk | grep -q 6103f97d0146a0c18467828f3221cca0f91e8318f31bca5de5a83ccdda339ff6
-        cp muslim-leader.apk korrasti-test.apk
+        "$TOOLS/apksigner" verify --print-certs app-release.apk | grep -q 6103f97d0146a0c18467828f3221cca0f91e8318f31bca5de5a83ccdda339ff6
+        cp app-release.apk korrasti-test.apk
 
     - name: Publish the test APK
       if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'

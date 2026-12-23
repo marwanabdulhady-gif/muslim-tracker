@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// How starting to record, or to read aloud, went.
 enum VoiceStart { ok, denied, failed, noVoice }
 
-/// The microphone, the speaker and the phone's reading voice (see Voice.kt).
+/// The microphone, the speaker and reading aloud (see Voice.kt).
 class VoiceDevice {
   static const _ch = MethodChannel('korrasti/voice');
 
@@ -57,7 +57,11 @@ class VoiceDevice {
   Future<void> stopRecording() => _call('stop');
   Future<bool> play(String path, Duration from) async => await _call<bool>('play', {'path': path, 'from': from.inMilliseconds}) ?? false;
   Future<void> stopPlaying() => _call('stopPlaying');
-  Future<VoiceStart> speak(String text, String lang) async => _start(await _call('speak', {'text': text, 'lang': lang}));
+
+  /// Reads [text] aloud: in the coach's own Egyptian voices if [woman] says
+  /// which, to a man or [toWoman]; otherwise in the phone's voice.
+  Future<VoiceStart> speak(String text, String lang, {bool? woman, bool toWoman = false}) async =>
+      _start(await _call('speak', {'text': text, 'lang': lang, 'woman': woman, 'toWoman': toWoman}));
   Future<void> stopSpeaking() => _call('stopSpeaking');
 
   /// Keeps the screen on while [why] is going on.

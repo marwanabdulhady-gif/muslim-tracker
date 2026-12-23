@@ -73,10 +73,7 @@ class _VoiceNotesCardState extends ConsumerState<VoiceNotesCard> {
   }
 
   Future<void> _write(VoiceNote n, String day) async {
-    if (!await ref.read(speechProvider.notifier).ready) {
-      if (mounted) await showSpeechModel(context);
-      return;
-    }
+    if (!await speechReady(context, ref)) return;
     final problem = await _voice.write(n, day);
     if (problem != null && mounted) _say(problem);
   }
