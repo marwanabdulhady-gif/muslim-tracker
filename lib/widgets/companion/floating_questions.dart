@@ -6,6 +6,7 @@ import '../../data/encouragements.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/floating_asks.dart';
+import '../../logic/floating_talk.dart';
 import '../../logic/prayer_schedule.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
@@ -21,7 +22,7 @@ import '../journal/sketch.dart';
 import 'floating_pictures.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 1;
+const _artVersion = 2;
 
 /// Hands the phone what the coach should ask in the coming days. Returns
 /// whether it is asking.
@@ -48,7 +49,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     yesterday: DateUtils.isSameDay(open, yesterday) ? page : notifier.pageOf(yesterday),
     habits: ref.read(habitsProvider),
   );
-  final n = name.isEmpty ? '' : l10n.fmt('floatName', {'n': name});
+  List<String> lines(String key) => askLines(key, what: askName(l10n, key), name: name, lang: lang, her: her);
   final look = ref.read(coachLookProvider);
   final ratio = floatingRatio();
   await FloatingCoach.plan(
@@ -60,7 +61,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
           'about': a.about,
           'times': [for (final t in a.times) t.millisecondsSinceEpoch],
           'until': a.until.millisecondsSinceEpoch,
-          'words': askWords(l10n, a.key, n, her: her),
+          'words': lines(a.key),
           'yes': l10n.get(_yes(a.about)),
           'later': l10n.get('askLater'),
           'together': a.about == 'azkar' ? l10n.get('askTogether') : '',
@@ -76,10 +77,15 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
       const page = Size(FloatingPage.width, 4000), button = Size(200, 48);
       final pictures = <String, (Widget, Size)>{
         for (final k in askKeys) ...{
-          'ask_$k': (FloatingQuestion(role: role, look: look, words: askWords(l10n, k, n, her: her)), page),
-          'done_$k': (FloatingQuestion(role: role, look: look, words: l10n.fmt('askDone', {'p': askName(l10n, k)}), done: true), page),
+          for (final (tone, words) in lines(k).indexed) 'ask_${k}_$tone': (FloatingQuestion(role: role, look: look, words: words), page),
+          for (final (tone, say) in doneReplies.indexed)
+            'done_${k}_$tone': (
+              FloatingQuestion(role: role, look: look, words: say.of(lang, her: her).replaceAll('{p}', askName(l10n, k)), done: true),
+              page
+            ),
         },
-        'later': (FloatingQuestion(role: role, look: look, words: l10n.get('askLaterReply')), page),
+        for (final (tone, say) in laterReplies.indexed)
+          'later_$tone': (FloatingQuestion(role: role, look: look, words: say.of(lang, her: her)), page),
         for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), page),
         for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
         'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
@@ -101,13 +107,6 @@ String _yes(String about) => switch (about) { 'azkar' => 'askYesAzkar', 'quran' 
 
 String askName(AppLocalizations l10n, String key) =>
     l10n.get(switch (key) { 'azkar_morning' => 'morningAzkar', 'azkar_evening' => 'eveningAzkar', _ => key });
-
-String askWords(AppLocalizations l10n, String key, String name, {required bool her}) => switch (key) {
-      'azkar_morning' => l10n.fmt('askAzkarAm', {'n': name}, her: her),
-      'azkar_evening' => l10n.fmt('askAzkarPm', {'n': name}, her: her),
-      'quran' => l10n.fmt('askQuran', {'n': name}, her: her),
-      _ => l10n.fmt('askPrayer', {'p': l10n.get(key), 'n': name}, her: her),
-    };
 
 bool _writing = false;
 

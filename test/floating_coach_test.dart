@@ -15,6 +15,7 @@ import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/companion.dart' show TalkLevel;
 import 'package:muslim_leader/logic/day_story.dart';
 import 'package:muslim_leader/logic/floating_asks.dart';
+import 'package:muslim_leader/logic/floating_talk.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -123,6 +124,21 @@ void main() {
       expect(plan().firstWhere((a) => a.key == 'dhuhr').encouragement.map((e) => e.id), isNot(contains('bardayn')));
       expect(encouragements.every((e) => e.sourceAr.isNotEmpty && e.sourceEn.isNotEmpty), isTrue);
     });
+  });
+
+  test('every question has a line in each tone, for him and for her', () {
+    for (final key in askKeys) {
+      for (final lang in ['ar', 'en']) {
+        for (final her in [false, true]) {
+          final lines = askLines(key, what: 'العصر', name: 'سارة', lang: lang, her: her);
+          expect(lines.toSet(), hasLength(Tone.values.length), reason: key);
+          expect(lines.join(), isNot(contains('{')));
+          expect(lines.every((l) => l.contains('سارة')), isTrue, reason: key);
+        }
+      }
+      expect(askLines(key, what: '', name: '', lang: 'ar', her: true), isNot(askLines(key, what: '', name: '', lang: 'ar', her: false)));
+    }
+    expect((laterReplies.length, doneReplies.length), (Tone.values.length, Tone.values.length));
   });
 
   group('the switch in settings', () {

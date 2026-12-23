@@ -19,7 +19,8 @@ class Ask(json: JSONObject) {
     val id: String = json.getString("id")
     val key: String = json.getString("key")
     val about: String = json.getString("about")
-    val words: String = json.getString("words")
+    /** The same question in each of the coach's tones. */
+    val words: List<String> = json.getJSONArray("words").let { a -> List(a.length()) { a.getString(it) } }
     val yes: String = json.getString("yes")
     val later: String = json.getString("later")
     val together: String = json.optString("together")
@@ -80,6 +81,11 @@ object FloatingAsks {
         return ask.times.any { it <= now && it > last } && now - last > 10 * 60_000
     }
 
+    /** How the coach talks now: tender, caring, firm or playful, another each time it asks. */
+    fun tone(context: Context): Int = prefs(context).getInt("tone", 0) % 4
+
+    fun nextTone(context: Context) = prefs(context).edit().putInt("tone", tone(context) + 1).apply()
+
     fun asked(context: Context, ask: Ask) {
         put(context, "asked", ask.id, System.currentTimeMillis())
         put(context, "rounds", ask.id, rounds(context, ask) + 1)
@@ -98,7 +104,7 @@ object FloatingAsks {
 
     fun answer(context: Context, ask: Ask) {
         put(context, "answers", ask.id, System.currentTimeMillis())
-        put(context, "shown", ask.id, ask.key)
+        put(context, "shown", ask.id, "${ask.key}_${tone(context)}")
         removeNotice(context)
         FloatingCoach.tellApp("answered")
     }
@@ -195,7 +201,7 @@ object FloatingAsks {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, FloatingCoach.word(context, "asksChannel").ifEmpty { ask.words }, NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL, FloatingCoach.word(context, "asksChannel").ifEmpty { ask.yes }, NotificationManager.IMPORTANCE_HIGH),
             )
             Notification.Builder(context, CHANNEL)
         } else {
@@ -212,7 +218,7 @@ object FloatingAsks {
             NOTE_ID,
             builder
                 .setSmallIcon(R.drawable.floating_note)
-                .setContentTitle(ask.words)
+                .setContentTitle(ask.words[tone(context)])
                 .setContentIntent(PendingIntent.getActivity(context, 3, open, fixed))
                 .setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, ask.yes, tap(AskAlarm.YES, 4)).build())
@@ -244,9 +250,13 @@ class AskAlarm : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val ask = intent?.getStringExtra("id")?.let { FloatingAsks.find(context, it) }
         when (intent?.action) {
-            YES -> if (ask != null) FloatingAsks.answer(context, ask)
+            YES -> if (ask != null) {
+                FloatingAsks.answer(context, ask)
+                FloatingAsks.nextTone(context)
+            }
             LATER -> {
                 if (ask != null) FloatingAsks.asked(context, ask)
+                FloatingAsks.nextTone(context)
                 FloatingAsks.removeNotice(context)
             }
         }

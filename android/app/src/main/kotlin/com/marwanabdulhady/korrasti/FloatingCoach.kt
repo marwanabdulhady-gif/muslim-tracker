@@ -427,6 +427,7 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(hush)
         val open = question ?: return
         question = null
+        FloatingAsks.nextTone(this)
         main.post { windows.removeView(open) }
         lookForQuestion(4 * 60_000) // something else may be waiting its turn
     }
@@ -434,13 +435,14 @@ class FloatingCoachService : Service() {
     /** The question, a verse if it's time for one, and the answers to tap. */
     private fun fill(into: LinearLayout, ask: Ask, verse: String?) {
         into.removeAllViews()
-        into.addPicture("ask_${ask.key}", ask.words)
+        val tone = FloatingAsks.tone(this)
+        into.addPicture("ask_${ask.key}_$tone", ask.words[tone])
         if (verse != null) into.addPicture(verse, null)
         into.addView(
             row().apply {
                 addButton(FloatingCoach.picture(context, "yes_${ask.about}"), ask.yes) {
                     FloatingAsks.answer(context, ask)
-                    reply(into, listOf("done_${ask.key}"), 3500)
+                    reply(into, listOf("done_${ask.key}_$tone"), 3500)
                 }
                 if (ask.together.isNotEmpty()) {
                     addButton(FloatingCoach.picture(context, "together"), ask.together) {
@@ -454,7 +456,7 @@ class FloatingCoachService : Service() {
                 addButton(FloatingCoach.picture(context, "not_yet"), ask.later) {
                     FloatingAsks.asked(context, ask)
                     // Something good to hear on the way, unless it was just there.
-                    reply(into, listOfNotNull("later", if (verse == null) FloatingAsks.nextVerse(context, ask) else null), if (verse == null) 12_000 else 3500)
+                    reply(into, listOfNotNull("later_$tone", if (verse == null) FloatingAsks.nextVerse(context, ask) else null), if (verse == null) 12_000 else 3500)
                 }
             },
             wide(),
