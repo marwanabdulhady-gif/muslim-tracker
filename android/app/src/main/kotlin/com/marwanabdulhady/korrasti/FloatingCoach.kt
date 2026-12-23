@@ -267,13 +267,25 @@ class FloatingCoachService : Service() {
 
     private var question: LinearLayout? = null
     private val ask = Runnable { askNow() }
+    private val onTime = Runnable { askNow() }
     private val hush = Runnable { closeQuestion() }
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            closeCard()
-            closeQuestion()
-            if (intent?.action != Intent.ACTION_SCREEN_OFF) lookForQuestion(3000)
+            when (intent?.action) {
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> waitForQuestion()
+                Intent.ACTION_SCREEN_OFF -> {
+                    closeCard()
+                    closeQuestion()
+                    main.removeCallbacks(onTime)
+                }
+                else -> {
+                    closeCard()
+                    closeQuestion()
+                    lookForQuestion(3000)
+                    waitForQuestion()
+                }
+            }
         }
     }
 
@@ -287,6 +299,8 @@ class FloatingCoachService : Service() {
             IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
             },
         )
         running = this
@@ -319,6 +333,7 @@ class FloatingCoachService : Service() {
         running = null
         unregisterReceiver(screen)
         main.removeCallbacks(ask)
+        main.removeCallbacks(onTime)
         closeQuestion()
         closeCard()
         removeOrb()
@@ -366,6 +381,17 @@ class FloatingCoachService : Service() {
         }
         main.removeCallbacks(ask)
         main.postDelayed(ask, wait)
+    }
+
+    /**
+     * Alarms may come many minutes late to save battery, so while the phone is in
+     * use the button itself keeps the time. Nothing runs while the screen is off.
+     */
+    fun waitForQuestion() {
+        main.removeCallbacks(onTime)
+        if (!(getSystemService(POWER_SERVICE) as PowerManager).isInteractive) return
+        val next = FloatingAsks.nextTime(this) ?: return
+        main.postDelayed(onTime, next - System.currentTimeMillis() + 500)
     }
 
     /** Asks beside the button, without covering or stopping what the user is doing. */

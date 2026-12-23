@@ -282,18 +282,24 @@ object FloatingAsks {
 
     // ----------------------------------------------------------- the clock
 
+    /** When the next question comes up. */
+    fun nextTime(context: Context): Long? {
+        val now = System.currentTimeMillis()
+        val answers = map(context, "answers")
+        val closed = map(context, "closed")
+        return plan(context)
+            .filter { !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
+            .flatMap { it.times }.filter { it > now }.minOrNull()
+    }
+
     /** Wakes [AskAlarm] for the next question. One alarm at a time, none when there is nothing to ask. */
     fun setAlarm(context: Context) {
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = PendingIntent.getBroadcast(
             context, 2, Intent(context, AskAlarm::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val now = System.currentTimeMillis()
-        val answers = map(context, "answers")
-        val closed = map(context, "closed")
-        val next = plan(context)
-            .filter { !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
-            .flatMap { it.times }.filter { it > now }.minOrNull()
+        FloatingCoachService.running?.waitForQuestion()
+        val next = nextTime(context)
         if (next == null) {
             alarms.cancel(intent)
             return
