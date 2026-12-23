@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:llamadart/llamadart.dart';
 
+import '../../logic/heard_words.dart';
 import '../local_model/platform.dart';
 import 'transcriber_stub.dart' if (dart.library.io) 'transcriber_io.dart';
 import 'voice_device.dart';
@@ -118,7 +119,7 @@ class SpeechNotifier extends StateNotifier<SpeechState> {
     final done = _queue.then((_) async {
       final model = await _path();
       if (model == null) throw StateError('no speech model');
-      return write(model, wav, most);
+      return fixHeard(await write(model, wav, most));
     });
     _queue = done.then((_) {}, onError: (_) {});
     return done.timeout(_due.difference(now));
