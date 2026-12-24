@@ -11,6 +11,7 @@ import '../logic/bank_sms.dart';
 import '../logic/day_log.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
+import '../logic/dialect_profile.dart';
 import '../logic/offline_coach.dart';
 import 'local_model/platform.dart';
 

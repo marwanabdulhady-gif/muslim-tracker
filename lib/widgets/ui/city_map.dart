@@ -28,7 +28,7 @@ class CityMap extends ConsumerWidget {
     Offset posOf(City c) {
       final x = (c.lng - lngMin) / (lngMax - lngMin);
       final y = 1 - (c.lat - latMin) / (latMax - latMin);
-      return Offset(x.clamp(0.02, 0.98), y.clamp(0.02, 0.98));
+      return Offset(x.clamp(0.02, 0.98).toDouble(), y.clamp(0.02, 0.98).toDouble());
     }
 
     return SketchBorder(
