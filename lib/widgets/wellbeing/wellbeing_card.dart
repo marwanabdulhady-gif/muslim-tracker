@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,8 +36,9 @@ String hoursText(int minutes) => '${minutes ~/ 60}:${(minutes % 60).toString().p
 
 String clockText(BuildContext context, DateTime at) => MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at));
 
-/// Turns it on: explains the one permission, then opens the phone's page.
-Future<void> startWellbeing(BuildContext context, WidgetRef ref) async {
+/// Turns it on: explains the one permission, then opens the phone's page. The
+/// app's own page waits behind it, as it tells what to do if the phone refuses.
+Future<void> startWellbeing(BuildContext context, WidgetRef ref, {bool onPage = false}) async {
   final lang = ref.read(localeProvider).languageCode, her = ref.read(speaksToHerProvider);
   String say(Say s) => s.of(lang, her: her);
   final notifier = ref.read(wellbeingProvider.notifier);
@@ -60,6 +63,7 @@ Future<void> startWellbeing(BuildContext context, WidgetRef ref) async {
   }
   notifier.set(ref.read(wellbeingProvider).copyWith(on: true));
   if (await Wellbeing.allowed()) return notifier.refresh();
+  if (!onPage && context.mounted) unawaited(WellbeingScreen.open(context));
   await Wellbeing.askAccess(); // coming back reads it
 }
 

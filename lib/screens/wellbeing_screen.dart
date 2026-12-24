@@ -67,18 +67,25 @@ class WellbeingScreen extends ConsumerWidget {
               if (!s.on)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: PaperButton(label: say(WellWords.start), filled: true, onTap: () => startWellbeing(context, ref)),
+                  child: PaperButton(label: say(WellWords.start), filled: true, onTap: () => startWellbeing(context, ref, onPage: true)),
                 )
               else ...[
                 if (!s.access) ...[
                   Text(say(WellWords.noAccess), style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.5)),
                   const SizedBox(height: 6),
                   Text(say(WellWords.blocked), style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
+                  for (final (i, step) in WellWords.unlockSteps.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('${i + 1}. ${say(step)}', style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.5)),
+                    ),
                   const SizedBox(height: 10),
                   Wrap(spacing: 10, runSpacing: 8, children: [
                     PaperButton(label: say(WellWords.askGo), filled: true, onTap: Wellbeing.askAccess),
                     PaperButton(label: say(WellWords.appInfo), onTap: FloatingCoach.openAppInfo),
                   ]),
+                  const SizedBox(height: 8),
+                  Text(say(WellWords.noMenu), style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),
                   const SizedBox(height: 24),
                 ],
                 Text(say(WellWords.week), style: context.text.titleLarge?.copyWith(color: p.ink)),

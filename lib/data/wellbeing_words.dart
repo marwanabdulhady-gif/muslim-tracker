@@ -19,9 +19,18 @@ abstract final class WellWords {
   static const noAccess = Say('الإذن لسه مقفول، فمش هعرف وقت الموبايل ولا أحسب نومك لوحدي. تقدر تكتب نومك بإيدك.',
       "The permission is still off, so I can't tell your phone time or work out your sleep. You can write your sleep yourself.",
       'الإذن لسه مقفول، فمش هعرف وقت الموبايل ولا أحسب نومك لوحدي. تقدري تكتبي نومك بإيدك.');
-  static const blocked = Say('لو الموبايل رفض يفتحه، ادخل معلومات التطبيق، ومن النقط اللي فوق اختار «السماح بالإعدادات المقيّدة»، وجرّب تاني.',
-      'If the phone refuses, open App info, choose “Allow restricted settings” from the dots at the top, and try again.',
-      'لو الموبايل رفض يفتحه، ادخلي معلومات التطبيق، ومن النقط اللي فوق اختاري «السماح بالإعدادات المقيّدة»، وجرّبي تاني.');
+  static const blocked = Say('لو المفتاح كان رمادي، ده عادي مع أي تطبيق من بره Google Play. افتحه مرة واحدة كده:',
+      'A grey switch is normal for an app from outside Google Play. Unlock it once:');
+  static const unlockSteps = [
+    Say('دوس «معلومات التطبيق» تحت', 'Tap “App info” below', 'دوسي «معلومات التطبيق» تحت'),
+    Say('دوس على الـ 3 نقط ⋮ فوق', 'Tap the three dots ⋮ at the top', 'دوسي على الـ 3 نقط ⋮ فوق'),
+    Say('اختار «السماح بالإعدادات المقيّدة» (Allow restricted settings) وأكّد', 'Choose “Allow restricted settings” and confirm',
+        'اختاري «السماح بالإعدادات المقيّدة» (Allow restricted settings) وأكّدي'),
+    Say('ارجع هنا، دوس «افتح الصفحة» وشغّل السماح', 'Come back here, tap “Open the page” and allow it', 'ارجعي هنا، دوسي «افتحي الصفحة» وشغّلي السماح'),
+  ];
+  static const noMenu = Say('مش لاقي الاختيار ده؟ دوس «افتح الصفحة»، ودوس على المفتاح الرمادي مرة، وبعدين ارجع لمعلومات التطبيق.',
+      "Can't find that choice? Tap “Open the page”, tap the grey switch once, then go back to App info.",
+      'مش لاقية الاختيار ده؟ دوسي «افتحي الصفحة»، ودوسي على المفتاح الرمادي مرة، وبعدين ارجعي لمعلومات التطبيق.');
   static const appInfo = Say('معلومات التطبيق', 'App info');
 
   static const sleep = Say('نوم', 'Sleep'), phone = Say('موبايل', 'Phone'), move = Say('حركة', 'Movement');

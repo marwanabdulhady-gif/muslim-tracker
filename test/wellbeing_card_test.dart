@@ -77,6 +77,11 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(calls, contains('askAccess'));
+    // Refused: the app's page is waiting with the steps that unlock it.
+    expect(find.textContaining('Allow restricted settings'), findsOneWidget);
+    expect(find.text('App info'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pump(const Duration(seconds: 1));
     expect(ref.read(wellbeingProvider).on, isTrue);
     await close(tester);
     debugDefaultTargetPlatformOverride = null;
