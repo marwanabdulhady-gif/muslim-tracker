@@ -48,8 +48,23 @@ jobs:
 
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
+    # Surface each line as a GitHub annotation so failures are readable
+    # without downloading job logs (blob host is flaky from some networks).
     - name: Analyze
-      run: flutter analyze --no-fatal-infos
+      run: |
+        set +e
+        OUT=$(flutter analyze --no-fatal-infos 2>&1)
+        CODE=$?
+        while IFS= read -r line; do
+          [ -z "$line" ] && continue
+          if [ "$CODE" -ne 0 ]; then
+            echo "::error title=flutter analyze::$line"
+          else
+            echo "::notice title=flutter analyze::$line"
+          fi
+        done <<< "$OUT"
+        echo "$OUT"
+        exit $CODE
 
     - name: Test
       run: flutter test
