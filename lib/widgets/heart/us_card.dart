@@ -6,7 +6,7 @@ import '../../data/gentle_words.dart';
 import '../../data/us_words.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/companion.dart';
-import '../../logic/prayer_schedule.dart' show isSameDay, nowProvider;
+import '../../logic/prayer_schedule.dart' show isSameDay, timeProvider;
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/us_provider.dart';
@@ -136,7 +136,7 @@ class _UsCardState extends ConsumerState<UsCard> {
     });
     if (!us.on) return const SizedBox.shrink(); // just closed, the page is about to change
     final today = us.day(_day);
-    final now = ref.watch(nowProvider).value ?? DateTime.now();
+    final now = ref.watch(timeProvider);
     final left = us.home == null || !isSameDay(day, now) ? null : us.home! - now.hour * 60 - now.minute;
     final at = usIdeas.indexOf(pickDaily(usIdeas, day, _idea));
     final before = us.lastFood(day);

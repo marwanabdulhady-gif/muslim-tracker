@@ -130,7 +130,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          nowProvider.overrideWith((ref) => Stream.value(DateTime.now())),
+          ...clockAt(DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 13))),
           if (!live) nextStepsProvider.overrideWith((ref) => ref.watch(steps)),
         ],
         child: MaterialApp(

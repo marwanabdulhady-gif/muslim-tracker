@@ -56,7 +56,7 @@ final pinnedStepProvider = StateProvider<String?>((ref) => null);
 /// What to suggest now, most useful first. Always about today, whichever day
 /// is open, and refreshed as the day goes on.
 final nextStepsProvider = Provider<List<NextStep>>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final role = ref.watch(userRoleProvider);
   final open = ref.watch(currentDateProvider);
   final page = ref.watch(dailyEntryProvider);

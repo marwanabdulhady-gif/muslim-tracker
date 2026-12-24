@@ -138,7 +138,7 @@ const _dusk = _Key(Color(0xFF3F4678), Color(0xFFB07A96), Color(0xFF55616A), Colo
 /// The light now, in steps of five minutes so the pages aren't rebuilt for a
 /// change nobody can see.
 final dayLightProvider = Provider<DayLight>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final step = DateTime(now.year, now.month, now.day, now.hour, now.minute - now.minute % 5);
   final schedule = PrayerSchedule.of(ref.watch(cityProvider), now);
   // A prayer can come in between two steps; the page shouldn't lag behind it.
