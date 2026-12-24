@@ -293,7 +293,7 @@ void main() {
 
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai, DateTime? at}) => ProviderScope(
         overrides: [
-          if (at != null) nowProvider.overrideWith((ref) => Stream.value(at)),
+          if (at != null) ...clockAt(at),
           if (ai != null) aiClientProvider.overrideWithValue(ai),
           localCoachProvider.overrideWith((ref) => _FakeLocal()),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
@@ -994,8 +994,6 @@ void main() {
             ),
         ai: fake,
         at: DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 13)))); // at night there is no next step
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     expect(fake.calls, isEmpty);
