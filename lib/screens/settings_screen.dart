@@ -7,6 +7,9 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/reward_term_provider.dart';
+import '../providers/seasonal_provider.dart';
+import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
@@ -184,6 +187,26 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 9,
+          title: l10n.get('seasonTitle'),
+          subtitle: l10n.get('seasonSub'),
+          emoji: '🌙',
+          color: p.accent,
+          child: const _SeasonalSettingsBody(),
+        ),
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 10,
+          title: l10n.get('rewardTermTitle'),
+          subtitle: l10n.get('rewardTermSub'),
+          emoji: '✨',
+          color: p.pen,
+          child: const _RewardTermSettingsBody(),
+        ),
+      ],
       if (user != null) ...[
         const SizedBox(height: 26),
         BackupCard(uid: user.id, index: 8),
@@ -358,3 +381,140 @@ class _Choice extends StatelessWidget {
     );
   }
 }
+
+class _SeasonalSettingsBody extends ConsumerWidget {
+  const _SeasonalSettingsBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final mode = ref.watch(seasonalModeProvider);
+    final pinned = ref.watch(seasonalPinnedProvider);
+    final offset = ref.watch(hijriOffsetProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            for (final m in SeasonalMode.values) ...[
+              Expanded(
+                child: _Choice(
+                  emoji: switch (m) {
+                    SeasonalMode.automatic => '☾',
+                    SeasonalMode.pinned => '📌',
+                    SeasonalMode.off => '○',
+                  },
+                  label: l10n.get(switch (m) {
+                    SeasonalMode.automatic => 'seasonAuto',
+                    SeasonalMode.pinned => 'seasonPinned',
+                    SeasonalMode.off => 'seasonOff',
+                  }),
+                  selected: mode == m,
+                  seed: 30 + m.index,
+                  onTap: () => ref.read(seasonalModeProvider.notifier).set(m),
+                ),
+              ),
+              if (m != SeasonalMode.values.last) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+        if (mode == SeasonalMode.pinned) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final e in SeasonalEvent.values.where((x) => x != SeasonalEvent.none))
+                ChoiceChip(
+                  label: Text(l10n.get(switch (e) {
+                    SeasonalEvent.ramadan => 'seasonRamadan',
+                    SeasonalEvent.lastTenNights => 'seasonLastTen',
+                    SeasonalEvent.eidFitr => 'seasonEidFitr',
+                    SeasonalEvent.dhulHijjah => 'seasonDhulHijjah',
+                    SeasonalEvent.eidAdha => 'seasonEidAdha',
+                    SeasonalEvent.none => 'seasonAuto',
+                  })),
+                  selected: pinned == e,
+                  onSelected: (_) => ref.read(seasonalPinnedProvider.notifier).set(e),
+                  selectedColor: p.highlighter,
+                  labelStyle: context.text.labelMedium?.copyWith(
+                    color: pinned == e ? p.pen : p.ink,
+                    fontWeight: pinned == e ? FontWeight.w800 : FontWeight.w500,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (mode == SeasonalMode.automatic) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.get('hijriOffset'),
+                  style: context.text.titleSmall?.copyWith(color: p.ink),
+                ),
+              ),
+              IconButton(
+                onPressed: offset > -2 ? () => ref.read(hijriOffsetProvider.notifier).set(offset - 1) : null,
+                icon: const Icon(Icons.remove_circle_outline),
+                color: p.pen,
+              ),
+              Text(
+                offset > 0 ? '+$offset' : '$offset',
+                style: context.text.titleMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w800),
+              ),
+              IconButton(
+                onPressed: offset < 2 ? () => ref.read(hijriOffsetProvider.notifier).set(offset + 1) : null,
+                icon: const Icon(Icons.add_circle_outline),
+                color: p.pen,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RewardTermSettingsBody extends ConsumerWidget {
+  const _RewardTermSettingsBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final current = ref.watch(rewardTermProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final term in RewardTerm.values)
+              ChoiceChip(
+                label: Text(l10n.get(term.l10nKey)),
+                selected: current == term,
+                onSelected: (_) => ref.read(rewardTermProvider.notifier).set(term),
+                selectedColor: p.highlighter,
+                labelStyle: context.text.labelMedium?.copyWith(
+                  color: current == term ? p.pen : p.ink,
+                  fontWeight: current == term ? FontWeight.w800 : FontWeight.w500,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          l10n.get('rewardTermNote'),
+          style: context.text.bodySmall?.copyWith(color: p.muted),
+        ),
+      ],
+    );
+  }
+}
+

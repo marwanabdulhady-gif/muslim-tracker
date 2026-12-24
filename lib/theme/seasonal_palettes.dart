@@ -6,15 +6,19 @@ import '../logic/seasonal_resolver.dart';
 /// (no image assets). Each season has a light and a dark variant that keep
 /// the paper identity: cream by day, deep night by evening.
 ///
-/// Pattern proven in production Islamic apps (if12is, wolof_quran):
-/// night-indigo + lantern-gold for Ramadan, warm earth for Adha, ivory +
-/// emerald for Eid. Contrast is measured so text stays ≥4.5:1.
+/// [pen] is used for readable text, icons, and progress rings and is tuned to
+/// maintain WCAG AA contrast (≥4.5:1) against [paper] in both light and dark
+/// modes. [accent] is reserved for decorative gold stamps, glows, and motifs.
 @immutable
 class SeasonalDress {
   const SeasonalDress({
     required this.event,
     required this.paper,
+    required this.ruled,
+    required this.card,
+    required this.cardAlt,
     required this.ink,
+    required this.pen,
     required this.accent,
     required this.glow,
     required this.heroGradient,
@@ -26,10 +30,22 @@ class SeasonalDress {
   /// Page background for this season.
   final Color paper;
 
+  /// Ruled notebook lines tinted to harmonize with [paper].
+  final Color ruled;
+
+  /// Primary note/card surface.
+  final Color card;
+
+  /// Secondary input/tile surface.
+  final Color cardAlt;
+
   /// Main handwriting colour.
   final Color ink;
 
-  /// Gold / festive accent (stamps, ticks, highlights).
+  /// High-contrast interactive/link/ring ink (WCAG AA ≥4.5:1 on [paper]).
+  final Color pen;
+
+  /// Gold / festive accent (stamps, glows, decorative highlights).
   final Color accent;
 
   /// Soft glow behind ornaments (lanterns, crescent).
@@ -44,7 +60,11 @@ class SeasonalDress {
   static const SeasonalDress none = SeasonalDress(
     event: SeasonalEvent.none,
     paper: Color(0xFFFFF8EC),
+    ruled: Color(0xFFCADAE6),
+    card: Color(0xFFFFFDF7),
+    cardAlt: Color(0xFFF4EEDF),
     ink: Color(0xFF2E2614),
+    pen: Color(0xFF1E6B57),
     accent: Color(0xFFF5A524),
     glow: Color(0x22F5A524),
     heroGradient: [Color(0xFF3FB6A8), Color(0xFF5B8DEF), Color(0xFF9B6CF0)],
@@ -60,7 +80,11 @@ class SeasonalDress {
             ? const SeasonalDress(
                 event: SeasonalEvent.none,
                 paper: Color(0xFF1A1610),
+                ruled: Color(0xFF2E3A3F),
+                card: Color(0xFF26231D),
+                cardAlt: Color(0xFF2F2B24),
                 ink: Color(0xFFF3EAD8),
+                pen: Color(0xFF5CC9A7),
                 accent: Color(0xFFF5A524),
                 glow: Color(0x33F5A524),
                 heroGradient: [Color(0xFF2A4A5A), Color(0xFF3D5A9E), Color(0xFF6B5BB5)],
@@ -75,7 +99,14 @@ class SeasonalDress {
         return SeasonalDress(
           event: event,
           paper: dark ? const Color(0xFF12102A) : const Color(0xFFFDF6E7),
+          ruled: dark ? const Color(0xFF26224D) : const Color(0xFFD9D0E8),
+          card: dark ? const Color(0xFF1B173B) : const Color(0xFFFFFCF5),
+          cardAlt: dark ? const Color(0xFF24204D) : const Color(0xFFF3ECFA),
           ink: dark ? const Color(0xFFF5EFE0) : const Color(0xFF1E1B33),
+          // Deep royal indigo by day (8.28:1 / 10.47:1), warm gold by night (10.15:1 / 12.85:1).
+          pen: dark
+              ? (glowBoost ? const Color(0xFFFFD166) : const Color(0xFFE9B949))
+              : (glowBoost ? const Color(0xFF3B2F78) : const Color(0xFF4A3D8F)),
           accent: glowBoost ? const Color(0xFFFFD166) : const Color(0xFFE9B949),
           glow: glowBoost ? const Color(0x55FFD166) : const Color(0x33E9B949),
           heroGradient: dark
@@ -90,7 +121,12 @@ class SeasonalDress {
         return SeasonalDress(
           event: event,
           paper: dark ? const Color(0xFF0F1F1A) : const Color(0xFFF2F9F1),
+          ruled: dark ? const Color(0xFF1F3B32) : const Color(0xFFC8E0D1),
+          card: dark ? const Color(0xFF162C25) : const Color(0xFFFAFEFA),
+          cardAlt: dark ? const Color(0xFF1E3930) : const Color(0xFFE8F4EA),
           ink: dark ? const Color(0xFFEAF5EA) : const Color(0xFF143325),
+          // Deep emerald by day (6.01:1), festive gold by night (7.05:1).
+          pen: dark ? const Color(0xFFC9A227) : const Color(0xFF1B6B4F),
           accent: const Color(0xFFC9A227),
           glow: const Color(0x33C9A227),
           heroGradient: dark
@@ -103,8 +139,13 @@ class SeasonalDress {
         return SeasonalDress(
           event: event,
           paper: dark ? const Color(0xFF1A140C) : const Color(0xFFFBF3E4),
+          ruled: dark ? const Color(0xFF33281A) : const Color(0xFFE2D3B8),
+          card: dark ? const Color(0xFF241C11) : const Color(0xFFFFFBF2),
+          cardAlt: dark ? const Color(0xFF2E2417) : const Color(0xFFF3E8D3),
           ink: dark ? const Color(0xFFF6EBD8) : const Color(0xFF2C2114),
-          accent: const Color(0xFFB7791F),
+          // Deep ochre by day (5.57:1), bright warm gold by night (9.56:1).
+          pen: dark ? const Color(0xFFE5B454) : const Color(0xFF8A5610),
+          accent: dark ? const Color(0xFFE5B454) : const Color(0xFFB7791F),
           glow: const Color(0x33B7791F),
           heroGradient: dark
               ? const [Color(0xFF2A1E10), Color(0xFF4A3418), Color(0xFF7A5A28)]
@@ -116,8 +157,13 @@ class SeasonalDress {
         return SeasonalDress(
           event: event,
           paper: dark ? const Color(0xFF14100C) : const Color(0xFFFAF4EA),
+          ruled: dark ? const Color(0xFF2E241C) : const Color(0xFFE0D1BF),
+          card: dark ? const Color(0xFF1E1812) : const Color(0xFFFFFBF5),
+          cardAlt: dark ? const Color(0xFF292018) : const Color(0xFFF2E7D8),
           ink: dark ? const Color(0xFFF5ECDC) : const Color(0xFF2A2118),
-          accent: const Color(0xFFC97B2A),
+          // Deep terracotta by day (6.16:1), warm amber by night (8.81:1).
+          pen: dark ? const Color(0xFFE9A258) : const Color(0xFF8E4914),
+          accent: dark ? const Color(0xFFE9A258) : const Color(0xFFC97B2A),
           glow: const Color(0x33C97B2A),
           heroGradient: dark
               ? const [Color(0xFF241810), Color(0xFF3E2A16), Color(0xFF6B4420)]
@@ -133,7 +179,7 @@ enum SeasonalOrnament {
   none,
   crescentStars, // Ramadan nights
   lanterns, // last ten / Ramadan hero
-  eidFitr, // crescent + ketupat-ish geometry
+  eidFitr, // crescent + geometric border
   dhulHijjah, // simple geometric border + Arafah mark
   eidAdha, // geometric + Tashreeq ticks
 }
@@ -146,18 +192,25 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
     required this.event,
     required this.ornament,
     required this.glow,
+    required this.accent,
     required this.isSeasonal,
+    this.isArafah = false,
+    this.tashreeqDay = false,
   });
 
   final SeasonalEvent event;
   final SeasonalOrnament ornament;
   final Color glow;
+  final Color accent;
   final bool isSeasonal;
+  final bool isArafah;
+  final bool tashreeqDay;
 
   static const plain = SeasonalDecor(
     event: SeasonalEvent.none,
     ornament: SeasonalOrnament.none,
     glow: Color(0x00000000),
+    accent: Color(0xFFF5A524),
     isSeasonal: false,
   );
 
@@ -172,13 +225,19 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
     SeasonalEvent? event,
     SeasonalOrnament? ornament,
     Color? glow,
+    Color? accent,
     bool? isSeasonal,
+    bool? isArafah,
+    bool? tashreeqDay,
   }) =>
       SeasonalDecor(
         event: event ?? this.event,
         ornament: ornament ?? this.ornament,
         glow: glow ?? this.glow,
+        accent: accent ?? this.accent,
         isSeasonal: isSeasonal ?? this.isSeasonal,
+        isArafah: isArafah ?? this.isArafah,
+        tashreeqDay: tashreeqDay ?? this.tashreeqDay,
       );
 
   @override
@@ -188,7 +247,10 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
       event: t < 0.5 ? event : other.event,
       ornament: t < 0.5 ? ornament : other.ornament,
       glow: Color.lerp(glow, other.glow, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
       isSeasonal: t < 0.5 ? isSeasonal : other.isSeasonal,
+      isArafah: t < 0.5 ? isArafah : other.isArafah,
+      tashreeqDay: t < 0.5 ? tashreeqDay : other.tashreeqDay,
     );
   }
 }

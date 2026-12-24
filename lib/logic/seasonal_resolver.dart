@@ -206,9 +206,14 @@ class SeasonalResolver {
         return ar ? 'عيد فطر مبارك' : 'Eid Mubarak';
       case SeasonalEvent.dhulHijjah:
         if (r.phase.isArafah) {
-          return ar ? 'يوم عرفة — ليلة الوقوف' : 'Day of Arafah';
+          if (r.phase.afterMaghrib) {
+            return ar ? 'ليلة عرفة — استعد للدعاء والصيام' : 'Eve of Arafah — prepare for dua';
+          }
+          return ar ? 'يوم عرفة — يوم الدعاء والصيام' : 'Day of Arafah — fasting & dua';
         }
-        return ar ? 'أيام الحج ${r.phase.hijriDay}' : 'Days of Hajj ${r.phase.hijriDay}';
+        return ar
+            ? 'العشر من ذي الحجة — يوم ${r.phase.hijriDay}'
+            : 'First ten of Dhul-Hijjah — day ${r.phase.hijriDay}';
       case SeasonalEvent.eidAdha:
         if (r.phase.tashreeqDay) return ar ? 'أيام التشريق' : 'Days of Tashreeq';
         return ar ? 'عيد أضحى مبارك' : 'Eid al-Adha Mubarak';

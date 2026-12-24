@@ -125,11 +125,19 @@ jobs:
     # One fat APK carries every ABI (~146 MB with the offline coach). Split per
     # ABI so phones download only their slice: arm64 is what almost everyone
     # gets (~72 MB with CPU-only llama.cpp). Keep symbols for crash reports.
+    # Note: Flutter does not allow --analyze-size with --split-per-abi or
+    # --split-debug-info, so size analysis runs as its own step below.
     - name: Build APK (split per ABI)
       run: |
         flutter build apk --release --split-per-abi \
-          --obfuscate --split-debug-info=build/symbols \
-          --analyze-size
+          --obfuscate --split-debug-info=build/symbols
+
+    - name: Analyze arm64 size (non-blocking)
+      continue-on-error: true
+      run: |
+        mkdir -p build/size
+        flutter build apk --release --target-platform android-arm64 \
+          --analyze-size --code-size-directory=build/size
 
     - name: Name the APKs
       run: |
@@ -147,6 +155,7 @@ jobs:
         path: |
           build/app/outputs/flutter-apk/korrasti-*.apk
           build/symbols/**
+          build/size/**
         retention-days: 7
 
     # On main, publish the APKs as a GitHub Release so they can be downloaded
@@ -167,7 +176,7 @@ jobs:
           | `korrasti-x86_64.apk` | Emulators / Chromebooks |
 
           Open the file on your phone and allow "Install unknown apps" if asked.
-          Symbols for crash reports are in the `symbols` artifact of this run.
+          Symbols for crash reports and size JSON are in the `korrasti-apks` artifact of this run.
         files: |
           build/app/outputs/flutter-apk/korrasti-arm64-v8a.apk
           build/app/outputs/flutter-apk/korrasti-armeabi-v7a.apk

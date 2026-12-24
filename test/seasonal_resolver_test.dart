@@ -124,6 +124,27 @@ void main() {
       expect(r.event, SeasonalEvent.lastTenNights);
       expect(r.phase.hijriDay, 21);
     });
+
+    test('offset rolls cleanly across month and year boundaries', () {
+      // Last day of Sha'ban (29 or 30 depending on year) +1 -> 1 Ramadan.
+      final shabanEnd = hijriDay(8, HijriCalendar().getDaysInMonth(1448, 8));
+      final r = SeasonalResolver.resolve(
+        now: at(shabanEnd, 12),
+        offsetDays: 1,
+      );
+      expect(r.event, SeasonalEvent.ramadan);
+      expect(r.phase.hijriMonth, 9);
+      expect(r.phase.hijriDay, 1);
+
+      // 1 Shawwal -1 -> last day of Ramadan (last ten nights).
+      final shawwal1 = hijriDay(10, 1);
+      final back = SeasonalResolver.resolve(
+        now: at(shawwal1, 12),
+        offsetDays: -1,
+      );
+      expect(back.event, SeasonalEvent.lastTenNights);
+      expect(back.phase.hijriMonth, 9);
+    });
   });
 
   group('Greetings', () {
@@ -135,10 +156,37 @@ void main() {
         ),
         '',
       );
-      final r = SeasonalResolver.resolve(now: at(hijriDay(9, 27), 20));
-      expect(r.phase.oddNight, isTrue);
-      expect(SeasonalResolver.greeting(r, 'ar'), isNotEmpty);
-      expect(SeasonalResolver.greeting(r, 'en'), isNotEmpty);
+      // Night of the 27th begins at maghrib of the 26th.
+      final night27 = SeasonalResolver.resolve(now: at(hijriDay(9, 26), 20));
+      expect(night27.phase.hijriDay, 27);
+      expect(night27.phase.oddNight, isTrue);
+      expect(SeasonalResolver.greeting(night27, 'ar'), isNotEmpty);
+      expect(SeasonalResolver.greeting(night27, 'en'), isNotEmpty);
+
+      // Evening of the 27th after maghrib is already night 28 (even).
+      final night28 = SeasonalResolver.resolve(now: at(hijriDay(9, 27), 20));
+      expect(night28.phase.hijriDay, 28);
+      expect(night28.phase.oddNight, isFalse);
+    });
+
+    test('distinguishes eve vs day of Arafah and Eid vs Tashreeq', () {
+      final eveArafah = SeasonalResolver.resolve(now: at(hijriDay(12, 8), 20));
+      expect(eveArafah.phase.isArafah, isTrue);
+      expect(eveArafah.phase.afterMaghrib, isTrue);
+      expect(SeasonalResolver.greeting(eveArafah, 'ar'), contains('ليلة عرفة'));
+
+      final dayArafah = SeasonalResolver.resolve(now: at(hijriDay(12, 9), 12));
+      expect(dayArafah.phase.isArafah, isTrue);
+      expect(dayArafah.phase.afterMaghrib, isFalse);
+      expect(SeasonalResolver.greeting(dayArafah, 'ar'), contains('يوم عرفة'));
+
+      final eid10 = SeasonalResolver.resolve(now: at(hijriDay(12, 10), 12));
+      expect(eid10.phase.tashreeqDay, isFalse);
+      expect(SeasonalResolver.greeting(eid10, 'ar'), contains('عيد أضحى'));
+
+      final tashreeq11 = SeasonalResolver.resolve(now: at(hijriDay(12, 11), 12));
+      expect(tashreeq11.phase.tashreeqDay, isTrue);
+      expect(SeasonalResolver.greeting(tashreeq11, 'ar'), contains('التشريق'));
     });
   });
 }

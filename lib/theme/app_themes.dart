@@ -20,6 +20,7 @@ class AppThemes {
     UserRole role, {
     Brightness brightness = Brightness.light,
     SeasonalEvent season = SeasonalEvent.none,
+    SeasonalPhase? phase,
     String lang = 'ar',
   }) {
     final dark = brightness == Brightness.dark && role != UserRole.child;
@@ -28,16 +29,27 @@ class AppThemes {
       UserRole.adultFemale => dark ? _femaleDark : _femaleLight,
       UserRole.child => _kid,
     };
-    // Seasonal dress keeps the notebook identity but shifts paper/ink/accent.
+    // Seasonal dress keeps the notebook identity while harmonizing surfaces,
+    // cover gradient, decorative accent, and WCAG AA readable pen ink.
     if (season != SeasonalEvent.none && role != UserRole.child) {
       final dress = SeasonalDress.of(season, dark ? Brightness.dark : Brightness.light);
-      spec = spec.copyWith(paper: dress.paper, pen: dress.accent);
+      spec = spec.copyWith(
+        paper: dress.paper,
+        ruled: dress.ruled,
+        card: dress.card,
+        cardAlt: dress.cardAlt,
+        ink: dress.ink,
+        pen: dress.pen,
+        accent: dress.accent,
+        heroGradient: dress.heroGradient,
+      );
     }
     return _build(
       spec,
       dark ? Brightness.dark : Brightness.light,
       lang,
       season: season,
+      phase: phase,
     );
   }
 
@@ -196,6 +208,7 @@ class AppThemes {
     Brightness b,
     String lang, {
     SeasonalEvent season = SeasonalEvent.none,
+    SeasonalPhase? phase,
   }) {
     final scheme = ColorScheme.fromSeed(
       seedColor: p.pen,
@@ -212,7 +225,10 @@ class AppThemes {
       event: season,
       ornament: dress.ornament,
       glow: dress.glow,
+      accent: dress.accent,
       isSeasonal: season != SeasonalEvent.none,
+      isArafah: phase?.isArafah ?? false,
+      tashreeqDay: phase?.tashreeqDay ?? false,
     );
 
     return ThemeData(

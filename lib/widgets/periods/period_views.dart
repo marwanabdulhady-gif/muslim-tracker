@@ -13,6 +13,7 @@ import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/reward_term_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
@@ -328,11 +329,12 @@ class _PeriodData extends ConsumerWidget {
 // ---------------------------------------------------------------------------
 // WEEK: a habit grid across seven days
 
-class WeekView extends StatelessWidget {
+class WeekView extends ConsumerWidget {
   const WeekView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rewardTerm = ref.watch(rewardTermProvider);
     return _PeriodData(
       period: Period.week,
       builder: (context, sum, rows, role) {
@@ -349,7 +351,7 @@ class WeekView extends StatelessWidget {
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
               if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
               if (!kid) ('${sum.tasksDone}/${sum.tasksSet}', l10n.get('tasksDone')),
-              ('${sum.hasanat}', l10n.get('hasanat')),
+              ('${sum.hasanat}', l10n.get(kid ? 'hasanat' : rewardTerm.l10nKey)),
             ]),
             WeeklyReviewCard(weekStart: sum.days.first),
             const SizedBox(height: 18),

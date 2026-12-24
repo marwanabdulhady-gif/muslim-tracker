@@ -10,11 +10,16 @@ import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/gamification_provider.dart';
+import '../../providers/reward_term_provider.dart';
+import '../../providers/seasonal_provider.dart';
+import '../../logic/seasonal_resolver.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../../theme/seasonal_palettes.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../ui/seasonal_ornament.dart';
 import '../journal/doodle_icons.dart';
 
 String formatGregorian(DateTime date, String lang) =>
@@ -54,8 +59,22 @@ class HeroHeader extends ConsumerWidget {
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
     final stats = ref.watch(gamificationProvider);
+    final seasonal = ref.watch(seasonalProvider);
+    final rewardTerm = ref.watch(rewardTermProvider);
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
+    final seasonText = (!kid && !seasonal.isNone)
+        ? (seasonal.phase.hasDate
+            ? seasonalGreeting(seasonal, lang)
+            : l10n.get(switch (seasonal.event) {
+                SeasonalEvent.ramadan => 'seasonRamadan',
+                SeasonalEvent.lastTenNights => 'seasonLastTen',
+                SeasonalEvent.eidFitr => 'seasonEidFitr',
+                SeasonalEvent.dhulHijjah => 'seasonDhulHijjah',
+                SeasonalEvent.eidAdha => 'seasonEidAdha',
+                SeasonalEvent.none => 'seasonAuto',
+              }))
+        : '';
 
     return Stack(
       clipBehavior: Clip.none,
@@ -63,7 +82,10 @@ class HeroHeader extends ConsumerWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _CoverStrip(),
+            SeasonalOrnamentLayer(
+              progress: score.progress,
+              child: const _CoverStrip(),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
               child: Column(
@@ -90,6 +112,36 @@ class HeroHeader extends ConsumerWidget {
                     '☾ ${formatHijri(date, lang)}',
                     style: context.text.titleMedium?.copyWith(color: p.pen),
                   ),
+                  if (seasonText.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: p.cardAlt,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: p.accent.withValues(alpha: 0.7)),
+                          ),
+                          child: Text(
+                            '✦ $seasonText',
+                            style: context.text.labelMedium?.copyWith(
+                              color: p.pen,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (seasonal.event == SeasonalEvent.lastTenNights)
+                          TenNightsStars(
+                            currentNight: seasonal.phase.lastTenNight,
+                            accent: p.pen,
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -98,7 +150,11 @@ class HeroHeader extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _ScoreRing(score: score, kid: kid, label: kid ? l10n.get('stars') : l10n.get('goodDeeds')),
+                  _ScoreRing(
+                    score: score,
+                    kid: kid,
+                    label: kid ? l10n.get('stars') : l10n.get(rewardTerm.l10nKey),
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -171,8 +227,9 @@ class _CoverStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final top = MediaQuery.paddingOf(context).top;
+    final isSeasonal = Theme.of(context).extension<SeasonalDecor>()?.isSeasonal ?? false;
     return Container(
-      height: top + 30,
+      height: top + (isSeasonal ? 52 : 30),
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: p.heroGradient),
         boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, 3))],

@@ -54,18 +54,24 @@ class MuslimLeaderApp extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final userRole = ref.watch(userRoleProvider);
     final themeMode = ref.watch(themeModeProvider);
-    final season = ref.watch(seasonalProvider).event;
+    final seasonal = ref.watch(seasonalProvider);
     final lang = locale.languageCode;
 
     return MaterialApp(
       title: 'Korrasti',
       debugShowCheckedModeBanner: false,
-      theme: AppThemes.getTheme(userRole, lang: lang, season: season),
+      theme: AppThemes.getTheme(
+        userRole,
+        lang: lang,
+        season: seasonal.event,
+        phase: seasonal.phase,
+      ),
       darkTheme: AppThemes.getTheme(
         userRole,
         brightness: Brightness.dark,
         lang: lang,
-        season: season,
+        season: seasonal.event,
+        phase: seasonal.phase,
       ),
       themeMode: themeMode,
       themeAnimationDuration: const Duration(milliseconds: 450),
