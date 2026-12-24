@@ -119,10 +119,15 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                   Row(
                     children: [
                       CoachPicture(CoachScene.hello,
-                          size: 124, doing: slept == null ? CoachMood.stretch : (slept.score == 1 ? CoachMood.care : (slept.score == 2 ? CoachMood.come : CoachMood.clap))),
+                          // a narrow phone keeps room for the words
+                          size: (MediaQuery.sizeOf(context).width - 236).clamp(84, 124), doing: slept == null ? CoachMood.stretch : (slept.score == 1 ? CoachMood.care : (slept.score == 2 ? CoachMood.come : CoachMood.clap))),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: InkWrite(child: InkText(_line(), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.2))),
+                        child: LayoutBuilder(
+                          builder: (context, box) => InkWrite(
+                            child: InkText(_line(), style: wholeWords(context, _line(), context.text.displaySmall!.copyWith(color: p.ink, fontSize: 34, height: 1.2), box.maxWidth)),
+                          ),
+                        ),
                       ),
                       if (VoiceDevice.supported)
                         IconButton(

@@ -115,7 +115,7 @@ List<NextStep> findNextSteps({
   final minute = now.hour * 60 + now.minute;
   for (final (i, h) in mine.indexed) {
     if (minute < h.from || today.roleSpecificTasks[h.id] == true) continue;
-    out.add(NextStep(h.id, h.emoji, 'nsHabit', args: {'h': h.call}, action: CoachAction(StepAction.doHabit, 'nsDidIt', h.id), weight: 64 - i.clamp(0, 12)));
+    out.add(NextStep(h.id, h.emoji, 'nsHabit', args: {'h': h.call}, action: CoachAction(StepAction.doHabit, 'nsHabitDone', h.id), weight: 64 - i.clamp(0, 12)));
   }
 
   for (final i in insights) {

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/journal/ink_text.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/screens/news_screen.dart';
 import 'package:muslim_leader/screens/ideas_screen.dart';
@@ -238,6 +239,9 @@ void main() {
       ));
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
+      // Run between midnight and Fajr, the card comes a frame later: the first
+      // frame goes by the real hour, before [at] arrives.
+      await tester.pump(const Duration(seconds: 1));
       return ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
     }
 
@@ -275,6 +279,20 @@ void main() {
       await settle(tester);
       expect(find.byType(MorningScreen), findsNothing);
       await close(tester);
+    });
+
+    testWidgets('on a narrow phone, no word of the greeting is broken in two', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (context) {
+          const line = 'Good morning Abdulrahman';
+          double widest(TextStyle s) => (TextPainter(text: TextSpan(text: 'Abdulrahman', style: DefaultTextStyle.of(context).style.merge(s)), textDirection: TextDirection.ltr)..layout()).width;
+          const big = TextStyle(fontSize: 34);
+          expect(widest(big), greaterThan(90));
+          expect(widest(wholeWords(context, line, big, 90)), lessThanOrEqualTo(90));
+          expect(wholeWords(context, line, big, 2000), big);
+          return const SizedBox();
+        }),
+      ));
     });
 
     testWidgets('a tapped adhkar notification opens them, over anything else', (tester) async {
