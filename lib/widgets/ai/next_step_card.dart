@@ -176,60 +176,62 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                 color: const Color(0xFFE9F0DF),
                 angle: 0,
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForStep(step.id, ref.watch(coachToneProvider(step.id)))),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.get(step == null ? 'nsRestTitle' : (step.isInsight ? 'insTitle' : 'nsTitle')),
-                            style: context.text.titleSmall?.copyWith(color: soft),
-                          ),
-                          const SizedBox(height: 2),
-                          InkText(
-                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}',
-                            style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
-                          ),
-                          if (step != null) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                // one button; anything else is a quiet link
-                                if (step.lead ?? step.action case final main?)
-                                  PaperButton(
-                                    label: l10n.get(main.label),
-                                    color: const Color(0xFF3F6350),
-                                    filled: true,
-                                    onTap: () => runStep(context, ref, step, instead: main),
-                                  ),
-                                if (step.lead != null && step.action != null)
-                                  TextButton(
-                                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
-                                    onPressed: () => runStep(context, ref, step),
-                                    child: Text(l10n.get(step.action!.label)),
-                                  ),
-                                TextButton(
-                                  style: TextButton.styleFrom(foregroundColor: soft),
-                                  onPressed: () {
-                                    PaperSounds.play(PaperSound.crinkle);
-                                    ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now());
-                                  },
-                                  child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
-                                ),
-                              ],
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (step == null) CoachPicture(CoachScene.rest, size: (box.maxWidth * 0.36).clamp(56, 104)) else CoachAvatar(size: 50, mood: moodForStep(step.id, ref.watch(coachToneProvider(step.id)))),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.get(step == null ? 'nsRestTitle' : (step.isInsight ? 'insTitle' : 'nsTitle')),
+                              style: context.text.titleSmall?.copyWith(color: soft),
                             ),
+                            const SizedBox(height: 2),
+                            InkText(
+                              step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}',
+                              style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
+                            ),
+                            if (step != null) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  // one button; anything else is a quiet link
+                                  if (step.lead ?? step.action case final main?)
+                                    PaperButton(
+                                      label: l10n.get(main.label),
+                                      color: const Color(0xFF3F6350),
+                                      filled: true,
+                                      onTap: () => runStep(context, ref, step, instead: main),
+                                    ),
+                                  if (step.lead != null && step.action != null)
+                                    TextButton(
+                                      style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
+                                      onPressed: () => runStep(context, ref, step),
+                                      child: Text(l10n.get(step.action!.label)),
+                                    ),
+                                  TextButton(
+                                    style: TextButton.styleFrom(foregroundColor: soft),
+                                    onPressed: () {
+                                      PaperSounds.play(PaperSound.crinkle);
+                                      ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now());
+                                    },
+                                    child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
