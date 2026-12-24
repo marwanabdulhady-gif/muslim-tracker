@@ -18,6 +18,7 @@ import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/city_map.dart';
 import '../services/location_service.dart';
 import '../widgets/journal/doodle_icons.dart';
 
@@ -313,6 +314,8 @@ class _CityStep extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(l10n.get('myCitySub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
           const SizedBox(height: 16),
+          const CityMap(height: 220),
+          const SizedBox(height: 14),
           const CityPicker(),
           const SizedBox(height: 18),
           const PrayerTimesPreview(),

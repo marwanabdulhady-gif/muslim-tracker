@@ -14,6 +14,7 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
+import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
@@ -151,6 +152,7 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 /// Everything the offline coach reads, right now.
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
+  final city = ref.read(cityProvider);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -159,6 +161,7 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    dialect: DialectProfile.fromCity(city),
   );
 }
 
@@ -693,8 +696,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         for (final m in ref.read(aiDocProvider).chat)
           if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
+      final city = ref.read(cityProvider);
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
+        'dialect': DialectProfile.fromCity(city).code,
         'context': currentCoachContext(ref),
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });

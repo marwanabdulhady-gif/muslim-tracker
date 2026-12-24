@@ -13,6 +13,7 @@ import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
+import '../widgets/ui/city_map.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/journal/decor.dart';
@@ -98,7 +99,13 @@ class SettingsScreen extends ConsumerWidget {
         color: CategoryColors.prayer,
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [CityPicker(), SizedBox(height: 16), PrayerTimesPreview()],
+          children: [
+            CityMap(height: 200),
+            SizedBox(height: 12),
+            CityPicker(),
+            SizedBox(height: 16),
+            PrayerTimesPreview(),
+          ],
         ),
       ),
       const SizedBox(height: 26),

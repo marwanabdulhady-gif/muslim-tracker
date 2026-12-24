@@ -315,3 +315,41 @@
 5. تقرير v3 أقسام 9–15
 
 **الخطوة التالية المقترحة:** دمج #32 ← تطبيق `ToneProfile` على نصوص المرشد ← PR الأذان (~150KB) ← PR التلاوة (streaming) ← Digital Wellbeing channel.
+
+---
+
+## 16) خريطة + لهجة حسب المدينة + جسر MCP للمساعدين (دورة 2026-12-24)
+
+### 16.1 المشكلة
+المرشد كان **دائماً** يردّ بالعامية المصرية مهما كانت المدينة، والخريطة كانت مجرد قائمة نصوص (CityPicker).
+
+### 16.2 الخريطة الخفيفة `CityMap`
+- ملف: `lib/widgets/ui/city_map.dart`
+- **بدون** plugin خرائط ثقيل (APK لا يزيد) — CustomPaint لوحة MENA + دبابيس المدن + زر GPS
+- مدمجة في **onboarding (خطوة 3)** و**settings (قسم مدينتي)**
+- ضغط الدبوس ← `cityProvider` ← طريقة الحساب + اللهجة فوراً
+
+### 16.3 اللهجة `DialectProfile`
+- ملف: `lib/logic/dialect_profile.dart`
+- خرائط: مصر → egyptian · الحجاز → hijazi · الخليج → gulf · الشام → levantine · خارج الصناديق → formal
+- GPS (`City.custom`) يستخدم نفس صناديق `methodFor`
+- يُحقن في:
+  - `localSystemPrompt` (المرشد المحلي) عبر `CoachData.dialect`
+  - `ai-coach` edge function عبر حقل `dialect` جديد
+  - مربع يعرض المدينة + اللهجة تحت الخريطة
+
+### 16.4 جسر MCP
+- ملف: `supabase/functions/mcp/index.ts` + `supabase/config.toml` (`verify_jwt = false`)
+- أدوات: `get_today_summary` · `get_streak` · `get_last7` · `log_reflection` · `ask_coach`
+- دليل ربط كامل: `docs/ai-assistant-mcp.md`
+- يخدم: **Claude Duet** (custom connector) · **Instinct** (account MCP) · **Muse** (custom MCP) · **Dots** (ChatGPT connector)
+
+### 16.5 اختبارات
+`test/dialect_map_test.dart` — تغطية كل المدن + GPS + `coachVoiceAr` + fallback formal.
+
+### 16.6 ما تبقّى بعد هذه الدورة
+1. دمج #32 ثم دمج هذه الدورة (أو ربطها بـ #32 قبل الإغلاق)
+2. نشر `mcp` + `ai-coach` بعد deploy على Supabase
+3. PR الأذان + PR التلاوة كما كان مخططاً
+4. Digital Wellbeing (UsageStats) كـ PR منفصل
+5. تزكية: Muhasabah · if-then/WOOP · urge timer · khushoo · riya · phone-away
