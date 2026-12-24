@@ -61,9 +61,13 @@ void main() {
       expect(plots[6].state, GardenPlotState.full); // today
       expect(plots[5].state, GardenPlotState.light);
       expect(plots[4].state, GardenPlotState.empty);
-      // Future days after today are marked future
-      final withFuture = buildGarden(today: today, progressByDay: progress, days: 10);
-      expect(withFuture.where((p) => p.state == GardenPlotState.future), isNotEmpty);
+      expect(plots[2].state, GardenPlotState.full); // 12-20
+      // The 28-day window always ends today — no future plots by design.
+      expect(plots.any((p) => p.state == GardenPlotState.future), isFalse);
+      // Future state is reserved for calendar grids that extend past today.
+      final edge = buildGarden(today: today, progressByDay: progress, days: 3);
+      expect(edge.length, 3);
+      expect(edge.last.day, today);
     });
 
     test('missing days are empty, never "dead"', () {

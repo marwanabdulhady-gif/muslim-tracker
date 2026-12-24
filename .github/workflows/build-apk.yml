@@ -49,54 +49,10 @@ jobs:
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
     - name: Analyze
-      run: |
-        set +e
-        set -o pipefail
-        flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze-out.txt
-        code=$?
-        {
-          echo "### flutter analyze (exit $code)"
-          echo '```'
-          grep -E 'error •|warning •|issues found' /tmp/analyze-out.txt || tail -80 /tmp/analyze-out.txt
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
-        exit $code
+      run: flutter analyze --no-fatal-infos
 
     - name: Test
-      env:
-        GH_TOKEN: \${{ github.token }}
-      run: |
-        set +e
-        set -o pipefail
-        flutter test 2>&1 | tee /tmp/test-out.txt
-        code=$?
-        {
-          echo "### flutter test (exit $code)"
-          echo '```'
-          grep -E '\[E\]|Expected:|Actual:|Which:|Some tests|failed' /tmp/test-out.txt | head -100 || tail -120 /tmp/test-out.txt
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
-        # Also comment on the PR so it's readable via API
-        if [ "$code" != "0" ]; then
-          python3 - <<'PY'
-import json, os, re
-body = ["### CI test failures", "```"]
-txt = open("/tmp/test-out.txt", errors="replace").read().splitlines()
-keep = [l for l in txt if re.search(r"\[E\]|Expected:|Actual:|Which:|Some tests|failed|test/", l)]
-body.extend(keep[:120] if keep else txt[-80:])
-body.append("```")
-open("/tmp/comment.md","w").write(json.dumps({"body": "\n".join(body)}))
-print("wrote comment", len(body))
-PY
-          curl -sS -X POST \
-            -H "Authorization: Bearer ${{ github.token }}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
-            -d @/tmp/comment.md \
-            -o /tmp/comment-resp.json -w "comment_http=%{http_code}\n" || true
-          cat /tmp/comment-resp.json 2>/dev/null | head -c 500 || true
-        fi
-        exit $code
+      run: flutter test
 
   build:
     needs: checks
