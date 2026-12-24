@@ -104,8 +104,8 @@ class GamificationStats extends HiveObject {
     // full day history should prefer PeriodSummary.avgPercent instead.
     // Days before the current run inside the window are unknown here;
     // report the run's density over the window as a lower bound.
-    final days = currentStreak.clamp(0, window);
-    return (days / window).clamp(0.0, 1.0);
+    final days = currentStreak.clamp(0, window).toInt();
+    return (days / window).clamp(0.0, 1.0).toDouble();
   }
 
   // Unlock badge

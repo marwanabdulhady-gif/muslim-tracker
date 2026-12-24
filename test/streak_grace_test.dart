@@ -66,9 +66,18 @@ void main() {
     final s = await statsWith(streak: 7, last: day(2));
     expect(s.updateStreak(), isTrue);
     expect(s.currentStreak, 7);
-    // next open, consecutive to the grace day
-    expect(s.updateStreak(), isFalse);
-    expect(s.currentStreak, 8);
+    expect(s.lastActiveDate.day, DateTime.now().day); // grace marked today
+    // Simulate opening the app the following calendar day:
+    // grace set lastActiveDate to "yesterday" from that day's perspective.
+    final tomorrowView = GamificationStats(
+      currentStreak: s.currentStreak,
+      longestStreak: s.longestStreak,
+      lastActiveDate: DateTime.now().subtract(const Duration(days: 1)),
+    );
+    await Hive.box<GamificationStats>('gamification_stats').put('t2', tomorrowView);
+    final next = Hive.box<GamificationStats>('gamification_stats').get('t2')!;
+    expect(next.updateStreak(), isFalse);
+    expect(next.currentStreak, 8); // continues from the kept 7
   });
 
   test('consistency is a lower-bound density over the window', () async {
