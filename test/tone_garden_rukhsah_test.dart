@@ -68,7 +68,7 @@ void main() {
 
     test('missing days are empty, never "dead"', () {
       final today = DateTime(2026, 12, 24);
-      final plots = buildGarden(today: today, progressByDay: const {}, days: 14);
+      final plots = buildGarden(today: today, progressByDay: const <DateTime, double>{}, days: 14);
       expect(plots.every((p) => p.state == GardenPlotState.empty || p.state == GardenPlotState.future), isTrue);
       expect(plots.any((p) => p.state == GardenPlotState.future), isFalse); // all past/today
     });
