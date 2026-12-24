@@ -48,7 +48,18 @@ jobs:
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
     - name: Analyze
-      run: flutter analyze --no-fatal-infos
+      run: |
+        set +e
+        set -o pipefail
+        flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze-out.txt
+        code=$?
+        {
+          echo "### flutter analyze (exit $code)"
+          echo '```'
+          grep -E 'error •|warning •|issues found' /tmp/analyze-out.txt || tail -80 /tmp/analyze-out.txt
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        exit $code
 
     - name: Test
       run: flutter test

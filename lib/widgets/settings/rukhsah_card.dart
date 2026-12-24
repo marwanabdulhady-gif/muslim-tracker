@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/rukhsah_provider.dart';
 import '../../theme/app_palette.dart';
-import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
 
 /// Private rukhsah toggle — women's tone guide + purification doc:
@@ -40,7 +39,7 @@ class RukhsahCard extends ConsumerWidget {
                 ),
                 Switch(
                   value: active,
-                  activeColor: p.accent,
+                  activeThumbColor: p.accent,
                   onChanged: (_) => ref.read(rukhsahProvider.notifier).toggle(),
                 ),
               ],
