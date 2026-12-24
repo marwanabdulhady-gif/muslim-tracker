@@ -78,13 +78,23 @@ jobs:
         } >> "$GITHUB_STEP_SUMMARY"
         # Also comment on the PR so it's readable via API
         if [ "$code" != "0" ]; then
-          {
-            echo "### CI test failures (run ${GITHUB_RUN_ID})"
-            echo '```'
-            grep -E '\[E\]|Expected:|Actual:|Which:|Some tests|failed|test/' /tmp/test-out.txt | head -120
-            echo '```'
-          } > /tmp/comment.md
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/comment.md 2>/dev/null || true
+          python3 - <<'PY'
+import json, os, re
+body = ["### CI test failures", "```"]
+txt = open("/tmp/test-out.txt", errors="replace").read().splitlines()
+keep = [l for l in txt if re.search(r"\[E\]|Expected:|Actual:|Which:|Some tests|failed|test/", l)]
+body.extend(keep[:120] if keep else txt[-80:])
+body.append("```")
+open("/tmp/comment.md","w").write(json.dumps({"body": "\n".join(body)}))
+print("wrote comment", len(body))
+PY
+          curl -sS -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
+            -d @/tmp/comment.md \
+            -o /tmp/comment-resp.json -w "comment_http=%{http_code}\n" || true
+          cat /tmp/comment-resp.json 2>/dev/null | head -c 500 || true
         fi
         exit $code
 
