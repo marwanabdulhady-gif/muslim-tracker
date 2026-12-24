@@ -62,6 +62,8 @@ jobs:
         exit $code
 
     - name: Test
+      env:
+        GH_TOKEN: \${{ github.token }}
       run: |
         set +e
         set -o pipefail
@@ -70,9 +72,19 @@ jobs:
         {
           echo "### flutter test (exit $code)"
           echo '```'
-          grep -E '\[E\]|Expected:|Actual:|Which:|failed|passed.*failed|Some tests' /tmp/test-out.txt | head -80 || tail -100 /tmp/test-out.txt
+          grep -E '\[E\]|Expected:|Actual:|Which:|Some tests|failed' /tmp/test-out.txt | head -100 || tail -120 /tmp/test-out.txt
           echo '```'
         } >> "$GITHUB_STEP_SUMMARY"
+        # Also comment on the PR so it's readable via API
+        if [ "$code" != "0" ]; then
+          {
+            echo "### CI test failures (run ${GITHUB_RUN_ID})"
+            echo '```'
+            grep -E '\[E\]|Expected:|Actual:|Which:|Some tests|failed|test/' /tmp/test-out.txt | head -120
+            echo '```'
+          } > /tmp/comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/comment.md 2>/dev/null || true
+        fi
         exit $code
 
   build:
