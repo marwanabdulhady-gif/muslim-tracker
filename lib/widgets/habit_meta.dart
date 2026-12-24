@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../providers/preferences_provider.dart';
 import '../theme/app_tokens.dart';
 import 'illustrations/base.dart';
-import 'illustrations/figures.dart';
+import 'illustrations/habit_icons.dart';
 import 'illustrations/scenes.dart';
 
 /// Illustration + color for each habit area (used in onboarding and settings).
@@ -11,20 +11,22 @@ class HabitMeta {
   final String id;
   final IlloPainterFn painter;
   final Color color;
-  const HabitMeta(this.id, this.painter, this.color);
+  final String? label; // l10n key, when it isn't the area's own
+  const HabitMeta(this.id, this.painter, this.color, [this.label]);
 
-  String labelKey() => 'habit_$id';
+  String labelKey() => label ?? 'habit_$id';
 
   static List<HabitMeta> forRole({required bool female}) => [
-        HabitMeta(Habit.prayer, prayerPainter(female ? FigureStyle.woman : FigureStyle.man), CategoryColors.prayer),
-        const HabitMeta(Habit.quran, quranPainter, CategoryColors.quran),
+        HabitMeta(Habit.prayer, prayingPainter(her: female), CategoryColors.prayer),
+        const HabitMeta(Habit.quran, mushafPainter, CategoryColors.quran),
         const HabitMeta(Habit.tasks, targetPainter, CategoryColors.tasks),
-        if (female) const HabitMeta(Habit.household, broomPainter, CategoryColors.household),
-        const HabitMeta(Habit.parents, familyPainter, CategoryColors.family),
-        const HabitMeta(Habit.knowledge, knowledgePainter, CategoryColors.knowledge),
-        HabitMeta(Habit.fitness, fitnessPainter(female ? FigureStyle.woman : FigureStyle.man), CategoryColors.fitness),
-        HabitMeta(Habit.selfCare, female ? hijabPainter : eyePainter, female ? CategoryColors.hijab : CategoryColors.selfCare),
-        const HabitMeta(Habit.water, waterDropPainter, CategoryColors.water),
+        if (female) const HabitMeta(Habit.household, homePainter, CategoryColors.household),
+        HabitMeta(Habit.parents, parentsPainter, CategoryColors.family),
+        const HabitMeta(Habit.knowledge, growingBookPainter, CategoryColors.knowledge),
+        HabitMeta(Habit.fitness, sportPainter(her: female), CategoryColors.fitness),
+        HabitMeta(Habit.selfCare, female ? hijabBloomPainter : loweredGazePainter, female ? CategoryColors.hijab : CategoryColors.selfCare,
+            female ? 'hijabProgress' : 'gazeLowering'),
+        const HabitMeta(Habit.water, glassPainter, CategoryColors.water),
         const HabitMeta(Habit.money, walletPainter, CategoryColors.money),
       ];
 }

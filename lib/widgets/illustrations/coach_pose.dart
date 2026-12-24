@@ -36,6 +36,7 @@ enum Held {
   broom,
   call,
   money,
+  brush,
   book(behind: true),
   notebook(behind: true),
   key(behind: true);
@@ -753,6 +754,27 @@ CoachPose poseCall(double t) {
     ..tread(_sin(t, 2), 1.6);
 }
 
+/// Brushing its teeth: to and fro, a rest, and again.
+CoachPose poseBrush(double t) {
+  final p = _alive(t);
+  final up = _hold(t, 0.02, 0.12, 0.88, 0.98);
+  final go = _sin(t, 14) * (_hold(t, 0.12, 0.15, 0.44, 0.48) + _hold(t, 0.54, 0.58, 0.84, 0.88));
+  return p
+    ..held = Held.brush
+    ..act = up
+    ..rightElbow = _mix(const Offset(78.5, 84.5), const Offset(84, 71), up)
+    ..right = _mix(const Offset(66, 88), Offset(70.5 + go * 2.4, 51.5), up)
+    ..rightHand = _lerp(math.pi + 0.3, math.pi + 0.12, up)
+    ..rightShape = Hand.grip
+    ..left = _mix(p.left, const Offset(29.5, 91), up)
+    ..leftElbow = _mix(const Offset(21.5, 84.5), const Offset(13.5, 78.5), up)
+    ..leftHand = _lerp(0.22, 0.75, up)
+    ..turn = p.turn * (1 - up) + up * 0.15
+    ..tilt = p.tilt + up * (0.05 + _hold(t, 0.48, 0.56, 0.8, 0.9) * -0.12)
+    ..nod = p.nod * (1 - up)
+    ..tread(_sin(t, 3), 1.2 * up);
+}
+
 /// Laughing, a hand on the belly.
 CoachPose poseLaugh(double t) {
   final p = _alive(t);
@@ -940,6 +962,24 @@ void paintHeld(Canvas canvas, CoachPose p) {
       canvas.drawRRect(body, _fill(const Color(0xFF3D4654)));
       canvas.drawRRect(body, _pen(const Color(0xFF20252E), 0.6));
       canvas.restore();
+    case Held.brush:
+      canvas.save();
+      canvas.translate(p.right.dx - 3, p.right.dy);
+      canvas.rotate(p.rightHand - math.pi);
+      final stick = RRect.fromRectAndRadius(const Rect.fromLTRB(-20, -4.6, 7, -1.8), const Radius.circular(1.2));
+      canvas.drawRRect(stick, _fill(const Color(0xFF4E9BB5)));
+      canvas.drawRRect(stick, _pen(const Color(0xFF2B5C6E), 0.6));
+      final hair = RRect.fromRectAndRadius(const Rect.fromLTRB(-19.6, -2, -11.6, 1.8), const Radius.circular(0.8));
+      canvas.drawRRect(hair, _fill(Colors.white));
+      canvas.drawRRect(hair, _pen(const Color(0xFF2B5C6E), 0.5));
+      canvas.restore();
+      if (p.act > 0.95) {
+        // foam, where the brush is
+        for (final (dx, dy, r) in const [(-20.0, 2.6, 2.2), (-16.0, 3.8, 1.7), (-23.4, 0.6, 1.6)]) {
+          canvas.drawCircle(p.right + Offset(dx, dy), r, _fill(Colors.white));
+          canvas.drawCircle(p.right + Offset(dx, dy), r, _pen(const Color(0xFF9CC3D4), 0.5));
+        }
+      }
     case Held.money:
       const gold = Color(0xFFF0C25A), ink = Color(0xFF8E6420);
       void coin(Offset at, double h) {

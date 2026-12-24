@@ -45,7 +45,7 @@ class IdeaAt extends StateNotifier<int> {
 final ideasProvider = Provider<({List<Idea> cards, Relative? who})>((ref) {
   final now = DateTime.now();
   final who = ref.watch(relativesProvider).whoToNudge(dayKey(now));
-  return (cards: ideasFor(now, someone: who != null), who: who);
+  return (cards: ideasFor(now), who: who);
 });
 
 /// Small ideas on cards. One at a time: aside for another, or into the day.
@@ -94,6 +94,7 @@ class _IdeasScreenState extends ConsumerState<IdeasScreen> with SingleTickerProv
     if (liked) {
       switch (idea.kind) {
         case IdeaKind.todo:
+        case IdeaKind.person when _deck.who == null:
           openToday(ref);
           ref.read(dailyEntryProvider.notifier).updateRoleTask(text, false);
         case IdeaKind.person:
@@ -130,7 +131,7 @@ class _IdeasScreenState extends ConsumerState<IdeasScreen> with SingleTickerProv
     final at = ref.watch(ideaAtProvider(_day));
     final left = _deck.cards.skip(at).toList();
 
-    String words(Idea i) => i.text.of(lang, her: her).replaceAll('{who}', _deck.who?.name ?? '');
+    String words(Idea i) => ideaWords(i, lang, her: her, who: _deck.who?.name);
 
     return Scaffold(
       backgroundColor: p.paper,
@@ -246,7 +247,7 @@ class IdeaDoor extends ConsumerWidget {
     final deck = ref.watch(ideasProvider);
     final idea = deck.cards.skip(ref.watch(ideaAtProvider(dayKey(DateTime.now())))).firstOrNull;
     if (idea == null) return const SizedBox.shrink();
-    final words = idea.text.of(ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider)).replaceAll('{who}', deck.who?.name ?? '');
+    final words = ideaWords(idea, ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider), who: deck.who?.name);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 22, AppSpace.page, 0),
       child: Semantics(
