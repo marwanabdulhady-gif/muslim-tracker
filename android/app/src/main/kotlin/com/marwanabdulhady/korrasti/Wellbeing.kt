@@ -102,19 +102,23 @@ object Wellbeing {
         }
     }
 
-    /** From when to when the phone was open in someone's hand: screen on, and past the lock. */
+    /**
+     * From when to when the phone was open in someone's hand: screen on, and past the lock.
+     * Only what was seen to begin counts: a new phone, or one that forgot its older days,
+     * must not look like days without a break. So it looks further back than it was asked.
+     */
     fun spans(context: Context, from: Long, to: Long): List<Pair<Long, Long>> {
         val stats = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val end = minOf(to, System.currentTimeMillis())
-        val events = stats.queryEvents(from, end) ?: return emptyList()
+        val events = stats.queryEvents(from - 12 * 60 * MINUTE, end) ?: return emptyList()
         val out = ArrayList<Pair<Long, Long>>()
         val event = UsageEvents.Event()
-        var screen: Boolean? = null // unknown until the first event
+        var screen = false
         var locked = false
         var since = 0L
 
         fun close(at: Long) {
-            if (since > 0 && at > since) out.add(since to at)
+            if (since > 0 && at > maxOf(since, from)) out.add(maxOf(since, from) to at)
             since = 0
         }
         while (events.getNextEvent(event)) {
@@ -125,8 +129,6 @@ object Wellbeing {
                     if (!locked && since == 0L) since = at
                 }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> {
-                    // It was already on when we started looking.
-                    if (screen == null && !locked) since = from
                     screen = false
                     close(at)
                 }
@@ -136,7 +138,7 @@ object Wellbeing {
                 }
                 UsageEvents.Event.KEYGUARD_HIDDEN -> {
                     locked = false
-                    if (screen != false && since == 0L) since = at
+                    if (screen && since == 0L) since = at
                 }
             }
         }
