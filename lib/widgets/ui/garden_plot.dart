@@ -76,11 +76,12 @@ class GardenPlot extends StatelessWidget {
     final ymd = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     switch (p.state) {
       case GardenPlotState.full:
-        return '$ymd · يوم كامل 🌳';
+        return '$ymd · يوم كامل — غرست 🌳';
       case GardenPlotState.light:
         return '$ymd · يوم خفيف 🌱';
       case GardenPlotState.empty:
-        return '$ymd · فاضي (مش يوم ضايع) 🤍';
+        // Never shame — empty soil, path continues (سنبلة / فسيلة texts).
+        return '$ymd · أرض فاضية — مش يوم ضايع 🤍';
       case GardenPlotState.future:
         return '$ymd · لسه جاي';
     }

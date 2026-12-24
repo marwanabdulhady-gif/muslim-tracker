@@ -125,7 +125,7 @@ class AppLocalizations {
       'seasonIsraMiraj': 'Isra’ wal-Mi‘raj',
       // Work garden (gentle Forest-like growth — empty ≠ failure)
       'gardenTitle': 'Work garden · last 28 days',
-      'gardenHint': 'A quiet day is just an empty plot — the path continues.',
+      'gardenHint': 'Empty soil is not a failed day — like the ear of wheat, it stands again.',
       // Rukhsah (legal excuse) — private, local, never a red screen
       'rukhsahTitle': 'Rest days (rukhsah)',
       'rukhsahSub': 'Private pause for illness or menstruation — worship reframes, streak stays safe',
@@ -860,7 +860,7 @@ class AppLocalizations {
       'seasonIsraMiraj': 'الإسراء والمعراج',
       // حديقة الأعمال (نمو لطيف — الفراغ مش فشل)
       'gardenTitle': 'حديقة الأعمال · آخر ٢٨ يوم',
-      'gardenHint': 'يوم هادي مجرد قطعة فاضية — المسار ماشي.',
+      'gardenHint': 'أرض فاضية مش يوم ضايع — كالسنبلة تميل ثم تقوم.',
       // وضع الرخصة (خاص، محلي، بدون شاشة حمراء)
       'rukhsahTitle': 'أيام الرخصة',
       'rukhsahSub': 'وقفة خاصة للمرض أو الحيض — العبادة تتبدّل والسلسلة في أمان',

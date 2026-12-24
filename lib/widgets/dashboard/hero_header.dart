@@ -12,6 +12,7 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/gamification_provider.dart';
 import '../../providers/reward_term_provider.dart';
 import '../../providers/seasonal_provider.dart';
+import '../../logic/deed_metaphor.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -174,6 +175,14 @@ class HeroHeader extends ConsumerWidget {
                         ),
                         const SizedBox(height: 10),
                         _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel),
+                        // Growth metaphor under the XP bar (texts-based gamification).
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            stageCaption(stageForLevel(stats.level), lang),
+                            style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.3),
+                          ),
+                        ),
                       ],
                     ),
                   ),

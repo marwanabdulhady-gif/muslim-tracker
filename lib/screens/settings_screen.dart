@@ -517,14 +517,19 @@ class _RewardTermSettingsBody extends ConsumerWidget {
           runSpacing: 8,
           children: [
             for (final term in RewardTerm.values)
+              // Big enough for older / non-technical thumbs (≥48dp height).
               ChoiceChip(
-                label: Text(l10n.get(term.l10nKey)),
+                label: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(l10n.get(term.l10nKey)),
+                ),
                 selected: current == term,
                 onSelected: (_) => ref.read(rewardTermProvider.notifier).set(term),
                 selectedColor: p.highlighter,
                 labelStyle: context.text.labelMedium?.copyWith(
                   color: current == term ? p.pen : p.ink,
                   fontWeight: current == term ? FontWeight.w800 : FontWeight.w500,
+                  fontSize: 15,
                 ),
               ),
           ],

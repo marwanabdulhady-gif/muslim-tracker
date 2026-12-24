@@ -412,3 +412,63 @@
 
 ### 17.9 خطة الدمج كما هي
 #32 (أخضر) ← rebase #25 ← #26–#31 ← PR الأذان ← PR التلاوة ← PR Wellbeing ← deferred size.
+
+---
+
+## 18) نظام الجامفيكيشن من النصوص + سهولة الاستخدام (2026-12-24 — مسائية ٢)
+
+### 18.1 النصوص المرجعية (Metaphor catalog)
+| النص | المصدر | الاستخدام في التطبيق |
+|---|---|---|
+| **حبّة أنبتت سبع سنابل** | البقرة ٢٦١ | toast بعد الحسنة + مرحلة `seed` |
+| **فسيلة… فليغرسها** | الأدب المفرد · صحيح على شرط مسلم | مرحلة `shoot` + حافز «زرع ولو قربت الساعة» |
+| **الخامة من الزرع** | البخاري ٥٦٤٣ | مرحلة `sprout` — الريح تعدلها |
+| **السنبلة تستقيم وتخر** | الجامع ٥٨٤٤ حسن | مرحلة `ear` + رسالة «اليوم الفاضي مش فشل» |
+| **النحلة / سبيكة الذهب** | الجامع ٥٨٤٦ | قراءة لاحقة لصفات الاستمرار |
+
+الملف: `lib/logic/deed_metaphor.dart` — `GrowthStage` · `stageForLevel` · `stageCaption` · `emptyDayCaption` · `deedToast` · `stage_*` badges.
+
+### 18.2 visuals / animation
+- **الحديقة**: بذرة → نبتة → سنبلة → نخلة (تدرّج بالمستوى عبر `stageForLevel`)
+- **تحت شريط XP**: caption مثل «سنبلة — تميل ثم تقوم»
+- **empty plot**: «أرض فاضية — مش يوم ضايع» (لا موت شجرة)
+- الانتقالات: InkStamp scale + AnimatedSwitcher للتشجيع (موجودة)
+
+### 18.3 Database structure
+```
+gamification_stats (موجود — Hive + Supabase jsonb):
+  total_xp, current_streak, longest_streak, badges{}, last_active_date
+  badges += stage_seed|stage_shoot|stage_sprout|stage_ear|stage_palm
+
+deed_milestones (migration جاهزة 20261224120000 — RLS own-row):
+  user_id, stage, level, unlocked_at, note · unique(user_id, stage)
+```
+لا نكسر المزامنة الحالية: المراحل تُشتق من `total_xp` على الجهاز.
+
+### 18.4 UX لغير المتمرّسين (Gramma / grandmother test)
+| القاعدة | التطبيق |
+|---|---|
+| أهداف لمس ≥48dp | ChoiceChip الاسم + FAB |
+| ضغطة واحدة | تبويبات السفلى · المرشد |
+| لا إيماءات معقدة | long-press FAB له بديل مرئي (Tooltip + Semantics) |
+| تغذية راجعة فورية | haptic + sticky note |
+| لغة بلا جرائم | «مش يوم ضايع» · grace · رخصة |
+| تدرّج المعرفة | إعدادات مقسّمة بطاقات |
+
+### 18.5 بحث مُكمّل
+- **Pinterest-style**: Werd / Just Pray / Muhasaba / Forest — ملخّص §17
+- **Hermes / OpenClaw / Roamies / Bakeeza / Tilawa** — §17
+- **MCP** Muse/Duet/Dots/Instinct — منفّذ §16
+- **خريطة + لهجة** — منفّذ §16
+- **مواسم** رمضان/عشر/محرم/إسراء — §15–17
+- **الحسنات alternatives** — §17 + ni‘mah/barakah
+- **أذان/tلاوة** خفيف — §17 (قناة صامتة + stream)
+- **Wellbeing** — research §17 (usage_stats PR منفصل)
+- **.dataset الأصوات** alconost 5 dialects × 9 emotions — مرشّح لصوت المرشد المستقبلي (TTS/voice UI)؛ لا نحمّله الآن (حجم)
+
+### 18.6 تخطيط الدورة التالية
+1. WOOP / if-then + urge timer (تزكية)
+2. home_widget للصلاة القادمة
+3. PR الأذان (res/raw ~150KB)
+4. Wellbeing stats (Android)
+5. deferred size للـ offline coach إن لزم

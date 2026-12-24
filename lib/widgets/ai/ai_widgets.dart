@@ -546,36 +546,39 @@ class CoachButton extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     return Semantics(
       button: true,
-      label: l10n.get('coachTitle'),
-      child: TapScale(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-        onLongPress: () => _quickActions(context, ref),
-        child: Transform.rotate(
-          angle: -0.05,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: StickyNote(
-                  color: const Color(0xFFF4EBDD),
-                  angle: 0,
-                  curl: true,
-                  padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    CoachAvatar(size: 38, mood: moodForToday(ref)),
-                    const SizedBox(width: 6),
-                    Text(l10n.get('coachTitle'),
-                        style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
-                  ]),
+      label: '${l10n.get('coachTitle')} — اضغط مطولاً للخيارات السريعة',
+      child: Tooltip(
+        message: l10n.get('coachTitle'),
+        child: TapScale(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
+          onLongPress: () => _quickActions(context, ref),
+          child: Transform.rotate(
+            angle: -0.05,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: StickyNote(
+                    color: const Color(0xFFF4EBDD),
+                    angle: 0,
+                    curl: true,
+                    padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      CoachAvatar(size: 38, mood: moodForToday(ref)),
+                      const SizedBox(width: 6),
+                      Text(l10n.get('coachTitle'),
+                          style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
+                    ]),
+                  ),
                 ),
-              ),
-              const PositionedDirectional(
-                top: -2,
-                start: 22,
-                child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
-              ),
-            ],
+                const PositionedDirectional(
+                  top: -2,
+                  start: 22,
+                  child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
+                ),
+              ],
+            ),
           ),
         ),
       ),
