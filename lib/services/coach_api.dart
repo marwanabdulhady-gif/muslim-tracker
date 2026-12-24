@@ -225,7 +225,7 @@ class CoachApi {
 
   static String _why(int status, String body) {
     final t = body.toLowerCase();
-    if (status == 401 || status == 403 || t.contains('api key not valid') || t.contains('api_key_invalid')) return 'bad_key';
+    if (status == 401 || status == 403 || t.contains('api key not valid') || t.contains('valid api key') || t.contains('api_key_invalid')) return 'bad_key';
     if (status == 402 || t.contains('insufficient_quota') || t.contains('credit balance') || t.contains('billing_hard_limit')) return 'no_money';
     if (status == 429) return 'limit';
     if (status == 404) return 'no_model';

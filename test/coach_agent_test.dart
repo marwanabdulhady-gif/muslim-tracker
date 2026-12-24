@@ -253,6 +253,12 @@ void main() {
       expect('$_gemini', isNot(contains(_key)));
     });
 
+    test("Google's answer to a wrong key, as it really comes", () async {
+      final google = CoachApi(() => MockClient((_) async =>
+          http.Response('[{"error": {"code": 400, "message": "Please pass a valid API key", "status": "INVALID_ARGUMENT"}}]', 400)));
+      await expectLater(google.models(_gemini), throwsA(isA<ApiProblem>().having((e) => e.code, 'code', 'bad_key')));
+    });
+
     test('newer OpenAI models get the setting that lets them use tools', () async {
       for (final (model, has) in [('gpt-6.2-sol', true), ('gpt-5-mini', false)]) {
         final s = _Server([_oa('ok')]);
