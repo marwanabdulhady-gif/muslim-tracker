@@ -176,7 +176,7 @@ final wellbeingSupportedProvider = FutureProvider<bool>((ref) => Wellbeing.suppo
 
 /// What the coach has to say about it now.
 final wellTopicProvider = Provider<WellTopic>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final s = ref.watch(wellbeingProvider);
   return wellTopic(
     night: s.nightOf(now),
