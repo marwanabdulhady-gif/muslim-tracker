@@ -109,6 +109,8 @@ class AppLocalizations {
       'termThawab': 'Thawab',
       'termAmal': 'Deeds',
       'termPoints': 'Points',
+      'termNimah': 'Ni‘mah',
+      'termBarakah': 'Barakah',
       // Seasonal
       'seasonAuto': 'Seasonal look: automatic',
       'seasonPinned': 'Seasonal look: always on',
@@ -119,6 +121,8 @@ class AppLocalizations {
       'seasonDhulHijjah': 'First ten of Dhul-Hijjah',
       'seasonEidAdha': 'Eid al-Adha',
       'seasonArafah': 'Day of Arafah',
+      'seasonMuharram': 'Muharram',
+      'seasonIsraMiraj': 'Isra’ wal-Mi‘raj',
       // Work garden (gentle Forest-like growth — empty ≠ failure)
       'gardenTitle': 'Work garden · last 28 days',
       'gardenHint': 'A quiet day is just an empty plot — the path continues.',
@@ -834,6 +838,8 @@ class AppLocalizations {
       'termThawab': 'ثواب',
       'termAmal': 'أعمال',
       'termPoints': 'نقاط',
+      'termNimah': 'نعمة',
+      'termBarakah': 'بركة',
       'rewardTermTitle': 'اسم عدّاد الإنجاز',
       'rewardTermSub': 'اختر الكلمة اللي تفضّلها للتشجيع اليومي',
       'rewardTermNote': 'الأجر وحده عند الله — هذا العدّاد للمتابعة والتشجيع فقط لا لحساب الثواب.',
@@ -850,6 +856,8 @@ class AppLocalizations {
       'seasonDhulHijjah': 'ذو الحجة',
       'seasonEidAdha': 'عيد الأضحى',
       'seasonArafah': 'يوم عرفة',
+      'seasonMuharram': 'محرم',
+      'seasonIsraMiraj': 'الإسراء والمعراج',
       // حديقة الأعمال (نمو لطيف — الفراغ مش فشل)
       'gardenTitle': 'حديقة الأعمال · آخر ٢٨ يوم',
       'gardenHint': 'يوم هادي مجرد قطعة فاضية — المسار ماشي.',

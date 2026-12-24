@@ -88,6 +88,26 @@ class SeasonalOrnamentPainter extends CustomPainter {
           }
         }
         break;
+
+      case SeasonalOrnament.muharram:
+        // New Hijri year: crescent + a small four-point spark.
+        _crescent(canvas, center, r, gold);
+        _stars(canvas, size, gold, count: 4);
+        break;
+
+      case SeasonalOrnament.israMiraj:
+        // Night sky: stars + a thin ascending arc (the mi‘raj path).
+        _stars(canvas, size, gold, count: 9);
+        final arc = Paint()
+          ..color = gold.withValues(alpha: 0.85)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+        final path = Path()
+          ..moveTo(center.dx - r * 1.1, center.dy + r * 0.5)
+          ..quadraticBezierTo(center.dx, center.dy - r * 1.2, center.dx + r * 1.1, center.dy + r * 0.5);
+        canvas.drawPath(path, arc);
+        break;
     }
   }
 

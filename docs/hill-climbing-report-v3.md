@@ -353,3 +353,62 @@
 3. PR الأذان + PR التلاوة كما كان مخططاً
 4. Digital Wellbeing (UsageStats) كـ PR منفصل
 5. تزكية: Muhasabah · if-then/WOOP · urge timer · khushoo · riya · phone-away
+
+---
+
+## 17) دورة بحث وتطوير إضافية (2026-12-24 — مسائية)
+
+### 17.1 مراجع Flutter / UI-UX / الحجم
+| المصدر | الفائدة |
+|---|---|
+| `kamranbekirovyz/skills` | مهارات AI: improve-design, ui-essentials, analyze-app-size, add-home-widget |
+| `sayedsaad96/flutter-ui-ux-skills` | AUDIT → REDESIGN → VERIFY evidence-first |
+| `flutter/agent-plugins` (official) | widget preview/test, responsive, localization skills |
+| `Munaikh/design-skills` (Emil Kowalski adapted) | microinteractions, fewer words, verify motion |
+| Size: split-per-abi + AAB + deferred + tree-shake icons + strip unused assets | نحن نستخدم `--split-per-abi` + obfuscate؛ الخطوة التالية: deferred للـ offline coach إن ثبت حجمه |
+
+### 17.2 Pinterest / تطبيقات مشابهة — ماذا نغيّر
+- **Werd**: social leaderboards — نحن نرفض المقارنة (صحيح تربويًا)؛ نضيف بدلًا: تحديات خاصة بك وحدك + شريك حساب (family) اختياري.
+- **Just Deen / Just Pray**: garden of deeds ✓ عندنا؛ lock-screen widget — **فكرة**: اقتراح home_widget لـ next prayer.
+- **Muhasaba (iOS)**: voice journaling + virtue patterns (sabr/shukr/tawbah) — **نضيف**: نمط الفضائل في Insights من الهدف/المزاج الحالي.
+- **DeenMinder**: بدون streak pressure ✓ (grace + garden عندنا).
+- **Forest**: موت الشجرة مرفوض ✓ — حديقتنا: الفراغ ≠ فشل.
+
+### 17.3 Hermes / OpenClaw / Roamies / Bakeeza / Tilawa
+| Repo | كيف يفيد كُرّاستي |
+|---|---|
+| **Hermes Agent** (Nous) | Skills hub + cron + memory: نفس فكرة المرشد المحلي — نوثّق skill pack للـ MCP (خطوة بعد الدمج) |
+| **OpenClaw** | قنوات messaging — ربط مستقبلي: أذكار/تذكير عبر Telegram لو المستخدم فعّله |
+| **Roamies** (لقطة مكتوبة) | buddy على الكيرسير + تذكير لحظي — **الفعل**: FAB long-press quick actions (تم تنفيذه) + nudge timing |
+| **Bakeeza** (لقطة مكتورة) | Gemini Live ephemeral tokens + full-duplex — مسار صوتي مستقبلي للمرشد (ليس الآن) |
+| **Tilawa** | ONNX offline word-by-word Quran checker (25–68MB) — **مكلف للحجم**؛ نبدأ بـ streaming تلاوة خفيف ثم Tilawa كـ deferred |
+
+### 17.4 الأذان + التلاوة — أخف مسار
+1. **الأذان (شُغّل جزئيًا)**: قناة `adhan_channel` صامتة حاليًا (صفر حجم) + تعليق بملف `res/raw/adhan_short.mp3` mono ~150KB. لا نجمّع adhan كامل.
+2. **التلاوة**: `just_audio` stream من mp3quran (بلا تحميل) + mini-player؛ لا نضيف ONNX الآن.
+3. **Digital Wellbeing**: `usage_stats` plugin (Android-only) أو platform channel خفيف — PR منفصل بعد #32؛ البيانات on-device فقط.
+
+### 17.5 هاشنة/بدائل الحسنات
+موجود: hasanat · ajr · thawab · amal · points + **مُضاف: ni'mah · barakah** (الإعدادات → اسم العدّاد).
+
+### 17.6 مواسم جديدة
+- **محرم 1–10** (غبارة + عاشوراء في اليوم 10)
+- **الإسراء والمعراج 27 رجب**
+- الباقي: رمضان · العشر · عيد الفطر · ذو الحجة · عيد الأضحى ✓
+
+### 17.7 UX / الزر العائم
+- **CoachButton**: ضغطة = المرشد · **ضغط مطوّل = quick actions** (سجّل ما فعلت · +1 ماء) — Roamies-style.
+- `TapScale` يدعم `onLongPress` الآن.
+
+### 17.8 علم السلوك المتبقي (تزكية)
+| البند | الحالة |
+|---|---|
+| Muhasabah prompts | جزئي (evening reflection موجود) |
+| 30-day consistency UI | pending |
+| if-then / WOOP | pending |
+| Urge timer | pending |
+| Khushoo / Riya mode | pending |
+| Phone-away | pending (Digital Wellbeing) |
+
+### 17.9 خطة الدمج كما هي
+#32 (أخضر) ← rebase #25 ← #26–#31 ← PR الأذان ← PR التلاوة ← PR Wellbeing ← deferred size.

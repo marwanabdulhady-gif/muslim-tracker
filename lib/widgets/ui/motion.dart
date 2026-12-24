@@ -26,10 +26,18 @@ class AnimatedCount extends StatelessWidget {
 class TapScale extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double scale;
   final bool haptic;
 
-  const TapScale({super.key, required this.child, this.onTap, this.scale = 0.95, this.haptic = true});
+  const TapScale({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.scale = 0.95,
+    this.haptic = true,
+  });
 
   @override
   State<TapScale> createState() => _TapScaleState();
@@ -46,7 +54,7 @@ class _TapScaleState extends State<TapScale> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onTap == null ? null : (_) => _set(true),
+      onTapDown: (widget.onTap == null && widget.onLongPress == null) ? null : (_) => _set(true),
       onTapCancel: () => _set(false),
       onTapUp: (_) => _set(false),
       onTap: widget.onTap == null
@@ -54,6 +62,12 @@ class _TapScaleState extends State<TapScale> {
           : () {
               if (widget.haptic) HapticFeedback.lightImpact();
               widget.onTap!();
+            },
+      onLongPress: widget.onLongPress == null
+          ? null
+          : () {
+              if (widget.haptic) HapticFeedback.mediumImpact();
+              widget.onLongPress!();
             },
       child: AnimatedScale(
         scale: _down ? widget.scale : 1,

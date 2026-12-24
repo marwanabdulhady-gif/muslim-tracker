@@ -66,6 +66,57 @@ void main() {
       expect(thirteen.phase.tashreeqDay, isTrue);
     });
 
+    test('Muharram 1-10 with Ashura on the 10th', () {
+      expect(
+        SeasonalResolver.resolve(now: at(hijriDay(1, 1), 12)).event,
+        SeasonalEvent.muharram,
+      );
+      expect(
+        SeasonalResolver.resolve(now: at(hijriDay(1, 5), 12)).event,
+        SeasonalEvent.muharram,
+      );
+      final ashura = SeasonalResolver.resolve(now: at(hijriDay(1, 10), 12));
+      expect(ashura.event, SeasonalEvent.muharram);
+      expect(ashura.phase.isAshura, isTrue);
+      expect(
+        SeasonalResolver.resolve(now: at(hijriDay(1, 11), 12)).event,
+        SeasonalEvent.none,
+      );
+      expect(
+        SeasonalResolver.greeting(ashura, 'ar'),
+        contains('عاشوراء'),
+      );
+      expect(
+        SeasonalResolver.greeting(
+          SeasonalResolver.resolve(now: at(hijriDay(1, 1), 12)),
+          'ar',
+        ),
+        contains('سنة هجرية'),
+      );
+    });
+
+    test('Isra wal-Mi Raj is 27 Rajab only', () {
+      expect(
+        SeasonalResolver.resolve(now: at(hijriDay(7, 27), 12)).event,
+        SeasonalEvent.israMiraj,
+      );
+      expect(
+        SeasonalResolver.resolve(now: at(hijriDay(7, 26), 12)).event,
+        SeasonalEvent.none,
+      );
+      expect(
+        SeasonalResolver.resolve(now: at(hijriDay(7, 28), 12)).event,
+        SeasonalEvent.none,
+      );
+      expect(
+        SeasonalResolver.greeting(
+          SeasonalResolver.resolve(now: at(hijriDay(7, 27), 12)),
+          'ar',
+        ),
+        contains('الإسراء'),
+      );
+    });
+
     test('an ordinary day is no season', () {
       expect(
         SeasonalResolver.resolve(now: at(hijriDay(2, 12), 12)).event,

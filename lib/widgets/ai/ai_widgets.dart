@@ -471,6 +471,76 @@ class WeeklyReviewCard extends ConsumerWidget {
 class CoachButton extends ConsumerWidget {
   const CoachButton({super.key});
 
+  /// Long-press opens quick actions (Roamies-style nudge surface):
+  /// chat, log mode, +1 water, open salawat — one thumb, no menu dive.
+  Future<void> _quickActions(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: p.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                l10n.get('coachTitle'),
+                style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              _QuickAction(
+                emoji: '💬',
+                label: l10n.get('coachTitle'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen()));
+                },
+              ),
+              _QuickAction(
+                emoji: '✍️',
+                label: l10n.get('logMode'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const CoachScreen(initialLogMode: true),
+                  ));
+                },
+              ),
+              _QuickAction(
+                emoji: '💧',
+                label: '+1 ${l10n.get('water')}',
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  final e = ref.read(dailyEntryProvider);
+                  ref.read(dailyEntryProvider.notifier).updateWaterIntake(e.waterIntake + 1 > 30 ? 30 : e.waterIntake + 1);
+                  HapticFeedback.selectionClick();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -479,6 +549,7 @@ class CoachButton extends ConsumerWidget {
       label: l10n.get('coachTitle'),
       child: TapScale(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
+        onLongPress: () => _quickActions(context, ref),
         child: Transform.rotate(
           angle: -0.05,
           child: Stack(
@@ -518,8 +589,28 @@ class CoachButton extends ConsumerWidget {
   }
 }
 
+class _QuickAction extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final VoidCallback onTap;
+  const _QuickAction({required this.emoji, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ListTile(
+      leading: Text(emoji, style: const TextStyle(fontSize: 22)),
+      title: Text(label, style: context.text.titleSmall?.copyWith(color: p.ink)),
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    );
+  }
+}
+
 class CoachScreen extends ConsumerStatefulWidget {
-  const CoachScreen({super.key});
+  /// Opens straight into "log what I did" (quick-action sheet).
+  final bool initialLogMode;
+  const CoachScreen({super.key, this.initialLogMode = false});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
@@ -577,6 +668,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   @override
   void initState() {
     super.initState();
+    _logMode = widget.initialLogMode;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());

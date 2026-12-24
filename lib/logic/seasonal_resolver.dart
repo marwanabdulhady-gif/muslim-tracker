@@ -23,6 +23,12 @@ enum SeasonalEvent {
 
   /// Eid al-Adha and Tashreeq, 10–13 Dhul-Hijjah.
   eidAdha,
+
+  /// Muharram 1–10 — fresh Hijri year; [SeasonalPhase.isAshura] on the 10th.
+  muharram,
+
+  /// Isra' wal-Mi'raj — 27 Rajab (from its maghrib).
+  israMiraj,
 }
 
 /// Where inside a season the clock is — the numbers banners and cards need,
@@ -37,6 +43,7 @@ class SeasonalPhase {
     this.isArafah = false,
     this.oddNight = false,
     this.tashreeqDay = false,
+    this.isAshura = false,
   });
 
   static const SeasonalPhase none = SeasonalPhase();
@@ -57,6 +64,9 @@ class SeasonalPhase {
   /// 11–13 Dhul-Hijjah.
   final bool tashreeqDay;
 
+  /// 10 Muharram (Ashura).
+  final bool isAshura;
+
   bool get hasDate => hijriMonth != 0;
 
   /// Day number inside Ramadan 1–20, or 0 outside.
@@ -75,7 +85,8 @@ class SeasonalPhase {
       other.afterMaghrib == afterMaghrib &&
       other.isArafah == isArafah &&
       other.oddNight == oddNight &&
-      other.tashreeqDay == tashreeqDay;
+      other.tashreeqDay == tashreeqDay &&
+      other.isAshura == isAshura;
 
   @override
   int get hashCode => Object.hash(
@@ -86,6 +97,7 @@ class SeasonalPhase {
         isArafah,
         oddNight,
         tashreeqDay,
+        isAshura,
       );
 }
 
@@ -169,6 +181,10 @@ class SeasonalResolver {
       event = SeasonalEvent.dhulHijjah;
     } else if (month == 12 && day <= 13) {
       event = SeasonalEvent.eidAdha;
+    } else if (month == 1 && day <= 10) {
+      event = SeasonalEvent.muharram;
+    } else if (month == 7 && day == 27) {
+      event = SeasonalEvent.israMiraj;
     }
 
     if (event == SeasonalEvent.none) {
@@ -183,6 +199,7 @@ class SeasonalResolver {
       isArafah: month == 12 && day == 9,
       oddNight: month == 9 && day >= 21 && day.isOdd,
       tashreeqDay: month == 12 && day >= 11 && day <= 13,
+      isAshura: month == 1 && day == 10,
     );
     return SeasonalResolution(event, phase);
   }
@@ -217,6 +234,18 @@ class SeasonalResolver {
       case SeasonalEvent.eidAdha:
         if (r.phase.tashreeqDay) return ar ? 'أيام التشريق' : 'Days of Tashreeq';
         return ar ? 'عيد أضحى مبارك' : 'Eid al-Adha Mubarak';
+      case SeasonalEvent.muharram:
+        if (r.phase.isAshura) {
+          return ar ? 'يوم عاشوراء — صيام وذكر' : 'Ashura — fasting & dhikr';
+        }
+        if (r.phase.hijriDay == 1) {
+          return ar ? 'سنة هجرية جديدة — مبارك' : 'New Hijri year — Mubarak';
+        }
+        return ar
+            ? 'محرم ${r.phase.hijriDay} — أيام النور'
+            : 'Muharram ${r.phase.hijriDay} — days of light';
+      case SeasonalEvent.israMiraj:
+        return ar ? 'ليلة الإسراء والمعراج' : 'Isra’ wal-Mi‘raj night';
     }
   }
 }

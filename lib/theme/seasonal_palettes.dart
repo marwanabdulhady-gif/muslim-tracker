@@ -170,6 +170,42 @@ class SeasonalDress {
               : const [Color(0xFF9C5A1E), Color(0xFFC97B2A), Color(0xFFE8A860)],
           ornament: SeasonalOrnament.eidAdha,
         );
+
+      case SeasonalEvent.muharram:
+        // Fresh Hijri year — sage green + soft silver-green.
+        return SeasonalDress(
+          event: event,
+          paper: dark ? const Color(0xFF121812) : const Color(0xFFF3F6F0),
+          ruled: dark ? const Color(0xFF243028) : const Color(0xFFC9D6C6),
+          card: dark ? const Color(0xFF1A221B) : const Color(0xFFFBFDF9),
+          cardAlt: dark ? const Color(0xFF222C23) : const Color(0xFFE8EFE6),
+          ink: dark ? const Color(0xFFEAF2EA) : const Color(0xFF1C2B21),
+          pen: dark ? const Color(0xFF7DCAA8) : const Color(0xFF1A5C40),
+          accent: dark ? const Color(0xFF9EDCBE) : const Color(0xFF1A5C40),
+          glow: const Color(0x331A5C40),
+          heroGradient: dark
+              ? const [Color(0xFF12241C), Color(0xFF1B4436), Color(0xFF2D6B52)]
+              : const [Color(0xFF2F6B4F), Color(0xFF4A9B72), Color(0xFF7FC9A0)],
+          ornament: SeasonalOrnament.muharram,
+        );
+
+      case SeasonalEvent.israMiraj:
+        // Night sky — deep indigo + star silver.
+        return SeasonalDress(
+          event: event,
+          paper: dark ? const Color(0xFF0F1224) : const Color(0xFFF0F2FA),
+          ruled: dark ? const Color(0xFF232748) : const Color(0xFFCFD4EC),
+          card: dark ? const Color(0xFF171A33) : const Color(0xFFFAFBFF),
+          cardAlt: dark ? const Color(0xFF1E2240) : const Color(0xFFE4E7F7),
+          ink: dark ? const Color(0xFFE8EAF8) : const Color(0xFF171A2E),
+          pen: dark ? const Color(0xFF9BA0F0) : const Color(0xFF3D3F8F),
+          accent: dark ? const Color(0xFFC5C8FA) : const Color(0xFF3D3F8F),
+          glow: const Color(0x333D3F8F),
+          heroGradient: dark
+              ? const [Color(0xFF12152E), Color(0xFF252A5C), Color(0xFF3D3F8F)]
+              : const [Color(0xFF3A3D8A), Color(0xFF5B5FB8), Color(0xFF8B8FD4)],
+          ornament: SeasonalOrnament.israMiraj,
+        );
     }
   }
 }
@@ -182,6 +218,8 @@ enum SeasonalOrnament {
   eidFitr, // crescent + geometric border
   dhulHijjah, // simple geometric border + Arafah mark
   eidAdha, // geometric + Tashreeq ticks
+  muharram, // crescent + new-year spark
+  israMiraj, // night sky + mi‘raj arc
 }
 
 /// Theme extension so widgets can read the season without depending on

@@ -453,6 +453,8 @@ class _SeasonalSettingsBody extends ConsumerWidget {
                     SeasonalEvent.eidFitr => 'seasonEidFitr',
                     SeasonalEvent.dhulHijjah => 'seasonDhulHijjah',
                     SeasonalEvent.eidAdha => 'seasonEidAdha',
+                    SeasonalEvent.muharram => 'seasonMuharram',
+                    SeasonalEvent.israMiraj => 'seasonIsraMiraj',
                     SeasonalEvent.none => 'seasonAuto',
                   })),
                   selected: pinned == e,

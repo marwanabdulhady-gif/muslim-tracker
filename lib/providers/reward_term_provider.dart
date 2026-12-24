@@ -9,6 +9,8 @@ enum RewardTerm {
   ajr('termAjr'),
   thawab('termThawab'),
   amal('termAmal'),
+  nimah('termNimah'),
+  barakah('termBarakah'),
   points('termPoints');
 
   const RewardTerm(this.l10nKey);
