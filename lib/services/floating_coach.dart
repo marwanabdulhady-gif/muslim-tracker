@@ -42,13 +42,13 @@ class FloatingCoach {
   static Future<bool> turnOn() async => await _ask<bool>('turnOn') ?? false;
 
   static Future<void> turnOff() async {
-    _last = null;
+    _last = _drawing = null;
     await _ask<void>('turnOff');
   }
 
   /// Turns it off and removes the pictures of the day from the phone.
   static Future<void> clear() async {
-    _last = null;
+    _last = _drawing = null;
     await _ask<void>('clear');
   }
 
@@ -69,17 +69,34 @@ class FloatingCoach {
   /// Where a tap on the coach leads: 'azkar_morning' or 'azkar_evening'.
   static Future<String?> opens() => _ask<String>('opens');
 
-  /// What to ask in the coming days; null stops the asking. [art] names the
-  /// pictures it needs, which are only drawn when that name changes.
-  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, List<String> rest = const [], String art = '', Future<Map<String, Object>> Function()? draw}) async {
-    if (!supported) return;
+  /// What to ask in the coming days; null stops the asking.
+  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, List<String> rest = const []}) async {
+    if (asks == null) _drawing = null;
+    await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle, if (rest.isNotEmpty) 'rest': jsonEncode(rest)});
+  }
+
+  static String? _drawing;
+
+  /// Draws the questions' pictures one by one, in the order given, and hands
+  /// over each as it is done, so an app closed halfway goes on from there. The
+  /// phone keeps them for as long as [art], the name of the set, stays the same.
+  static Future<void> drawArt(String art, Map<String, Future<Uint8List> Function()> pictures) async {
+    if (!supported || _drawing == art) return;
+    _drawing = art;
     try {
-      if (asks != null && draw != null && await _ask<String>('art') != art) {
-        await _ask<void>('saveArt', {'art': art, 'pictures': await draw()});
+      final have = await _ask<List<Object?>>('art', art) ?? const [];
+      for (final MapEntry(key: name, value: draw) in pictures.entries) {
+        if (have.contains(name)) continue;
+        if (_drawing != art) return;
+        final picture = await draw();
+        if (_drawing != art) return;
+        await _ask<void>('saveArt', {'art': art, 'name': name, 'picture': picture});
+        await Future<void>.delayed(const Duration(milliseconds: 16)); // let the app breathe
       }
-      await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle, if (rest.isNotEmpty) 'rest': jsonEncode(rest)});
     } catch (e) {
       debugPrint('floating coach questions: $e');
+    } finally {
+      if (_drawing == art) _drawing = null;
     }
   }
 

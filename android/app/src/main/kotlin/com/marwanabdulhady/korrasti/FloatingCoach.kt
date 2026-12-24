@@ -22,6 +22,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -45,6 +46,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import io.flutter.plugin.common.BinaryMessenger
@@ -136,6 +138,14 @@ object FloatingCoach {
         context.stopService(Intent(context, FloatingCoachService::class.java))
     }
 
+    private fun drawn(context: Context): Set<String> = prefs(context).getStringSet("drawn", null).orEmpty()
+
+    /** The questions' pictures that are here already; none when the set called [art] is a new one. */
+    private fun startArt(context: Context, art: String): List<String> {
+        if (word(context, "art") != art) prefs(context).edit().putString("art", art).remove("drawn").apply()
+        return drawn(context).toList()
+    }
+
     private fun save(context: Context, args: Map<*, *>) {
         for (name in pictures) {
             val bytes = args[name] as? ByteArray ?: continue
@@ -168,11 +178,15 @@ object FloatingCoach {
                     result.success(null)
                 }
                 "opens" -> result.success(FloatingAsks.takeOpen(context))
-                "art" -> result.success(word(context, "art"))
+                "art" -> result.success(startArt(context, call.arguments as String))
                 "saveArt" -> {
                     val args = call.arguments as Map<*, *>
-                    for ((name, bytes) in args["pictures"] as Map<*, *>) write(context, name as String, bytes as ByteArray)
-                    prefs(context).edit().putString("art", args["art"] as String).apply()
+                    // Not a late one, from before the look or the user changed.
+                    if (args["art"] == word(context, "art")) {
+                        val name = args["name"] as String
+                        write(context, name, args["picture"] as ByteArray)
+                        prefs(context).edit().putStringSet("drawn", drawn(context) + name).apply()
+                    }
                     result.success(null)
                 }
                 "plan" -> {
@@ -556,7 +570,11 @@ class FloatingCoachService : Service() {
     private fun wide() = LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
 
     private fun LinearLayout.addPicture(name: String, words: String?) {
-        val picture = FloatingCoach.picture(context, name) ?: return
+        val picture = FloatingCoach.picture(context, name)
+        if (picture == null) {
+            if (words != null) addView(plain(words, dp(16)), wide())
+            return
+        }
         addView(
             ImageView(context).apply {
                 setImageBitmap(picture)
@@ -565,6 +583,20 @@ class FloatingCoachService : Service() {
             },
             wide(),
         )
+    }
+
+    /** Words whose picture isn't drawn yet. */
+    private fun plain(words: String, pad: Int) = TextView(this).apply {
+        text = words
+        textSize = 16f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(48, 44, 40))
+        setPadding(pad, pad / 2, pad, pad / 2)
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(253, 250, 240))
+            setStroke(dp(1), Color.rgb(200, 190, 170))
+            cornerRadius = dp(14).toFloat()
+        }
     }
 
     private fun unfold(view: View) {
@@ -844,8 +876,15 @@ class FloatingCoachService : Service() {
     }
 
     private fun LinearLayout.addButton(picture: Bitmap?, label: String, onTap: () -> Unit) {
-        if (picture == null) return
         val height = dp(48)
+        if (picture == null) {
+            if (label.isEmpty()) return
+            addView(
+                plain(label, dp(14)).apply { setOnClickListener { onTap() } },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, height).apply { setMargins(dp(5), 0, dp(5), 0) },
+            )
+            return
+        }
         addView(
             ImageView(context).apply {
                 setImageBitmap(picture)

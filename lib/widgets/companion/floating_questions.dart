@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -81,43 +83,45 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     rest: her ? [for (final k in _restWords) l10n.get(k)] : const [],
     // A sound when the phone isn't in use, for those who asked for reminders.
     notices: ref.read(remindersProvider).prayers || ref.read(remindersProvider).companion,
-    art: [_artVersion, lang, role.name, name, ratio, look.encode()].join(' '),
-    draw: () async {
-      const page = Size(FloatingPage.width, 4000), button = Size(200, 48);
-      final pictures = <String, (Widget, Size)>{
-        for (final k in askKeys) ...{
-          for (final (tone, words) in lines(k).indexed) 'ask_${k}_$tone': (FloatingQuestion(role: role, look: look, words: words), page),
-          for (final (tone, say) in doneReplies.indexed)
-            'done_${k}_$tone': (
-              FloatingQuestion(role: role, look: look, words: say.of(lang, her: her).replaceAll('{p}', askName(l10n, k)), done: true),
-              page
-            ),
-        },
-        for (final (tone, say) in laterReplies.indexed)
-          'later_$tone': (FloatingQuestion(role: role, look: look, words: say.of(lang, her: her)), page),
-        for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), page),
-        for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
-        'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
-        'together': (FloatingButtonLabel(l10n.get('askTogether')), button),
-        if (her) ...{
-          'skip_prayer': (FloatingButtonLabel(l10n.get('askSkipPrayer')), button),
-          'rest': (FloatingQuestion(role: role, look: look, words: l10n.get('restAsk')), page),
-          'rest_1': (FloatingButtonLabel(l10n.get('rest1')), button),
-          'rest_3': (FloatingButtonLabel(l10n.get('rest3')), button),
-          'rest_7': (FloatingButtonLabel(l10n.get('rest7')), button),
-          'rest_ok': (FloatingQuestion(role: role, look: look, words: l10n.get('restOk')), page),
-          'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
-        },
-        'skip': (FloatingButtonLabel(l10n.get('askSkip')), button),
-      };
-      final out = <String, Object>{};
-      for (final MapEntry(:key, value: (w, size)) in pictures.entries) {
-        out[key] = await drawFloating(w, size, role: role, lang: lang, ratio: ratio);
-        await Future<void>.delayed(const Duration(milliseconds: 16)); // let the app breathe
-      }
-      return out;
-    },
   );
+  // The questions are already set: these can take a while on a slow phone.
+  const note = Size(FloatingPage.width, 4000), button = Size(200, 48);
+  final pictures = <String, (Widget, Size)>{
+    for (final k in askKeys) ...{
+      for (final (tone, words) in lines(k).indexed) 'ask_${k}_$tone': (FloatingQuestion(role: role, look: look, words: words), note),
+      for (final (tone, say) in doneReplies.indexed)
+        'done_${k}_$tone': (
+          FloatingQuestion(role: role, look: look, words: say.of(lang, her: her).replaceAll('{p}', askName(l10n, k)), done: true),
+          note
+        ),
+    },
+    for (final (tone, say) in laterReplies.indexed)
+      'later_$tone': (FloatingQuestion(role: role, look: look, words: say.of(lang, her: her)), note),
+    for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), note),
+    for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
+    'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
+    'together': (FloatingButtonLabel(l10n.get('askTogether')), button),
+    if (her) ...{
+      'skip_prayer': (FloatingButtonLabel(l10n.get('askSkipPrayer')), button),
+      'rest': (FloatingQuestion(role: role, look: look, words: l10n.get('restAsk')), note),
+      'rest_1': (FloatingButtonLabel(l10n.get('rest1')), button),
+      'rest_3': (FloatingButtonLabel(l10n.get('rest3')), button),
+      'rest_7': (FloatingButtonLabel(l10n.get('rest7')), button),
+      'rest_ok': (FloatingQuestion(role: role, look: look, words: l10n.get('restOk')), note),
+      'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
+    },
+    'skip': (FloatingButtonLabel(l10n.get('askSkip')), button),
+  };
+  // What the next question needs comes first.
+  DateTime? soonest(FloatingAsk a) => a.times.where((t) => t.isAfter(now)).firstOrNull;
+  final next = (asks.where((a) => soonest(a) != null).toList()..sort((a, b) => soonest(a)!.compareTo(soonest(b)!))).firstOrNull?.key;
+  bool soon(String name) =>
+      name.startsWith('ask_${next}_') || name.startsWith('done_${next}_') || !['ask_', 'done_', 'verse_'].any(name.startsWith);
+  unawaited(FloatingCoach.drawArt([_artVersion, lang, role.name, name, ratio, look.encode()].join(' '), {
+    for (final first in [true, false])
+      for (final MapEntry(:key, value: (w, size)) in pictures.entries)
+        if (soon(key) == first) key: () => drawFloating(w, size, role: role, lang: lang, ratio: ratio),
+  }));
   return true;
 }
 
