@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
@@ -32,6 +33,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide UserResponse;
 
 import 'helpers/test_helper.dart';
+
+/// When a planned question comes up next.
+int _nextOf(Map ask, int now) => (ask['times'] as List).cast<int>().firstWhere((t) => t > now, orElse: () => 1 << 60);
 
 void main() {
   final en = AppLocalizations(const Locale('en')), ar = AppLocalizations(const Locale('ar'));
@@ -162,7 +166,7 @@ void main() {
     late Map<String, Object?> phone;
     late List<String> calls;
     late Map<Object?, Object?> saved;
-    var written = <Object?>[], plans = <Object?>[];
+    var written = <Object?>[], plans = <Object?>[], art = <Map<Object?, Object?>>[];
 
     setUpAll(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -184,6 +188,7 @@ void main() {
       saved = {};
       written = [];
       plans = [];
+      art = [];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('muslim_leader/floating'), (call) async {
         calls.add(call.method);
         switch (call.method) {
@@ -195,6 +200,8 @@ void main() {
             saved = call.arguments as Map;
           case 'written':
             written = call.arguments as List;
+          case 'saveArt':
+            art.add(call.arguments as Map);
           case 'plan':
             plans.add(call.arguments);
         }
@@ -290,6 +297,34 @@ void main() {
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+    testWidgets('the questions are set before any picture, and drawing goes on where it stopped', (tester) async {
+      await open(tester);
+      phone['isOn'] = true;
+      phone['art'] = ['not_yet'];
+      expect(await tester.runAsync(() => updateFloatingAsks(ref)), isTrue);
+      expect(calls, contains('plan'));
+      expect(calls, isNot(contains('saveArt')));
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final next = ((jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>()
+            ..sort((a, b) => _nextOf(a, now).compareTo(_nextOf(b, now))))
+          .first;
+      await drawn(tester, () => art.length > 2);
+      expect(art.first['name'], 'ask_${next['key']}_0');
+      expect((art.first['picture'] as Uint8List).sublist(1, 4), 'PNG'.codeUnits);
+
+      // Asked for again meanwhile: not drawn twice. Switched off: it stops.
+      await tester.runAsync(() => updateFloatingAsks(ref));
+      expect(calls.where((c) => c == 'art'), hasLength(1));
+      await tester.runAsync(FloatingCoach.turnOff);
+      final names = [for (final a in art) a['name']];
+      expect(names.toSet(), hasLength(names.length));
+      expect(names, isNot(contains('not_yet')));
+      final since = DateTime.now();
+      await drawn(tester, () => DateTime.now().difference(since).inSeconds >= 1);
+      expect(art.length, lessThanOrEqualTo(names.length + 1));
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
     testWidgets('coming back without it explains what to do', (tester) async {
       await open(tester);
       await tester.tap(find.text(en.get('floatOn')));
@@ -304,6 +339,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(calls.last, 'appInfo');
       expect(calls, isNot(contains('turnOn')));
+      await tester.tap(find.text(en.get('floatRetry')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(calls.last, 'askPermission');
+
+      // The phone closed the app meanwhile: the steps are still there.
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining(en.get('floatStep3')), findsOneWidget);
+      phone['allowed'] = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await drawn(tester, () => calls.contains('turnOn'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining(en.get('floatStep3')), findsNothing);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
