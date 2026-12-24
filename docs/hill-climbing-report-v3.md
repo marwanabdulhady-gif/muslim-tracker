@@ -215,3 +215,103 @@
 3. الأذان/التلاوة يمسكان `notification_service.dart` و`pubspec.yaml` — منفصل تمامًا عن الموسم والخطوط؛ PR صافٍ أسرع مراجعة وأختبار.
 
 **الترتيب المقترح:** #32 ← rebase خفيف لـ #25 ← #26–#31 ← PR الأذان (~150KB ملف) ← PR التلاوة (just_audio + streaming).
+
+---
+
+## 11) أدلة النبرة الحوارية (مرفق المستخدم) — تحليل وتنفيذ
+
+مرفقان جديدان: **«كراستي بلسان الرجال»** و**«كراستي بلسان النساء»** — أربع فئات عمرية × خمسة أبعاد نبرة × قواعد أداء برمجي.
+
+### الخلاصة المُعمَّقة
+
+| البُعد | المضمون |
+|---|---|
+| **الفئات العمرية** | 13–17 (ناشئ) · 18–29 (شاب) · 30–49 (مسؤول) · 50+ (حكيم) |
+| **أبعاد النبرة** | دفء · ترغيب · حزم محب · ترهيب موقظ · خفة ظل |
+| **الطول** | سطر واحد (مراهق) → سطرين (شاب/مسؤول) → ثلاثة (ناضج) |
+| **نسبة الظل** | مرتفعة للمراهق → متوسطة للشاب → خفيفة للمسؤول → معدومة للناضج |
+| **المرساة** | استراحة مذاكرة / بداية اليوم / أذان وسط الشغل / الفجر والضحى |
+| **النساء خصوصًا** | **أيام العذر = رخصة لا انقطاع**؛ «حمل ذهني»؛ احتساب خدمة البيت عبادة |
+| **الخصوصية** | وضع الرخصة **سرّي ومحلي ومشفَّر** + تبديل بنقرة واحدة |
+| **الممنوع** | وعظ طويل للمراهق · لغة صبيانية للمسؤول · مزاح زائد للناضج · أرقام حمراء أثناء العذر |
+
+### ما نُفّذ
+
+1. **`lib/logic/tone_profile.dart`** — `AgeGroup` + `ToneKind` + `ToneProfile`:
+   - `fromRole(UserRole)` → teen/adult bands
+   - `maxLines`, `humorShare`, `allowFirmWarning`, `preferredTones`, `toneForDay` (دوران يومي)
+   - `allows(kind)` يمنع الترهيب أثناء الرخصة والهزار مع الناضجين
+   - `reframesWorshipDuringRukhsah` — تفريغ العبادة بدل شاشة حمراء
+2. **`lib/providers/rukhsah_provider.dart`** — مفتاح Hive `rukhsahActive` محلي فقط؛ `toggle()` بنقرة.
+3. **`lib/widgets/settings/rukhsah_card.dart`** — بطاقة في الإعدادات لـ `adultFemale` فقط، برسالة خصوصية.
+4. **`test/tone_garden_rukhsah_test.dart`** — يغطي النبرة + الحديقة (تصنيف full/light/empty/future).
+5. **ربط السلسلة:** `gamification_provider` يعامل يوم الرخصة كـ grace (Never Miss Twice) لا كعطل.
+
+### جاهز للـ Coach (الخطوة التالية)
+
+حقن `ToneProfile` في `localSystemPrompt` و `offlineNudge`: اختيار `toneForDay` ثم صياغة الرسالة بطول `maxLines` ونبرة `preferredTones.first` المسموحة.
+
+---
+
+## 12) حديقة الأعمال (Forest-like) — بديل لطيف
+
+**البحث:** Forest (2014+) يبني شجرة كل جلسة تركيز؛ تغيير التطبيق يقتلها (loss aversion). لكن وثيقة التزكية تحذّر من العقاب: **التعاطف بعد الزلة يرفع الدافع** (Breines & Chen 2012) بينما «الشجرة الميتة» تغذي what-the-hell effect.
+
+**التنفيذ في كراستي — `GardenPlot` (`lib/widgets/ui/garden_plot.dart`):**
+- شبكة 28 يومًا: 🌳 يوم كامل · 🌱 يوم خفيف · تربة فاضية (مش فشل) · مستقبل باهت
+- عكست النبرة: **الفراغ عادي، المسار ماشي** — لا موت، لا أحمر
+- مربوط في `WeekView` بعد شبكة الأسبوع، يعمل من `HistoryRepo.forRole` + `DayScore`
+- tooltips إنسانية: «يوم هادي مجرد قطعة فاضية»
+
+**لماذا مش Forest حرفيًا:** كراستي عبادة يومية لا جلسة تركيز ٤٥ دقيقة؛ الفقد هنا نفسي لا إنتاجي. نأخذ **النمو المرئي** فقط ونترك القتل.
+
+---
+
+## 13) Digital Wellbeing — قراءة إحصاءات الموبايل
+
+**البحث (2026):**
+| المنصة | API | الملاحظات |
+|---|---|---|
+| Android | **`UsageStatsManager`** + `PACKAGE_USAGE_STATS` | إذن خاص في الإعدادات (ليس dialog)؛ `UsageEvents` للتدفق |
+| iOS | **Screen Time API** (Family Controls / ManagedSettings) | يحتاج Swift extension أصلي |
+| Flutter plugins | `Parassharmaa/usage_stats` (19★) · `ioridev/flutter_screentime` (99★) · `kboy-silvergym/screen_time_api_ios` | جاهزة للتجربة |
+
+**قواعد تصميم من الأبحاث:**
+1. **محلي أولًا** — لا رفع بيانات استخدام للسحابة ( liability + خصوصية ).
+2. **مقارنات لا أحكام:** «٤٥ دقيقة أقل عن الأسبوع اللي فات» بدل «قضيت ٣ ساعات».
+3. **إيجابي:** Forest/one.sec يرفعون الاحتفاظ ٤٠٪ مقابل قيود/خجل.
+4. **Korrasti angle:** ربط «وقت الشاشة» بـ **وقت الورد**: «خلّص وردك الأول فابدأ الجلسة» — لا نبني app blocker كامل في هذه الدورة.
+
+**خطة PR منفصل (Round 5):** channel `MethodChannel('korrasti/usage')` + Kotlin `UsageStatsManager` + شاشة «وقتي اليوم» تقارن اتجاهيًا؛ iOS لاحقًا.
+
+---
+
+## 14) مهارات محدَّثة (دورة جديدة)
+
+| Repo | ★ | الدلالة |
+|---|---|---|
+| **bamlab/flashlight** | 1.6k | «Lighthouse للموبايل» — score أداء بدون setup؛ نضيفه لـ CI بعد الاندماج |
+| **zakariaf/Flutter-Skills** | 85 | 40 skill: `flutter-performance`, `app-startup-and-bootstrap`, `dependency-hygiene`, `design-system-structure`, `state-management-riverpod` |
+| **obra/superpowers** | 343k | منهجية: لا كود قبل spec — نطبق على كل PR جديد |
+| **anthropics/skills** | 211k | معيار Agent Skills |
+| **agentskills/agentskills** | 28k | المواصفة المفتوحة (hermes-agent متوافق) |
+| **ai-dashboad/flutter-skill** | 418 | E2E testing عبر 10 منصات |
+
+---
+
+## 15) حالة النسختين + خلاصة الدورة
+
+| النسخة | الحالة |
+|---|---|
+| **main / PR #32** (`arena/df8290d0-muslim-tracker`) | **MERGEABLE · CLEAN** — CI أخضر (checks + build) |
+| **local-coach** | أرشيف مقارنة بعد توحيد المزايا في main |
+| **claude/local-coach-application-id** | `fcfc55b` — تُطَبَّق نفس التغييرات الصغيرة عند اللزوم |
+
+**ما سلّمناه في هذه الدورة (فوق ما كان في #32):**
+1. Never Miss Twice + ملاحظة لطيفة (commitان)
+2. `ToneProfile` + دليل النبرة مطبَّق
+3. وضع الرخصة (محلي + بطاقة إعدادات + grace للسلسلة)
+4. حديقة الأعمال في WeekView
+5. تقرير v3 أقسام 9–15
+
+**الخطوة التالية المقترحة:** دمج #32 ← تطبيق `ToneProfile` على نصوص المرشد ← PR الأذان (~150KB) ← PR التلاوة (streaming) ← Digital Wellbeing channel.

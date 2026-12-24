@@ -36,9 +36,10 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
   /// behind, so it must not overwrite them.
   bool _cloudRead = false;
 
-  /// True when this open follows exactly one missed day: the streak was
-  /// kept alive (Never Miss Twice) and the UI may show a soft grace note
-  /// instead of a broken-streak screen. Ephemeral — not persisted.
+  /// True when this open follows exactly one missed day (or a rukhsah /
+  /// legal-excuse day): the streak was kept alive (Never Miss Twice) and
+  /// the UI may show a soft grace note instead of a broken-streak screen.
+  /// Ephemeral — not persisted.
   bool streakGrace = false;
 
   GamificationNotifier() : super(GamificationStats()) {
@@ -91,8 +92,14 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
       }
     }
 
-    // Update streak on load (Never Miss Twice — one miss keeps the count)
+    // Update streak on load (Never Miss Twice — one miss keeps the count).
+    // Rukhsah (legal excuse) days also count as grace, never as a break.
     streakGrace = state.updateStreak();
+    try {
+      if (Hive.box('settings').get('rukhsahActive', defaultValue: false) == true) {
+        streakGrace = true;
+      }
+    } catch (_) {}
     // Reassign so listeners re-render and can show the soft grace note.
     state = GamificationStats(
       totalXP: state.totalXP,

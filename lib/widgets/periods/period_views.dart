@@ -25,6 +25,7 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
+import '../ui/garden_plot.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -335,6 +336,7 @@ class WeekView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rewardTerm = ref.watch(rewardTermProvider);
+    final habits = ref.watch(habitsProvider);
     return _PeriodData(
       period: Period.week,
       builder: (context, sum, rows, role) {
@@ -356,6 +358,39 @@ class WeekView extends ConsumerWidget {
             WeeklyReviewCard(weekStart: sum.days.first),
             const SizedBox(height: 18),
             _WeekGrid(sum: sum, rows: rows),
+            // حديقة الأعمال — gentle 28-day garden (Forest-like growth,
+            // empty plots are not failure; see GardenPlot docs).
+            if (!kid) ...[
+              const SizedBox(height: 22),
+              Builder(builder: (context) {
+                final pal = context.palette;
+                final today = DateUtils.dateOnly(DateTime.now());
+                final history = HistoryRepo.forRole(role);
+                final progress = <DateTime, double>{};
+                for (var i = 0; i < 28; i++) {
+                  final d = today.subtract(Duration(days: 27 - i));
+                  final e = HistoryRepo.onDay(history, d);
+                  if (e != null) {
+                    progress[d] = DayScore.of(e, role, habits: habits).progress;
+                  }
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(l10n.get('gardenTitle'), style: context.text.titleMedium),
+                    const SizedBox(height: 6),
+                    Center(
+                      child: GardenPlot(
+                        plots: buildGarden(today: today, progressByDay: progress, days: 28),
+                        cell: 26,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(l10n.get('gardenHint'), style: context.text.labelSmall?.copyWith(color: pal.muted)),
+                  ],
+                );
+              }),
+            ],
             if (!kid) ...[
               const SizedBox(height: 22),
               _WeekTasks(sum: sum),

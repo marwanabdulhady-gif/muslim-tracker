@@ -119,6 +119,15 @@ class AppLocalizations {
       'seasonDhulHijjah': 'First ten of Dhul-Hijjah',
       'seasonEidAdha': 'Eid al-Adha',
       'seasonArafah': 'Day of Arafah',
+      // Work garden (gentle Forest-like growth — empty ≠ failure)
+      'gardenTitle': 'Work garden · last 28 days',
+      'gardenHint': 'A quiet day is just an empty plot — the path continues.',
+      // Rukhsah (legal excuse) — private, local, never a red screen
+      'rukhsahTitle': 'Rest days (rukhsah)',
+      'rukhsahSub': 'Private pause for illness or menstruation — worship reframes, streak stays safe',
+      'rukhsahOn': 'Rukhsah on',
+      'rukhsahOff': 'Rukhsah off',
+      'rukhsahNote': 'Stored only on this phone. Your reward is with Allah — the garden just rests.',
       'weeklyProgress': 'This week',
       'history': 'History',
       'noDataTitle': 'Your journey starts today',
@@ -841,6 +850,15 @@ class AppLocalizations {
       'seasonDhulHijjah': 'ذو الحجة',
       'seasonEidAdha': 'عيد الأضحى',
       'seasonArafah': 'يوم عرفة',
+      // حديقة الأعمال (نمو لطيف — الفراغ مش فشل)
+      'gardenTitle': 'حديقة الأعمال · آخر ٢٨ يوم',
+      'gardenHint': 'يوم هادي مجرد قطعة فاضية — المسار ماشي.',
+      // وضع الرخصة (خاص، محلي، بدون شاشة حمراء)
+      'rukhsahTitle': 'أيام الرخصة',
+      'rukhsahSub': 'وقفة خاصة للمرض أو الحيض — العبادة تتبدّل والسلسلة في أمان',
+      'rukhsahOn': 'الرخصة شغالة',
+      'rukhsahOff': 'الرخصة مقفولة',
+      'rukhsahNote': 'محفوظ على الموبايل بس. أجرك عند الله — الحديقة بس بتستريح.',
       'weeklyProgress': 'هذا الأسبوع',
       'history': 'السجل',
       'noDataTitle': 'رحلتك تبدأ اليوم',

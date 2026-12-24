@@ -24,6 +24,7 @@ import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
+import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -206,6 +207,17 @@ class SettingsScreen extends ConsumerWidget {
           color: p.pen,
           child: const _RewardTermSettingsBody(),
         ),
+        if (role == UserRole.adultFemale) ...[
+          const SizedBox(height: 26),
+          SectionCard(
+            index: 11,
+            title: l10n.get('rukhsahTitle'),
+            subtitle: l10n.get('rukhsahSub'),
+            emoji: '🌙',
+            color: p.accent,
+            child: const RukhsahCard(),
+          ),
+        ],
       ],
       if (user != null) ...[
         const SizedBox(height: 26),
