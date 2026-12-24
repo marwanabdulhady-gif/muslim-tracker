@@ -36,6 +36,11 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
   /// behind, so it must not overwrite them.
   bool _cloudRead = false;
 
+  /// True when this open follows exactly one missed day: the streak was
+  /// kept alive (Never Miss Twice) and the UI may show a soft grace note
+  /// instead of a broken-streak screen. Ephemeral — not persisted.
+  bool streakGrace = false;
+
   GamificationNotifier() : super(GamificationStats()) {
     _load();
   }
@@ -86,8 +91,16 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
       }
     }
 
-    // Update streak on load
-    state.updateStreak();
+    // Update streak on load (Never Miss Twice — one miss keeps the count)
+    streakGrace = state.updateStreak();
+    // Reassign so listeners re-render and can show the soft grace note.
+    state = GamificationStats(
+      totalXP: state.totalXP,
+      currentStreak: state.currentStreak,
+      longestStreak: state.longestStreak,
+      badges: state.badges,
+      lastActiveDate: state.lastActiveDate,
+    );
     _saveLocal();
   }
 
@@ -152,9 +165,10 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
     return {'oldLevel': oldLevel, 'newLevel': state.level};
   }
 
-  // Update streak (call daily)
+  // Update streak (call daily) — Never Miss Twice: one miss keeps the
+  // count, two or more reset honestly.
   void updateStreak() {
-    state.updateStreak();
+    streakGrace = state.updateStreak();
     state = GamificationStats(
       totalXP: state.totalXP,
       currentStreak: state.currentStreak,
@@ -164,6 +178,21 @@ class GamificationNotifier extends StateNotifier<GamificationStats> {
     );
     _saveLocal();
     _scheduledSync(); // Sync to cloud
+  }
+
+  /// Dismiss the one-miss grace note after the user has seen it.
+  void acknowledgeStreakGrace() {
+    if (streakGrace) {
+      streakGrace = false;
+      // Nudge listeners (state itself unchanged) so the note disappears.
+      state = GamificationStats(
+        totalXP: state.totalXP,
+        currentStreak: state.currentStreak,
+        longestStreak: state.longestStreak,
+        badges: state.badges,
+        lastActiveDate: state.lastActiveDate,
+      );
+    }
   }
 
   // Unlock badge

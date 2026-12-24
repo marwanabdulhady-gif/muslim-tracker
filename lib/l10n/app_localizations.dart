@@ -99,6 +99,10 @@ class AppLocalizations {
       'level': 'Level',
       'xpToNext': 'XP to next level',
       'dayStreak': 'day streak',
+      // Never Miss Twice — soft note after one missed day (no red screen)
+      'streakGraceNote': 'One day missed — the streak is still in your hands',
+      'streakResumeHint': 'Continue from where you left off',
+      'streak66Note': 'Habits settle in ~66 days — one miss never erases the path',
       // Gamification term alternatives (pick one in Settings → Rewards name)
       'termHasanat': 'Hasanat',
       'termAjr': 'Ajr',
@@ -811,6 +815,10 @@ class AppLocalizations {
       'level': 'المستوى',
       'xpToNext': 'نقطة للمستوى التالي',
       'dayStreak': 'يوم متتالي',
+      // لا تفوّت مرتين — ملاحظة لطيفة بعد يوم فاتت بدون شاشة حمراء
+      'streakGraceNote': 'يوم واحد فات — السلسلة لسه في إيديك',
+      'streakResumeHint': 'كمّل من حيث وقفت',
+      'streak66Note': 'العادة ترسّخ في ~٦٦ يوم — تفويت يوم ما يمسحش المسار',
       // بدائل اسم المكافأة (تُختار من الإعدادات)
       'termHasanat': 'حسنات',
       'termAjr': 'أجر',

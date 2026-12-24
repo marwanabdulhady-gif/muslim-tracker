@@ -59,6 +59,8 @@ class HeroHeader extends ConsumerWidget {
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
     final stats = ref.watch(gamificationProvider);
+    final gamification = ref.read(gamificationProvider.notifier);
+    final streakGrace = gamification.streakGrace;
     final seasonal = ref.watch(seasonalProvider);
     final rewardTerm = ref.watch(rewardTermProvider);
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
@@ -196,6 +198,27 @@ class HeroHeader extends ConsumerWidget {
                             '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
                             textAlign: TextAlign.center,
                             style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
+                          ),
+                        ),
+                      ],
+                      // Never Miss Twice: one miss keeps the streak — soft
+                      // self-compassion note instead of a broken-chain screen.
+                      if (streakGrace && stats.currentStreak > 0) ...[
+                        const SizedBox(height: 6),
+                        Tooltip(
+                          message: l10n.get('streak66Note'),
+                          child: GestureDetector(
+                            onTap: () => gamification.acknowledgeStreakGrace(),
+                            child: Text(
+                              l10n.get('streakGraceNote'),
+                              textAlign: TextAlign.center,
+                              style: context.text.labelSmall?.copyWith(
+                                color: p.accent,
+                                height: 1.2,
+                                decoration: TextDecoration.underline,
+                                decorationColor: p.accent.withValues(alpha: 0.4),
+                              ),
+                            ),
                           ),
                         ),
                       ],

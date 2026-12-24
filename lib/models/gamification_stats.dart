@@ -49,30 +49,63 @@ class GamificationStats extends HiveObject {
     save();
   }
 
-  // Update streak logic
-  void updateStreak() {
+  /// Update streak logic — "Never miss twice" (James Clear) with research
+  /// backing: a single missed day does not disrupt habit formation
+  /// (Lally et al. 2010, median 66 days to automaticity). Two or more
+  /// consecutive misses honestly reset. One miss keeps the count and shows
+  /// a gentle grace message instead of a red "broken streak" screen —
+  /// self-compassion after a slip raises motivation to improve
+  /// (Breines & Chen 2012), while punitive resets feed the
+  /// what-the-hell effect and app abandonment.
+  ///
+  /// Returns true when the open is the first after exactly one missed day
+  /// (UI may show a soft "the streak is still in your hands" note).
+  bool updateStreak() {
     final now = DateTime.now();
     final lastDate = DateTime(lastActiveDate.year, lastActiveDate.month, lastActiveDate.day);
     final today = DateTime(now.year, now.month, now.day);
-    
+
     final daysDifference = today.difference(lastDate).inDays;
-    
+
+    var afterOneMiss = false;
     if (daysDifference == 0) {
       // Same day - no change
-      return;
+      return false;
     } else if (daysDifference == 1) {
-      // Next day - increment streak
+      // Consecutive day - increment streak
       currentStreak++;
       if (currentStreak > longestStreak) {
         longestStreak = currentStreak;
       }
+    } else if (daysDifference == 2) {
+      // Exactly one missed day — Never Miss Twice: keep the streak alive,
+      // do not increment (the miss is a pause, not a win).
+      afterOneMiss = true;
+      if (currentStreak > longestStreak) {
+        longestStreak = currentStreak;
+      }
     } else {
-      // Streak broken
+      // Two or more consecutive misses — honestly reset, without shame.
       currentStreak = 1;
     }
-    
+
     lastActiveDate = now;
     save();
+    return afterOneMiss;
+  }
+
+  /// Share of the last [window] days the user was active (0…1).
+  /// A softer signal than a hard streak: 26/30 reads as consistency,
+  /// not as a binary chain that snaps.
+  double consistency({int window = 30}) {
+    if (window <= 0) return 0;
+    // We only store lastActiveDate + streak, so approximate from the
+    // streak: every day of the current run counts as active. Callers with
+    // full day history should prefer PeriodSummary.avgPercent instead.
+    // Days before the current run inside the window are unknown here;
+    // report the run's density over the window as a lower bound.
+    final days = currentStreak.clamp(0, window);
+    return (days / window).clamp(0.0, 1.0);
   }
 
   // Unlock badge
