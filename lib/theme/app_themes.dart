@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../logic/seasonal_resolver.dart';
 import '../models/user_role.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
+import 'seasonal_palettes.dart';
 
 /// Journal-style themes.
 ///
@@ -18,15 +19,26 @@ class AppThemes {
   static ThemeData getTheme(
     UserRole role, {
     Brightness brightness = Brightness.light,
+    SeasonalEvent season = SeasonalEvent.none,
     String lang = 'ar',
   }) {
     final dark = brightness == Brightness.dark && role != UserRole.child;
-    final spec = switch (role) {
+    var spec = switch (role) {
       UserRole.adultMale => dark ? _maleDark : _maleLight,
       UserRole.adultFemale => dark ? _femaleDark : _femaleLight,
       UserRole.child => _kid,
     };
-    return _build(spec, dark ? Brightness.dark : Brightness.light, lang);
+    // Seasonal dress keeps the notebook identity but shifts paper/ink/accent.
+    if (season != SeasonalEvent.none && role != UserRole.child) {
+      final dress = SeasonalDress.of(season, dark ? Brightness.dark : Brightness.light);
+      spec = spec.copyWith(paper: dress.paper, pen: dress.accent);
+    }
+    return _build(
+      spec,
+      dark ? Brightness.dark : Brightness.light,
+      lang,
+      season: season,
+    );
   }
 
   // ---------------- Paper specs ----------------
@@ -130,26 +142,25 @@ class AppThemes {
   // ---------------- Fonts ----------------
 
   static TextStyle _hand(String family, TextStyle base, FontWeight w, List<String> fallback) {
-    final TextStyle s = switch (family) {
-      'ruqaa' => GoogleFonts.arefRuqaa(textStyle: base, fontWeight: w),
-      'marhey' => GoogleFonts.marhey(textStyle: base, fontWeight: w),
-      'caveat' => GoogleFonts.caveat(textStyle: base, fontWeight: w),
-      'kalam' => GoogleFonts.kalam(textStyle: base, fontWeight: w),
-      'patrick' => GoogleFonts.patrickHand(textStyle: base, fontWeight: w),
-      _ => base,
-    };
+    final TextStyle s = base.copyWith(
+      fontFamily: switch (family) {
+        'ruqaa' => 'Aref Ruqaa',
+        'marhey' => 'Marhey',
+        'caveat' => 'Caveat',
+        'kalam' => 'Kalam',
+        'patrick' => 'Patrick Hand',
+        _ => base.fontFamily,
+      },
+      fontWeight: w,
+    );
     return s.copyWith(fontFamilyFallback: fallback);
   }
 
   static TextTheme _textTheme(TextTheme base, AppPalette p, String lang) {
     final ar = lang == 'ar';
-    // Load fallback families so mixed-language text renders in handwriting too.
-    final fbHead = [
-      (ar ? GoogleFonts.caveat() : GoogleFonts.arefRuqaa()).fontFamily!,
-    ];
-    final fbBody = [
-      (ar ? GoogleFonts.kalam() : GoogleFonts.marhey()).fontFamily!,
-    ];
+    // Cross-script fallbacks so mixed-language text renders in handwriting too.
+    final fbHead = [ar ? 'Caveat' : 'Aref Ruqaa'];
+    final fbBody = [ar ? 'Kalam' : 'Marhey'];
     final head = p.isKid ? 'marhey' : (ar ? 'ruqaa' : 'caveat');
     final body = p.isKid ? (ar ? 'marhey' : 'patrick') : (ar ? 'marhey' : 'kalam');
     // Caveat runs small; Ruqaa sits a bit low — nudge sizes.
@@ -180,7 +191,12 @@ class AppThemes {
 
   // ---------------- Builder ----------------
 
-  static ThemeData _build(AppPalette p, Brightness b, String lang) {
+  static ThemeData _build(
+    AppPalette p,
+    Brightness b,
+    String lang, {
+    SeasonalEvent season = SeasonalEvent.none,
+  }) {
     final scheme = ColorScheme.fromSeed(
       seedColor: p.pen,
       brightness: b,
@@ -191,6 +207,13 @@ class AppThemes {
     );
     final base = ThemeData(brightness: b).textTheme;
     final textTheme = _textTheme(base, p, lang);
+    final dress = SeasonalDress.of(season, b);
+    final decor = SeasonalDecor(
+      event: season,
+      ornament: dress.ornament,
+      glow: dress.glow,
+      isSeasonal: season != SeasonalEvent.none,
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -198,7 +221,7 @@ class AppThemes {
       colorScheme: scheme,
       scaffoldBackgroundColor: p.paper,
       textTheme: textTheme,
-      extensions: [p],
+      extensions: [p, decor],
       splashFactory: InkRipple.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

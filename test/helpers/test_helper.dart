@@ -40,9 +40,9 @@ class _TestHttpClient extends Fake implements HttpClient {
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) {
-    // google_fonts checks each download against a checksum, so no fake reply can
-    // satisfy it and any error fails the test. Leave the download pending, as on
-    // a slow network: the app then draws with the fallback font.
+    // Fonts are bundled in assets — no font download should ever happen.
+    // Leave any stray fonts.gstatic.com request pending (as on a slow network)
+    // so a regression back to runtime font fetching fails loudly, not offline.
     if (url.host == 'fonts.gstatic.com') return Completer<HttpClientRequest>().future;
     return Future.value(_TestHttpClientRequest());
   }

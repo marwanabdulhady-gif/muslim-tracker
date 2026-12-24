@@ -10,6 +10,7 @@ import 'models/gamification_stats.dart';
 import 'providers/app_providers.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/app_themes.dart';
+import 'providers/seasonal_provider.dart';
 import 'providers/theme_mode_provider.dart';
 import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
@@ -53,13 +54,19 @@ class MuslimLeaderApp extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final userRole = ref.watch(userRoleProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final season = ref.watch(seasonalProvider).event;
     final lang = locale.languageCode;
 
     return MaterialApp(
       title: 'Korrasti',
       debugShowCheckedModeBanner: false,
-      theme: AppThemes.getTheme(userRole, lang: lang),
-      darkTheme: AppThemes.getTheme(userRole, brightness: Brightness.dark, lang: lang),
+      theme: AppThemes.getTheme(userRole, lang: lang, season: season),
+      darkTheme: AppThemes.getTheme(
+        userRole,
+        brightness: Brightness.dark,
+        lang: lang,
+        season: season,
+      ),
       themeMode: themeMode,
       themeAnimationDuration: const Duration(milliseconds: 450),
       locale: locale,
