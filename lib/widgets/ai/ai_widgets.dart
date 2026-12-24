@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,8 +14,9 @@ import '../../data/docs/plans.dart';
 import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
-import '../../logic/coach_tone.dart';
+import '../../logic/coach_agent.dart';
 import '../../logic/coach_tools.dart';
+import '../../logic/coach_tone.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
@@ -22,6 +24,7 @@ import '../../logic/day_light.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
+import '../../logic/prayer_schedule.dart';
 import '../../models/user_role.dart';
 import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
@@ -33,6 +36,7 @@ import '../../screens/plan_screens.dart';
 import '../../screens/section_screen.dart';
 import '../../screens/coach_look_screen.dart';
 import '../../services/ai_coach.dart';
+import '../../services/coach_api.dart';
 import '../../services/local_coach.dart';
 import '../../services/voice/voice_device.dart' show VoiceStart;
 import '../../services/notification_service.dart';
@@ -54,6 +58,7 @@ import '../ui/paper_motion.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../voice/speech_widgets.dart';
+import 'coach_api_widgets.dart';
 import 'local_model_widgets.dart';
 import '../journal/ink_text.dart';
 
@@ -241,6 +246,19 @@ String aiErrorText(AppLocalizations l10n, Object e) => l10n.get(switch (e) {
       _ => 'aiErrServer',
     });
 
+/// Opens today's page, unless it is open: opening it again would load it anew.
+void _toToday(WidgetRef ref) {
+  final now = DateTime.now();
+  if (!DateUtils.isSameDay(ref.read(currentDateProvider), now)) ref.read(currentDateProvider.notifier).state = now;
+}
+
+/// Buttons that only open something, so they can be used again and again.
+const _opens = {'web_search', 'open_link', 'open_section', 'make_plan', 'add_key'};
+
+/// Whether [message], from [applyCoachAction], says it was really done.
+bool _wasDone(AppLocalizations l10n, String? message) =>
+    message != null && !const ['notifDenied', 'ctLate', 'ctDoneGone', 'agGone'].any((k) => l10n.get(k) == message);
+
 /// Runs an action the user tapped (insight, coach or nudge). Returns a
 /// confirmation line, or null if nothing happened.
 Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachAction a) async {
@@ -249,19 +267,61 @@ Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachActio
   HapticFeedback.mediumImpact();
   switch (a.type) {
     case 'set_main_task':
-      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      _toToday(ref);
       ref.read(dailyEntryProvider.notifier).updateMainTask(a.value);
       return l10n.get('aiDoneTask');
     case 'add_todo':
-      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      _toToday(ref);
       ref.read(dailyEntryProvider.notifier).updateRoleTask(a.value.trim(), false);
       return l10n.get('aiDoneTodo');
     case 'add_todo_tomorrow':
-      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      _toToday(ref);
       await ref.read(dailyEntryProvider.notifier).addTodoTomorrow(a.value.trim());
       return l10n.get('ctDoneTomorrow');
+    case 'add_todo_on': // "day|text"
+      final cut = a.value.indexOf('|');
+      final day = DateTime.tryParse(a.value.substring(0, cut < 0 ? 0 : cut));
+      if (day == null || day.isBefore(DateUtils.dateOnly(DateTime.now()))) return l10n.get('ctLate');
+      _toToday(ref);
+      final text = a.value.substring(cut + 1);
+      if (DateUtils.isSameDay(day, DateTime.now())) {
+        ref.read(dailyEntryProvider.notifier).updateRoleTask(text, false);
+      } else {
+        await ref.read(dailyEntryProvider.notifier).addTodoOn(day, text);
+      }
+      return l10n.get('aiDoneTodo');
+    case 'add_expense':
+      final j = jsonDecode(a.value) as Map<String, dynamic>;
+      ref.read(expensesProvider.notifier).add('${j['day']}', (j['amount'] as num).toDouble(), category: '${j['category']}', note: '${j['note']}', source: 'coach');
+      return l10n.get('ctDoneReached');
+    case 'edit_expense':
+      final e = Expense.fromJson(jsonDecode(a.value) as Map<String, dynamic>);
+      if (!ref.read(expensesProvider).items.any((x) => x.id == e.id)) return l10n.get('agGone');
+      ref.read(expensesProvider.notifier).update(e);
+      return l10n.get('agDoneEdit');
+    case 'delete_expense':
+      if (!ref.read(expensesProvider).items.any((x) => x.id == a.value)) return l10n.get('agGone');
+      ref.read(expensesProvider.notifier).remove(a.value);
+      return l10n.get('agDoneDelete');
+    case 'save_plan':
+      final plan = Plan.fromJson(jsonDecode(a.value) as Map<String, dynamic>);
+      if (!ref.read(plansProvider).any((x) => x.id == plan.id)) ref.read(plansProvider.notifier).add(plan);
+      return l10n.get('agDonePlan');
+    case 'library_units': // "id|day|units that day"
+      final [id, day, units] = a.value.split('|');
+      if (!ref.read(libraryProvider).any((x) => x.id == id)) return l10n.get('agGone');
+      ref.read(libraryProvider.notifier).setUnits(id, day, int.parse(units));
+      return l10n.get('ctDoneReached');
+    case 'add_library':
+      final j = jsonDecode(a.value) as Map<String, dynamic>;
+      ref.read(libraryProvider.notifier).add(LibItem(
+          id: newId(), type: LibType.values.byName('${j['type']}'), title: '${j['title']}', author: '${j['author']}', total: j['total'] as int, createdAt: DateTime.now()));
+      return l10n.get('agDoneLibrary');
+    case 'add_key':
+      if (context.mounted) await showCoachApi(context);
+      return null;
     case 'finish_todo':
-      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      _toToday(ref);
       final page = ref.read(dailyEntryProvider);
       final n = ref.read(dailyEntryProvider.notifier);
       if (page.roleSpecificTasks.containsKey(a.value)) {
@@ -285,7 +345,7 @@ Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachActio
         ref.read(relativesProvider.notifier).mark(day, id, TieWay.values.byName(way));
       }
       if (day == today) {
-        ref.read(currentDateProvider.notifier).state = DateTime.now();
+        _toToday(ref);
         syncSilatFromRelatives(ref, day);
       }
       return l10n.get('ctDoneReached');
@@ -572,6 +632,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   final _scroll = ScrollController();
   bool _sending = false;
   String? _streaming; // the on-device coach's answer while it writes it
+  String? _step; // what the coach with the user's key is doing now
   LocalCoachNotifier? _local;
   bool _logMode = false; // "log what I did" instead of "ask"
   List<LogLine>? _pendingLog; // understood, waiting for the user's OK
@@ -619,6 +680,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   void _logWhenReady(LocalStage stage) {
     final text = _toLog;
     if (text == null || _sending) return;
+    if (ref.read(activeApiProvider) != null) {
+      _toLog = null;
+      _logMode = true;
+      _sendApi(text);
+      return;
+    }
     // the model answers talk and corrects misheard words
     if (stage == LocalStage.loading || (stage == LocalStage.idle && (localModelsSupported || DayLog.fromWords(text).isTalk))) return;
     _toLog = null;
@@ -641,6 +708,119 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     setState(() => _pendingLog = [for (final l in log.lines) LogLine(l.log, l.heard)]);
     _toEnd();
   }
+
+  /// A message answered with the user's own key: the coach reads the journal
+  /// in steps and prepares what was asked. If that fails, the phone answers.
+  Future<void> _sendApi(String text) async {
+    final setup = ref.read(activeApiProvider)!;
+    final l10n = AppLocalizations.of(context);
+    final doc = ref.read(aiDocProvider.notifier);
+    final mark = {'local': true, 'api': setup.personal ? 'personal' : 'basic'};
+    doc.addChat({'role': 'user', 'content': text, ...mark});
+    setState(() {
+      _pendingLog = null;
+      _sending = true;
+    });
+    _toEnd();
+    String? problem;
+    try {
+      final now = DateTime.now();
+      final day = PrayerSchedule.of(ref.read(cityProvider), now);
+      final desk = CoachDesk(currentToolbox(ref, l10n),
+          personal: setup.personal, web: ref.read(webSearchProvider), userName: ref.read(companionPrefsProvider).name);
+      final r = await runCoachAgent(
+        api: ref.read(coachApiProvider),
+        setup: setup,
+        desk: desk,
+        system: agentPrompt(desk, who: _who(), prayers: {for (final p in fardPrayers) p: day.timeOf(p)!}) +
+            (_logMode ? '\nThe user is now in "log what I did" mode: record what they did today with log_today, and answer in one short line.' : ''),
+        chat: agentHistory(ref.read(aiDocProvider).chat, personal: setup.personal),
+        onStep: (k) {
+          if (mounted) setState(() => _step = l10n.get(k));
+        },
+      );
+      if (!mounted) return;
+      final log = r.log;
+      final said = r.text.isNotEmpty ? r.text : l10n.get(log != null ? 'logReview' : (r.actions.isEmpty ? 'agEmpty' : 'ctReady'));
+      unawaited(_answer({
+        'role': 'assistant',
+        ...mark,
+        'content': said,
+        'mood': (soundsDown(text) ? CoachMood.care : CoachMood.happy).name,
+        'actions': [for (final a in r.actions) a.toJson()],
+      }, speak: [said, ...?log?.describe(l10n)].join('\n')));
+      if (log != null) setState(() => _pendingLog = [for (final l in log.lines) LogLine(l.log, l.heard)]);
+      HapticFeedback.selectionClick();
+    } on ApiProblem catch (e) {
+      problem = e.code;
+    } catch (e) {
+      debugPrint('coach agent: ${e.runtimeType}');
+      problem = 'server';
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _step = null;
+        });
+        _toEnd();
+      }
+    }
+    if (problem == null || !mounted) return;
+    final why = l10n.get('apErr_$problem');
+    if (problem == 'refusal') {
+      unawaited(_answer({'role': 'assistant', 'local': true, 'content': why, 'mood': CoachMood.think.name}));
+      return _toEnd();
+    }
+    // the phone's own ways, saying why the key wasn't used
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: InkText(why)));
+    if (_logMode) return _logLocal(text);
+    if (ref.read(localCoachProvider).stage == LocalStage.ready) return _sendLocal(text);
+    unawaited(_local?.open()); // for the next message
+    final found = _withoutModel(text);
+    if (found != null) return _showFoundAndLog(found);
+    final log = DayLog.fromWords(text);
+    if (log.hasFacts && !wantsTalk(text)) return _offerLog(log);
+    unawaited(_answer({
+      'role': 'assistant',
+      'local': true,
+      'content': why,
+      'mood': CoachMood.think.name,
+      'actions': [
+        if (problem != 'offline' && problem != 'busy') CoachAction('add_key', l10n.get('apManage'), '').toJson(),
+        if (problem != 'offline') CoachAction('web_search', l10n.fmt('ctWebFor', {'t': text}), text).toJson(),
+      ],
+    }));
+    _toEnd();
+  }
+
+  /// Runs buttons [which] of message [m] and marks the ones that worked.
+  Future<void> _runActions(Map<String, dynamic> m, List<CoachAction> all, List<int> which) async {
+    final l10n = AppLocalizations.of(context);
+    final doc = ref.read(aiDocProvider.notifier);
+    final said = <String>{};
+    final done = <int>[];
+    for (final i in which) {
+      if (!_busy.add('${identityHashCode(m)}/$i')) continue; // tapped twice
+      String? msg;
+      try {
+        if (!mounted) return;
+        msg = await applyCoachAction(context, ref, all[i]);
+      } catch (e) {
+        debugPrint('coach action ${all[i].type}: $e');
+        msg = l10n.get('agGone');
+      } finally {
+        _busy.remove('${identityHashCode(m)}/$i');
+      }
+      final ok = _wasDone(l10n, msg);
+      if (ok && !_opens.contains(all[i].type)) done.add(i);
+      if (msg != null && !(ok && which.length > 1)) said.add(msg);
+    }
+    if (done.isNotEmpty) doc.markDone(m, done);
+    if (which.length > 1 && done.isNotEmpty) said.add(l10n.fmt('agDoneAll', {'n': done.length}));
+    if (said.isNotEmpty && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: InkText(said.join('\n'))));
+  }
+
+  final _busy = <String>{};
 
   /// Log mode. Someone who wants to talk gets an answer first, then may keep
   /// their words as a note.
@@ -692,7 +872,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     _toLog = widget.log;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // the model on the phone takes a lot of memory: with a key it wakes only if needed
+        await ref.read(authUserIdProvider.future);
+        if (!mounted) return;
+        await ref.read(apiSetupProvider.notifier).ready.timeout(const Duration(seconds: 3), onTimeout: () {});
+        if (mounted && ref.read(activeApiProvider) == null) await _local?.open();
+      });
     }
   }
 
@@ -710,29 +896,35 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   /// model picks tools and the app runs them. True when that answered it;
   /// anything that changes something is a button, done only when tapped.
   Future<bool> _useTools(String text) async {
-    if (!maySuitTool(text)) return false;
+    if (!maySuitTool(text) && _whole(currentToolbox(ref, AppLocalizations.of(context)), text) == text) return false;
     final l10n = AppLocalizations.of(context);
     final local = _local!;
     setState(() => _sending = true);
     _toEnd();
     try {
       final box = currentToolbox(ref, l10n);
-      final plain = box.obvious(text);
+      text = _whole(box, text);
+      final ready = box.plain(text);
       final log = DayLog.fromWords(text);
-      if (plain == null && log.hasFacts && !wantsTalk(text)) {
+      if (ready == null && log.hasFacts && !wantsTalk(text)) {
         final read = await local.readDay(text);
         if (mounted) _offerLog(read);
         return true;
       }
-      final calls = plain ?? await local.pickTools(text);
-      if (!mounted) return true;
-      if (calls.isEmpty) return false;
-      final found = box.run(calls, text);
+      final ToolResult found;
+      if (ready != null) {
+        found = ready;
+      } else {
+        final calls = await local.pickTools(text);
+        if (!mounted) return true;
+        if (calls.isEmpty) return false;
+        found = box.run(calls, text);
+      }
       if (found.isEmpty) return false;
       _showFound(found);
       if (found.logDay) {
         if (log.isTalk) return found.facts.isNotEmpty || found.actions.isNotEmpty;
-        final read = await local.readDay(text);
+        final read = await local.readDay(found.logText.isEmpty ? text : found.logText);
         if (mounted) _offerLog(read);
       }
       return true;
@@ -745,6 +937,11 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         _toEnd();
       }
     }
+  }
+
+  void _showFoundAndLog(ToolResult found) {
+    _showFound(found);
+    if (found.logText.isNotEmpty) _offerLog(DayLog.fromWords(found.logText));
   }
 
   void _showFound(ToolResult found) {
@@ -765,11 +962,25 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     _toEnd();
   }
 
+  /// The question, filled in from the one before when it only follows it up
+  /// ("وامبارح؟").
+  String _whole(CoachToolbox box, String text) {
+    final whole = box.followUp(text, _lastAsked) ?? text;
+    _lastAsked = whole;
+    return whole;
+  }
+
+  String _lastAsked = '';
+
   /// What the app can answer or prepare with no model at all, or null.
   ToolResult? _withoutModel(String text) {
-    if (!maySuitTool(text)) return null;
     final box = currentToolbox(ref, AppLocalizations.of(context));
-    final calls = box.obvious(text) ?? settleCalls(const [], text);
+    final whole = _whole(box, text);
+    if (whole == text && !maySuitTool(text)) return null;
+    text = whole;
+    final ready = box.plain(text);
+    if (ready != null && !ready.isEmpty) return ready;
+    final calls = settleCalls(const [], text);
     if (calls.isEmpty) return null;
     final found = box.run(calls, text);
     return found.facts.isEmpty && found.actions.isEmpty ? null : found;
@@ -848,7 +1059,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final buf = StringBuffer();
     Timer? flush;
     try {
-      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n), plan: activePlan(ref.read(plansProvider)), numbers: asksAboutSelf(text)) + _who(), chat: recent)) {
+      final system =
+          localSystemPrompt(currentCoachData(ref, l10n), plan: activePlan(ref.read(plansProvider)), numbers: asksAboutSelf(text)) + _who();
+      await for (final piece in local.ask(system: system, chat: recent)) {
         buf.write(piece);
         flush ??= Timer(const Duration(milliseconds: 90), () {
           flush = null;
@@ -917,6 +1130,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     if (spoken == null) _input.clear();
     _aloud = spoken != null;
     _voice.stopSpeaking();
+    if (ref.read(activeApiProvider) != null) return _sendApi(text);
     final doc = ref.read(aiDocProvider.notifier);
     // The model on the phone answers when there is one; the cloud coach otherwise.
     final stage = ref.read(localCoachProvider).stage;
@@ -928,7 +1142,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     }
     final found = stage == LocalStage.ready && onPhone ? null : _withoutModel(text);
     doc.addChat({'role': 'user', 'content': text, if (onPhone || found != null) 'local': true});
-    if (found != null) return _showFound(found);
+    if (found != null) return _showFoundAndLog(found);
     if (!(stage == LocalStage.ready && onPhone)) {
       final log = DayLog.fromWords(text);
       if (log.hasFacts && !wantsTalk(text)) return _offerLog(log);
@@ -945,7 +1159,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         'role': 'assistant',
         'content': l10n.get(localModelsSupported ? 'ctNeedModel' : 'ocNeedAi'),
         'mood': CoachMood.think.name,
-        'actions': [CoachAction('web_search', l10n.fmt('ctWebFor', {'t': text}), text).toJson()],
+        'actions': [
+          CoachAction('web_search', l10n.fmt('ctWebFor', {'t': text}), text).toJson(),
+          if (ref.read(userRoleProvider) != UserRole.child) CoachAction('add_key', l10n.get('apAdd'), '').toJson(),
+        ],
       });
       _toEnd();
       return;
@@ -988,7 +1205,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final headMood = _sending ? CoachMood.think : (lastCoach < 0 ? CoachMood.wave : moodOf(chat[lastCoach]));
     final smart = ref.watch(aiReadyProvider);
     final local = ref.watch(localCoachProvider);
-    final onPhone = localModelsSupported && (local.stage == LocalStage.ready || local.stage == LocalStage.loading);
+    final api = ref.watch(activeApiProvider);
+    final child = ref.watch(userRoleProvider) == UserRole.child;
+    final onPhone = api == null && localModelsSupported && (local.stage == LocalStage.ready || local.stage == LocalStage.loading);
     final mic = ref.watch(voiceProvider.select((s) => s.mic));
     final speaking = ref.watch(voiceProvider.select((s) => s.speaking));
     final hearing = ref.watch(voiceProvider.select((s) => s.hearing));
@@ -1040,11 +1259,11 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 const SizedBox(width: 8),
               ],
               Expanded(child: InkWrite(child: Text(l10n.get('coachTitle'), style: context.text.headlineSmall))),
-              if (localModelsSupported)
+              if (localModelsSupported || !child)
                 IconButton(
                   tooltip: l10n.get('lcManage'),
                   icon: const Doodle(Icons.tune),
-                  onPressed: () => showLocalModels(context),
+                  onPressed: () => localModelsSupported ? showLocalModels(context) : showCoachApi(context),
                 ),
               if (chat.isNotEmpty)
                 IconButton(
@@ -1057,8 +1276,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 ),
             ]),
           ),
-          if (localModelsSupported && local.stage != LocalStage.ready && local.stage != LocalStage.idle) const LocalModelCard(),
-          if (local.stage == LocalStage.ready && ref.read(localCoachProvider.notifier).model.id.startsWith('nile'))
+          if (api == null && localModelsSupported && local.stage != LocalStage.ready && local.stage != LocalStage.idle) const LocalModelCard(),
+          if (api == null && local.stage == LocalStage.ready && ref.read(localCoachProvider.notifier).model.id.startsWith('nile'))
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
               child: PaperButton(color: coachColor, label: l10n.get('lcBetter'), onTap: () => showLocalModels(context)),
@@ -1084,7 +1303,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       const SizedBox(height: 8),
                       if (onPhone)
                         Text(l10n.get('lcPrivacy'), textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
-                      if (smart && !onPhone)
+                      if (api != null)
+                        Text(l10n.fmt('apSentTo', {'w': apiName(api)}),
+                            textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
+                      if (smart && !onPhone && api == null)
                         Text(l10n.get('coachPrivacy'),
                             textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
                     ],
@@ -1119,7 +1341,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           alignment: AlignmentDirectional.centerStart,
                           child: Padding(
                             padding: const EdgeInsets.all(8),
-                            child: InkText('✨ ${l10n.get('aiThinking')}', style: context.text.bodyMedium?.copyWith(color: p.muted)),
+                            child: InkText('✨ ${_step ?? l10n.get('aiThinking')}', style: context.text.bodyMedium?.copyWith(color: p.muted)),
                           ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(begin: 0.4, end: 1, duration: 700.ms),
                         );
                       }
@@ -1127,6 +1349,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       final mine = m['role'] == 'user';
                       final actions = [
                         for (final a in (m['actions'] as List? ?? const [])) CoachAction.fromJson(Map<String, dynamic>.from(a as Map)),
+                      ];
+                      final used = {...(m['done'] as List? ?? const []).whereType<int>()};
+                      // deleting is always a tap of its own
+                      final together = [
+                        for (final (i, a) in actions.indexed)
+                          if (!used.contains(i) && !_opens.contains(a.type) && a.type != 'delete_expense') i,
                       ];
                       final bubble = Align(
                         alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
@@ -1147,8 +1375,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                                 if (actions.isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Wrap(spacing: 6, runSpacing: 6, children: [
-                                    for (final a in actions)
-                                      _actionChip(context, ref, a, onTap: a.type == 'web_search' ? () => _web(a.value) : null),
+                                    for (final (i, a) in actions.indexed)
+                                      if (used.contains(i))
+                                        InkText('✓ ${a.label}', style: context.text.labelLarge?.copyWith(color: p.muted, decoration: TextDecoration.lineThrough))
+                                      else
+                                        _actionChip(context, ref, a, onTap: a.type == 'web_search' ? () => _web(a.value) : () => _runActions(m, actions, [i])),
+                                    if (together.length > 1)
+                                      PaperButton(color: coachColor, label: l10n.get('agDoAll'), onTap: () => _runActions(m, actions, together)),
                                   ]),
                                 ],
                               ],
@@ -1244,7 +1477,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
-                        hintText: l10n.get(_logMode ? 'logHint' : (smart || onPhone ? 'coachHint' : 'ctHint')),
+                        hintText: l10n.get(_logMode ? 'logHint' : (smart || onPhone || api != null ? 'coachHint' : 'ctHint')),
                         counterText: '',
                         filled: true,
                         fillColor: p.card,

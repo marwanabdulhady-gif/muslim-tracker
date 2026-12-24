@@ -482,7 +482,7 @@ DayLog _read(String text, [Map<String, String> fixed = const {}]) {
       if (any(['اذكار', 'azkar', 'adhkar'])) {
         if (any(['صباح', 'صبح', 'morning'])) used = azkar.add('morning') || used;
         if (any(['مساء', 'مسا', 'evening'])) used = azkar.add('evening') || used;
-        if (any(['نوم', 'sleep'])) used = azkar.add('sleep') || used;
+        if (any(['نوم', 'sleep', 'bedtime'])) used = azkar.add('sleep') || used;
       }
       final book = any(['كتاب', 'روايه', 'book', 'novel']);
       if (!book && (any(['قران', 'مصحف', 'ورد', 'سوره', 'quran']) || (any(['قريت', 'قرات', 'read']) && t.any(_pages.hasMatch)) || (any(['قريت', 'ختمت']) && part(['جزء', 'جزئ'])))) {

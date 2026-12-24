@@ -156,6 +156,8 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
             .eq('date', id) // Ensure DB also uses the new ID format
             .maybeSingle();
 
+        // changed here while we were asking: the page on the phone is newer
+        if (!mounted || (localEntry != null && UnsyncedDays.contains(id))) return;
         if (response != null && response['content'] != null) {
           final remoteEntry = DailyEntry.fromJson(response['content']);
           remoteEntry.id = id; 
@@ -230,8 +232,11 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   /// Puts a new to-do on tomorrow's page.
   Future<void> addTodoTomorrow(String text) => _sendToTomorrow(todos: [text]);
 
-  Future<void> _sendToTomorrow({String main = '', List<String> todos = const []}) async {
-    final tomorrowId = _generateId(date.add(const Duration(days: 1)), role, userId);
+  /// Puts a new to-do on the page of a coming [day].
+  Future<void> addTodoOn(DateTime day, String text) => _sendToTomorrow(todos: [text], day: day);
+
+  Future<void> _sendToTomorrow({String main = '', List<String> todos = const [], DateTime? day}) async {
+    final tomorrowId = _generateId(day ?? date.add(const Duration(days: 1)), role, userId);
     final existing = _box.get(tomorrowId);
     if (existing != null) {
       final t = Map<String, bool>.from(existing.roleSpecificTasks);

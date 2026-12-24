@@ -369,4 +369,35 @@ void main() {
       expect(WebSearch.readPages({'error': 1}), isEmpty);
     });
   });
+
+  group('without a model', () {
+    test('a follow-up takes the rest of the question before it', () {
+      final box = _box();
+      String? next(String q, String before) => box.followUp(q, before);
+      expect(rangeInText(next('وامبارح؟', 'صليت كام النهارده؟')!, _now)!.key, 'ctYesterday');
+      expect(box.plain(next('وامبارح؟', 'شربت كام كوباية مية النهارده؟')!)!.facts.join(), contains('6'));
+      expect(box.plain(next('والشهر اللي فات؟', 'صرفت كام الشهر ده؟')!)!.facts.join(), contains('125 SAR'));
+      expect(box.plain(next('طب والأكل؟', 'صرفت كام على المواصلات الشهر اللي فات؟')!)!.facts.join(), contains('35 SAR'));
+      expect(box.plain(next('ومنى؟', 'كلمت ماما امتى؟')!)!.facts.join(), contains('منى'));
+      expect(box.plain(next('والقرآن؟', 'صليت كام الأسبوع ده؟')!)!.facts.join(), contains('4'));
+    });
+
+    test('what is not a follow-up is left alone', () {
+      final box = _box();
+      expect(box.followUp('وامبارح؟', 'أنا زهقان'), isNull);
+      expect(box.followUp('والله تعبان', 'صرفت كام الشهر ده؟'), isNull);
+      expect(box.followUp('وصليت العصر', 'صليت كام النهارده؟'), isNull);
+      expect(box.followUp('صرفت كام امبارح؟', 'صليت كام النهارده؟'), isNull);
+    });
+
+    test('several plain requests in one message are all answered', () {
+      final r = _box().plain('صرفت كام الشهر ده وفكرني أدفع النت بكره الساعة 5 وضيف مهمة أشتري لبن')!;
+      expect(r.facts.join(), contains('1,250.5'));
+      expect(r.actions.map((a) => a.type), ['remind_at', 'add_todo']);
+      final mixed = _box().plain('فكرني أكلم ماما بكره الساعة 6 وصليت الضهر')!;
+      expect(mixed.actions.single.type, 'remind_at');
+      expect(mixed.logText, contains('صليت الضهر'));
+      expect(_box().plain('صليت الضهر وشربت كوبايتين مية'), isNull); // the day's log
+    });
+  });
 }
