@@ -104,6 +104,34 @@ class AssistantDeepLink {
         },
       );
 
+  /// Parses a bank-message link: muslimtracker://bank-message?text=...
+  ///
+  /// This is the iOS automatic-reading channel: iOS gives no app SMS
+  /// permission, but a one-time Shortcuts personal automation (Message
+  /// trigger, Run Immediately, iOS 17+) can open this link with the
+  /// incoming bank text URL-encoded. The text is then classified like
+  /// any shared bank message — codes stripped, expense proposed,
+  /// nothing saved without the user's tap. Returns the raw text, or
+  /// null when the link is not a bank-message link.
+  static String? parseBankMessage(Uri uri) {
+    if (uri.scheme != scheme) return null;
+    final action = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
+    if (action != 'bank-message') return null;
+    final text = (uri.queryParameters['text'] ?? '').trim();
+    if (text.isEmpty || text.length > 2000) return null;
+    final sender = (uri.queryParameters['sender'] ?? '').trim();
+    return sender.isEmpty ? text : '$sender\n$text';
+  }
+
+  static Uri buildBankMessageLink(String text, {String sender = ''}) => Uri(
+        scheme: scheme,
+        host: 'bank-message',
+        queryParameters: {
+          'text': text,
+          if (sender.isNotEmpty) 'sender': sender,
+        },
+      );
+
   /// Builds a proposal link an assistant can hand to the user.
   static Uri buildExpenseLink(AssistantExpenseDraft d) => Uri(
         scheme: scheme,

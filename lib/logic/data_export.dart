@@ -13,6 +13,11 @@ import 'dart:convert';
 ///    not carry a session with it;
 ///  * values JSON cannot hold (DateTime, sets, non-string map keys,
 ///    unknown objects) are converted instead of crashing the export.
+/// How much of the user's data an export carries. Sharing with an AI
+/// assistant should not mean handing over everything: money questions
+/// need the money doc, "how was today" needs one day.
+enum ExportScope { all, moneyOnly, todayOnly }
+
 class DataExport {
   static const schemaVersion = 1;
 
@@ -27,17 +32,40 @@ class DataExport {
     required Map<dynamic, dynamic> userDocs,
     Map<String, dynamic>? gamification,
     required DateTime exportedAt,
+    ExportScope scope = ExportScope.all,
+    String todayId = '',
   }) {
-    final entries = [...dailyEntries]
+    var entries = [...dailyEntries]
       ..sort((a, b) => '${a['id']}'.compareTo('${b['id']}'));
+    var docs = userDocs;
+    var includeSettings = true;
+    var includeGamification = gamification != null;
+    switch (scope) {
+      case ExportScope.all:
+        break;
+      case ExportScope.moneyOnly:
+        entries = const [];
+        docs = {
+          for (final e in userDocs.entries)
+            if (e.key == 'expenses') e.key: e.value,
+        };
+        includeSettings = false;
+        includeGamification = false;
+      case ExportScope.todayOnly:
+        entries = entries.where((e) => '${e['id']}' == todayId).toList();
+        docs = const {};
+        includeSettings = false;
+        includeGamification = false;
+    }
     return {
       'app': 'korrasti',
       'schemaVersion': schemaVersion,
       'exportedAt': exportedAt.toIso8601String(),
+      'scope': scope.name,
       'dailyEntries': sanitize(entries),
-      'settings': sanitize(settings),
-      'userDocs': sanitize(userDocs),
-      if (gamification != null) 'gamification': sanitize(gamification),
+      if (includeSettings) 'settings': sanitize(settings),
+      'userDocs': sanitize(docs),
+      if (includeGamification) 'gamification': sanitize(gamification),
     };
   }
 

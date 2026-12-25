@@ -18,8 +18,15 @@ import '../ui/motion.dart';
 /// [DataExport] strips credential-shaped keys before anything is copied.
 /// Adults only — the settings screen does not show this to a child
 /// profile.
-class DataExportCard extends StatelessWidget {
+class DataExportCard extends StatefulWidget {
   const DataExportCard({super.key});
+
+  @override
+  State<DataExportCard> createState() => _DataExportCardState();
+}
+
+class _DataExportCardState extends State<DataExportCard> {
+  ExportScope _scope = ExportScope.all;
 
   Future<void> _copy(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
@@ -31,6 +38,11 @@ class DataExportCard extends StatelessWidget {
       userDocs: Hive.box('user_docs').toMap(),
       gamification: stats.isEmpty ? null : stats.first.toJson(),
       exportedAt: DateTime.now(),
+      scope: _scope,
+      todayId: () {
+        final n = DateTime.now();
+        return '${n.year.toString().padLeft(4, '0')}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+      }(),
     );
     await Clipboard.setData(ClipboardData(text: DataExport.encode(export)));
     HapticFeedback.mediumImpact();
@@ -51,6 +63,18 @@ class DataExportCard extends StatelessWidget {
         Text(
           l10n.get('exportSub'),
           style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final scope in ExportScope.values)
+              ChoiceChip(
+                label: Text(l10n.get('exportScope_${scope.name}')),
+                selected: _scope == scope,
+                onSelected: (_) => setState(() => _scope = scope),
+              ),
+          ],
         ),
         const SizedBox(height: 14),
         TapScale(

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../logic/bank_sms.dart' show normalizeMerchantKey;
 import 'synced_doc.dart';
 
 /// A spending category: emoji + l10n key.
@@ -89,6 +90,7 @@ class ExpensesDoc {
   final String smsSince; // ISO date: read messages from here on
   final List<String> smsSeen; // fingerprints already added or skipped
   final String smsSnoozeUntil; // ISO: automatic prompt paused until then
+  final Map<String, String> merchantCats; // learned: merchant key -> category
   const ExpensesDoc({
     this.items = const [],
     this.currency = 'SAR',
@@ -97,6 +99,7 @@ class ExpensesDoc {
     this.smsSince = '',
     this.smsSeen = const [],
     this.smsSnoozeUntil = '',
+    this.merchantCats = const {},
   });
 
   List<Expense> on(String day) => items.where((e) => e.day == day).toList();
@@ -132,6 +135,7 @@ class ExpensesDoc {
     String? smsSince,
     List<String>? smsSeen,
     String? smsSnoozeUntil,
+    Map<String, String>? merchantCats,
   }) =>
       ExpensesDoc(
         items: items ?? this.items,
@@ -141,6 +145,7 @@ class ExpensesDoc {
         smsSince: smsSince ?? this.smsSince,
         smsSeen: smsSeen ?? this.smsSeen,
         smsSnoozeUntil: smsSnoozeUntil ?? this.smsSnoozeUntil,
+        merchantCats: merchantCats ?? this.merchantCats,
       );
 }
 
@@ -171,6 +176,8 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
         smsSince: j['smsSince'] as String? ?? '',
         smsSeen: (j['smsSeen'] as List? ?? const []).cast<String>(),
         smsSnoozeUntil: j['smsSnoozeUntil'] as String? ?? '',
+        merchantCats: (j['merchantCats'] as Map? ?? const {})
+            .map((k, v) => MapEntry('$k', '$v')),
       );
 
   @override
@@ -182,6 +189,7 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
         'smsSince': d.smsSince,
         'smsSeen': d.smsSeen,
         'smsSnoozeUntil': d.smsSnoozeUntil,
+        'merchantCats': d.merchantCats,
       };
 
   String _newId() => 'x${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
@@ -226,6 +234,34 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
 
   /// "Not now": pause the automatic prompt, keep everything unread.
   void snoozeSmsUntil(DateTime d) => save(state.copyWith(smsSnoozeUntil: d.toIso8601String()));
+
+  /// Remember the category the user confirmed for a merchant, so the
+  /// next bank message from the same shop arrives pre-categorised the
+  /// way *they* chose — correcting the same merchant every month is
+  /// exactly the friction automatic reading was meant to remove.
+  void learnMerchants(Map<String, String> merchantToCategory) {
+    final next = {...state.merchantCats};
+    var changed = false;
+    merchantToCategory.forEach((merchant, category) {
+      final key = normalizeMerchantKey(merchant);
+      if (key.isEmpty || next[key] == category) return;
+      next[key] = category;
+      changed = true;
+    });
+    if (!changed) return;
+    // Cap the memory; oldest lessons fall off first (insertion order).
+    while (next.length > 200) {
+      next.remove(next.keys.first);
+    }
+    save(state.copyWith(merchantCats: next));
+  }
+
+  /// Forget one learned merchant (the user changed their mind).
+  void forgetMerchant(String merchant) {
+    final key = normalizeMerchantKey(merchant);
+    if (!state.merchantCats.containsKey(key)) return;
+    save(state.copyWith(merchantCats: {...state.merchantCats}..remove(key)));
+  }
 
   /// Bank messages the user decided not to add.
   void skip(Iterable<String> refs) => save(state.copyWith(smsSeen: _seen(refs)));

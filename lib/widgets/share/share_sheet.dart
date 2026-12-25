@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/docs/expenses.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/ai_deep_link.dart';
+import '../../logic/bank_sms.dart' show learnedCategoryFor;
 import '../../logic/shared_text.dart';
 import '../../providers/app_providers.dart';
 import '../../services/share_receiver.dart';
@@ -53,6 +54,23 @@ class _ShareReceiverHostState extends ConsumerState<ShareReceiverHost> {
           context: context,
           showDragHandle: true,
           builder: (_) => AssistantExpenseSheet(draft: draft),
+        );
+      } finally {
+        _showing = false;
+      }
+      return;
+    }
+    final bankText =
+        AssistantDeepLink.parseBankMessage(Uri.tryParse(raw.trim()) ?? Uri());
+    if (bankText != null) {
+      final sharedBank = classifySharedText(bankText);
+      if (sharedBank.safeText.isEmpty) return;
+      _showing = true;
+      try {
+        await showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (_) => ShareConfirmSheet(shared: sharedBank),
         );
       } finally {
         _showing = false;
@@ -131,13 +149,20 @@ class ShareConfirmSheet extends ConsumerWidget {
                         final now = DateTime.now();
                         final day =
                             '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+                        final cat = learnedCategoryFor(txn.merchant,
+                                ref.read(expensesProvider).merchantCats) ??
+                            txn.category;
                         ref.read(expensesProvider.notifier).add(
                               day,
                               txn.amount,
+                              category: cat,
                               note: txn.merchant,
                               source: 'share',
                               ref: txn.ref,
                             );
+                        ref
+                            .read(expensesProvider.notifier)
+                            .learnMerchants({txn.merchant: cat});
                       } else {
                         final task =
                             shared.safeText.replaceAll('\n', ' ').trim();

@@ -123,6 +123,8 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
                       },
                       child: Text(l10n.get('connEnable')),
                     )),
+        if (!SmsReader.supported && role != UserRole.child)
+          row('🏦', l10n.get('connBankSms'), l10n.get('connIosShortcuts')),
         row('💬', l10n.get('connWhatsApp'), l10n.get('connWhatsAppHint')),
         row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
         row('🤖', l10n.get('connAssistant'), l10n.get('connAssistantHint'),

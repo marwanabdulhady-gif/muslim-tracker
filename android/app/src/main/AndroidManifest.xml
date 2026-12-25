@@ -70,6 +70,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="muslimtracker" android:host="add-expense"/>
                 <data android:scheme="muslimtracker" android:host="add-task"/>
+                <data android:scheme="muslimtracker" android:host="bank-message"/>
             </intent-filter>
         </activity>
         <!-- Home-screen widget: today at a glance -->

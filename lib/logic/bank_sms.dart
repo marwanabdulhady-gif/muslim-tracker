@@ -174,6 +174,30 @@ const _merchantCategories = <String, List<String>>{
   'charity': ['ehsan', 'إحسان', 'احسان', 'jood', 'جود', 'charity', 'خيرية', 'صدقة', 'زكاة', 'زكاه', 'تبرع', 'donat', 'وقف', 'جمعية'],
 };
 
+/// Stable key for a merchant so "PANDA 1234", "Panda #88" and "بنده ٥"
+/// teach the same lesson. Branch numbers and punctuation are noise; the
+/// words are the merchant. Empty when nothing word-like remains.
+String normalizeMerchantKey(String merchant) {
+  var t = normalizeDigits(merchant).toLowerCase();
+  t = t.replaceAll(RegExp(r'[0-9]+'), ' ');
+  t = t.replaceAll(RegExp(r'[^\p{L}\s]', unicode: true), ' ');
+  t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  // Arabic spelling variants of the same shop name.
+  t = t.replaceAll('إ', 'ا').replaceAll('أ', 'ا').replaceAll('آ', 'ا')
+      .replaceAll('ة', 'ه').replaceAll('ى', 'ي');
+  return t;
+}
+
+/// The category the user themselves confirmed for this merchant before,
+/// or null. Learned mappings outrank the built-in keyword guess — the
+/// user's own correction is stronger evidence than our dictionary
+/// (two-tier categorisation, as in open-source finance apps).
+String? learnedCategoryFor(String merchant, Map<String, String> learned) {
+  final key = normalizeMerchantKey(merchant);
+  if (key.isEmpty) return null;
+  return learned[key];
+}
+
 /// Best-guess expense category for a merchant name / message.
 String guessCategory(String text, {TxnKind kind = TxnKind.purchase}) {
   final t = text.toLowerCase();

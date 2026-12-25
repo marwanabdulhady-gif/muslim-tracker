@@ -567,12 +567,27 @@ class _BankImportListState extends ConsumerState<BankImportList> {
     }
   }
 
+  /// The category shown for a transaction: the user's own pick in this
+  /// sheet, else what they taught us for this merchant, else our guess.
+  String _catFor(BankTxn t) =>
+      _cats[t.ref] ??
+      learnedCategoryFor(t.merchant, ref.read(expensesProvider).merchantCats) ??
+      t.category;
+
+  bool _isLearned(BankTxn t) =>
+      _cats[t.ref] == null &&
+      learnedCategoryFor(t.merchant, ref.read(expensesProvider).merchantCats) != null;
+
   void _save() {
     final n = ref.read(expensesProvider.notifier);
     final found = _found ?? const <BankTxn>[];
-    for (final t in found.where((t) => _picked.contains(t.ref))) {
-      n.add(dayKey(t.date), t.amount, category: _cats[t.ref] ?? t.category, note: t.merchant, source: 'sms', ref: t.ref);
+    final picked = found.where((t) => _picked.contains(t.ref)).toList();
+    for (final t in picked) {
+      n.add(dayKey(t.date), t.amount, category: _catFor(t), note: t.merchant, source: 'sms', ref: t.ref);
     }
+    // Every confirmation teaches: next month this merchant arrives
+    // already categorised the way the user chose today.
+    n.learnMerchants({for (final t in picked) t.merchant: _catFor(t)});
     n.skip(found.where((t) => !_picked.contains(t.ref)).map((t) => t.ref));
     n.setSmsSince(DateTime.now().subtract(const Duration(days: 2)));
     HapticFeedback.lightImpact();
@@ -622,7 +637,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
                                         child: SizedBox.square(
                                           dimension: AppSpace.touchCompact,
                                           child: Center(
-                                            child: Text(expenseCategory(_cats[t.ref] ?? t.category).emoji,
+                                            child: Text(expenseCategory(_catFor(t)).emoji,
                                                 style: const TextStyle(fontSize: 26)),
                                           ),
                                         ),
@@ -635,7 +650,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     subtitle: Text(
-                                      '${l10n.get('txn_${t.kind.name}')} · ${catLabel(_cats[t.ref] ?? t.category, l10n)} · ${t.date.day}/${t.date.month}',
+                                      '${l10n.get('txn_${t.kind.name}')} · ${catLabel(_catFor(t), l10n)}${_isLearned(t) ? ' · ${l10n.get('bankLearned')}' : ''} · ${t.date.day}/${t.date.month}',
                                     ),
                                   ),
                               ],
@@ -704,7 +719,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
       builder: (c) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
-          child: CategoryPicker(value: _cats[t.ref] ?? t.category, onChanged: (v) => Navigator.pop(c, v)),
+          child: CategoryPicker(value: _catFor(t), onChanged: (v) => Navigator.pop(c, v)),
         ),
       ),
     );

@@ -12,6 +12,7 @@ import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/coach_persona.dart';
+import '../../logic/coach_quick_actions.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
@@ -637,50 +638,53 @@ class CoachButton extends ConsumerWidget {
                 style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
-              _QuickAction(
-                emoji: '💬',
-                label: l10n.get('coachTitle'),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen()));
+              for (final action in coachActionsForHour(DateTime.now().hour))
+                switch (action) {
+                  CoachQuickAction.chat => _QuickAction(
+                      emoji: '💬',
+                      label: l10n.get('coachTitle'),
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen()));
+                      },
+                    ),
+                  CoachQuickAction.log => _QuickAction(
+                      emoji: '✍️',
+                      label: l10n.get('logMode'),
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const CoachScreen(initialLogMode: true),
+                        ));
+                      },
+                    ),
+                  CoachQuickAction.recovery => _QuickAction(
+                      emoji: '🤲',
+                      label: l10n.get('recoveryOpen'),
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        showRecoverySheet(context);
+                      },
+                    ),
+                  CoachQuickAction.water => _QuickAction(
+                      emoji: '💧',
+                      label: '+1 ${l10n.get('water')}',
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        final e = ref.read(dailyEntryProvider);
+                        ref.read(dailyEntryProvider.notifier).updateWaterIntake(e.waterIntake + 1 > 30 ? 30 : e.waterIntake + 1);
+                        HapticFeedback.selectionClick();
+                      },
+                    ),
+                  CoachQuickAction.urge => _QuickAction(
+                      emoji: '🌊',
+                      label: l10n.get('urgeTitle'),
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        _showUrgeTimer(context);
+                      },
+                    ),
                 },
-              ),
-              _QuickAction(
-                emoji: '✍️',
-                label: l10n.get('logMode'),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const CoachScreen(initialLogMode: true),
-                  ));
-                },
-              ),
-              _QuickAction(
-                emoji: '🤲',
-                label: l10n.get('recoveryOpen'),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  showRecoverySheet(context);
-                },
-              ),
-              _QuickAction(
-                emoji: '💧',
-                label: '+1 ${l10n.get('water')}',
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  final e = ref.read(dailyEntryProvider);
-                  ref.read(dailyEntryProvider.notifier).updateWaterIntake(e.waterIntake + 1 > 30 ? 30 : e.waterIntake + 1);
-                  HapticFeedback.selectionClick();
-                },
-              ),
-              _QuickAction(
-                emoji: '🌊',
-                label: l10n.get('urgeTitle'),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  _showUrgeTimer(context);
-                },
-              ),
             ],
           ),
           ),
