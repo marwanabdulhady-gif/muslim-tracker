@@ -7,6 +7,24 @@ import '../journal/sketch.dart';
 import 'motion.dart';
 import '../journal/doodle_icons.dart';
 
+/// After a delete, say what went and offer it back. One shape everywhere:
+/// a stray tap in a sheet or menu should never silently eat a record the
+/// user typed (expense, relative, book, custom niyyah). Capture the
+/// messenger before popping the sheet that did the deleting.
+void showUndoSnackBar(
+  ScaffoldMessengerState? messenger,
+  AppLocalizations l10n,
+  String label,
+  VoidCallback onUndo,
+) {
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(
+    content: Text('${l10n.get('itemRemoved')}: $label'),
+    action: SnackBarAction(label: l10n.get('undo'), onPressed: onUndo),
+  ));
+}
+
 /// "Write a new line" field: text on a ruled line with a pen "+" button.
 class AddItemField extends StatefulWidget {
   final String hint;

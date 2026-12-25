@@ -12,6 +12,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
+import '../ui/inputs.dart';
 import '../ui/motion.dart';
 
 const moneyColor = CategoryColors.money;
@@ -232,6 +233,7 @@ class CategoryPicker extends StatelessWidget {
 /// Add or edit one expense.
 Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edit}) async {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final day = dayKey(ref.read(currentDateProvider));
   final amount = TextEditingController(text: edit == null ? '' : money(edit.amount).replaceAll(',', ''));
   final note = TextEditingController(text: edit?.note ?? '');
@@ -277,8 +279,12 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                     if (edit != null)
                       TextButton.icon(
                         onPressed: () {
-                          ref.read(expensesProvider.notifier).remove(edit.id);
+                          final n = ref.read(expensesProvider.notifier);
+                          n.remove(edit.id);
                           Navigator.pop(context);
+                          showUndoSnackBar(messenger, l10n,
+                              edit.note.isEmpty ? '${money(edit.amount)} $cur' : edit.note,
+                              () => n.restore(edit));
                         },
                         icon: const Doodle(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
                         label: Text(l10n.get('delete'), style: const TextStyle(color: Color(0xFFDC2626))),

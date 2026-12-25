@@ -131,6 +131,14 @@ class LibraryNotifier extends SyncedDocNotifier<List<LibItem>> {
 
   void remove(String id) => save(state.where((e) => e.id != id).toList());
 
+  /// Undo a delete: same item, same progress log, back at its old place.
+  void restore(LibItem item, {int index = 0}) {
+    if (state.any((e) => e.id == item.id)) return;
+    final next = [...state];
+    next.insert(index.clamp(0, next.length), item);
+    save(next);
+  }
+
   void edit(LibItem item) => save([for (final e in state) e.id == item.id ? item : e]);
 
   /// Sets how many units were done on [day]. Returns true if this finished the item.

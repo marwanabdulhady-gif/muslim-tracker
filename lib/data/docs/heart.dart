@@ -176,6 +176,13 @@ class HeartNotifier extends SyncedDocNotifier<HeartDoc> {
   void removeCustom(String key) {
     save(HeartDoc(moods: state.moods, niyyah: state.niyyah, custom: state.custom.where((c) => c.key != key).toList()));
   }
+
+  /// Undo a delete: the same custom intention, renewed-days history intact
+  /// (removeCustom never touched it).
+  void restoreCustom(NiyyahItem item) {
+    if (state.custom.any((c) => c.key == item.key)) return;
+    save(HeartDoc(moods: state.moods, niyyah: state.niyyah, custom: [...state.custom, item]));
+  }
 }
 
 final heartProvider = StateNotifierProvider<HeartNotifier, HeartDoc>((ref) {

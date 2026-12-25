@@ -17,6 +17,7 @@ import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../ui/cards.dart';
+import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 
@@ -280,6 +281,7 @@ class NiyyahCard extends ConsumerWidget {
 
   void _open(BuildContext context, WidgetRef ref, NiyyahItem item, String day, bool renewed, String lang) {
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -325,8 +327,10 @@ class NiyyahCard extends ConsumerWidget {
               if (!builtInNiyyat.any((b) => b.key == item.key))
                 TextButton(
                   onPressed: () {
-                    ref.read(heartProvider.notifier).removeCustom(item.key);
+                    final n = ref.read(heartProvider.notifier);
+                    n.removeCustom(item.key);
                     Navigator.pop(ctx);
+                    showUndoSnackBar(messenger, l10n, item.name(lang), () => n.restoreCustom(item));
                   },
                   child: Text(l10n.get('delete'), style: TextStyle(color: p.margin)),
                 ),

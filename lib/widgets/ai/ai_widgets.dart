@@ -713,8 +713,14 @@ class CoachButton extends ConsumerWidget {
     final reduceMotion = AppMotion.reduced(context);
 
     final note = ConstrainedBox(
-      // Grandmother test: the coach note is a ≥48dp tap target with a word on it.
-      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      // Grandmother test: the coach note is a ≥48dp tap target with a word on
+      // it — but capped, so a long persona word at 2.0 text scale on a narrow
+      // phone ellipsises instead of covering the whole bottom of the page.
+      constraints: BoxConstraints(
+        minHeight: 48,
+        minWidth: 48,
+        maxWidth: (MediaQuery.sizeOf(context).width - 32).clamp(120, 300),
+      ),
       child: Transform.rotate(
         angle: -0.05,
         child: Stack(
@@ -731,8 +737,16 @@ class CoachButton extends ConsumerWidget {
                 curl: true,
                 padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  CoachAvatar(size: 38, mood: moodForToday(ref)),
-                  const SizedBox(width: 6),
+                  // Avatar + word are decoration for a screen reader: the
+                  // note's own label already says what tapping does. Only
+                  // these are excluded — excluding the whole note (as before)
+                  // also excluded the ⋮ button, so quick actions were
+                  // unreachable with TalkBack/VoiceOver.
+                  Flexible(
+                    child: ExcludeSemantics(
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        CoachAvatar(size: 38, mood: moodForToday(ref)),
+                        const SizedBox(width: 6),
                   // The word on the note is the relationship she picked —
                   // «صاحبتك», «أختك الكبيرة», «جدّتك» — not the product's own
                   // word "Coach". Seeing her answer on the button is what makes
@@ -742,6 +756,9 @@ class CoachButton extends ConsumerWidget {
                           coachIsFemale: ref.watch(coachIsFemaleProvider)),
                         overflow: TextOverflow.ellipsis,
                         style: context.text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700, height: 1.1)),
+                  ),
+                      ]),
+                    ),
                   ),
                   const SizedBox(width: 2),
                   // The quick actions used to be reachable *only* by a long
@@ -758,8 +775,8 @@ class CoachButton extends ConsumerWidget {
                       onTap: () => _quickActions(context, ref),
                       child: SizedBox(
                         key: const Key('coachQuickActionsButton'),
-                        width: 44,
-                        height: 44,
+                        width: 48,
+                        height: 48,
                         child: Doodle(Icons.more_vert_rounded, size: 22, color: ink),
                       ),
                     ),
@@ -780,16 +797,23 @@ class CoachButton extends ConsumerWidget {
     // One semantics node for the whole note. There used to be both a Tooltip
     // and a Semantics label with the same words, so a screen reader announced
     // the coach twice — and the hint was hardcoded Arabic in every language.
+    void openChat() =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen()));
+    // The semantics node carries the actions itself: before, it was a label
+    // wrapped around ExcludeSemantics, so a screen reader announced a button
+    // whose double-tap activate did nothing at all. explicitChildNodes keeps
+    // the ⋮ quick-actions button as its own reachable node beside it.
     final tappable = Semantics(
       key: const Key('coachSemantics'),
       button: true,
+      explicitChildNodes: true,
       label: '${l10n.get('coachOpenChat')} — ${l10n.get('coachLongPressHint')}',
-      child: ExcludeSemantics(
-        child: TapScale(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-          onLongPress: () => _quickActions(context, ref),
-          child: note,
-        ),
+      onTap: openChat,
+      onLongPress: () => _quickActions(context, ref),
+      child: TapScale(
+        onTap: openChat,
+        onLongPress: () => _quickActions(context, ref),
+        child: note,
       ),
     );
 

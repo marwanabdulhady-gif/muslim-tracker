@@ -201,6 +201,12 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
 
   void remove(String id) => save(state.copyWith(items: state.items.where((e) => e.id != id).toList()));
 
+  /// Undo a delete: the same expense, same id, back in the log.
+  void restore(Expense e) {
+    if (state.items.any((x) => x.id == e.id)) return;
+    save(state.copyWith(items: [...state.items, e]));
+  }
+
   void setCurrency(String c) => save(state.copyWith(currency: c));
 
   void setBudget(double b) => save(state.copyWith(monthlyBudget: b < 0 ? 0 : b));

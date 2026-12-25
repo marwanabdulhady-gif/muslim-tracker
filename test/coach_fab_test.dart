@@ -105,8 +105,8 @@ void main() {
 
     // Grandmother test: big enough to hit.
     final size = tester.getSize(button);
-    expect(size.width, greaterThanOrEqualTo(44));
-    expect(size.height, greaterThanOrEqualTo(44));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
   });
 
   testWidgets('tapping it opens the quick actions sheet', (tester) async {
@@ -243,6 +243,23 @@ void main() {
     final b = tester.getTopLeft(find.byType(TapScale).first);
     expect(b.dy, a.dy);
     expect(b.dx, a.dx);
+  });
+
+  testWidgets('screen reader: note is activatable and ⋮ is its own node', (tester) async {
+    bigScreen(tester);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(host());
+    await arrived(tester);
+
+    // The label node must carry a tap action — before, it wrapped
+    // ExcludeSemantics with no onTap, so double-tap activate did nothing.
+    final props = tester.widget<Semantics>(find.byKey(const Key('coachSemantics'))).properties;
+    expect(props.onTap, isNotNull);
+    expect(props.onLongPress, isNotNull);
+
+    // And the quick-actions button is reachable beside it, not excluded.
+    expect(find.bySemanticsLabel('Quick actions'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('dark mode does not paint a glaring cream patch', (tester) async {

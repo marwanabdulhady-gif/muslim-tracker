@@ -160,7 +160,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // some phones. Here the offset is derived from the tabs' own height, which
     // this file already knows exactly.
     final index = ref.watch(homeTabProvider);
-    final showCoach = index == 0 && ref.watch(coachFabVisibleProvider);
+    // Also step aside for the keyboard: the note is pinned above the tabs,
+    // so with the keyboard open it floated over the field being typed in.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showCoach = index == 0 && !keyboardOpen && ref.watch(coachFabVisibleProvider);
     final reduceMotion = AppMotion.reduced(context);
 
     // UX: system back from Insights/Settings returns to Today instead of

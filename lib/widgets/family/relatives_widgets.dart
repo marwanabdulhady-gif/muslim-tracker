@@ -11,6 +11,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
 import '../journal/sketch.dart';
+import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 
@@ -280,6 +281,7 @@ class _TodayRow extends ConsumerWidget {
 /// Add or edit a relative.
 Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? existing}) async {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final name = TextEditingController(text: existing?.name ?? '');
   var relation = existing?.relation ?? relations.first.$1;
   var passed = existing?.passedAway ?? false;
@@ -340,8 +342,15 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                 if (existing != null)
                   TextButton(
                     onPressed: () {
-                      ref.read(relativesProvider.notifier).remove(existing.id);
+                      final n = ref.read(relativesProvider.notifier);
+                      final planDays = [
+                        for (final e in ref.read(relativesProvider).plan.entries)
+                          if (e.value.contains(existing.id)) e.key,
+                      ];
+                      n.remove(existing.id);
                       Navigator.pop(ctx);
+                      showUndoSnackBar(messenger, l10n, existing.name,
+                          () => n.restore(existing, planDays: planDays));
                     },
                     child: Text(l10n.get('delete'), style: TextStyle(color: p.margin)),
                   ),

@@ -128,6 +128,20 @@ class RelativesNotifier extends SyncedDocNotifier<RelativesDoc> {
     ));
   }
 
+  /// Undo a delete: same person, and back on the plan days they were on.
+  void restore(Relative r, {List<String> planDays = const []}) {
+    if (state.people.any((p) => p.id == r.id)) return;
+    save(state._with(
+      people: [...state.people, r],
+      plan: {
+        for (final e in state.plan.entries)
+          e.key: planDays.contains(e.key) && !e.value.contains(r.id) ? [...e.value, r.id] : e.value,
+        for (final d in planDays)
+          if (!state.plan.containsKey(d)) d: [r.id],
+      },
+    ));
+  }
+
   /// Adds/removes someone from today's "who will I reach" list.
   void togglePlan(String day, String id) {
     final list = [...state.planOn(day)];

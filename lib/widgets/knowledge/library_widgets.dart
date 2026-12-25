@@ -154,7 +154,12 @@ class LibraryCard extends ConsumerWidget {
                       n.markFinished(item.id, true);
                       Celebration.burst(context);
                     }
-                    if (v == 'delete') n.remove(item.id);
+                    if (v == 'delete') {
+                      final index = ref.read(libraryProvider).indexWhere((e) => e.id == item.id);
+                      n.remove(item.id);
+                      showUndoSnackBar(ScaffoldMessenger.maybeOf(context),
+                          l10n, item.title, () => n.restore(item, index: index));
+                    }
                     if (v == 'link') _editLink(context, ref, item);
                   },
                   itemBuilder: (_) => [

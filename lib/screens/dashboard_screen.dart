@@ -90,6 +90,9 @@ class DashboardScreen extends ConsumerWidget {
     // away; stopping or scrolling up brings it back.
     return NotificationListener<UserScrollNotification>(
       onNotification: (n) {
+        // Vertical only: swiping a horizontal strip (e.g. worship extras)
+        // used to send the coach note away as if the page had scrolled.
+        if (n.metrics.axis != Axis.vertical) return false;
         final visible = n.direction != ScrollDirection.reverse;
         if (ref.read(coachFabVisibleProvider) != visible) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
