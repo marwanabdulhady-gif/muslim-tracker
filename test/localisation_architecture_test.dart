@@ -99,6 +99,7 @@ void main() {
       'data/training_plans.dart',
       'widgets/settings/woop_card.dart',
       'widgets/ai/ai_widgets.dart',
+      'widgets/ai/coach_button.dart',
       'widgets/dashboard/week_strip.dart',
       'widgets/ui/city_map.dart',
     };

@@ -53,7 +53,7 @@ void main() {
   });
 
   test('coach hint is shown once and dismissible', () {
-    final src = File('lib/widgets/ai/ai_widgets.dart').readAsStringSync();
+    final src = File('lib/widgets/ai/coach_button.dart').readAsStringSync();
     expect(src, contains("coachHintSeen"));
     expect(src, contains("Key('coachHintDismiss')"));
   });
