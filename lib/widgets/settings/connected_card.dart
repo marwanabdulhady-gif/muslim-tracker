@@ -109,15 +109,20 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
                   ? l10n.get('connBankAuto')
                   : l10n.get('connOff'),
               on: smsOn && (_sms ?? false),
-              action: !(smsOn && (_sms ?? false))
+              action: smsOn && (_sms ?? false)
                   ? TextButton(
+                      onPressed: () {
+                        ref.read(expensesProvider.notifier).setSms(false);
+                      },
+                      child: Text(l10n.get('connDisable')),
+                    )
+                  : TextButton(
                       onPressed: () async {
                         await showBankSheet(context, ref);
                         await _load();
                       },
                       child: Text(l10n.get('connEnable')),
-                    )
-                  : null),
+                    )),
         row('💬', l10n.get('connWhatsApp'), l10n.get('connWhatsAppHint')),
         row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
         row('🤖', l10n.get('connAssistant'), l10n.get('connAssistantHint'),

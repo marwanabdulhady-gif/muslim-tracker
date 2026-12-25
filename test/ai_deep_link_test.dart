@@ -45,6 +45,18 @@ void main() {
       expect(e.amount, 20);
     });
 
+    test('add-task proposal parses, round-trips, and rejects empty title', () {
+      final d = AssistantDeepLink.parseTask(
+          Uri.parse('muslimtracker://add-task?title=%D8%A7%D8%B3%D9%82%D9%8A%20%D8%A7%D9%84%D8%B2%D8%B1%D8%B9&note=before%20Maghrib'));
+      expect(d, isNotNull);
+      expect(d!.requiresConfirmation, isTrue);
+      expect(d.displayText, contains('before Maghrib'));
+      final back = AssistantDeepLink.parseTask(AssistantDeepLink.buildTaskLink(d));
+      expect(back!.title, d.title);
+      expect(AssistantDeepLink.parseTask(Uri.parse('muslimtracker://add-task')), isNull);
+      expect(AssistantDeepLink.parseTask(Uri.parse('muslimtracker://add-expense?amount=5')), isNull);
+    });
+
     test('build/parse round-trips', () {
       const d = AssistantExpenseDraft(
           amount: 99, category: 'bills', note: 'كهرباء', currency: 'EGP');

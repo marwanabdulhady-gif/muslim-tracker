@@ -80,6 +80,30 @@ class AssistantDeepLink {
     );
   }
 
+  /// Parses a task proposal: muslimtracker://add-task?title=...&note=...
+  /// Same rule as expenses: a suggestion the user confirms, never a write.
+  static AssistantTaskDraft? parseTask(Uri uri) {
+    if (uri.scheme != scheme) return null;
+    final action = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
+    if (action != 'add-task') return null;
+    final q = uri.queryParameters;
+    var title = (q['title'] ?? '').trim();
+    if (title.isEmpty) return null;
+    if (title.length > maxNoteLength) title = title.substring(0, maxNoteLength);
+    var note = (q['note'] ?? '').trim();
+    if (note.length > maxNoteLength) note = note.substring(0, maxNoteLength);
+    return AssistantTaskDraft(title: title, note: note);
+  }
+
+  static Uri buildTaskLink(AssistantTaskDraft d) => Uri(
+        scheme: scheme,
+        host: 'add-task',
+        queryParameters: {
+          'title': d.title,
+          if (d.note.isNotEmpty) 'note': d.note,
+        },
+      );
+
   /// Builds a proposal link an assistant can hand to the user.
   static Uri buildExpenseLink(AssistantExpenseDraft d) => Uri(
         scheme: scheme,
@@ -92,4 +116,14 @@ class AssistantDeepLink {
           if (d.currency.isNotEmpty) 'currency': d.currency,
         },
       );
+}
+
+
+/// A task an assistant proposes for today; confirmed by the user in-app.
+class AssistantTaskDraft {
+  final String title;
+  final String note;
+  const AssistantTaskDraft({required this.title, this.note = ''});
+  bool get requiresConfirmation => true;
+  String get displayText => note.isEmpty ? title : '$title\n$note';
 }

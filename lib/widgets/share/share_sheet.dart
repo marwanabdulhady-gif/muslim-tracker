@@ -59,7 +59,10 @@ class _ShareReceiverHostState extends ConsumerState<ShareReceiverHost> {
       }
       return;
     }
-    final shared = classifySharedText(raw);
+    final task = AssistantDeepLink.parseTask(Uri.tryParse(raw.trim()) ?? Uri());
+    final shared = task != null
+        ? SharedText(SharedKind.note, stripOneTimeCodes(task.displayText))
+        : classifySharedText(raw);
     if (shared.safeText.isEmpty) return;
     _showing = true;
     try {

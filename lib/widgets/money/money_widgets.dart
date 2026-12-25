@@ -366,6 +366,8 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
                     subtitle: Text(l10n.get('bankSmsPrivacy')),
                     value: d.smsOn,
                     onChanged: (v) async {
+                      // Explain first, then the OS prompt — never cold.
+                      if (v && !await _confirmBankPriming(context)) return;
                       if (v && !await SmsReader.requestPermission()) return;
                       ref.read(expensesProvider.notifier).setSms(v, since: v ? DateTime(DateTime.now().year, DateTime.now().month) : null);
                     },
@@ -409,28 +411,53 @@ class AutoBankImportHost extends ConsumerStatefulWidget {
   final Future<List<SmsMessage>> Function(DateTime since)? readMessages;
   final Future<bool> Function()? hasPermission;
 
-  const AutoBankImportHost({super.key, required this.child, this.readMessages, this.hasPermission});
+  /// Injectable for tests.
+  final DateTime Function()? now;
 
-  static bool _checkedThisSession = false;
+  const AutoBankImportHost({super.key, required this.child, this.readMessages, this.hasPermission, this.now});
+
+  static DateTime? _lastCheck;
+
+  /// Test seam: forget the throttle between widget tests.
+  static void resetThrottleForTest() => _lastCheck = null;
 
   @override
   ConsumerState<AutoBankImportHost> createState() => _AutoBankImportHostState();
 }
 
-class _AutoBankImportHostState extends ConsumerState<AutoBankImportHost> {
+class _AutoBankImportHostState extends ConsumerState<AutoBankImportHost> with WidgetsBindingObserver {
+  DateTime get _now => (widget.now ?? DateTime.now)();
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The app often stays open for days: re-read on return, throttled so
+    // switching apps back and forth never nags.
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
   Future<void> _check() async {
-    if (AutoBankImportHost._checkedThisSession) return;
-    AutoBankImportHost._checkedThisSession = true;
+    final last = AutoBankImportHost._lastCheck;
+    if (last != null && _now.difference(last) < const Duration(minutes: 30)) return;
+    AutoBankImportHost._lastCheck = _now;
     try {
       if (!SmsReader.supported && widget.readMessages == null) return;
       final doc = ref.read(expensesProvider);
       if (!doc.smsOn) return;
+      final snooze = DateTime.tryParse(doc.smsSnoozeUntil);
+      if (snooze != null && _now.isBefore(snooze)) return;
       final allowed = await (widget.hasPermission ?? SmsReader.hasPermission)();
       if (!allowed || !mounted) return;
       final since = DateTime.tryParse(doc.smsSince) ??
@@ -456,24 +483,29 @@ class _AutoBankImportHostState extends ConsumerState<AutoBankImportHost> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Plain-language explanation before the OS permission prompt.
+Future<bool> _confirmBankPriming(BuildContext context) async {
+  final l10n = AppLocalizations.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('🏦 ${l10n.get('bankSms')}'),
+      content: Text(l10n.get('bankSmsAsk')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('allow'))),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
 /// Finds new spendings in bank messages and lets the user confirm each.
 Future<void> showBankSheet(BuildContext context, WidgetRef ref) async {
-  final l10n = AppLocalizations.of(context);
   final doc = ref.read(expensesProvider);
   if (!doc.smsOn || !await SmsReader.hasPermission()) {
     if (!context.mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('🏦 ${l10n.get('bankSms')}'),
-        content: Text(l10n.get('bankSmsAsk')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('allow'))),
-        ],
-      ),
-    );
-    if (ok != true || !await SmsReader.requestPermission()) return;
+    if (!await _confirmBankPriming(context) || !await SmsReader.requestPermission()) return;
     final now = DateTime.now();
     ref.read(expensesProvider.notifier).setSms(true, since: DateTime(now.year, now.month));
   }
@@ -609,12 +641,57 @@ class _BankImportListState extends ConsumerState<BankImportList> {
                               ],
                             ),
             ),
-            if (found != null && found.isNotEmpty)
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: moneyColor),
-                onPressed: _save,
-                child: Text(l10n.fmt('bankAddN', {'n': _picked.length})),
+            if (found != null && found.isNotEmpty) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.fmt('bankTotal', {
+                        'amount': money(found.where((t) => _picked.contains(t.ref)).fold(0.0, (a, t) => a + t.amount)),
+                        'cur': cur,
+                      }),
+                      style: context.text.titleSmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _picked.addAll(found.map((t) => t.ref))),
+                    child: Text(l10n.get('bankSelectAll')),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(_picked.clear),
+                    child: Text(l10n.get('bankSelectNone')),
+                  ),
+                ],
               ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      // "Not now" must not mean "ask me again next launch":
+                      // pause the automatic prompt until tomorrow, keep
+                      // everything unread for the manual button.
+                      onPressed: () {
+                        final now = DateTime.now();
+                        ref.read(expensesProvider.notifier).snoozeSmsUntil(
+                              DateTime(now.year, now.month, now.day).add(const Duration(days: 1)),
+                            );
+                        Navigator.maybePop(context);
+                      },
+                      child: Text(l10n.get('bankLater')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: moneyColor),
+                      onPressed: _save,
+                      child: Text(l10n.fmt('bankAddN', {'n': _picked.length})),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

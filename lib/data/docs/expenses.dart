@@ -88,6 +88,7 @@ class ExpensesDoc {
   final bool smsOn; // the user turned on reading bank messages
   final String smsSince; // ISO date: read messages from here on
   final List<String> smsSeen; // fingerprints already added or skipped
+  final String smsSnoozeUntil; // ISO: automatic prompt paused until then
   const ExpensesDoc({
     this.items = const [],
     this.currency = 'SAR',
@@ -95,6 +96,7 @@ class ExpensesDoc {
     this.smsOn = false,
     this.smsSince = '',
     this.smsSeen = const [],
+    this.smsSnoozeUntil = '',
   });
 
   List<Expense> on(String day) => items.where((e) => e.day == day).toList();
@@ -129,6 +131,7 @@ class ExpensesDoc {
     bool? smsOn,
     String? smsSince,
     List<String>? smsSeen,
+    String? smsSnoozeUntil,
   }) =>
       ExpensesDoc(
         items: items ?? this.items,
@@ -137,6 +140,7 @@ class ExpensesDoc {
         smsOn: smsOn ?? this.smsOn,
         smsSince: smsSince ?? this.smsSince,
         smsSeen: smsSeen ?? this.smsSeen,
+        smsSnoozeUntil: smsSnoozeUntil ?? this.smsSnoozeUntil,
       );
 }
 
@@ -166,6 +170,7 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
         smsOn: j['smsOn'] as bool? ?? false,
         smsSince: j['smsSince'] as String? ?? '',
         smsSeen: (j['smsSeen'] as List? ?? const []).cast<String>(),
+        smsSnoozeUntil: j['smsSnoozeUntil'] as String? ?? '',
       );
 
   @override
@@ -176,6 +181,7 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
         'smsOn': d.smsOn,
         'smsSince': d.smsSince,
         'smsSeen': d.smsSeen,
+        'smsSnoozeUntil': d.smsSnoozeUntil,
       };
 
   String _newId() => 'x${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
@@ -217,6 +223,9 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
       ));
 
   void setSmsSince(DateTime d) => save(state.copyWith(smsSince: d.toIso8601String()));
+
+  /// "Not now": pause the automatic prompt, keep everything unread.
+  void snoozeSmsUntil(DateTime d) => save(state.copyWith(smsSnoozeUntil: d.toIso8601String()));
 
   /// Bank messages the user decided not to add.
   void skip(Iterable<String> refs) => save(state.copyWith(smsSeen: _seen(refs)));

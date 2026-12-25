@@ -179,6 +179,7 @@ void main() {
 
 
   testWidgets('automatic bank reading on launch asks only to confirm', (tester) async {
+    AutoBankImportHost.resetThrottleForTest();
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -198,6 +199,45 @@ void main() {
     // It read by itself and surfaced the confirm sheet — no manual share.
     expect(find.textContaining('33 SAR · Panda'), findsOneWidget);
     expect(find.text('Add 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+
+  testWidgets('later snoozes the automatic prompt, total and select-all work', (tester) async {
+    AutoBankImportHost.resetThrottleForTest();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final today = DateTime.now();
+    await tester.pumpWidget(host(BankImportList(messages: [
+      sms('AlRajhiBank', 'شراء\nمبلغ: SAR 41\nلدى: Careem', today),
+      sms('AlRajhiBank', 'شراء\nمبلغ: SAR 14\nلدى: Dose', today),
+    ])));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Total 55 SAR'), findsOneWidget);
+    await tester.tap(find.text('Clear'));
+    await tester.pump();
+    expect(find.text('Add 0'), findsOneWidget);
+    await tester.tap(find.text('Select all'));
+    await tester.pump();
+    expect(find.text('Add 2'), findsOneWidget);
+    await tester.tap(find.text('Later'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold)));
+    final doc = container.read(expensesProvider);
+    expect(DateTime.parse(doc.smsSnoozeUntil).isAfter(DateTime.now()), isTrue);
+    expect(doc.items.where((e) => e.note == 'Careem' || e.note == 'Dose'), isEmpty); // nothing saved
+
+    // Snoozed: the automatic host stays quiet even with new messages.
+    container.read(expensesProvider.notifier).setSms(true, since: DateTime(2026, 12, 1));
+    await tester.pumpWidget(host(AutoBankImportHost(
+      hasPermission: () async => true,
+      readMessages: (_) async => [sms('AlRajhiBank', 'شراء\nمبلغ: SAR 99\nلدى: Panda', today)],
+      child: const SizedBox(),
+    )));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.textContaining('99 SAR'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });
