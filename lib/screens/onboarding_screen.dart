@@ -21,6 +21,7 @@ import '../widgets/ui/motion.dart';
 import '../widgets/ui/city_map.dart';
 import '../services/location_service.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/onboarding/persona_picker.dart';
 
 /// First-run setup, written like the first pages of a new journal:
 /// 1) who it's for  2) which habits to track (start small)  3) your city.
@@ -162,7 +163,12 @@ class _WelcomeStep extends ConsumerWidget {
           Squiggle(color: p.margin, width: 140),
           const SizedBox(height: 8),
           Text(l10n.get('welcomeSub'), style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.6)),
-          const SizedBox(height: 28),
+          const SizedBox(height: 10),
+          // Saying the length up front is the cheapest completion win there is:
+          // the questions stay exactly the same, but nobody is walking into an
+          // unknown. Three steps, about half a minute, and we hold to it.
+          const OnboardTimeNote(),
+          const SizedBox(height: 24),
           Text(l10n.get('whoAreYou'), style: context.text.headlineSmall),
           const SizedBox(height: 12),
           Row(
@@ -189,6 +195,15 @@ class _WelcomeStep extends ConsumerWidget {
               ],
             ],
           ),
+          const SizedBox(height: 30),
+          // Who the coach is to her and how they look. Deliberately on the
+          // step that already exists rather than on a new screen of its own —
+          // onboarding research puts the healthy ceiling at two to four
+          // screens, and every extra one before the first useful moment costs
+          // real completions. It earns its place by showing her the words
+          // change as she taps, and it can be waved past in one tap.
+          const CoachPersonaPicker(),
+          const CoachPersonaSkip(),
         ],
       ),
     );

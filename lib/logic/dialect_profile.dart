@@ -111,27 +111,34 @@ class DialectProfile {
   }
 
   /// Sentence the local coach appends to its system prompt (Arabic path).
-  /// English users get a neutral warm English voice.
-  String coachVoiceAr() {
+  ///
+  /// [persona] is the relationship she chose in onboarding. It used to be
+  /// hardcoded to «بأسلوب أخ كبير طيب» — "in the manner of a kind older
+  /// brother" — for every user of the app, which is wrong for a woman, wrong
+  /// for an elder, and wrong for anyone who wanted a friend. The dialect and
+  /// the relationship are now separate and both hers.
+  String coachVoiceAr({String? persona, bool female = false}) {
+    final who = persona ??
+        (female ? 'بأسلوب أخت كبيرة حنونة' : 'بأسلوب أخ كبير طيب');
     switch (dialect) {
       case Dialect.egyptian:
-        return 'رد بالعامية المصرية، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
+        return 'رد بالعامية المصرية، $who، قريب من $cityLabelAr.';
       case Dialect.hijazi:
-        return 'رد باللهجة الحجازية/السعودية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
+        return 'رد باللهجة الحجازية/السعودية اللطيفة، $who، قريب من $cityLabelAr.';
       case Dialect.gulf:
-        return 'رد باللهجة الخليجية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
+        return 'رد باللهجة الخليجية اللطيفة، $who، قريب من $cityLabelAr.';
       case Dialect.levantine:
-        return 'رد باللهجة الشامية/اللبنانية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
+        return 'رد باللهجة الشامية/اللبنانية اللطيفة، $who، قريب من $cityLabelAr.';
       case Dialect.algerian:
-        return 'رد بالدارجة الجزائرية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو، كاين.';
+        return 'رد بالدارجة الجزائرية اللطيفة، $who، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو، كاين.';
       case Dialect.moroccan:
-        return 'رد بالدارجة المغربية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو، صحة.';
+        return 'رد بالدارجة المغربية اللطيفة، $who، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو، صحة.';
       case Dialect.tunisian:
-        return 'رد باللهجة التونسية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، برشا، توّا، شنوة، فمّة.';
+        return 'رد باللهجة التونسية اللطيفة، $who، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، برشا، توّا، شنوة، فمّة.';
       case Dialect.libyan:
-        return 'رد باللهجة الليبية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، توّا، شنو، هكي.';
+        return 'رد باللهجة الليبية اللطيفة، $who، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، توّا، شنو، هكي.';
       case Dialect.formal:
-        return 'رد بالعربية الفصحى المبسطة الدافئة، بأسلوب أخ كبير طيب.';
+        return 'رد بالعربية الفصحى المبسطة الدافئة، $who.';
     }
   }
 
@@ -210,29 +217,101 @@ class DialectProfile {
   }
 
   /// Mood question in the local register (grandmother-plain, one line).
-  String moodAsk(String lang, {bool short = false}) {
+  ///
+  /// [female] matters and used to be ignored. Arabic is gendered in the second
+  /// person, and every one of these lines was written in the masculine and
+  /// shown to everybody: an Egyptian woman read «عامل إيه؟» where her own
+  /// speech is «عاملة إيه؟», a Gulf woman read «شلونك؟» where hers is
+  /// «شلونِش؟». It is a small thing that tells her the app was not written
+  /// with her in mind.
+  String moodAsk(String lang, {bool short = false, bool female = false}) {
     if (lang != 'ar') {
       return short ? 'How are you feeling?' : 'How are you feeling? Tap one for each part of the day.';
     }
     switch (dialect) {
       case Dialect.egyptian:
-        return short ? 'عامل إيه النهارده؟' : 'عامل إيه؟ اختار وش لكل جزء من اليوم.';
+        return short
+            ? (female ? 'عاملة إيه النهارده؟' : 'عامل إيه النهارده؟')
+            : (female ? 'عاملة إيه؟ اختارى وش لكل جزء من اليوم.' : 'عامل إيه؟ اختار وش لكل جزء من اليوم.');
       case Dialect.hijazi:
-        return short ? 'كيف كان يومك؟' : 'كيف كان يومك؟ اختر وجهاً لكل جزء من اليوم.';
+        return short
+            ? (female ? 'كيف كان يومكِ؟' : 'كيف كان يومك؟')
+            : (female ? 'كيف كان يومكِ؟ اختاري وجهًا لكل جزء من اليوم.' : 'كيف كان يومك؟ اختر وجهاً لكل جزء من اليوم.');
       case Dialect.gulf:
-        return short ? 'شلون كان يومك؟' : 'شلون كان يومك؟ اختر وجهاً لكل جزء من اليوم.';
+        return short
+            ? (female ? 'شلون كان يومكِ؟' : 'شلون كان يومك؟')
+            : (female ? 'شلونكِ؟ اختاري وجه لكل جزء من اليوم.' : 'شلونك؟ اختر وجهاً لكل جزء من اليوم.');
       case Dialect.levantine:
-        return short ? 'كيف كان نهارك؟' : 'كيف كان نهارك؟ اختر وجهاً لكل جزء من اليوم.';
+        return short
+            ? (female ? 'كيف كان نهاركِ؟' : 'كيف كان نهارك؟')
+            : (female ? 'كيفِك؟ اختاري وش لكل جزء من النهار.' : 'كيفَك؟ اختر وجهاً لكل جزء من اليوم.');
       case Dialect.algerian:
-        return short ? 'لاباس على نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
+        return short
+            ? (female ? 'لاباس عليكِ اليوم؟' : 'لاباس عليك اليوم؟')
+            : (female ? 'لاباس عليكِ؟ اختاري وش لكل جزء من النهار.' : 'لاباس عليك؟ اختار وش لكل جزء من النهار.');
       case Dialect.moroccan:
-        return short ? 'لاباس على نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
+        return short
+            ? (female ? 'لاباس عليكِ اليوم؟' : 'لاباس عليك اليوم؟')
+            : (female ? 'لاباس عليكِ؟ اختاري وش لكل جزء من النهار.' : 'لاباس عليك؟ اختار وش لكل جزء من النهار.');
       case Dialect.tunisian:
-        return short ? 'شنوة أحوال نهارك؟' : 'شنوة أحوال نهارك؟ اختار وجه لكل جزء من النهار.';
+        return short
+            ? (female ? 'شنوة أحوالكِ اليوم؟' : 'شنوة أحوالك اليوم؟')
+            : (female ? 'شنوة أحوالكِ؟ اختاري وجه لكل جزء من النهار.' : 'شنوة أحوالك؟ اختار وجه لكل جزء من النهار.');
       case Dialect.libyan:
-        return short ? 'كيف كان نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
+        return short
+            ? (female ? 'كيف حالكِ اليوم؟' : 'كيف حالك اليوم؟')
+            : (female ? 'لاباس عليكِ؟ اختاري وش لكل جزء من النهار.' : 'لاباس عليك؟ اختار وش لكل جزء من النهار.');
       case Dialect.formal:
-        return short ? 'كيف حالك اليوم؟' : 'كيف كان يومك؟ اختر وجهًا لكل جزء من اليوم.';
+        return short
+            ? (female ? 'كيف حالكِ اليوم؟' : 'كيف حالك اليوم؟')
+            : (female ? 'كيف كان يومكِ؟ اختاري وجهًا لكل جزء من اليوم.' : 'كيف كان يومك؟ اختر وجهًا لكل جزء من اليوم.');
+    }
+  }
+
+  /// The word for "thank you" where she lives. Politeness formulas are one of
+  /// the clearest markers of a place, and getting one right is worth more than
+  /// any amount of generic warmth.
+  String thanksAr({bool female = false}) {
+    switch (dialect) {
+      case Dialect.egyptian:
+        return 'ميرسي';
+      case Dialect.hijazi:
+        return 'الله يعطيك العافية';
+      case Dialect.gulf:
+        return 'مشكور';
+      case Dialect.levantine:
+        return female ? 'يسلمو' : 'يسلمو';
+      case Dialect.algerian:
+        return 'صحيت';
+      case Dialect.moroccan:
+        return 'بارك الله فيك';
+      case Dialect.tunisian:
+        return 'يعيشك';
+      case Dialect.libyan:
+        return 'مشكور';
+      case Dialect.formal:
+        return 'جزاك الله خيرًا';
+    }
+  }
+
+  /// How you say "welcome" to her, locally.
+  String welcomeAr({bool female = false}) {
+    switch (dialect) {
+      case Dialect.egyptian:
+        return female ? 'نوّرتي' : 'نوّرت';
+      case Dialect.hijazi:
+        return 'حيّاك الله';
+      case Dialect.gulf:
+        return 'يا هلا';
+      case Dialect.levantine:
+        return 'يا أهلا وسهلا';
+      case Dialect.algerian:
+      case Dialect.moroccan:
+      case Dialect.tunisian:
+      case Dialect.libyan:
+        return 'مرحبا بيك';
+      case Dialect.formal:
+        return 'أهلاً وسهلاً';
     }
   }
 }

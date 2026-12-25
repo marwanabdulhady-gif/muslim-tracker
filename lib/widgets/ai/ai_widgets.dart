@@ -11,6 +11,7 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_persona.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
@@ -21,6 +22,7 @@ import '../../providers/woop_provider.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/coach_persona_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
@@ -69,11 +71,17 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
 
   @override
   Widget build(BuildContext context) {
-    final style = switch (ref.watch(userRoleProvider)) {
-      UserRole.adultFemale => FigureStyle.woman,
-      UserRole.child => FigureStyle.kid,
-      _ => FigureStyle.man,
-    };
+    final role = ref.watch(userRoleProvider);
+    // The figure follows the relationship she chose, not just her own role.
+    // A woman who asked for «أخ كبير» gets a man; one who asked for «جدّتك»
+    // gets a grandmother. This is the whole point of asking — if the answer
+    // did not change the drawing, the question would have been a survey.
+    final coachFemale = ref.watch(coachIsFemaleProvider);
+    final look = ref.watch(coachLookProvider);
+    final style = role == UserRole.child
+        ? FigureStyle.kid
+        : (coachFemale ? FigureStyle.woman : FigureStyle.man);
+    final dress = coachDressFor(look.id);
     final mood = _reaction ?? widget.mood;
     final period = switch (mood) {
       CoachMood.calm || CoachMood.care => const Duration(seconds: 3),
@@ -85,8 +93,10 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
-        key: ValueKey(mood),
-        painter: coachPainter(style, mood),
+        // Keyed on the look too, so changing her choice cross-fades rather than
+        // silently swapping the drawing under her.
+        key: ValueKey('$mood-${look.id}'),
+        painter: coachPainter(style, mood, dress),
         color: coachColor,
         size: widget.size,
         period: period,
@@ -154,6 +164,9 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
   final city = ref.read(cityProvider);
+  final persona = ref.read(coachPersonaProvider);
+  final dialect = DialectProfile.fromCity(city);
+  final coachFemale = persona.person.isFemaleFor(role);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -162,7 +175,17 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
-    dialect: DialectProfile.fromCity(city),
+    dialect: dialect,
+    coachIsFemale: coachFemale,
+    personaAr: persona.asked
+        ? coachPersonaPromptAr(
+            person: persona.person,
+            userIsFemale: role == UserRole.adultFemale,
+            dialect: dialect.dialect,
+            cityLabelAr: dialect.cityLabelAr,
+            kunya: persona.kunya,
+          )
+        : null,
   );
 }
 
@@ -490,6 +513,21 @@ class WeeklyReviewCard extends ConsumerWidget {
 ///  4. a screen reader announced it **twice** (Tooltip + Semantics) and the
 ///     hint was hardcoded Arabic whatever the language;
 ///  5. in dark mode it was a bright cream patch on a dark page.
+/// The word written on the coach note.
+///
+/// Once she has chosen a relationship, the button says that word — «صاحبتك»,
+/// «أختك الكبيرة», «جدّتك» — rather than the product's own generic «المرشد».
+/// It is the most visible possible proof that her answer was actually used, and
+/// it costs nothing. Before she has chosen, the generic word stays.
+String coachLabelFor(AppLocalizations l10n, CoachPersona persona, {required bool coachIsFemale}) {
+  // Until she has actually picked, the button keeps the plain word it has
+  // always had, so a fresh install is unchanged. Once she has, it carries the
+  // relationship she chose — «صاحبتك», «أختك الكبيرة», «جدّتك».
+  if (!persona.asked) return l10n.get('coachTitle');
+  final name = l10n.get(coachNameKey(persona.person, coachIsFemale: coachIsFemale));
+  return name == coachNameKey(persona.person, coachIsFemale: coachIsFemale) ? l10n.get('coachTitle') : name;
+}
+
 class CoachButton extends ConsumerWidget {
   const CoachButton({super.key});
 
@@ -644,8 +682,16 @@ class CoachButton extends ConsumerWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   CoachAvatar(size: 38, mood: moodForToday(ref)),
                   const SizedBox(width: 6),
-                  Text(l10n.get('coachTitle'),
-                      style: context.text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700, height: 1.1)),
+                  // The word on the note is the relationship she picked —
+                  // «صاحبتك», «أختك الكبيرة», «جدّتك» — not the product's own
+                  // word "Coach". Seeing her answer on the button is what makes
+                  // the question worth having asked.
+                  Flexible(
+                    child: Text(coachLabelFor(l10n, ref.watch(coachPersonaProvider),
+                          coachIsFemale: ref.watch(coachIsFemaleProvider)),
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700, height: 1.1)),
+                  ),
                   const SizedBox(width: 2),
                   // The quick actions used to be reachable *only* by a long
                   // press, hinted at by a Tooltip — which needs a mouse and so

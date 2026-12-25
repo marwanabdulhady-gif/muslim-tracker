@@ -222,7 +222,8 @@ class AdultFactory implements SectionFactory {
         progress: moods.length / moodSlots.length,
         summary: moods.isEmpty
             ? DialectProfile.fromCity(ref.watch(cityProvider))
-                .moodAsk(ref.watch(localeProvider).languageCode, short: true)
+                .moodAsk(ref.watch(localeProvider).languageCode,
+                    short: true, female: ref.watch(userRoleProvider) == UserRole.adultFemale)
             : [for (final s in moodSlots) moods[s.id] ?? '·'].join(' '),
         build: (c) => const MoodCard(index: 0),
       ),

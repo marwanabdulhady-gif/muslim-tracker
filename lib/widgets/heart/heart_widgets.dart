@@ -7,6 +7,7 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/dialect_profile.dart';
+import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../theme/app_palette.dart';
@@ -64,7 +65,8 @@ class MoodCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(dialect.moodAsk(lang), style: context.text.titleMedium?.copyWith(color: p.muted)),
+          Text(dialect.moodAsk(lang, female: ref.watch(userRoleProvider) == UserRole.adultFemale),
+              style: context.text.titleMedium?.copyWith(color: p.muted)),
           const SizedBox(height: 10),
           for (var i = 0; i < moodSlots.length; i++)
             _SlotRow(
