@@ -177,6 +177,31 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+
+  testWidgets('automatic bank reading on launch asks only to confirm', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(const SizedBox()));
+    await tester.pump(const Duration(milliseconds: 300));
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold)));
+    container.read(expensesProvider.notifier).setSms(true, since: DateTime(2026, 12, 1));
+    final today = DateTime.now();
+    await tester.pumpWidget(host(AutoBankImportHost(
+      hasPermission: () async => true,
+      readMessages: (_) async => [
+        sms('AlRajhiBank', 'شراء\nمبلغ: SAR 33\nلدى: Panda', today),
+      ],
+      child: const SizedBox(),
+    )));
+    await tester.pump(const Duration(milliseconds: 800));
+    // It read by itself and surfaced the confirm sheet — no manual share.
+    expect(find.textContaining('33 SAR · Panda'), findsOneWidget);
+    expect(find.text('Add 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('week view shows where the money went', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;

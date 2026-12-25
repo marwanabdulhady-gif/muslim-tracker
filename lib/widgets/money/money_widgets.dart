@@ -396,6 +396,66 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
 typedef ExtraSmsReader = Future<List<BankTxn>> Function(WidgetRef ref, List<SmsMessage> unread);
 ExtraSmsReader? extraSmsReader;
 
+
+/// Automatic reading, the way Marwan asked for it: permission once, then the
+/// app reads bank messages by itself on launch and only asks the user to
+/// confirm what it found. No manual share, no hunting for a button. Runs
+/// once per session, only when the user already turned bank messages on
+/// and granted the OS permission; never prompts on its own.
+class AutoBankImportHost extends ConsumerStatefulWidget {
+  final Widget child;
+
+  /// Injectable for tests.
+  final Future<List<SmsMessage>> Function(DateTime since)? readMessages;
+  final Future<bool> Function()? hasPermission;
+
+  const AutoBankImportHost({super.key, required this.child, this.readMessages, this.hasPermission});
+
+  static bool _checkedThisSession = false;
+
+  @override
+  ConsumerState<AutoBankImportHost> createState() => _AutoBankImportHostState();
+}
+
+class _AutoBankImportHostState extends ConsumerState<AutoBankImportHost> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  Future<void> _check() async {
+    if (AutoBankImportHost._checkedThisSession) return;
+    AutoBankImportHost._checkedThisSession = true;
+    try {
+      if (!SmsReader.supported && widget.readMessages == null) return;
+      final doc = ref.read(expensesProvider);
+      if (!doc.smsOn) return;
+      final allowed = await (widget.hasPermission ?? SmsReader.hasPermission)();
+      if (!allowed || !mounted) return;
+      final since = DateTime.tryParse(doc.smsSince) ??
+          DateTime(DateTime.now().year, DateTime.now().month);
+      final msgs = await (widget.readMessages ?? SmsReader.read)(since);
+      final found = findSpendings(msgs, seen: doc.smsSeen.toSet());
+      if (found.isEmpty || !mounted) return;
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: 0.85,
+          child: BankImportList(messages: msgs),
+        ),
+      );
+    } catch (_) {
+      // Automatic reading must never break launch; the manual bank button
+      // remains as the fallback.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Finds new spendings in bank messages and lets the user confirm each.
 Future<void> showBankSheet(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);

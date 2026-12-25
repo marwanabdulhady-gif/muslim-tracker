@@ -86,6 +86,9 @@ class ShareConfirmSheet extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final txn = shared.transaction;
     final isBank = shared.kind == SharedKind.bankTransaction && txn != null;
+    final alreadySaved = isBank &&
+        txn.ref.isNotEmpty &&
+        ref.watch(expensesProvider).items.any((e) => e.ref == txn.ref);
     final preview = shared.safeText.length > 240
         ? '${shared.safeText.substring(0, 240)}…'
         : shared.safeText;
@@ -97,7 +100,9 @@ class ShareConfirmSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              isBank ? l10n.get('share_bank_title') : l10n.get('share_note_title'),
+              isBank
+                  ? l10n.get('share_bank_title')
+                  : l10n.get('share_note_title'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -111,32 +116,40 @@ class ShareConfirmSheet extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 16),
+            if (alreadySaved) ...[
+              Text(l10n.get('share_already_saved')),
+              const SizedBox(height: 12),
+            ],
             FilledButton(
-              onPressed: () {
-                if (isBank) {
-                  final now = DateTime.now();
-                  final day =
-                      '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-                  ref.read(expensesProvider.notifier).add(
-                        day,
-                        txn.amount,
-                        note: txn.merchant,
-                        source: 'share',
-                        ref: txn.ref,
+              onPressed: alreadySaved
+                  ? null
+                  : () {
+                      if (isBank) {
+                        final now = DateTime.now();
+                        final day =
+                            '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+                        ref.read(expensesProvider.notifier).add(
+                              day,
+                              txn.amount,
+                              note: txn.merchant,
+                              source: 'share',
+                              ref: txn.ref,
+                            );
+                      } else {
+                        final task =
+                            shared.safeText.replaceAll('\n', ' ').trim();
+                        ref.read(dailyEntryProvider.notifier).updateRoleTask(
+                              task.length > 120 ? task.substring(0, 120) : task,
+                              false,
+                            );
+                      }
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.get('share_saved'))),
                       );
-                } else {
-                  final task = shared.safeText.replaceAll('\n', ' ').trim();
-                  ref.read(dailyEntryProvider.notifier).updateRoleTask(
-                        task.length > 120 ? task.substring(0, 120) : task,
-                        false,
-                      );
-                }
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.get('share_saved'))),
-                );
-              },
-              child: Text(l10n.get(isBank ? 'share_bank_action' : 'share_note_action')),
+                    },
+              child: Text(
+                  l10n.get(isBank ? 'share_bank_action' : 'share_note_action')),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -148,7 +161,6 @@ class ShareConfirmSheet extends ConsumerWidget {
     );
   }
 }
-
 
 /// Confirmation for an expense proposed by an AI assistant / automation
 /// link. The link itself never saves anything.
@@ -174,6 +186,7 @@ class AssistantExpenseSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               '${money(draft.amount)} $currency'
+              ' · ${expenseCategory(draft.category).emoji} ${l10n.get(expenseCategory(draft.category).labelKey)}'
               '${draft.note.isEmpty ? '' : ' · ${draft.note}'}'
               '${draft.day.isEmpty ? '' : ' · ${draft.day}'}',
               style: Theme.of(context).textTheme.titleLarge,

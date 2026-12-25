@@ -88,6 +88,40 @@ const TOOLS = [
       required: ["body"],
     },
   },
+
+  {
+    name: "get_expenses_summary",
+    description:
+      "Read-only spending summary for a month (default: current): total, by category, budget left, and the most recent items without bank fingerprints. Data comes from the signed-in user's synced expenses doc; guests/local-only data are not visible.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        month: { type: "string", description: "Month as YYYY-MM (default: current month)" },
+        recent: { type: "number", description: "How many recent items to include (0-20, default 5)" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "propose_expense",
+    description:
+      "Propose an expense for the user to confirm in the app. Returns a muslimtracker://add-expense link; it NEVER writes anything. The user taps the link and confirms, or ignores it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        amount: { type: "number", description: "Amount, greater than 0" },
+        category: {
+          type: "string",
+          enum: ["food", "groceries", "transport", "bills", "home", "health", "family", "shopping", "learning", "charity", "other"],
+          description: "Spending category (default other)",
+        },
+        note: { type: "string", description: "Short note, max 80 characters" },
+        day: { type: "string", description: "Day as YYYY-MM-DD (default: today in the app)" },
+        currency: { type: "string", enum: ["SAR", "EGP", "AED", "KWD", "QAR", "USD", "EUR"] },
+      },
+      required: ["amount"],
+    },
+  },
   {
     name: "ask_coach",
     description:
@@ -267,6 +301,88 @@ async function handleToolsCall(
               text: "Reflections stay on this device. Save them in the app instead.",
             }],
             isError: true,
+          },
+        };
+      }
+
+
+      case "get_expenses_summary": {
+        const monthArg = String(args.month ?? "").trim();
+        const month = /^\d{4}-\d{2}$/.test(monthArg) ? monthArg : todayKey().slice(0, 7);
+        const recentN = Math.max(0, Math.min(20, Math.floor(Number(args.recent ?? 5)) || 0));
+        const { data, error } = await db
+          .from("user_docs")
+          .select("content")
+          .eq("user_id", user.id)
+          .eq("key", "expenses")
+          .maybeSingle();
+        if (error) throw error;
+        const doc = (data?.content ?? {}) as any;
+        const items = Array.isArray(doc.items) ? doc.items : [];
+        const inMonth = items.filter((e: any) => String(e?.day ?? "").startsWith(month));
+        const byCategory: Record<string, number> = {};
+        let total = 0;
+        for (const e of inMonth) {
+          const amt = Number(e?.amount) || 0;
+          total += amt;
+          const cat = String(e?.category ?? "other");
+          byCategory[cat] = Math.round(((byCategory[cat] ?? 0) + amt) * 100) / 100;
+        }
+        const budget = Number(doc.monthlyBudget) || 0;
+        const recent = [...inMonth]
+          .sort((a: any, b: any) => String(b?.day ?? "").localeCompare(String(a?.day ?? "")))
+          .slice(0, recentN)
+          .map((e: any) => ({
+            day: e?.day ?? "",
+            amount: Number(e?.amount) || 0,
+            category: e?.category ?? "other",
+            note: String(e?.note ?? "").slice(0, 80),
+            source: e?.source ?? "manual",
+          }));
+        return {
+          jsonrpc: "2.0",
+          id: null,
+          result: {
+            content: [{
+              type: "text",
+              text: JSON.stringify({
+                month,
+                currency: doc.currency ?? "SAR",
+                total: Math.round(total * 100) / 100,
+                count: inMonth.length,
+                byCategory,
+                monthlyBudget: budget,
+                budgetLeft: budget > 0 ? Math.round((budget - total) * 100) / 100 : null,
+                recent,
+              }, null, 2),
+            }],
+          },
+        };
+      }
+
+      case "propose_expense": {
+        const amount = Number(args.amount);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+          return { jsonrpc: "2.0", id: null, result: { content: [{ type: "text", text: "amount must be a number greater than 0" }], isError: true } };
+        }
+        const cats = ["food","groceries","transport","bills","home","health","family","shopping","learning","charity","other"];
+        const category = cats.includes(String(args.category)) ? String(args.category) : "other";
+        const params = new URLSearchParams({ amount: String(Math.round(amount * 100) / 100), category });
+        const note = String(args.note ?? "").trim().slice(0, 80);
+        if (note) params.set("note", note);
+        const day = String(args.day ?? "").trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(day)) params.set("day", day);
+        const currencies = ["SAR","EGP","AED","KWD","QAR","USD","EUR"];
+        if (currencies.includes(String(args.currency))) params.set("currency", String(args.currency));
+        const link = `muslimtracker://add-expense?${params.toString()}`;
+        return {
+          jsonrpc: "2.0",
+          id: null,
+          result: {
+            content: [{
+              type: "text",
+              text: `Nothing was saved. Send the user this link; the expense is recorded only if they open it and confirm in the app:\n${link}`,
+            }],
           },
         };
       }

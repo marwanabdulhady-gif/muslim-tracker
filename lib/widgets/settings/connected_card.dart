@@ -8,6 +8,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/sms_reader.dart';
+import '../money/money_widgets.dart' show showBankSheet;
 import '../../theme/app_palette.dart';
 
 /// "What's connected" — one honest place that says what is linked to the
@@ -104,9 +105,23 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
             on: city.isCustom),
         if (SmsReader.supported && role != UserRole.child)
           row('🏦', l10n.get('connBankSms'),
-              smsOn && (_sms ?? false) ? l10n.get('connOn') : l10n.get('connOff'),
-              on: smsOn && (_sms ?? false)),
+              smsOn && (_sms ?? false)
+                  ? l10n.get('connBankAuto')
+                  : l10n.get('connOff'),
+              on: smsOn && (_sms ?? false),
+              action: !(smsOn && (_sms ?? false))
+                  ? TextButton(
+                      onPressed: () async {
+                        await showBankSheet(context, ref);
+                        await _load();
+                      },
+                      child: Text(l10n.get('connEnable')),
+                    )
+                  : null),
+        row('💬', l10n.get('connWhatsApp'), l10n.get('connWhatsAppHint')),
         row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
+        row('🤖', l10n.get('connAssistant'), l10n.get('connAssistantHint'),
+            on: user != null),
         const SizedBox(height: 8),
         Text(l10n.get('connRevokeHint'),
             style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),

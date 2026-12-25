@@ -74,9 +74,12 @@ void main() {
     expect(find.textContaining('No account'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Off'), findsWidgets);
-    expect(find.text('Turn on'), findsOneWidget);
+    expect(find.text('Turn on'), findsWidgets); // notifications + bank messages
     expect(find.textContaining('picked by hand'), findsOneWidget);
     expect(find.textContaining('To undo'), findsOneWidget);
+    expect(find.text('AI assistants'), findsOneWidget);
+    expect(find.textContaining('nothing is saved until you tap confirm'),
+        findsOneWidget);
   });
 
   testWidgets('connected card says notifications on when allowed',
@@ -87,7 +90,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('On'), findsWidgets);
-    expect(find.text('Turn on'), findsNothing);
+    expect(find.text('Turn on'), findsOneWidget); // bank messages still off
   });
 
   testWidgets('location chip explains value before any OS prompt',

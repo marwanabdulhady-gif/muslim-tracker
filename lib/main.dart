@@ -72,7 +72,7 @@ class MuslimLeaderApp extends ConsumerWidget {
       // Grandmother test: honor the OS font size AND the in-app «أكبر» switch.
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: composeTextScaler(context, appScale)),
-        child: WellbeingSessionRecorder(child: ShareReceiverHost(child: child ?? const SizedBox.shrink())),
+        child: WellbeingSessionRecorder(child: ShareReceiverHost(child: AutoBankImportHost(child: child ?? const SizedBox.shrink()))),
       ),
       theme: AppThemes.getTheme(
         userRole,
