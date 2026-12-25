@@ -100,7 +100,6 @@ class CycleGentleNote extends ConsumerWidget {
 
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final lang = l10n.locale.languageCode;
     const color = CategoryColors.pamper;
     final ink = _ink(context);
     final line = l10n.get(cycleLineKeyFor(phase, today));
@@ -160,11 +159,21 @@ class CycleGentleNote extends ConsumerWidget {
                 ),
               ),
             ),
-            if (lang == 'ar')
-              Text(
-                'وإن لجسدك عليك حقًا',
-                style: context.text.labelSmall?.copyWith(color: p.muted),
-              ),
+            // Revealed text is never replaced, only ever accompanied: the
+            // Arabic is always shown, and its meaning sits underneath. This
+            // used to be Arabic-only, so an English reader — a revert, say —
+            // got this section with all of its Islam quietly removed.
+            Text(
+              l10n.get('cycleBodyRightAr'),
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
+              style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.6),
+            ),
+            Text(
+              l10n.get('cycleBodyRightTr'),
+              textAlign: TextAlign.center,
+              style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.4),
+            ),
           ],
         ),
       ),
@@ -186,8 +195,6 @@ class CycleCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final lang = l10n.locale.languageCode;
-    final ar = lang != 'en';
     final log = ref.watch(cycleProvider);
     final careCtx = ref.watch(careContextProvider);
     final today = DateTime.now();
@@ -381,15 +388,18 @@ class CycleCard extends ConsumerWidget {
                     _SmallTile(emoji: w.emoji, label: l10n.get(w.key)),
                 ],
               ),
-              if (ar) ...[
-                const SizedBox(height: 10),
-                Text(
-                  '«لا يزال لسانك رطبًا بذكر الله»',
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.rtl,
-                  style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.7),
-                ),
-              ],
+              const SizedBox(height: 10),
+              Text(
+                l10n.get('cycleDhikrAr'),
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+                style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.7),
+              ),
+              Text(
+                l10n.get('cycleDhikrTr'),
+                textAlign: TextAlign.center,
+                style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.4),
+              ),
             ],
           ),
         ),
@@ -430,13 +440,17 @@ class CycleCard extends ConsumerWidget {
                 for (final k in cycleHeLines) _DoLine(l10n.get(k), ink: ink),
               ],
               const SizedBox(height: 12),
-              if (ar)
-                Text(
-                  '﴿ لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ﴾',
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.rtl,
-                  style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.7),
-                ),
+              Text(
+                l10n.get('cycleVerseAr'),
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+                style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.7),
+              ),
+              Text(
+                l10n.get('cycleVerseTr'),
+                textAlign: TextAlign.center,
+                style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.4),
+              ),
             ],
           ),
         ),
