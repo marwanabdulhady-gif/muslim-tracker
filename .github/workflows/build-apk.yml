@@ -71,8 +71,28 @@ jobs:
         fi
         exit $CODE
 
+    # Same idea as Analyze above: the job log blob host is unreachable from
+    # some networks, so a failing run posts the failing tests on the PR.
     - name: Test
-      run: flutter test
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set +e
+        OUT=$(flutter test --reporter expanded 2>&1)
+        CODE=$?
+        echo "$OUT"
+        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          {
+            echo "### flutter test failed (exit $CODE)"
+            echo '```'
+            echo "$OUT" | grep -E "\[E\]|Expected:|Actual:|Which:|TestFailure|Exception|failed" | head -n 120
+            echo '--- last 60 lines ---'
+            echo "$OUT" | tail -n 60
+            echo '```'
+          } > /tmp/test-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/test-comment.md || true
+        fi
+        exit $CODE
 
     # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
     # Official google/osv-scanner-action — install.sh was removed in v2.x, so
