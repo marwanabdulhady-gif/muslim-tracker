@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/woop_plan.dart';
-import '../../providers/locale_provider.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/woop_provider.dart';
 import '../../theme/app_palette.dart';
@@ -47,7 +47,6 @@ class _WoopCardState extends ConsumerState<WoopCard> {
   }
 
   Future<void> _save() async {
-    final l10n = AppLocalizations.of(context);
     final lang = ref.read(localeProvider).languageCode;
     final plan = WoopPlan(
       wish: _wish.text,
