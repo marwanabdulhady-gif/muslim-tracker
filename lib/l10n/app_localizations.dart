@@ -836,6 +836,12 @@ class AppLocalizations {
       'friday_kahf': 'Read Surah Al-Kahf',
       'friday_ghusl': 'Ghusl & perfume',
       'friday_dua': 'Dua in the last hour before Maghrib',
+      'seasonTitle': 'Islamic seasons look',
+      'seasonSub': 'Changes by itself at maghrib in your city',
+      'rewardTermTitle': 'What to call your counter',
+      'rewardTermSub': 'Pick the word you would like for daily encouragement',
+      'rewardTermNote': 'Reward is with Allah alone — this counter is only for keeping track and encouragement, not for counting thawab.',
+      'hijriOffset': 'Moon-sighting adjustment',
       // ---- Friday, treated as its own day ----
       'friVirtuesTitle': 'What Friday carries',
       'friV_day': 'The best day the sun has risen on — Adam was created on it',
