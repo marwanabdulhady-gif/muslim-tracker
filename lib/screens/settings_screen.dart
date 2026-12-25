@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
+import '../providers/text_scale_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/reward_term_provider.dart';
 import '../providers/seasonal_provider.dart';
@@ -227,6 +228,15 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ],
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 13,
+        title: l10n.get('textSizeTitle'),
+        subtitle: l10n.get('textSizeSub'),
+        emoji: '🔤',
+        color: p.pen,
+        child: const _TextSizeSettingsBody(),
+      ),
       const SizedBox(height: 26),
       SectionCard(
         index: 12,
@@ -547,6 +557,60 @@ class _RewardTermSettingsBody extends ConsumerWidget {
         const SizedBox(height: 10),
         Text(
           l10n.get('rewardTermNote'),
+          style: context.text.bodySmall?.copyWith(color: p.muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// Grandmother test: four big tap targets for text size — no slider, no jargon.
+class _TextSizeSettingsBody extends ConsumerWidget {
+  const _TextSizeSettingsBody();
+
+  static const _steps = <(double, String)>[
+    (1.0, 'textSizeNormal'),
+    (1.15, 'textSizeLarger'),
+    (1.3, 'textSizeLargest'),
+    (1.5, 'textSizeHuge'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final current = ref.watch(textScaleProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (scale, key) in _steps)
+              ChoiceChip(
+                label: Padding(
+                  // ≥48dp tall with label — older thumbs, gloves, shaky hands.
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                  child: Text(
+                    l10n.get(key),
+                    style: TextStyle(fontSize: 14 + (scale - 1.0) * 20),
+                  ),
+                ),
+                selected: (current - scale).abs() < 0.01,
+                onSelected: (_) => ref.read(textScaleProvider.notifier).set(scale),
+                selectedColor: p.highlighter,
+                labelStyle: context.text.labelMedium?.copyWith(
+                  color: current == scale ? p.pen : p.ink,
+                  fontWeight: current == scale ? FontWeight.w800 : FontWeight.w500,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          l10n.get('textSizeNote'),
           style: context.text.bodySmall?.copyWith(color: p.muted),
         ),
       ],

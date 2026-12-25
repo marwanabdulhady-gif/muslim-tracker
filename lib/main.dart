@@ -12,6 +12,7 @@ import 'l10n/app_localizations.dart';
 import 'theme/app_themes.dart';
 import 'providers/seasonal_provider.dart';
 import 'providers/theme_mode_provider.dart';
+import 'providers/text_scale_provider.dart';
 import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
 import 'package:muslim_leader/services/notification_service.dart';
@@ -55,11 +56,17 @@ class MuslimLeaderApp extends ConsumerWidget {
     final userRole = ref.watch(userRoleProvider);
     final themeMode = ref.watch(themeModeProvider);
     final seasonal = ref.watch(seasonalProvider);
+    final appScale = ref.watch(textScaleProvider);
     final lang = locale.languageCode;
 
     return MaterialApp(
       title: 'Korrasti',
       debugShowCheckedModeBanner: false,
+      // Grandmother test: honor the OS font size AND the in-app «أكبر» switch.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: composeTextScaler(context, appScale)),
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: AppThemes.getTheme(
         userRole,
         lang: lang,

@@ -5,11 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/woop_plan.dart';
 import '../../providers/app_providers.dart';
-import '../../providers/preferences_provider.dart';
 import '../../providers/woop_provider.dart';
 import '../../theme/app_palette.dart';
 import '../journal/sketch.dart';
-import '../ui/motion.dart';
 
 /// One if-then / WOOP plan — big fields, plain words, one Save.
 /// Designed for the grandmother test: no jargon, no charts, 48dp targets.

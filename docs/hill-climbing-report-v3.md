@@ -501,3 +501,55 @@ Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · p
 
 ### 19.5 الدمج
 #32 أخضر ← rebase #25 ← #26–#31 ← أذان ← تلاوة ← Wellbeing
+
+---
+
+## 20) حجم + أمان + تحسين Flutter (من repos) + UX الجدة (2026-12-25)
+
+### 20.1 مصادر GitHub / أدلة (هذا الدور)
+| المصدر | ما أخذه |
+|---|---|
+| [ihimesh7/flutter_perf](https://github.com/ihimesh7/flutter_perf) · [youssef336/flutter-app-size-budget](https://github.com/youssef336/flutter-app-size-budget) | قياس حجم + budget في CI + تعليق diff |
+| [flutter/skills flutter-reducing-app-size](https://github.com/flutter/skills) | analyze-size · split-debug-info · tree-shake-icons · R8 · AAB |
+| [google/osv-scanner](https://github.com/google/osv-scanner) | مطابقة `pubspec.lock` مع قاعدة OSV (Pub) — exit 128 = lockfile مفقود = fail |
+| [hossam9k/masaudit](https://github.com/hossam9k/masaudit) · [MaharajaKumar/flutter-app-security-cookbook](https://github.com/MaharajaKumar/flutter-app-security-cookbook) · OWASP MASVS | cleartext=false · allowBackup=false · data-extraction · ATS |
+| [anasfik/FlutterGuard](https://github.com/anasfik/FlutterGuard) | ما يُفرَّغ من APK: مفاتيح مضمّنة = عامة دائمًا |
+| [youssef336/flutter_unused_code](https://github.com/youssef336/flutter_unused_code) · ciach | كود ميت (لا يُحذف جماعيًا بدون مدخلات فعلية) |
+| theflutterk.it size checklist · Afaq Zahir OWASP | obfuscate+split · لا `badCertificateCallback=true` |
+
+### 20.2 ما نُفِّذ — **الحجم / الكفاءة**
+1. CI `build-apk.yml`:
+   - خطوة **OSV-Scanner** بعد `pub get` (يمنع تراجع التبعيات المعروفة).
+   - **Size budget-gated**: `--analyze-size` لـ arm64 + فشل إذا > **90 MB** (المراقب ~72 MB مع offline coach).
+   - يبقى `--obfuscate --split-debug-info` على الـ split build (كان موجودًا).
+2. R8 + shrinkResources: مفعّل بالفعل (`build.gradle.kts`).
+3. خطوط مضمّنة مسبقاً بدل google_fonts runtime (يوفّر شبكة + وميض) — موجود.
+4. ملاحظة: `--analyze-size` لا يُدمج مع `--split-per-abi` (قيود Flutter) — لذا build منفصل كما في CI.
+
+### 20.3 ما نُفِّذ — **الأمان**
+| تحكّم | ملف |
+|---|---|
+| حظر HTTP كامل + trust system CA فقط (+ debug-overrides) | `android/.../xml/network_security_config.xml` |
+| `usesCleartextTraffic=false` + `networkSecurityConfig` | `AndroidManifest.xml` |
+| `allowBackup=false` + fullBackupContent + dataExtractionRules | Manifest + `backup_rules.xml` + `data_extraction_rules.xml` |
+| iOS ATS `NSAllowsArbitraryLoads=false` | `ios/Runner/Info.plist` |
+| مفتاح Supabase anon = publishable بتصميم (RLS) — **لا مفاتيح سرية في الـ binary** | `lib/config/supabase_config.dart` |
+| OSV على `pubspec.lock` في كل PR | workflow |
+
+**خارج النطاق مؤجّل (مشروط):** cert pinning للـ Supabase (يحتاج SPKI + backup pin + رسم report-first) · Play Integrity · flutter_secure_storage للتوكنز (التوكنز الآن managed auth).
+
+### 20.4 UX الجدة (تكملة بعد الأمان)
+- **حجم الخط داخل التطبيق**: `textScaleProvider` (1.0 / 1.15 / 1.3 / 1.5) + `MaterialApp.builder` يضربه في scale النظام (clamp 0.8–2.0) — لا يعطّل إعداد الهاتف.
+- بطاقة إعدادات **4 chips كبيرة** (padding ≥48dp) + l10n ar/en.
+- WOOP card: إزالة import غير مستخدم (`preferences_provider`, `motion`) — سبب أحمر CI على `6794fea`.
+
+### 20.5 حالة PR #32
+- branch: `arena/df8290d0-muslim-tracker`
+- قبل هذا الدور: CI أحمر `6794fea` (unused imports).
+- بعد الدور: commit جديد يرفعه (يُراقَب CI).
+
+### 20.6 الخطوة التالية لـ grandmother UX
+- اختبار فعلي 16pt+ و48dp على أهم أزرار FAB.
+- مسار «3 taps» من الشاشة الرئيسية للخطوة اليومية.
+- labels بجانب الأيقونات في شريط التبويب.
+- undo للإجراءات المدمّرة.

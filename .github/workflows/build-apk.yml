@@ -43,6 +43,27 @@ jobs:
     - name: Get dependencies
       run: flutter pub get
 
+    # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
+    # Exit 0 = clean · 1 = known vuln (block) · 128 = no lockfile (block).
+    # Source: google/osv-scanner + Flutter dependency-security guides.
+    - name: Scan dependencies (OSV-Scanner)
+      run: |
+        set +e
+        curl -sSfL https://raw.githubusercontent.com/google/osv-scanner/v2.8.1/install.sh \
+          -o /tmp/osv-install.sh
+        if [ ! -s /tmp/osv-install.sh ]; then
+          echo "::error::Could not download osv-scanner installer"
+          exit 1
+        fi
+        sh /tmp/osv-install.sh -b "$HOME/.local/bin"
+        "$HOME/.local/bin/osv-scanner" scan source --lockfile=pubspec.lock
+        CODE=$?
+        if [ "$CODE" -eq 128 ]; then
+          echo "::error::OSV-Scanner found no lockfile — failing closed."
+          exit 1
+        fi
+        exit $CODE
+
     - name: Run code generation
       run: flutter pub run build_runner build --delete-conflicting-outputs
 
@@ -151,12 +172,26 @@ jobs:
         flutter build apk --release --split-per-abi \
           --obfuscate --split-debug-info=build/symbols
 
-    - name: Analyze arm64 size (non-blocking)
-      continue-on-error: true
+    - name: Analyze arm64 size (budget-gated)
+      # Source: youssef336/flutter-app-size-budget pattern — fail closed when
+      # the arm64 slice grows past the offline-coach ceiling (~72 MB + headroom).
+      # --tree-shake-icons is default on release; --obfuscate is on the split build.
       run: |
         mkdir -p build/size
         flutter build apk --release --target-platform android-arm64 \
           --analyze-size --code-size-directory=build/size
+        APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+        BYTES=$(stat -c%s "$APK")
+        MB=$((BYTES / 1024 / 1024))
+        echo "arm64 APK: ${MB} MB (budget 90 MB)"
+        JSON=$(ls build/size/*code-size-analysis*.json 2>/dev/null | head -1 || true)
+        if [ -n "$JSON" ]; then
+          python3 -c "import json,sys;d=json.load(open(sys.argv[1]));c=d.get('contents') or [];[print('%.1f MB  %s'%(r.get('size',0)/1048576,r.get('name'))) for r in c[:12]]" "$JSON" || true
+        fi
+        if [ "$MB" -gt 90 ]; then
+          echo "::error::arm64 APK ${MB} MB exceeds 90 MB size budget"
+          exit 1
+        fi
 
     - name: Name the APKs
       run: |
