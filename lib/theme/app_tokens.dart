@@ -10,6 +10,24 @@ class AppSpace {
   static const double xxl = 24;
   static const double page = 16; // horizontal page gutter
 
+  /// **The smallest a thing you are meant to tap may be.**
+  ///
+  /// 48dp, which is both the Material guidance and the WCAG 2.5.5 target size,
+  /// and it is here as a number rather than a habit because this app is built
+  /// for somebody who may be holding the phone in one hand, in a hurry, with
+  /// reading glasses on. A 26dp emoji is a perfectly good target for whoever
+  /// wrote the code and a coin toss for the person it was written for.
+  ///
+  /// Two things in the app were below it when this was added: the GPS button on
+  /// the city picker — 34dp, and it is the button that answers «أنا فين؟» on the
+  /// first run — and the category emoji in the bank-message list, 26dp.
+  static const double touch = 48;
+
+  /// The floor for a control that sits inside a dense row, where 48 would push
+  /// the row apart. Still comfortably above the 44dp that iOS asks for, and
+  /// never used for anything a grandmother has to find on her own.
+  static const double touchCompact = 44;
+
   /// Where the red margin rule is drawn on ruled paper. See `PaperBackground`.
   static const double marginRule = 34;
 

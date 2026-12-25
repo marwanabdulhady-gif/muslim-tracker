@@ -878,6 +878,7 @@ class AppLocalizations {
       'highLatSeventh': 'A seventh of the night',
       'highLatTwilight': 'From the twilight angle',
       'highLatNote': 'Only matters far north or far south. Your times were already using the middle-of-the-night rule.',
+      'changeCategory': 'Change the category',
       'hijriOffset': 'Moon-sighting adjustment',
       // ---- Friday, treated as its own day ----
       'friVirtuesTitle': 'What Friday carries',
@@ -1097,6 +1098,7 @@ class AppLocalizations {
       'highLatSeventh': 'سُبع الليل',
       'highLatTwilight': 'من زاوية الشفق',
       'highLatNote': 'دي بتهم بس في الشمال أو الجنوب البعيد. مواقيتك كانت أصلًا بتتحسب بقاعدة منتصف الليل.',
+      'changeCategory': 'غيّري التصنيف',
       // المواسم
       'seasonTitle': 'مظهر المواسم الإسلامية',
       'seasonSub': 'يتبدّل تلقائيًا مع أذان المغرب في مدينتك',

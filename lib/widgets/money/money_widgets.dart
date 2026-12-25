@@ -511,9 +511,24 @@ class _BankImportListState extends ConsumerState<BankImportList> {
                                     value: _picked.contains(t.ref),
                                     activeColor: moneyColor,
                                     onChanged: (v) => setState(() => v == true ? _picked.add(t.ref) : _picked.remove(t.ref)),
-                                    secondary: GestureDetector(
-                                      onTap: () => _pickCategory(t),
-                                      child: Text(expenseCategory(_cats[t.ref] ?? t.category).emoji, style: const TextStyle(fontSize: 26)),
+                                    // Was a bare 26pt emoji: a 26dp target for the
+                                    // one control in this row that is not the
+                                    // checkbox. The emoji stays the same size —
+                                    // only the area that answers a thumb grew.
+                                    secondary: Semantics(
+                                      button: true,
+                                      label: l10n.get('changeCategory'),
+                                      child: InkWell(
+                                        onTap: () => _pickCategory(t),
+                                        borderRadius: BorderRadius.circular(AppRadius.md),
+                                        child: SizedBox.square(
+                                          dimension: AppSpace.touchCompact,
+                                          child: Center(
+                                            child: Text(expenseCategory(_cats[t.ref] ?? t.category).emoji,
+                                                style: const TextStyle(fontSize: 26)),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                     title: Text(
                                       '${money(t.amount)} ${t.currency.isEmpty ? cur : l10n.get('cur_${t.currency}')}'

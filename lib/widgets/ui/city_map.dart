@@ -156,9 +156,12 @@ class _GpsButton extends ConsumerWidget {
               ));
             }
           },
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Doodle(Icons.my_location, size: 18, color: p.pen),
+          // Was 8 + 18 + 8 = 34dp across. This is the button that answers
+          // «أنا فين؟» during the first run, on a phone held in one hand, by
+          // somebody who may not have steady hands. It is now a full 48.
+          child: SizedBox.square(
+            dimension: AppSpace.touch,
+            child: Center(child: Doodle(Icons.my_location, size: 20, color: p.pen)),
           ),
         ),
       ),
