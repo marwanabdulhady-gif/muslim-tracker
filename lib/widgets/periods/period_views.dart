@@ -126,7 +126,7 @@ class PeriodSwitch extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Text(label,
                       style: context.text.titleMedium?.copyWith(
-                        color: const Color(0xFF2B2B2B),
+                        color: NoteInk.onPaper,
                         fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
                       )),
                 ],
@@ -273,12 +273,12 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             FittedBox(
-              child: Text(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+              child: Text(value, style: context.text.headlineSmall?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
             ),
             Text(label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: context.text.labelMedium?.copyWith(color: const Color(0xFF4A4A4A), height: 1.15)),
+                style: context.text.labelMedium?.copyWith(color: NoteInk.mutedOnPaper, height: 1.15)),
           ],
         ),
       ),

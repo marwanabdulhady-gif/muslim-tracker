@@ -431,14 +431,14 @@ class PrayerTimesPreview extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('🕌 ${city.name(lang)}', style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614))),
+          Text('🕌 ${city.name(lang)}', style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper)),
           const SizedBox(height: 6),
           for (final r in rows)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  Expanded(child: Text(l10n.get(r.$1), style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)))),
+                  Expanded(child: Text(l10n.get(r.$1), style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper))),
                   Text(hm(r.$2), style: context.text.titleMedium?.copyWith(color: const Color(0xFF5A4D2A))),
                 ],
               ),

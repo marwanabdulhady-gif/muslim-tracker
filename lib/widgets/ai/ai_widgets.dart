@@ -316,7 +316,7 @@ class _InsightsCardState extends ConsumerState<InsightsCard> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(text(all[n]), style: context.text.bodyLarge?.copyWith(color: const Color(0xFF2B2B2B), height: 1.4)),
+                      Text(text(all[n]), style: context.text.bodyLarge?.copyWith(color: NoteInk.onPaper, height: 1.4)),
                       if (all[n].action != null) ...[
                         const SizedBox(height: 6),
                         _actionChip(context, ref, all[n].action!, label: l10n.get(all[n].action!.label), color: CategoryColors.tasks),
@@ -378,8 +378,16 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 0),
-      child: StickyNote(
-        color: const Color(0xFFF4EBDD),
+      child: Builder(builder: (context) {
+        // The coach's daily note. Its paper is always cream, in both themes, so
+        // its words must always be dark. They used to be `p.ink`, which is dark
+        // by day and cream at night — 1.02:1 on this very paper, i.e. the note
+        // was blank after sunset. The ink now comes off the paper.
+        const paper = Color(0xFFF4EBDD);
+        const ink = NoteInk.onPaper;
+        const muted = NoteInk.mutedOnPaper;
+        return StickyNote(
+        color: paper,
         angle: -0.01,
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -387,14 +395,14 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(nudge.title, style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+              Text(nudge.title, style: context.text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
-              Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),
+              Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: ink, height: 1.4)),
               if (ref.watch(woopProvider).isReady) ...[
                 const SizedBox(height: 6),
                 Text(
                   ref.watch(woopProvider).ifThen(lang),
-                  style: context.text.labelMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w700, height: 1.35),
+                  style: context.text.labelMedium?.copyWith(color: muted, fontWeight: FontWeight.w700, height: 1.35),
                 ),
               ],
               if (nudge.action != null) ...[
@@ -404,7 +412,8 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
             ]),
           ),
         ]),
-      ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1),
+        );
+      }).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1),
     );
   }
 }
@@ -665,7 +674,7 @@ class CoachButton extends ConsumerWidget {
   /// the screen where it is looked at most at night. The dark pair is 11.9:1,
   /// the light one 10.5:1, both far above WCAG AA.
   static const _noteLight = Color(0xFFF4EBDD);
-  static const _inkLight = Color(0xFF2E3446);
+  static const _inkLight = NoteInk.onPaper;
   static const _noteDark = Color(0xFF2A2622);
   static const _inkDark = Color(0xFFEFE3D2);
 

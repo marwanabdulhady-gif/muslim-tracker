@@ -327,12 +327,12 @@ Widget _sticky(BuildContext context, String value, String label, int i) {
       padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
       child: Column(children: [
         FittedBox(
-          child: Text(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+          child: Text(value, style: context.text.headlineSmall?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
         ),
         Text(label,
             maxLines: 2,
             textAlign: TextAlign.center,
-            style: context.text.labelSmall?.copyWith(color: const Color(0xFF4A4A4A), height: 1.1)),
+            style: context.text.labelSmall?.copyWith(color: NoteInk.mutedOnPaper, height: 1.1)),
       ]),
     ),
   );

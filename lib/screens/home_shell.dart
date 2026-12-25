@@ -254,6 +254,11 @@ class _IndexTabs extends StatelessWidget {
               children: List.generate(tabs.length, (i) {
                 final sel = i == index;
                 final t = tabs[i];
+                // The tab's own paper, and an ink chosen *from it*. This used
+                // to be a fixed near-black, which in dark mode put the three
+                // words you navigate the whole app with at 1.7:1 — see AppInk.
+                final surface = Color.alphaBlend(t.color, p.card);
+                final tabInk = AppInk.on(surface);
                 return Expanded(
                   child: Semantics(
                     selected: sel,
@@ -268,7 +273,7 @@ class _IndexTabs extends StatelessWidget {
                         height: sel ? 60 : 48,
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
-                          color: Color.alphaBlend(t.color, p.card),
+                          color: surface,
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                           boxShadow: [
                             BoxShadow(
@@ -284,7 +289,7 @@ class _IndexTabs extends StatelessWidget {
                             AnimatedScale(
                               scale: sel ? 1.15 : 1,
                               duration: AppMotion.medium,
-                              child: EmojiGlyph(t.emoji, size: (18) * 1.1),
+                              child: EmojiGlyph(t.emoji, size: (18) * 1.1, color: tabInk),
                             ),
                             const SizedBox(width: 6),
                             Flexible(
@@ -293,7 +298,7 @@ class _IndexTabs extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: context.text.titleSmall?.copyWith(
-                                  color: const Color(0xFF2B2B2B),
+                                  color: tabInk,
                                   fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
                                 ),
                               ),

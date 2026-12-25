@@ -503,12 +503,12 @@ class EmptyState extends StatelessWidget {
               width: 220,
               child: Column(
                 children: [
-                  Doodle(icon, size: 44, color: const Color(0xFF6B5A2E)),
+                  Doodle(icon, size: 44, color: NoteInk.mutedOnPaper),
                   const SizedBox(height: 8),
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: context.text.headlineSmall?.copyWith(color: const Color(0xFF3B3320)),
+                    style: context.text.headlineSmall?.copyWith(color: NoteInk.onPaper),
                   ),
                 ],
               ),

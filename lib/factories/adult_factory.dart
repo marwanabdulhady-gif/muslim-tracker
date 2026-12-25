@@ -473,7 +473,7 @@ class AdultFactory implements SectionFactory {
                       child: StatefulTextField(
                         key: ValueKey('mainTask_${data.id}'),
                         initialValue: data.mainTask,
-                        style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)),
+                        style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper),
                         decoration: InputDecoration(
                           labelText: '★ ${l10n.get('focusOfDay')}',
                           labelStyle: context.text.titleMedium?.copyWith(color: const Color(0xFF7A6A3A)),

@@ -203,7 +203,7 @@ Future<void> showKhatmaSheet(BuildContext context, WidgetRef ref) async {
                 StickyNote(
                   angle: 0.01,
                   child: Text(l10n.fmt('perDayHint', {'n': perDay}),
-                      style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614))),
+                      style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
                 ),
                 const SizedBox(height: 16),
                 Row(

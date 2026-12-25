@@ -141,7 +141,7 @@ class NextPrayerCard extends ConsumerWidget {
       final current = today ? schedule.currentFard(now) : null;
       final currentLogged = current != null && data.prayerStatus[current]?.fard == true;
       final next = today ? schedule.nextFard(now) : null;
-      const ink = Color(0xFF2E2614);
+      const ink = NoteInk.onPaper;
       const soft = Color(0xFF7A6A3A);
 
       String doodle;

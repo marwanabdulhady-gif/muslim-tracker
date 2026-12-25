@@ -70,10 +70,11 @@ class LocalModelCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final absent = ref.watch(localCoachProvider.select((s) => s.stage == LocalStage.absent));
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      // Same cream paper as the coach's daily note, so the same dark ink. This
+      // line was `p.ink` and disappeared entirely at night.
       child: StickyNote(
         color: const Color(0xFFF4EBDD),
         angle: -0.008,
@@ -82,7 +83,7 @@ class LocalModelCard extends ConsumerWidget {
             ? Row(children: [
                 Expanded(
                   child: Text(l10n.get('lcTitle'),
-                      style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+                      style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
                 _pencilButton(context, l10n.get('lcDownloadAny'), () => showLocalModels(context)),

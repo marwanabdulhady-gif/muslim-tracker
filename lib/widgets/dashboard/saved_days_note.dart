@@ -65,7 +65,7 @@ class _SavedDaysNoteState extends ConsumerState<SavedDaysNote> {
         final l10n = AppLocalizations.of(context);
         final lang = ref.watch(localeProvider).languageCode;
         final last = westernDigits(DateFormat('d MMMM', lang).format(days.first));
-        const ink = Color(0xFF2B2B2B);
+        const ink = NoteInk.onPaper;
         return Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 16, AppSpace.page, 4),
           child: StickyNote(

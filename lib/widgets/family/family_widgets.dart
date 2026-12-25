@@ -467,7 +467,7 @@ class _CheerNote extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(cheer.message, style: context.text.titleMedium?.copyWith(color: const Color(0xFF2B2B2B))),
+                  Text(cheer.message, style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
                   Text('— ${state.avatarOf(cheer.fromUser)} ${state.nameOf(cheer.fromUser)}',
                       style: context.text.labelMedium?.copyWith(color: const Color(0xFF6B6B6B))),
                 ],

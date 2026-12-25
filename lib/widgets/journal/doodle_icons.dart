@@ -4,6 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
 
+/// Last-resort ink for a hand-drawn icon when neither the caller, the ambient
+/// [IconTheme] nor the palette offers one. This is a *generic* pen colour for
+/// any surface, deliberately not [NoteInk.onPaper] — an icon drawn on the page
+/// and an icon written on a paper note are not the same thing, and borrowing
+/// the note's ink for both is how the app ended up with eight different darks.
+const _fallbackInk = Color(0xFF2B2B2B);
+
 /// Hand-drawn icons: a drop-in for [Icon] that draws the app's icons in the
 /// same pen as the journal (wobbly strokes, round ends, a little overshoot).
 /// Unknown icons fall back to the regular [Icon].
@@ -19,7 +26,7 @@ class Doodle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
     final s = size ?? theme.size ?? 24;
-    final c = color ?? theme.color ?? const Color(0xFF2B2B2B);
+    final c = color ?? theme.color ?? _fallbackInk;
     final icon = this.icon;
     if (icon == null) return SizedBox.square(dimension: s);
     final draw = _glyphs[icon];
@@ -337,7 +344,7 @@ class EmojiGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = _emojiGlyphs[_key(emoji)];
     if (g == null) return Text(emoji, style: TextStyle(fontSize: size * 0.92, height: 1));
-    final ink = color ?? Theme.of(context).extension<AppPalette>()?.ink ?? DefaultTextStyle.of(context).style.color ?? const Color(0xFF2B2B2B);
+    final ink = color ?? Theme.of(context).extension<AppPalette>()?.ink ?? DefaultTextStyle.of(context).style.color ?? _fallbackInk;
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(painter: _GlyphPainter(g, ink, emoji.hashCode)),

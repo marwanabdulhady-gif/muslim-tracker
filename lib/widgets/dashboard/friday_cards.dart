@@ -81,7 +81,6 @@ class FridayWeekCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final ink = fridayInk(context);
     final data = ref.watch(dailyEntryProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
@@ -92,6 +91,16 @@ class FridayWeekCard extends ConsumerWidget {
     // a Friday that had already been and gone.
     final left = DateUtils.dateOnly(friday).difference(today).inDays;
     final tint = CategoryColors.friday.withValues(alpha: context.isDark ? 0.18 : 0.10);
+    // Friday's note is the one paper in the app that genuinely changes colour
+    // at night — pale green by day, deep green after dark. So its words cannot
+    // come from the page palette either; they come off the paper. The subtitle
+    // was `p.muted`, which put a grey meant for the dark *page* onto a pale
+    // green note: 2.98:1 by day and 1.95:1 at night. And the note's own dark
+    // green was being washed 32% toward tan by the note painter, which is why
+    // it looked like neither theme.
+    final paper = context.isDark ? const Color(0xFF22322C) : const Color(0xFFE4F0E9);
+    final noteInk = NoteInk.forPaper(NoteInk.surfaceOf(paper));
+    final noteMuted = NoteInk.mutedForPaper(NoteInk.surfaceOf(paper));
 
     // When the open day *is* the Friday we are describing, the ticks write to
     // that day. Otherwise they would silently write to a different date, so
@@ -112,7 +121,7 @@ class FridayWeekCard extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
       child: StickyNote(
-        color: context.isDark ? const Color(0xFF22322C) : const Color(0xFFE4F0E9),
+        color: paper,
         angle: 0.008,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,7 +141,7 @@ class FridayWeekCard extends ConsumerWidget {
             const SizedBox(height: 2),
             Text(
               l10n.get('friWeekSub'),
-              style: context.text.labelLarge?.copyWith(color: p.muted, height: 1.35),
+              style: context.text.labelLarge?.copyWith(color: noteMuted, height: 1.35),
             ),
             const SizedBox(height: 10),
             // The day itself, named and dated.
@@ -154,7 +163,7 @@ class FridayWeekCard extends ConsumerWidget {
               style: context.text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            FridayVirtuesList(ink: p.ink, muted: p.muted),
+            FridayVirtuesList(ink: noteInk, muted: noteMuted),
             const SizedBox(height: 6),
             Text(
               l10n.get('friSunnahsOf'),
@@ -220,7 +229,7 @@ class FridayWeekCard extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           l10n.get(k),
-                          style: context.text.titleMedium?.copyWith(color: p.ink),
+                          style: context.text.titleMedium?.copyWith(color: noteInk),
                         ),
                       ),
                     ],
@@ -230,12 +239,12 @@ class FridayWeekCard extends ConsumerWidget {
             const SizedBox(height: 6),
             Text(
               fridayClosingLine(done, l10n.locale.languageCode),
-              style: context.text.bodyMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w700, height: 1.45),
+              style: context.text.bodyMedium?.copyWith(color: noteInk, fontWeight: FontWeight.w700, height: 1.45),
             ),
             const SizedBox(height: 4),
             Text(
               l10n.get('friWindowNote'),
-              style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35),
+              style: context.text.labelSmall?.copyWith(color: noteMuted, height: 1.35),
             ),
           ],
         ),

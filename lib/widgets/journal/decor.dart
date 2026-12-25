@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'decor.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import 'paper.dart';
@@ -173,7 +174,72 @@ class _StampPainter extends CustomPainter {
 /// How the note's edge was cut.
 enum NoteEdge { straight, zigzag, torn, spiral }
 
-const _noteInk = Color(0xFF2E3446); // the dark pen outline of the cut-outs
+const _noteInk = Color(0xFF3B3320); // the dark pen outline of the cut-outs
+
+/// The paper a note is cut from, and the ink that can be read on it — always
+/// as a pair.
+///
+/// This class exists because the app had grown two opposite conventions for
+/// the same object. The coach's floating note carried its own paper *and* its
+/// own ink in both themes and was correct. Four other notes took a pale paper
+/// and then coloured their text with `context.palette.ink` — which is dark in
+/// light mode and **cream** in dark mode, painted onto that same pale paper.
+///
+/// Measured, on the note the coach writes its daily message on:
+///
+///     cream ink #EDE4D0 on paper #F1E5D2  ->  1.02:1
+///
+/// One-point-oh-two to one. The words were simply not there at night. The
+/// primitive itself had the right answer all along — it merges a dark
+/// `DefaultTextStyle` onto every note — and the call sites overrode it.
+///
+/// So: a note's ink belongs to the note, not to the page. Read it from here.
+class NoteInk {
+  /// Pen ink for the words on a light paper note. 9.8:1 on the standard yellow.
+  static const Color onPaper = Color(0xFF3B3320);
+
+  /// Pencil-grey for the smaller line under it. Still 5.6:1 on that paper.
+  static const Color mutedOnPaper = Color(0xFF6B5A2E);
+
+  /// Pen ink when the note itself is a dark paper. 11.9:1 on #2A2622.
+  static const Color onDarkPaper = Color(0xFFEFE3D2);
+
+  /// The muted line on a dark paper note. 6.4:1 on #2A2622.
+  static const Color mutedOnDarkPaper = Color(0xFFB9AC98);
+
+  /// Pick the right pair for a note whose paper is [paper].
+  ///
+  /// Chosen from the *paper's own luminance*, not from `context.isDark` — a
+  /// yellow sticky note stays yellow at night, so its ink must stay dark even
+  /// though the page around it has gone dark. Reading the brightness off the
+  /// ambient theme instead is exactly the mistake that made the text vanish.
+  static Color forPaper(Color paper) =>
+      paper.computeLuminance() > 0.35 ? onPaper : onDarkPaper;
+
+  /// The quieter line under [forPaper].
+  static Color mutedForPaper(Color paper) =>
+      paper.computeLuminance() > 0.35 ? mutedOnPaper : mutedOnDarkPaper;
+
+  /// True when this paper is dark enough to need light ink on it.
+  static bool isDarkPaper(Color paper) => paper.computeLuminance() <= 0.35;
+
+  /// The tan wash a light note gets, and the reason it is a wash and not a
+  /// lerp: see [StickyNote.surfaceOf].
+  static const Color _tan = Color(0xFFEAD9BC);
+
+  /// The colour the note is actually painted, given the colour asked for.
+  ///
+  /// Every note used to be lerped 32% toward tan, on the reasoning that real
+  /// scrapbook paper is slightly faded. True — but it was applied
+  /// unconditionally, so a call site that had carefully picked a dark paper for
+  /// night time got `#22322C` back as `#62675A`, a muddy grey-green that
+  /// matched neither the light theme nor the dark one. The wash belongs to
+  /// light paper only; dark paper is left exactly as asked for.
+  static Color surfaceOf(Color color) {
+    if (isDarkPaper(color)) return color;
+    return Color.lerp(color, _tan, 0.32)!;
+  }
+}
 
 class StickyNote extends StatelessWidget {
   final Widget child;
@@ -200,10 +266,23 @@ class StickyNote extends StatelessWidget {
   /// hand-made rather than a grid.
   static NoteEdge edgeFor(int i) => const [NoteEdge.torn, NoteEdge.straight, NoteEdge.spiral, NoteEdge.zigzag][i % 4];
 
+  /// The colour this note ends up painted — useful for picking an ink that will
+  /// actually be readable on it. See [NoteInk].
+  Color get surface => NoteInk.surfaceOf(color);
+
+  /// The pen colour [child] will inherit, so call sites that need to colour
+  /// text themselves can stay consistent with the default instead of
+  /// overriding it with something the theme will flip underneath them.
+  Color get ink => NoteInk.forPaper(surface);
+
+  /// The quieter line under [ink].
+  Color get muted => NoteInk.mutedForPaper(surface);
+
   @override
   Widget build(BuildContext context) {
-    // earthy, slightly faded paper like the scrapbook cut-outs
-    final base = Color.lerp(color, const Color(0xFFEAD9BC), 0.32)!;
+    // Earthy, slightly faded paper like the scrapbook cut-outs — but only when
+    // the paper is light. See NoteInk.surfaceOf.
+    final base = surface;
     final pad = padding.add(EdgeInsets.only(
       bottom: edge == NoteEdge.zigzag || edge == NoteEdge.torn ? 5 : 0,
     )).add(EdgeInsetsDirectional.only(start: edge == NoteEdge.spiral ? 10 : 0));
@@ -214,7 +293,9 @@ class StickyNote extends StatelessWidget {
         foregroundPainter: _NotePainter(base, edge, curl, Directionality.of(context) == TextDirection.rtl, back: false),
         child: Padding(
           padding: pad,
-          child: DefaultTextStyle.merge(style: const TextStyle(color: Color(0xFF3B3320)), child: child),
+          // The note sets its own ink, derived from its own paper. Anything
+          // inside that does not name a colour gets one that can be read.
+          child: DefaultTextStyle.merge(style: TextStyle(color: ink), child: child),
         ),
       ),
     );
@@ -358,7 +439,7 @@ class Polaroid extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       caption!,
-                      style: context.text.titleMedium?.copyWith(color: const Color(0xFF2B2B2B)),
+                      style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper),
                     ),
                   ),
               ],

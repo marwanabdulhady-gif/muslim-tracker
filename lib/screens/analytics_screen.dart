@@ -211,8 +211,8 @@ class _StatNote extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: context.text.headlineMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.1)),
-            Text(label, style: context.text.labelLarge?.copyWith(color: const Color(0xFF6A5C38))),
+            Text(value, style: context.text.headlineMedium?.copyWith(color: NoteInk.onPaper, height: 1.1)),
+            Text(label, style: context.text.labelLarge?.copyWith(color: NoteInk.mutedOnPaper)),
           ],
         ),
       ),

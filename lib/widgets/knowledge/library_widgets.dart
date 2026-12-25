@@ -70,7 +70,7 @@ class LibraryShelf extends ConsumerWidget {
           StickyNote(
             angle: -0.01,
             child: Text(l10n.get('libraryEmpty'),
-                style: context.text.titleMedium?.copyWith(color: const Color(0xFF3B3320))),
+                style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
           ),
         for (var i = 0; i < active.length; i++) ...[
           LibraryCard(item: active[i], index: i)

@@ -337,15 +337,15 @@ class PlanCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(plan.nameIn(lang), style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614))),
+                    Text(plan.nameIn(lang), style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper)),
                     Text(l10n.fmt('sessionOf', {'n': active.done.length, 't': sessions.length}),
-                        style: context.text.labelLarge?.copyWith(color: const Color(0xFF6A5C38))),
+                        style: context.text.labelLarge?.copyWith(color: NoteInk.mutedOnPaper)),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: l10n.get('changePlan'),
-                icon: const Doodle(Icons.swap_horiz_rounded, color: Color(0xFF6A5C38)),
+                icon: const Doodle(Icons.swap_horiz_rounded, color: NoteInk.mutedOnPaper),
                 onPressed: () => showPlanPicker(context, ref),
               ),
             ],
@@ -374,11 +374,11 @@ class PlanCard extends ConsumerWidget {
             Row(children: [
               InkStamp(center: '✓', color: p.accent, size: 56),
               const SizedBox(width: 10),
-              Expanded(child: Text(l10n.get('planComplete'), style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614)))),
+              Expanded(child: Text(l10n.get('planComplete'), style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper))),
             ])
           else ...[
             Text('${l10n.get('todaySession')}: ${s.title} · ${s.minutes} ${l10n.get('minShort')}',
-                style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614))),
+                style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
             const SizedBox(height: 4),
             for (final step in s.steps)
               Padding(
@@ -387,7 +387,7 @@ class PlanCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('•  ', style: TextStyle(color: plan.color, fontSize: 16)),
-                    Expanded(child: Text(step, style: context.text.bodyMedium?.copyWith(color: const Color(0xFF3B3320)))),
+                    Expanded(child: Text(step, style: context.text.bodyMedium?.copyWith(color: NoteInk.onPaper))),
                   ],
                 ),
               ),

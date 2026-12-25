@@ -214,7 +214,7 @@ class HeroHeader extends ConsumerWidget {
                           child: Text(
                             '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
                             textAlign: TextAlign.center,
-                            style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
+                            style: context.text.labelMedium?.copyWith(color: NoteInk.onPaper, height: 1.1),
                           ),
                         ),
                       ],

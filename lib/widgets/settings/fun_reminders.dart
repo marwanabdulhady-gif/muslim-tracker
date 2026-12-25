@@ -135,9 +135,9 @@ class _NudgeTile extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(l10n.get(kind.titleKey),
-                          style: context.text.titleLarge?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+                          style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
                       Text(l10n.get(kind.subKey),
-                          style: context.text.bodySmall?.copyWith(color: const Color(0xFF5A5A5A), height: 1.3)),
+                          style: context.text.bodySmall?.copyWith(color: NoteInk.mutedOnPaper, height: 1.3)),
                     ],
                   ),
                 ),
@@ -171,8 +171,8 @@ class _NudgeTile extends ConsumerWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(sample.title(lang),
-                                          style: context.text.titleSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
-                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
+                                          style: context.text.titleSmall?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
+                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: NoteInk.mutedOnPaper)),
                                     ],
                                   ),
                                 ),
@@ -328,7 +328,7 @@ class _Pill extends StatelessWidget {
           border: Border.all(color: color.withValues(alpha: selected ? 1 : 0.4)),
         ),
         child: Text(label,
-            style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : const Color(0xFF2B2B2B), fontWeight: FontWeight.w700)),
+            style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : NoteInk.onPaper, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -366,7 +366,7 @@ class _TimePill extends StatelessWidget {
           Doodle(Icons.schedule_rounded, size: 15, color: color),
           const SizedBox(width: 4),
           Text(formatMinutes(context, minutes),
-              style: context.text.labelLarge?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+              style: context.text.labelLarge?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
         ]),
       ),
     );
