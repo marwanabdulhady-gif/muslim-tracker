@@ -23,8 +23,6 @@ void main() {
       .where((f) => f.path.endsWith('.dart'))
       .toList();
 
-  Iterable<String> get(String name) => RegExp('android\\.permission\\.$name"').allMatches(manifest).map((m) => m.group(0)!);
-
   bool declares(String permission) => manifest.contains('android.permission.$permission"');
 
   test('the manifest is the real one and it parses', () {
