@@ -45,6 +45,7 @@ class CategoryColors {
   static const family = Color(0xFF7C3AED);
   static const tasks = Color(0xFF0D9488);
   static const household = Color(0xFFE0558A);
+  static const pamper = Color(0xFFB85C9E); // women's self-care & balance
   static const gold = Color(0xFFC9A227);
   static const streak = Color(0xFFF97316);
   static const money = Color(0xFFB7791F);

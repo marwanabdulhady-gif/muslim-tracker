@@ -6,9 +6,11 @@ import '../data/suggested_tasks.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../logic/dialect_profile.dart';
+import '../logic/self_care.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/self_care_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -37,6 +39,7 @@ import '../data/family/family.dart';
 import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
 import '../widgets/family/relatives_widgets.dart';
+import '../widgets/selfcare/care_card.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -120,6 +123,17 @@ class AdultFactory implements SectionFactory {
           progress: houseDone / householdKeys.length,
           summary: '$houseDone / ${householdKeys.length}',
           build: (c) => _household(c, ref, data, 3),
+        ),
+      if (female && on(Habit.care))
+        SectionDef(
+          id: 'care',
+          title: l10n.get('careTitle'),
+          color: CategoryColors.pamper,
+          painter: carePainter,
+          // No progress ring on purpose: self-care is never "incomplete".
+          summary: careSummary(data, l10n, ref),
+          wide: true,
+          build: (c) => const CareSection(index: 3),
         ),
       if (on(Habit.parents))
         SectionDef(
@@ -878,6 +892,21 @@ class AdultFactory implements SectionFactory {
       );
     });
   }
+
+  // ------------------------------------------------------------------ Care
+  /// Short, kind line under the "دلّعي نفسك" tile — never a score.
+  String careSummary(DailyEntry data, AppLocalizations l10n, WidgetRef ref) {
+    final lang = l10n.locale.languageCode;
+    final now = DateTime.now();
+    final rhythm = ref.watch(careRhythmProvider);
+    final due = TreatmentKind.values.where((k) => rhythm.isDue(k, now)).length;
+    final today = CareDaily.all.where((k) => data.roleSpecificTasks[k] == true).length;
+    final ar = lang != 'en';
+    if (today > 0 && due == 0) return ar ? '🤍 دلّعتي نفسك النهارده' : '🤍 You cared for yourself today';
+    if (today > 0) return ar ? '🤍 $today النهارده · 💅 $due دلع ممكن' : '🤍 $today today · 💅 $due pamper possible';
+    if (due > 0) return ar ? '💅 $due حاجة ممكن دلع خفيف' : '💅 $due gentle pamper${due == 1 ? '' : 's'} possible';
+    return l10n.get('careSummaryDefault');
+  }
 }
 
 /// Five stars (like "Hijab progress" in the printed journal); each star = 20%.
@@ -916,4 +945,5 @@ class StarRating extends StatelessWidget {
       }),
     );
   }
+
 }

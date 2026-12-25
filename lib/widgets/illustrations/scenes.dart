@@ -851,3 +851,66 @@ void walletPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
   }
   doneSparkles(canvas, done, c.accent);
 }
+
+// ------------------------------------------------------------------- Care
+/// Self-care & pamper: a little cream jar with a heart and rising sparkles.
+/// The lid lifts slightly and steam of care rises when the day is logged.
+void carePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 56), 44, c.accent, done);
+  final lift = 2.5 * wave(t, 1);
+  // jar body
+  final jar = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(50, 66), width: 52, height: 40),
+    const Radius.circular(10),
+  );
+  canvas.drawRRect(jar, fillP(c.soft));
+  canvas.drawRRect(jar, strokeP(c.ink, 2.4));
+  // cream level that rises a little on the loop
+  final level = 60 + 2 * wave(t, 1.5);
+  canvas.drawPath(
+    Path()
+      ..moveTo(26, level)
+      ..quadraticBezierTo(38, level - 4, 50, level)
+      ..quadraticBezierTo(62, level + 4, 74, level)
+      ..lineTo(74, 84)
+      ..lineTo(26, 84)
+      ..close(),
+    fillP(c.accent.withValues(alpha: 0.75)),
+  );
+  canvas.drawRRect(jar, strokeP(c.ink, 2.4));
+  // lid, gently bobbing
+  final lid = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: Offset(50, 40 + lift), width: 58, height: 13),
+    const Radius.circular(6),
+  );
+  canvas.drawRRect(lid, fillP(c.paper));
+  canvas.drawRRect(lid, strokeP(c.ink, 2.4));
+  // heart on the jar
+  final beat = 1 + 0.08 * wave(t, 2);
+  canvas.save();
+  canvas.translate(50, 68);
+  canvas.scale(beat);
+  final heart = Path()
+    ..moveTo(0, 8)
+    ..cubicTo(-11, 1, -11, -8, -4, -8)
+    ..cubicTo(-1, -8, 0, -5, 0, -4)
+    ..cubicTo(0, -5, 1, -8, 4, -8)
+    ..cubicTo(11, -8, 11, 1, 0, 8)
+    ..close();
+  canvas.drawPath(heart, fillP(c.paper));
+  canvas.drawPath(heart, strokeP(c.ink, 1.8));
+  canvas.restore();
+  // rising sparkles (only when something was logged)
+  if (done > 0.02) {
+    for (var i = 0; i < 3; i++) {
+      final p = (t + i / 3) % 1;
+      sparkle(
+        canvas,
+        Offset(34 + i * 16 + math.sin(p * 6) * 3, 34 - p * 22),
+        (1 - p) * 4 * done.clamp(0.0, 1.0),
+        c.accent.withValues(alpha: (1 - p).clamp(0.0, 1.0)),
+      );
+    }
+  }
+  doneSparkles(canvas, done, c.accent);
+}

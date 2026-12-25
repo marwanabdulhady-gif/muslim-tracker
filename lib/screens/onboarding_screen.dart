@@ -43,7 +43,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final steps = _steps;
     final i = steps.indexOf(_step);
     if (i < steps.length - 1) {
-      setState(() => _step = steps[i + 1]);
+      final goingTo = steps[i + 1];
+      setState(() {
+        // A woman's journal starts with the two areas only she has: her home
+        // and looking after herself (both can be turned off in one tap).
+        if (goingTo == 1) {
+          _habits = {
+            ...Habit.starter,
+            if (ref.read(userRoleProvider) == UserRole.adultFemale) ...[Habit.household, Habit.care],
+          };
+        }
+        _step = goingTo;
+      });
     } else {
       if (!_isKid) ref.read(habitsProvider.notifier).set(_habits);
       ref.read(onboardedProvider.notifier).complete();
