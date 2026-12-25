@@ -579,7 +579,10 @@ class CoachButton extends ConsumerWidget {
       label: '${l10n.get('coachTitle')} — اضغط مطولاً للخيارات السريعة',
       child: Tooltip(
         message: l10n.get('coachTitle'),
-        child: TapScale(
+        child: ConstrainedBox(
+          // Grandmother test: coach note is a ≥48dp tap target, with a word label.
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: TapScale(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
           onLongPress: () => _quickActions(context, ref),
           child: Transform.rotate(
@@ -593,7 +596,7 @@ class CoachButton extends ConsumerWidget {
                     color: const Color(0xFFF4EBDD),
                     angle: 0,
                     curl: true,
-                    padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+                    padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       CoachAvatar(size: 38, mood: moodForToday(ref)),
                       const SizedBox(width: 6),
@@ -609,6 +612,7 @@ class CoachButton extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),

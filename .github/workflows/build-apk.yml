@@ -43,27 +43,6 @@ jobs:
     - name: Get dependencies
       run: flutter pub get
 
-    # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
-    # Exit 0 = clean · 1 = known vuln (block) · 128 = no lockfile (block).
-    # Source: google/osv-scanner + Flutter dependency-security guides.
-    - name: Scan dependencies (OSV-Scanner)
-      run: |
-        set +e
-        curl -sSfL https://raw.githubusercontent.com/google/osv-scanner/v2.8.1/install.sh \
-          -o /tmp/osv-install.sh
-        if [ ! -s /tmp/osv-install.sh ]; then
-          echo "::error::Could not download osv-scanner installer"
-          exit 1
-        fi
-        sh /tmp/osv-install.sh -b "$HOME/.local/bin"
-        "$HOME/.local/bin/osv-scanner" scan source --lockfile=pubspec.lock
-        CODE=$?
-        if [ "$CODE" -eq 128 ]; then
-          echo "::error::OSV-Scanner found no lockfile — failing closed."
-          exit 1
-        fi
-        exit $CODE
-
     - name: Run code generation
       run: flutter pub run build_runner build --delete-conflicting-outputs
 
@@ -92,6 +71,23 @@ jobs:
 
     - name: Test
       run: flutter test
+
+    # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
+    # Official google/osv-scanner-action — install.sh was removed in v2.x, so
+    # we use the published Docker action instead of curling raw.githubusercontent.com.
+    # Missing lockfile fails closed (a silent clean is worse than a red check).
+    - name: Scan dependencies (OSV-Scanner)
+      if: hashFiles('pubspec.lock') != ''
+      uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
+      with:
+        scan-args: |-
+          --lockfile=./pubspec.lock
+
+    - name: Fail if lockfile missing
+      if: hashFiles('pubspec.lock') == ''
+      run: |
+        echo "::error::pubspec.lock missing — OSV scan cannot run (failing closed)."
+        exit 1
 
   build:
     needs: checks

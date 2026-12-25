@@ -545,11 +545,16 @@ Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · p
 
 ### 20.5 حالة PR #32
 - branch: `arena/df8290d0-muslim-tracker`
-- قبل هذا الدور: CI أحمر `6794fea` (unused imports).
-- بعد الدور: commit جديد يرفعه (يُراقَب CI).
+- `6794fea`: CI أحمر — unused imports في `woop_card.dart` → أُزيلت.
+- `03912a4`: unused imports اختفت؛ فشل جديد = **OSV install.sh محذوف من v2.8.1** (raw.githubusercontent.com 404).
+- الإصلاح: `google/osv-scanner-action/osv-scanner-action@v2.8.1` بعد analyze/test + fail-closed لو `pubspec.lock` ناقص + ثنائي fallback من GitHub Releases لو احتجناه.
 
-### 20.6 الخطوة التالية لـ grandmother UX
-- اختبار فعلي 16pt+ و48dp على أهم أزرار FAB.
-- مسار «3 taps» من الشاشة الرئيسية للخطوة اليومية.
-- labels بجانب الأيقونات في شريط التبويب.
-- undo للإجراءات المدمّرة.
+### 20.6 UX الجدة — تكملة هذا الدور
+- **شريط التبويب**: ارتفاع 48dp غير المختار / 60dp المختار (كان 44/56) + labels موجودة أصلاً (📔 اليوم / 📊 / ⚙️).
+- **زرار الكوتش (FAB)**: `minHeight/minWidth 48` + padding أكبر + نص «الكوتش» جنب الأيقونة.
+- **حجم الخط**: 4 chips في الإعدادات + ضرب في scale النظام (أعلاه).
+
+### 20.7 الخطوة التالية لـ grandmother UX
+- مسار «3 taps» من الشاشة الرئيسية للخطوة اليومية (عدّ النقرات على أهم مهمة).
+- undo للإجراءات المدمّرة (حذف حساب/عادات) — snackbar تراجع.
+- body ≥16pt في بطاقات اليوم (مراجعة `bodySmall` المستخدم في النصوص الأساسية).
