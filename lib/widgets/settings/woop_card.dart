@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/woop_plan.dart';
+import '../../providers/locale_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/woop_provider.dart';
 import '../../theme/app_palette.dart';
