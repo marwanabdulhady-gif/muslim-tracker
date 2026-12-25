@@ -27,6 +27,9 @@ import '../widgets/ui/motion.dart';
 import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
+import '../widgets/settings/data_export_card.dart';
+import '../widgets/settings/qibla_card.dart';
+import '../widgets/settings/zakat_card.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/madhab_card.dart';
 import '../widgets/settings/quiet_hours_card.dart';
@@ -111,6 +114,8 @@ class SettingsScreen extends ConsumerWidget {
             CityPicker(),
             SizedBox(height: 16),
             PrayerTimesPreview(),
+            SizedBox(height: 16),
+            QiblaCard(),
           ],
         ),
       ),
@@ -291,6 +296,24 @@ class SettingsScreen extends ConsumerWidget {
       if (user != null) ...[
         const SizedBox(height: 26),
         BackupCard(uid: user.id, index: 8),
+      ],
+      if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 16,
+          title: l10n.get('zakatTitle'),
+          emoji: '🤲',
+          color: p.pen,
+          child: const ZakatCard(),
+        ),
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 15,
+          title: l10n.get('exportTitle'),
+          emoji: '⬇',
+          color: p.pen,
+          child: const DataExportCard(),
+        ),
       ],
       const SizedBox(height: 26),
       SectionCard(

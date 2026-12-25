@@ -1189,6 +1189,16 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       ),
       body: Column(
         children: [
+          // Always visible, not buried in settings: the coach encourages
+          // and organises, it does not issue fatwas. Roadmap item 8.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Text(
+              l10n.get('coachDisclaimer'),
+              textAlign: TextAlign.center,
+              style: context.text.labelMedium?.copyWith(color: p.muted, height: 1.4),
+            ),
+          ),
           if (localModelsSupported && local.stage != LocalStage.ready && local.stage != LocalStage.idle) const LocalModelCard(),
           Expanded(
             child: chat.isEmpty

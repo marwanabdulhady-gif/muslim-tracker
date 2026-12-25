@@ -160,7 +160,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       body: Stack(
         children: [
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 520),
+            duration: AppMotion.page,
             switchInCurve: AppMotion.emphasized,
             switchOutCurve: Curves.easeIn,
             transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),

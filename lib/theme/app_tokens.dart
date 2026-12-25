@@ -96,6 +96,10 @@ class AppMotion {
   static const Duration medium = Duration(milliseconds: 320);
   static const Duration slow = Duration(milliseconds: 650);
   static const Duration ring = Duration(milliseconds: 900);
+
+  /// A whole page turning / a sheet arriving. Was hand-written as 520ms
+  /// in three places (roadmap P3: one pulse, written five ways).
+  static const Duration page = Duration(milliseconds: 520);
   static const Curve emphasized = Curves.easeOutCubic;
   static const Curve bounce = Curves.elasticOut;
 

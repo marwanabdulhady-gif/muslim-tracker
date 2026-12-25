@@ -90,7 +90,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             children: [
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 520),
+                  duration: AppMotion.page,
                   transitionBuilder: (c, a) => PageTurn(animation: a, child: c),
                   layoutBuilder: (cur, prev) => Stack(children: [...prev, if (cur != null) cur]),
                   child: KeyedSubtree(key: ValueKey(_step), child: page),

@@ -156,7 +156,7 @@ class ZoomRoute<T> extends PageRouteBuilder<T> {
 
   ZoomRoute({required this.origin, required this.builder})
       : super(
-          transitionDuration: const Duration(milliseconds: 520),
+          transitionDuration: AppMotion.page,
           reverseTransitionDuration: const Duration(milliseconds: 420),
           opaque: false,
           barrierColor: Colors.black26,

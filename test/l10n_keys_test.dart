@@ -37,6 +37,8 @@ void main() {
       'friDaysLeft', 'friColumnMark',
       // Coach button
       'coachTitle', 'coachOpenChat', 'coachQuickActions', 'coachLongPressHint',
+      'coachDisclaimer',
+      'exportTitle', 'exportSub', 'exportCopy', 'exportDone',
       'logMode', 'urgeTitle',
       // Cycle care
       'cycleCareTitle', 'cycleMarkOn', 'cycleMarkedDone', 'cycleUnmarkedDone',

@@ -518,7 +518,7 @@ class OnTimeStar extends StatelessWidget {
         onTap: onTap,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: on ? 1 : 0),
-          duration: const Duration(milliseconds: 650),
+          duration: AppMotion.slow,
           curve: Curves.elasticOut,
           builder: (context, v, _) => Transform.rotate(
             angle: (1 - v.clamp(0.0, 1.0)) * (on ? -2.4 : 0),

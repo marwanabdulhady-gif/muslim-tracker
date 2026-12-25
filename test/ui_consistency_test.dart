@@ -424,4 +424,20 @@ void main() {
     }
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
+
+  test('page-turn and slow durations come from AppMotion, not by hand', () {
+    // Roadmap P3: ~50 hand-written durations over ~20 values — one pulse
+    // written five ways. The values that now have names (page 520, slow
+    // 650) may not creep back in as literals outside the token file.
+    final offenders = <String>[];
+    final raw = RegExp(r'Duration\(milliseconds: (520|650)\)');
+    for (final f in dartFiles()) {
+      if (f.path.endsWith('app_tokens.dart')) continue;
+      final lines = f.readAsLinesSync();
+      for (var n = 0; n < lines.length; n++) {
+        if (raw.hasMatch(lines[n])) offenders.add('${f.path}:${n + 1} ${lines[n].trim()}');
+      }
+    }
+    expect(offenders, isEmpty, reason: 'Use AppMotion.page / AppMotion.slow:\n${offenders.join('\n')}');
+  });
 }

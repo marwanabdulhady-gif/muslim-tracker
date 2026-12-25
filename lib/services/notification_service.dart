@@ -20,11 +20,19 @@ import 'package:hive_flutter/hive_flutter.dart';
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+  static Future<void>? _initializing;
 
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
-  static Future<void> init() async {
-    if (!supported || _ready) return;
+  /// Idempotent and safe to call concurrently: the deferred startup call
+  /// and a user-triggered reschedule can race, and both must share one
+  /// plugin initialization instead of running it twice.
+  static Future<void> init() {
+    if (!supported || _ready) return Future.value();
+    return _initializing ??= _initOnce();
+  }
+
+  static Future<void> _initOnce() async {
     try {
       tzdata.initializeTimeZones();
       await _plugin.initialize(
@@ -41,6 +49,7 @@ class NotificationService {
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
+      _initializing = null; // a later call may retry instead of caching failure
     }
   }
 

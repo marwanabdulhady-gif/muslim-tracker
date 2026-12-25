@@ -38,13 +38,18 @@ void main() async {
   await Hive.openBox('user_docs');
   await Hive.openBox<GamificationStats>('gamification_stats');
   
-  // Local reminders (no-op on web / desktop)
-  await NotificationService.init();
-
   // Bank messages the rules can't read go to the model on the phone, if there is one.
   if (localModelsSupported) extraSmsReader = (ref, msgs) => ref.read(localCoachProvider.notifier).readSms(msgs);
 
   runApp(const ProviderScope(child: MuslimLeaderApp()));
+
+  // Local reminders are not needed to draw the first screen, so their
+  // plugin + timezone setup happens after the first frame instead of
+  // blocking it. Every NotificationService entry point already awaits
+  // init() itself, so nothing can be scheduled before this finishes.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NotificationService.init();
+  });
 }
 
 class MuslimLeaderApp extends ConsumerWidget {
