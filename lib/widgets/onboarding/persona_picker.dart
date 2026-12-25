@@ -4,14 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/coach_persona.dart';
-import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/coach_persona_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../journal/decor.dart';
 import '../journal/sketch.dart';
-import '../ui/motion.dart';
 
 /// «تحب أكلمك إزاي؟» — who the coach is to her, and how they look.
 ///

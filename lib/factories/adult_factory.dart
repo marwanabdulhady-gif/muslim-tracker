@@ -8,6 +8,7 @@ import '../logic/day_score.dart';
 import '../logic/dialect_profile.dart';
 import '../logic/self_care.dart';
 import '../models/daily_entry.dart';
+import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/self_care_provider.dart';

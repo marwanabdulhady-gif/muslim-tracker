@@ -277,6 +277,7 @@ void main() {
     });
 
     test('and the app really does say the two denials that matter most', () {
+      final en = AppLocalizations(const Locale('en'));
       final ar = AppLocalizations(const Locale('ar'));
       // The purity line is affirmative only. The user of this app was clear
       // that the other word is عيب in custom and is not to be said at all.
