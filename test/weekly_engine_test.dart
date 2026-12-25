@@ -62,8 +62,12 @@ void main() {
     });
 
     test('duplicates and unknown ids never become priorities', () {
-      var plan = WeeklyPlan(weekStart: saturday);
-      plan = plan.togglePriority('prayer').togglePriority('prayer').togglePriority('invented');
+      var plan = WeeklyPlan(
+        weekStart: saturday,
+        corePriorities: ['prayer', 'prayer', 'invented'],
+      );
+      expect(plan.corePriorities, <String>['prayer']);
+      plan = plan.togglePriority('invented');
       expect(plan.corePriorities, <String>['prayer']);
     });
 
