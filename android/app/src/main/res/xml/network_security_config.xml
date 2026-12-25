@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTPS only (OWASP MASVS-NETWORK). Dart/Supabase traffic is already HTTPS;
+     this blocks cleartext at the platform layer for native code and WebViews.
+     Debug builds may still trust user CAs via debug-overrides (ignored in release). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

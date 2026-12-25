@@ -101,9 +101,12 @@ void logPending(BuildContext context, WidgetRef ref) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
+      // Grandmother test: undo stays on screen long enough to read and tap.
+      duration: const Duration(seconds: 6),
       content: Text(l10n.fmt('loggedN', {'n': keys.length})),
       action: SnackBarAction(
         label: l10n.get('undo'),
+        textColor: context.palette.highlighter,
         onPressed: () => previous.forEach(notifier.updatePrayer),
       ),
     ));

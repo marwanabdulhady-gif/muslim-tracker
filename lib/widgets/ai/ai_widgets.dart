@@ -14,8 +14,10 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
+import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
+import '../../providers/woop_provider.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
@@ -151,6 +153,7 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 /// Everything the offline coach reads, right now.
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
+  final city = ref.read(cityProvider);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -159,6 +162,7 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    dialect: DialectProfile.fromCity(city),
   );
 }
 
@@ -339,6 +343,7 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
     ref.watch(dailyEntryProvider);
     ref.watch(relativesProvider);
     final day = dayKey(DateTime.now());
+    final lang = ref.watch(localeProvider).languageCode;
     final data = currentCoachData(ref, l10n);
     // The card shows the time-of-day note (the insights have their own card);
     // the notification for later leads with the most useful insight.
@@ -361,6 +366,13 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
               Text(nudge.title, style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
               Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),
+              if (ref.watch(woopProvider).isReady) ...[
+                const SizedBox(height: 6),
+                Text(
+                  ref.watch(woopProvider).ifThen(lang),
+                  style: context.text.labelMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w700, height: 1.35),
+                ),
+              ],
               if (nudge.action != null) ...[
                 const SizedBox(height: 8),
                 _actionChip(context, ref, nudge.action!),
@@ -468,40 +480,139 @@ class WeeklyReviewCard extends ConsumerWidget {
 class CoachButton extends ConsumerWidget {
   const CoachButton({super.key});
 
+  /// Long-press opens quick actions (Roamies-style nudge surface):
+  /// chat, log mode, +1 water, open salawat — one thumb, no menu dive.
+  /// Surf the urge (Bowen & Marlatt): 90s countdown, no lecture.
+  void _showUrgeTimer(BuildContext context) {
+    final p = context.palette;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheet) => _UrgeTimerSheet(palette: p),
+    );
+  }
+
+  Future<void> _quickActions(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: p.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                l10n.get('coachTitle'),
+                style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              _QuickAction(
+                emoji: '💬',
+                label: l10n.get('coachTitle'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen()));
+                },
+              ),
+              _QuickAction(
+                emoji: '✍️',
+                label: l10n.get('logMode'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const CoachScreen(initialLogMode: true),
+                  ));
+                },
+              ),
+              _QuickAction(
+                emoji: '💧',
+                label: '+1 ${l10n.get('water')}',
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  final e = ref.read(dailyEntryProvider);
+                  ref.read(dailyEntryProvider.notifier).updateWaterIntake(e.waterIntake + 1 > 30 ? 30 : e.waterIntake + 1);
+                  HapticFeedback.selectionClick();
+                },
+              ),
+              _QuickAction(
+                emoji: '🌊',
+                label: l10n.get('urgeTitle'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _showUrgeTimer(context);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return Semantics(
       button: true,
-      label: l10n.get('coachTitle'),
-      child: TapScale(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-        child: Transform.rotate(
-          angle: -0.05,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: StickyNote(
-                  color: const Color(0xFFF4EBDD),
-                  angle: 0,
-                  curl: true,
-                  padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    CoachAvatar(size: 38, mood: moodForToday(ref)),
-                    const SizedBox(width: 6),
-                    Text(l10n.get('coachTitle'),
-                        style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
-                  ]),
+      label: '${l10n.get('coachTitle')} — اضغط مطولاً للخيارات السريعة',
+      child: Tooltip(
+        message: l10n.get('coachTitle'),
+        child: ConstrainedBox(
+          // Grandmother test: coach note is a ≥48dp tap target, with a word label.
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: TapScale(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
+          onLongPress: () => _quickActions(context, ref),
+          child: Transform.rotate(
+            angle: -0.05,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: StickyNote(
+                    color: const Color(0xFFF4EBDD),
+                    angle: 0,
+                    curl: true,
+                    padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      CoachAvatar(size: 38, mood: moodForToday(ref)),
+                      const SizedBox(width: 6),
+                      Text(l10n.get('coachTitle'),
+                          style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
+                    ]),
+                  ),
                 ),
-              ),
-              const PositionedDirectional(
-                top: -2,
-                start: 22,
-                child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
-              ),
-            ],
+                const PositionedDirectional(
+                  top: -2,
+                  start: 22,
+                  child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
+                ),
+              ],
+            ),
+          ),
           ),
         ),
       ),
@@ -515,8 +626,112 @@ class CoachButton extends ConsumerWidget {
   }
 }
 
+class _QuickAction extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final VoidCallback onTap;
+  const _QuickAction({required this.emoji, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ListTile(
+      leading: Text(emoji, style: const TextStyle(fontSize: 22)),
+      title: Text(label, style: context.text.titleSmall?.copyWith(color: p.ink)),
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    );
+  }
+}
+
+/// 90-second urge timer — breathing cue, then done. No guilt (Bowen & Marlatt).
+class _UrgeTimerSheet extends StatefulWidget {
+  final AppPalette palette;
+  const _UrgeTimerSheet({required this.palette});
+
+  @override
+  State<_UrgeTimerSheet> createState() => _UrgeTimerSheetState();
+}
+
+class _UrgeTimerSheetState extends State<_UrgeTimerSheet> {
+  int _left = 90;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+  }
+
+  Future<void> _tick() async {
+    while (_left > 0 && mounted) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
+      setState(() => _left--);
+      if (_left == 0) HapticFeedback.mediumImpact();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final ar = Localizations.localeOf(context).languageCode != 'en';
+    final m = _left ~/ 60;
+    final s = (_left % 60).toString().padLeft(2, '0');
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(ar ? 'مهلة الرغبة' : 'Ride the urge',
+                style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(
+              ar ? 'تنفّس ببطء — الموجة بتعدّي بعد كم ثانية' : 'Breathe slowly — the wave passes in a minute',
+              textAlign: TextAlign.center,
+              style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 140,
+              height: 140,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: _left / 90,
+                    strokeWidth: 8,
+                    color: p.pen,
+                    backgroundColor: p.border,
+                  ),
+                  Text(
+                    '$m:$s',
+                    style: context.text.displaySmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: FilledButton.styleFrom(backgroundColor: p.pen, foregroundColor: p.card),
+                child: Text(ar ? 'تمام، عدّيت' : 'I’m okay now'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class CoachScreen extends ConsumerStatefulWidget {
-  const CoachScreen({super.key});
+  /// Opens straight into "log what I did" (quick-action sheet).
+  final bool initialLogMode;
+  const CoachScreen({super.key, this.initialLogMode = false});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
@@ -574,6 +789,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   @override
   void initState() {
     super.initState();
+    _logMode = widget.initialLogMode;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
@@ -693,8 +909,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         for (final m in ref.read(aiDocProvider).chat)
           if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
+      final city = ref.read(cityProvider);
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
+        'dialect': DialectProfile.fromCity(city).code,
         'context': currentCoachContext(ref),
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });
