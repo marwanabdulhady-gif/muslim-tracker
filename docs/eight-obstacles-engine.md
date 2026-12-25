@@ -6,7 +6,7 @@
 
 `future_worry`، `past_grief`، `incapacity`، `inertia_lazy`، `fear_judgment`، `scarcity_hold`، `burden_debt`، `pressure_oppression`.
 
-كل `PropheticObstacle` له `labelKey` و`interventionKey` في الل localization، لا نص مخفي في المنطق.
+كل `PropheticObstacle` له `labelKey` و`interventionKey` في الترجمة، لا نص مخفي في المنطق.
 
 ## القاعدة المهمة
 
@@ -14,8 +14,8 @@
 
 ## الاستجابة
 
-- `replacementActionKey` يختار أول action مطابق للاختيارات الظاهرة، بترتيب deterministic.
-- يمكن `clearInterpretation` إلغاء التفسير دون إغلاق التعافي.
+- `replacementActionKey` يختار أول action مطابق للاختيارات الظاهرة، بترتيب ثابت.
+- يمكن استخدام `clearInterpretation` إلغاء التفسير دون إغلاق التعافي.
 - `RecoveryDraft` قابل للرجوع والتعديل.
 - `RecoveryEvent` يحفظ التسميات والإجراء فقط، بلا ملاحظة حرة.
 

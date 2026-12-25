@@ -37,10 +37,11 @@
 
 ## خريطة التنفيذ الحالية
 
-- المحرك الأسبوعي 168 ساعة والcycle والمراجعة: `lib/logic/weekly_engine.dart`.
+- المحرك الأسبوعي 168 ساعة والدورة والمراجعة: `lib/logic/weekly_engine.dart`.
 - المرساة للصلوات الخمس: `lib/logic/prayer_anchors.dart` و`PrayerAnchorCard`.
 - الفتور وثلاث مستويات الجهد: `lib/logic/fatigue_mode.dart`.
+- لوحة الحيوية اليدوية: `lib/logic/vitality.dart` و`VitalityCard`، بلا قراءة صحية تلقائية.
 - التعافي الخاص: `lib/logic/recovery_engine.dart` و`recovery_sheet.dart`.
-- العناية والدلع: `lib/logic/self_care.dart` و`care_card.dart`.
+- العناية الذاتية: `lib/logic/self_care.dart` و`care_card.dart`.
 
 التفاصيل والحدود في الوثائق المرتبطة بهذا الملف.

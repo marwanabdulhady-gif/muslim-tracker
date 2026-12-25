@@ -18,10 +18,10 @@
 ## الخطة والمراجعة
 
 - `WeeklyPlan` يحفظ `cycleStart` و`corePriorities`.
-- الرابع يُرفض، والتكرارات والأIDs المجهولة تُنظّف.
-- `startNewCycle` يمسح الأولويات ولا يمسح Journal history.
-- خمس أسئلة مراجعة، ومؤقت 30 دقيقة حقيقي قابل للpause/Resume.
-- `weeklyPlanProvider` محلي في Hive؛ لا fallback بعيد.
+- الرابع يُرفض، والتكرارات والمعرّفات المجهولة تُنظّف.
+- `startNewCycle` يمسح الأولويات ولا يمسح سجل اليوميات.
+- خمس أسئلة مراجعة، ومؤقت 30 دقيقة حقيقي قابل للإيقاف مؤقت ومتابعة.
+- `weeklyPlanProvider` محلي في Hive؛ لا بديل بعيد.
 
 ## الملفات
 
@@ -29,4 +29,4 @@
 
 ## التحقق
 
-`test/weekly_engine_test.dart` و`test/weekly_review_sheet_test.dart`. اختبار التكرار/الأIDs المجهولة فُصل عن toggle حتى لا نغيّر دلالة Toggle لحل اختبار.
+`test/weekly_engine_test.dart` و`test/weekly_review_sheet_test.dart`. اختبار التكرار والمعرّفات المجهولة فُصل عن تبديل الأولوية حتى لا نغيّر دلالة التبديل لحل اختبار.

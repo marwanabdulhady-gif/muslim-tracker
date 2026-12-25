@@ -7,7 +7,7 @@
 - `full`: يوم كامل، شجرة/نمو.
 - `light`: يوم خفيف، بادرة.
 - `empty`: أرض فاضية، لا موت ولا لوم.
-- `future`: outline خفيف، يوم لم يأتِ.
+- `future`: حد خفيف، يوم لم يأتِ.
 
 `buildGarden(today, progressByDay, days: 28)` يبني آخر 28 يومًا: `p >= 0.5` full، `p > 0` light، وإلا empty.
 
@@ -17,8 +17,8 @@
 
 ## الحدود
 
-الحديقة عرض، وليست database مستقلة ولا reward جديد. `progressByDay` يأتي من ملخص اليوم. لا تستخدمها لإظهار تفاصيل خاصة أو مقارنة بين users.
+الحديقة عرض، وليست database مستقلة ولا reward جديد. `progressByDay` يأتي من ملخص اليوم. لا تستخدمها لإظهار تفاصيل خاصة أو مقارنة بين المستخدمين.
 
 ## الاختبارات
 
- `test/deed_metaphor_test.dart` و`test/tone_garden_rukhsah_test.dart` تغطي اللغة والاستعارة وفصل الرخصة. أي تغيير في thresholds يجب أن يضيف اختبارًا حدوديًا عند 0 و0.5.
+ `test/deed_metaphor_test.dart` و`test/tone_garden_rukhsah_test.dart` تغطي اللغة والاستعارة وفصل الرخصة. أي تغيير في العتبات يجب أن يضيف اختبارًا حدوديًا عند 0 و0.5.

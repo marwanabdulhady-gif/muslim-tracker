@@ -5,20 +5,20 @@
 - `SyncedDoc` و`user_docs` للمستندات الطويلة.
 - `HeartDoc` للمزاج وNiyyah.
 - `AiDoc` للمراجعات/chat/nudges.
-- `RecoveryLog` منفصل ومحلي ومحظور من backup.
+- `RecoveryLog` منفصل ومحلي ومحظور من النسخة الاحتياطية.
 
-## ليست memory engine مكتملة
+## لا محرك ذاكرة مكتمل
 
 لا يوجد حتى الآن `save_memory/update_memory` عام، ولا HITL queue، ولا `forget_outdated_fact`، ولا retention policy موحدة. هذه مقترحات في المرجع، وليست ميزات منجزة.
 
 ## التصميم المستهدف
 
-1. اقتراح memory فقط، لا كتابة تلقائية.
-2. user approve/reject/remove لكل sensitive memory.
-3. لا raw chat في AI context تلقائيًا.
-4. لا `recoveryLog`، ولا موقع دقيق، ولا ملاحظة زلة خاصة في memory أو الدوائر.
-5. expiry وreason وsource، مع delete cascade عند حذف الحساب.
+1. اقتراح ذاكرة فقط، لا كتابة تلقائية.
+2. موافقة/رفض/حذف من المستخدم لكل ذاكرة حساسة.
+3. لا نص دردشة خام في سياق AI تلقائيًا.
+4. لا `recoveryLog`، ولا موقع دقيق، ولا ملاحظة زلة خاصة في الذاكرة أو الدوائر.
+5. انتهاء الصلاحية والسبب والمصدر، مع حذف متدرج عند حذف الحساب.
 
 ## الأمان
 
-أي memory tool يحتاج scope `memory.propose` فقط، لا write مباشر. HITL خارج حلقة النموذج. Audit يسجل tool/turn/risk دون نص حساس.
+أي أداة ذاكرة تحتاج نطاقًا `memory.propose` فقط، لا كتابة مباشرة. موافقة بشرية خارج حلقة النموذج. سجل التدقيق يسجل الأداة والدور والمخاطر دون نص حساس.

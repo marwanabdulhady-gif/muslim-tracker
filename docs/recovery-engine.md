@@ -5,7 +5,7 @@
 `RecoveryStep`: `containment → cause → action → done`.
 
 1. احتواء هادئ بلا وصم.
-2. سبب اختياري: tired / pressure / worry / other، مع skipping.
+2. سبب اختياري: تعب / ضغط / قلق / أخرى، مع skipping.
 3. تسميات اختيارية من HALT أو العوائق الثمانية.
 4. خطوة بديلة واحدة قابلة للتغيير.
 5. تأكيد صغير، ولا reset للسجل أو السلسلة.
@@ -14,7 +14,7 @@
 
 - `RecoveryDraft`: state machine قابلة للرجوع.
 - `RecoveryEvent`: سجل محلي لا يحتوي note/location/AI payload.
-- `RecoveryLog`: idempotent، حد 20، `clear` و`remove` متاحان.
+- `RecoveryLog`: متكرر بلا أحداث مكررة، حد 20، `clear` و`remove` متاحان.
 - `RecoveryEvent.isPrivate` و`RecoveryLog.isPrivate` دائمًا true.
 
 ## الواجهة
@@ -27,4 +27,4 @@
 
 ## الحدود
 
-لا تشخيص سريري، ولا درجة دينية، ولا streak، ولا ملاحظة حرة. أي إضافة note أو cloud sync تحتاج مراجعة خصوصية جديدة وليست تعديلًا تفصيليًا.
+لا تشخيص سريري، ولا درجة دينية، ولا سلسلة، ولا ملاحظة حرة. أي إضافة ملاحظة أو مزامنة سحابية تحتاج مراجعة خصوصية جديدة وليست تعديلًا تفصيليًا.
