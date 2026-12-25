@@ -14,7 +14,7 @@
 
 - `RecoveryDraft`: state machine قابلة للرجوع.
 - `RecoveryEvent`: سجل محلي لا يحتوي note/location/AI payload.
-- `RecoveryLog`: متكرر بلا أحداث مكررة، حد 20، `clear` و`remove` متاحان.
+- `RecoveryLog`: تعالج الأحداث المكررة مرة واحدة فقط، وحد 20، و`clear` و`remove` متاحان.
 - `RecoveryEvent.isPrivate` و`RecoveryLog.isPrivate` دائمًا true.
 
 ## الواجهة

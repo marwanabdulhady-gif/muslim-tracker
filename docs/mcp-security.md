@@ -12,7 +12,7 @@
 | `get_streak` | قراءة السلسلة؛ قرار فلسفي معلق: هل يبقى قراءة فقط من جهة خارجية أم يُزال؟ لا نغيره بهدوء |
 | `get_last7` | قراءة محدودة؛ الوصف لا يعني حساب كل المؤشرات في التطبيق |
 | `log_reflection` | **غير متاح عبر MCP**: يعيد `isError:true` بدل حفظ زائف، والتأمل يبقى على الجهاز |
-| `ask_coach` | **مُصلح**: يرسل `action: chat` و`messages` و`lang` و`dialect: formal`، ويقرأ `data.reply` |
+| `ask_coach` | **مُصلح**: يرسل `action: chat` و`messages` و`lang` و`dialect: formal`، ويقرأ `data.data.reply` أو `data.reply` |
 
 ## القواعد المطبقة
 
