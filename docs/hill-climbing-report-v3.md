@@ -629,3 +629,4 @@ Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · p
 | **حدود مقصودة** | سورة واحدة في المرة · بدون تنزيل · بدون إشعارات وسائط · بدون background playback |
 | **ملفات** | `logic/recitation.dart` · `widgets/quran/recitation_card.dart` · `test/recitation_test.dart` |
 | **إذن الاستخدام** | موقع mp3quran يذكر أن المادة والروابط متاحة لأي مطوّر — النسخ والمصدر ظاهر في الكارت |
+| **للطفل** | نفس `RecitationCard` داخل قسم القرآن في `child_factory` — السماع مناسب للصغير |
