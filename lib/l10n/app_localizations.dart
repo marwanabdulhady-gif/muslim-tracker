@@ -879,7 +879,7 @@ class AppLocalizations {
       'highLatTwilight': 'From the twilight angle',
       'highLatNote': 'Only matters far north or far south. Your times were already using the middle-of-the-night rule.',
       'changeCategory': 'Change the category',
-      'quietSwitch': 'Don't message me between two times',
+      'quietSwitch': "Don't message me between two times",
       'quietFrom': 'From',
       'quietTo': 'Until',
       'quietWhat': 'Nothing will reach you in these hours — not even a reminder to pray. Nothing is saved up for the morning either.',
