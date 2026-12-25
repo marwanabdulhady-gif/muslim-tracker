@@ -36,6 +36,7 @@ import '../illustrations/figures.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../onboarding/persona_picker.dart';
+import '../recovery/recovery_sheet.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import 'local_model_widgets.dart';
@@ -640,6 +641,14 @@ class CoachButton extends ConsumerWidget {
                   Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const CoachScreen(initialLogMode: true),
                   ));
+                },
+              ),
+              _QuickAction(
+                emoji: '🤲',
+                label: l10n.get('recoveryOpen'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  showRecoverySheet(context);
                 },
               ),
               _QuickAction(

@@ -151,6 +151,28 @@ void main() {
     expect(find.text('Ride the urge'), findsOneWidget);
   });
 
+  testWidgets('recovery is reachable from the home coach actions without a form', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host());
+    await arrived(tester);
+
+    // From the home screen: the visible ⋮ action, then «I slipped». There is
+    // no settings detour and no long-press-only route.
+    await tester.tap(find.byKey(const Key('coachQuickActionsButton')), warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('I slipped'), findsOneWidget);
+
+    await tester.tap(find.text('I slipped'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('It happened. We can understand it together.'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextFormField), findsNothing);
+  });
+
   testWidgets('the note does NOT bob up and down forever (WCAG 2.2.2)', (tester) async {
     bigScreen(tester);
     await tester.pumpWidget(host());
