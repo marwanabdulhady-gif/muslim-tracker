@@ -582,6 +582,10 @@ class _RewardTermSettingsBody extends ConsumerWidget {
                 ),
                 selected: current == term,
                 onSelected: (_) => ref.read(rewardTermProvider.notifier).set(term),
+                // Say which words name a reward from Allah, so choosing one is
+                // an informed choice rather than a guess. The note below already
+                // says reward is with Allah alone; this puts it next to the word.
+                tooltip: term.namesARewardFromAllah ? l10n.get('termRewardWarn') : null,
                 selectedColor: p.highlighter,
                 labelStyle: context.text.labelMedium?.copyWith(
                   color: current == term ? p.pen : p.ink,

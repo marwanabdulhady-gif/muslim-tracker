@@ -355,7 +355,10 @@ class WeekView extends ConsumerWidget {
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
               if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
               if (!kid) ('${sum.tasksDone}/${sum.tasksSet}', l10n.get('tasksDone')),
-              ('${sum.hasanat}', l10n.get(kid ? 'hasanat' : rewardTerm.l10nKey)),
+              // A child was shown «حسنات» here and «نجوم» on the main screen —
+              // the one reader who cannot open Settings to change the label was
+              // the one getting the word the app is most careful about.
+              ('${sum.hasanat}', l10n.get(kid ? rewardTerm.kidL10nKey : rewardTerm.l10nKey)),
             ]),
             WeeklyReviewCard(weekStart: sum.days.first),
             const SizedBox(height: 16),
