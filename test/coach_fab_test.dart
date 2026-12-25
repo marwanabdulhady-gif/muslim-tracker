@@ -160,11 +160,12 @@ void main() {
 
     // Read the label straight off the Semantics widget — unambiguous, and it
     // proves what a screen reader will actually be handed.
-    final sem = tester.widget<Semantics>(find.byKey(const Key('coachSemantics')));
-    expect(sem.label, contains('Open the coach'));
-    expect(sem.label, isNot(contains('اضغطي')),
+    // Semantics keeps its flags inside `properties`, not as plain getters.
+    final props = tester.widget<Semantics>(find.byKey(const Key('coachSemantics'))).properties;
+    expect(props.label, contains('Open the coach'));
+    expect(props.label, isNot(contains('اضغطي')),
         reason: 'the hint used to be hardcoded Arabic in every language');
-    expect(sem.button, isTrue);
+    expect(props.button, isTrue);
 
     // And there is no second label competing with it: the duplicate Tooltip
     // that used to announce the coach twice is gone.
@@ -177,8 +178,8 @@ void main() {
     await arrived(tester);
 
     expect(find.text('المرشد'), findsOneWidget);
-    final sem = tester.widget<Semantics>(find.byKey(const Key('coachSemantics')));
-    expect(sem.label, contains('افتحي المدرب'));
+    final props = tester.widget<Semantics>(find.byKey(const Key('coachSemantics'))).properties;
+    expect(props.label, contains('افتحي المدرب'));
     expect(find.byType(Tooltip), findsNothing);
   });
 
