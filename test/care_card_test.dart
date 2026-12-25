@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/self_care.dart';
+import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/self_care_provider.dart';
@@ -29,7 +30,9 @@ void main() {
 
   setUp(() async {
     await Hive.box('settings').clear();
-    await Hive.box('daily_entries').clear();
+    // Must name the type: the box was opened as Box<DailyEntry>, so an
+    // untyped Hive.box('daily_entries') throws "already open and of type …".
+    await Hive.box<DailyEntry>('daily_entries').clear();
   });
 
   tearDownAll(() async {
