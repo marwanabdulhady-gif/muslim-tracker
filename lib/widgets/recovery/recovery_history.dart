@@ -166,6 +166,7 @@ class _RecoveryHistoryEvent extends ConsumerWidget {
 
 Future<void> _confirmRemove(BuildContext context, WidgetRef ref, RecoveryEvent event) async {
   final l10n = AppLocalizations.of(context);
+  final controller = ref.read(recoveryLogProvider.notifier);
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -183,12 +184,12 @@ Future<void> _confirmRemove(BuildContext context, WidgetRef ref, RecoveryEvent e
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return;
-  ref.read(recoveryLogProvider.notifier).remove(event.id);
+  if (confirmed == true) controller.remove(event.id);
 }
 
 Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
+  final controller = ref.read(recoveryLogProvider.notifier);
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -206,6 +207,5 @@ Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return;
-  ref.read(recoveryLogProvider.notifier).clear();
+  if (confirmed == true) controller.clear();
 }

@@ -50,6 +50,11 @@ void main() {
     return events is List ? events : <dynamic>[];
   }
 
+  Future<void> settleDialog(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
   Widget host({String lang = 'en'}) => ProviderScope(
         child: MaterialApp(
           theme: AppThemes.getTheme(UserRole.adultFemale, lang: lang),
@@ -68,7 +73,8 @@ void main() {
       );
 
   testWidgets('history shows the saved action, cause, and chosen labels', (tester) async {
-    await seed([event('one', DateTime(2026, 12, 25, 14, 30))]);
+    final at = DateTime(2026, 12, 25, 14, 30);
+    await seed([event('one', at)]);
     await tester.pumpWidget(host());
     await tester.pump();
 
@@ -77,7 +83,9 @@ void main() {
     expect(find.text('Take a short rest, then choose the smallest step.'), findsOneWidget);
     expect(find.text('Cause: Tired'), findsOneWidget);
     expect(find.text('Chosen labels: Future worry · Tired'), findsOneWidget);
-    expect(find.textContaining('2026'), findsOneWidget);
+    final historyContext = tester.element(find.byType(RecoveryHistorySheet));
+    final expectedDate = MaterialLocalizations.of(historyContext).formatMediumDate(at);
+    expect(find.textContaining(expectedDate), findsOneWidget);
     expect(find.text('recoveryHistoryTitle'), findsNothing);
   });
 
@@ -91,16 +99,17 @@ void main() {
     expect(find.text('Remove this recovery step?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(AlertDialog, 'Cancel'));
-    await tester.pumpAndSettle();
+    await settleDialog(tester);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(savedEvents(), hasLength(1));
 
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(AlertDialog, 'Remove'));
-    await tester.pumpAndSettle();
+    await settleDialog(tester);
 
-    expect(find.text('No recovery steps saved yet.'), findsOneWidget);
     expect(savedEvents(), isEmpty);
+    expect(find.text('No recovery steps saved yet.'), findsOneWidget);
   });
 
   testWidgets('clearing history requires confirmation and leaves an empty local log', (tester) async {
@@ -115,10 +124,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Clear recovery history?'), findsOneWidget);
     await tester.tap(find.widgetWithText(AlertDialog, 'Clear history'));
-    await tester.pumpAndSettle();
+    await settleDialog(tester);
 
-    expect(find.text('No recovery steps saved yet.'), findsOneWidget);
     expect(savedEvents(), isEmpty);
+    expect(find.text('No recovery steps saved yet.'), findsOneWidget);
   });
 
   testWidgets('the history is localized in Arabic', (tester) async {
