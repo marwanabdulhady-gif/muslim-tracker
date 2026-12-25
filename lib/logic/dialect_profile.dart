@@ -208,17 +208,17 @@ class DialectProfile {
       case Dialect.hijazi:
         return const ['صباح الخير', 'طاب يومك', 'مساء الخير'][period];
       case Dialect.gulf:
-        return const ['صباح الخير', 'الله يسعد يومك', 'مساء الخير'][period];
+        return const ['صباح الله بالخير', 'الله يسعد يومك', 'مساك الله بالخير'][period];
       case Dialect.levantine:
         return const ['صباح النور', 'نهارك سعيد', 'مساء النور'][period];
       case Dialect.algerian:
         return const ['صباح الخير، لاباس؟', 'طاب نهارك، لاباس؟', 'مساء الخير، لاباس؟'][period];
       case Dialect.moroccan:
-        return const ['صباح الخير، لاباس؟', 'نهارك مبروك، لاباس؟', 'مساء الخير، لاباس؟'][period];
+        return const ['صباح الخير، لاباس عليك؟', 'نهارك مبروك، لاباس عليك؟', 'مساء الخير، لاباس عليك؟'][period];
       case Dialect.tunisian:
         return const ['صباح الخير، عالسلامة؟', 'نهارك زين', 'مساء الخير'][period];
       case Dialect.libyan:
-        return const ['صباح الخير', 'نهارك مبروك', 'مساء الخير'][period];
+        return const ['صباح الخير، شن حالك؟', 'نهارك مبروك', 'مساء الخير'][period];
       case Dialect.formal:
         return const ['صباح الخير', 'طاب يومك', 'مساء الخير'][period];
     }
