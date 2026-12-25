@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/habit_reminders.dart';
 import 'package:muslim_leader/logic/nudge_governor.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
 
 /// When the app is allowed to speak.
 ///
@@ -18,7 +19,6 @@ import 'package:muslim_leader/logic/nudge_governor.dart';
 void main() {
   const text = NudgeText('ع', 'ع', 'e', 'e');
   PlannedNudge n(int id, Nudge k, DateTime when) => PlannedNudge(id, k, when, text);
-  final day = DateTime(2026, 12, 25);
 
   group('opt-out was already right, and stays right', () {
     test('a fresh install asks for nothing at all', () {
