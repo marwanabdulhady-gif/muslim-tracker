@@ -324,9 +324,8 @@ class AppThemes {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.ink,
-        // Bigger line + big action word so «تراجع» is easy to hit and read.
+        // Bigger line so the undo word is easy to hit and read.
         contentTextStyle: textTheme.bodyLarge?.copyWith(color: p.paper),
-        actionTextStyle: textTheme.titleMedium?.copyWith(color: p.highlighter, fontWeight: FontWeight.w800),
         insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       ),
       dividerTheme: DividerThemeData(color: p.ruled, space: 24),

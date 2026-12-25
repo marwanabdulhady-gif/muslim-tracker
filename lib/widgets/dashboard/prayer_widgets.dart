@@ -106,6 +106,7 @@ void logPending(BuildContext context, WidgetRef ref) {
       content: Text(l10n.fmt('loggedN', {'n': keys.length})),
       action: SnackBarAction(
         label: l10n.get('undo'),
+        textColor: context.palette.highlighter,
         onPressed: () => previous.forEach(notifier.updatePrayer),
       ),
     ));
