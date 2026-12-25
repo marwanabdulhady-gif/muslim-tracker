@@ -12,15 +12,22 @@ import 'package:flutter_test/flutter_test.dart';
 /// looks calmer there, and nobody notices that a written requirement has been
 /// broken. So it is asserted against the real files on disk.
 void main() {
-  String read(String path) {
-    final f = File(path);
-    expect(f.existsSync(), isTrue, reason: '$path must exist');
-    return f.readAsStringSync();
-  }
+  late final String dashboard;
+  late final String settings;
+  late final String card;
 
-  final dashboard = read('lib/screens/dashboard_screen.dart');
-  final settings = read('lib/screens/settings_screen.dart');
-  final card = read('lib/widgets/dashboard/fatigue_card.dart');
+  setUpAll(() {
+    for (final path in [
+      'lib/screens/dashboard_screen.dart',
+      'lib/screens/settings_screen.dart',
+      'lib/widgets/dashboard/fatigue_card.dart',
+    ]) {
+      expect(File(path).existsSync(), isTrue, reason: '$path must exist');
+    }
+    dashboard = File('lib/screens/dashboard_screen.dart').readAsStringSync();
+    settings = File('lib/screens/settings_screen.dart').readAsStringSync();
+    card = File('lib/widgets/dashboard/fatigue_card.dart').readAsStringSync();
+  });
 
   group('the excuse button is on the home screen', () {
     test('the dashboard actually builds it', () {

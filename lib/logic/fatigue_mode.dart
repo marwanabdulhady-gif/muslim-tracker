@@ -32,6 +32,8 @@
 /// merged, and a test asserts they stay distinct.
 library;
 
+import '../l10n/app_localizations.dart';
+
 /// The three levels anything can be done at.
 ///
 /// `minimum` exists so that a hard day still has a version of the thing that
@@ -436,39 +438,37 @@ TierAdvice adviseTier({
   return TierAdvice.none;
 }
 
-/// The copy for a fatigue day, written once, in both languages.
+/// The copy for a fatigue day, resolved through the app's localization table.
 ///
-/// The wording carries the whole product decision, so it is here and asserted
-/// in tests rather than left to a widget:
+/// The wording carries the whole product decision, so it is asserted in tests
+/// rather than left to a widget:
 ///
 /// - It never says «إجازة» from worship. It says the minimum is what counts today.
 /// - It never says «رجوعك» when the mode ends — there is no guilt in either
 ///   direction.
 /// - The Arabic addresses a woman in the feminine, as the rest of this app does.
+///
+/// The strings live in `AppLocalizations`, not beside this logic. That keeps a
+/// translator and a future dialect profile able to find every one of them.
 class FatigueCopy {
-  static String headline(FatigueReason r, {required bool ar}) {
+  static String headline(FatigueReason r, {required AppLocalizations l10n}) {
     switch (r) {
       case FatigueReason.tired:
-        return ar ? 'خدي راحتك النهارده' : 'Take it easy today';
+        return l10n.get('fatigueHeadlineTired');
       case FatigueReason.unwell:
-        return ar ? 'سلامتك أهم حاجة' : 'Your health comes first';
+        return l10n.get('fatigueHeadlineUnwell');
       case FatigueReason.pressure:
-        return ar ? 'الزحمة مش دايمة' : 'This pressure will pass';
+        return l10n.get('fatigueHeadlinePressure');
       case FatigueReason.low:
-        return ar ? 'أنا معاكي' : 'I am here with you';
+        return l10n.get('fatigueHeadlineLow');
       case FatigueReason.travelling:
-        return ar ? 'ربنا بييسّر على المسافر' : 'It is eased for the traveller';
+        return l10n.get('fatigueHeadlineTravelling');
       case FatigueReason.unsaid:
-        return ar ? 'يوم خفيف النهارده' : 'A lighter day today';
+        return l10n.get('fatigueHeadlineUnsaid');
     }
   }
 
-  static String body({required bool ar}) => ar
-      ? 'الثوابت بس هتفضل قدامك: الصلاة في وقتها، وذكر خفيف، والوتر. '
-          'الباقي مستنيكي زي ما هو — ولا حاجة اتمسحت، ولا عداد رجع للصفر.'
-      : 'Only the essentials stay in front of you: the prayer on time, a little remembrance, and witr. '
-          'Everything else waits exactly where it is — nothing was deleted, and no counter went back to zero.';
+  static String body({required AppLocalizations l10n}) => l10n.get('fatigueBody');
 
-  static String ended({required bool ar}) =>
-      ar ? 'خلصت الأيام الخفيفة. كمّلي براحتك — مفيش حاجة فاتتك.' : 'The lighter days are over. Ease back in — you missed nothing.';
+  static String ended({required AppLocalizations l10n}) => l10n.get('fatigueEnded');
 }

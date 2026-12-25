@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/fatigue_mode.dart';
-import '../../providers/app_providers.dart';
 import '../../providers/fatigue_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -33,22 +32,19 @@ class FatigueCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(fatigueProvider);
     final plan = ref.watch(fatiguePlanProvider);
-    final lang = ref.watch(localeProvider).languageCode;
-    final ar = lang == 'ar';
     final p = context.palette;
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, AppSpace.sm, AppSpace.gutterEnd, 0),
-      child: plan.active ? _On(mode: mode, ar: ar) : _Off(ar: ar, muted: p.muted),
+      child: plan.active ? _On(mode: mode) : _Off(muted: p.muted),
     );
   }
 }
 
 /// Resting state: one question, one tap, no explanation.
 class _Off extends ConsumerWidget {
-  final bool ar;
   final Color muted;
-  const _Off({required this.ar, required this.muted});
+  const _Off({required this.muted});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,8 +76,7 @@ class _Off extends ConsumerWidget {
 /// While it is on: what changed, when it ends, and how to end it early.
 class _On extends ConsumerWidget {
   final FatigueMode mode;
-  final bool ar;
-  const _On({required this.mode, required this.ar});
+  const _On({required this.mode});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,7 +102,7 @@ class _On extends ConsumerWidget {
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
-                  FatigueCopy.headline(mode.reason, ar: ar),
+                  FatigueCopy.headline(mode.reason, l10n: l10n),
                   style: context.text.titleMedium?.copyWith(color: p.pen),
                 ),
               ),
@@ -115,7 +110,7 @@ class _On extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpace.sm),
           Text(
-            FatigueCopy.body(ar: ar),
+            FatigueCopy.body(l10n: l10n),
             style: context.text.bodySmall?.copyWith(color: p.ink, height: 1.6),
           ),
           const SizedBox(height: AppSpace.sm),

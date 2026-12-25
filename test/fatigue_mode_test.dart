@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/fatigue_mode.dart';
 
 /// «اليوم صعب» — the excuse mode and the three effort tiers.
@@ -8,6 +10,8 @@ import 'package:muslim_leader/logic/fatigue_mode.dart';
 /// Those are the assertions worth having, because a promise nobody can check is
 /// a promise that quietly stops being true.
 void main() {
+  final enL10n = AppLocalizations(const Locale('en'));
+  final arL10n = AppLocalizations(const Locale('ar'));
   final hardDay = DateTime(2026, 12, 25, 14, 30);
 
   group('it is off unless she asks', () {
@@ -315,20 +319,24 @@ void main() {
   group('the words', () {
     test('every reason has its own line in both languages', () {
       for (final r in FatigueReason.values) {
-        expect(FatigueCopy.headline(r, ar: true), isNotEmpty);
-        expect(FatigueCopy.headline(r, ar: false), isNotEmpty);
+        final arabic = FatigueCopy.headline(r, l10n: arL10n);
+        final english = FatigueCopy.headline(r, l10n: enL10n);
+        expect(arabic, isNotEmpty);
+        expect(english, isNotEmpty);
+        expect(arabic, isNot(contains('fatigueHeadline')), reason: 'a missing Arabic key must not render as its identifier');
+        expect(english, isNot(contains('fatigueHeadline')), reason: 'a missing English key must not render as its identifier');
       }
     });
 
     test('and each one is actually different, so her answer changes what she reads', () {
-      final ar = {for (final r in FatigueReason.values) FatigueCopy.headline(r, ar: true)};
-      final en = {for (final r in FatigueReason.values) FatigueCopy.headline(r, ar: false)};
-      expect(ar.length, FatigueReason.values.length);
-      expect(en.length, FatigueReason.values.length);
+      final arabicLines = {for (final r in FatigueReason.values) FatigueCopy.headline(r, l10n: arL10n)};
+      final englishLines = {for (final r in FatigueReason.values) FatigueCopy.headline(r, l10n: enL10n)};
+      expect(arabicLines.length, FatigueReason.values.length);
+      expect(englishLines.length, FatigueReason.values.length);
     });
 
     test('it never calls this a holiday from worship', () {
-      final body = FatigueCopy.body(ar: true);
+      final body = FatigueCopy.body(l10n: arL10n);
       expect(body, isNot(contains('إجازة')));
       expect(body, isNot(contains('راحة من الصلاة')));
       expect(body, isNot(contains('انقطاع')));
@@ -337,23 +345,23 @@ void main() {
     test('it says out loud that nothing was deleted and no counter reset', () {
       // The two fears a person actually has. So they are answered in words,
       // not only in code.
-      expect(FatigueCopy.body(ar: true), contains('ولا حاجة اتمسحت'));
-      expect(FatigueCopy.body(ar: true), contains('ولا عداد رجع للصفر'));
-      expect(FatigueCopy.body(ar: false).toLowerCase(), contains('nothing was deleted'));
-      expect(FatigueCopy.body(ar: false).toLowerCase(), contains('no counter went back to zero'));
+      expect(FatigueCopy.body(l10n: arL10n), contains('ولا حاجة اتمسحت'));
+      expect(FatigueCopy.body(l10n: arL10n), contains('ولا عداد رجع للصفر'));
+      expect(FatigueCopy.body(l10n: enL10n).toLowerCase(), contains('nothing was deleted'));
+      expect(FatigueCopy.body(l10n: enL10n).toLowerCase(), contains('no counter went back to zero'));
     });
 
     test('it names what stays, using the three the reference names', () {
-      final body = FatigueCopy.body(ar: true);
+      final body = FatigueCopy.body(l10n: arL10n);
       expect(body, contains('الصلاة'));
       expect(body, contains('ذكر'));
       expect(body, contains('الوتر'));
     });
 
     test('and when it ends there is no guilt in either direction', () {
-      expect(FatigueCopy.ended(ar: true), contains('مفيش حاجة فاتتك'));
-      expect(FatigueCopy.ended(ar: true), isNot(contains('رجوع')));
-      expect(FatigueCopy.ended(ar: false).toLowerCase(), isNot(contains('welcome back')));
+      expect(FatigueCopy.ended(l10n: arL10n), contains('مفيش حاجة فاتتك'));
+      expect(FatigueCopy.ended(l10n: arL10n), isNot(contains('رجوع')));
+      expect(FatigueCopy.ended(l10n: enL10n).toLowerCase(), isNot(contains('welcome back')));
     });
   });
 }
