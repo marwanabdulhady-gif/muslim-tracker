@@ -1,0 +1,192 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/models/daily_entry.dart';
+import 'package:muslim_leader/models/user_role.dart';
+import 'package:muslim_leader/providers/app_providers.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
+import 'package:muslim_leader/widgets/journal/decor.dart';
+
+import 'helpers/test_helper.dart';
+
+/// The coach note — the app's floating action button.
+///
+/// The point of these tests is that the reported problems stay fixed: it must
+/// not bob forever, the quick actions must be reachable by a plain visible
+/// tap, and the label must follow the language.
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    HttpOverrides.global = TestHttpOverrides();
+    SharedPreferences.setMockInitialValues({});
+    await initializeDateFormatting();
+    await openTestBoxes();
+    Supabase.initialize(url: 'https://example.supabase.co', anonKey: 'fake-anon-key', debug: false);
+  });
+
+  setUp(() async {
+    await Hive.box('settings').clear();
+    // Typed: the box was opened as Box<DailyEntry>.
+    await Hive.box<DailyEntry>('daily_entries').clear();
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+  });
+
+  Widget host({String lang = 'en', bool dark = false, bool reduceMotion = false}) => ProviderScope(
+        overrides: [
+          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(UserRole.adultFemale)),
+        ],
+        child: MaterialApp(
+          theme: AppThemes.getTheme(
+            UserRole.adultFemale,
+            brightness: dark ? Brightness.dark : Brightness.light,
+            lang: lang,
+          ),
+          locale: Locale(lang),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('en'), Locale('ar')],
+          home: Builder(builder: (context) {
+            const child = Scaffold(body: Center(child: CoachButton()));
+            if (!reduceMotion) return child;
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child,
+            );
+          }),
+        ),
+      );
+
+  void bigScreen(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> arrived(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('renders the coach with a word on it', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host());
+    await arrived(tester);
+
+    expect(find.text('Coach'), findsOneWidget);
+  });
+
+  testWidgets('the quick actions have a real, visible button of their own', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host());
+    await arrived(tester);
+
+    // This is the fix: they used to be reachable ONLY by a long press, hinted
+    // at by a Tooltip — which needs a mouse and so does not exist on a phone.
+    final button = find.byKey(const Key('coachQuickActionsButton'));
+    expect(button, findsOneWidget, reason: 'a visible ⋮ button inside the note');
+
+    // Grandmother test: big enough to hit.
+    final size = tester.getSize(button);
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('tapping it opens the quick actions sheet', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host());
+    await arrived(tester);
+
+    await tester.tap(find.byKey(const Key('coachQuickActionsButton')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('📝 Log what I did'), findsOneWidget);
+    expect(find.text('Ride the urge'), findsOneWidget);
+  });
+
+  testWidgets('the note does NOT bob up and down forever (WCAG 2.2.2)', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host());
+    await tester.pump();
+    // Well past the entrance animation.
+    await tester.pump(const Duration(seconds: 4));
+    final first = tester.getTopLeft(find.text('Coach'));
+    // Two seconds later the old code was at a different height, because it
+    // looped `moveY(begin: 0, end: -3)` with repeat(reverse: true) forever.
+    // A 2000 ms step is 0.625 of that 3200 ms cycle, so the two positions
+    // could not have coincided — this test would have caught it.
+    await tester.pump(const Duration(seconds: 2));
+    final second = tester.getTopLeft(find.text('Coach'));
+
+    expect(second.dy, first.dy, reason: 'the coach note must keep still once it has arrived');
+    expect(second.dx, first.dx);
+  });
+
+  testWidgets('reduced motion: it is simply there, with no entrance at all', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host(reduceMotion: true));
+    await tester.pump();
+    final atStart = tester.getTopLeft(find.text('Coach'));
+    await tester.pump(const Duration(milliseconds: 60));
+    final aBitLater = tester.getTopLeft(find.text('Coach'));
+
+    expect(aBitLater.dy, atStart.dy, reason: 'no slide-in when the system asks for reduced motion');
+  });
+
+  testWidgets('the screen-reader label follows the language, not hardcoded Arabic', (tester) async {
+    bigScreen(tester);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(host(lang: 'en'));
+    await arrived(tester);
+
+    // It used to read "… — اضغط مطولاً للخيارات السريعة" whatever the locale.
+    expect(find.bySemanticsLabel(RegExp('Open the coach')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('اضغطي')), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('Arabic gets the Arabic word and the Arabic label', (tester) async {
+    bigScreen(tester);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(host(lang: 'ar'));
+    await arrived(tester);
+
+    expect(find.text('المرشد'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('افتحي المدرب')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('dark mode does not paint a glaring cream patch', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host(dark: true));
+    await arrived(tester);
+
+    // The note used to be hardcoded 0xFFF4EBDD in both themes — a bright cream
+    // rectangle at the bottom of a dark page, looked at most at night.
+    final note = tester.widget<StickyNote>(find.byType(StickyNote));
+    expect(note.color, isNot(const Color(0xFFF4EBDD)));
+
+    // …and in light mode it still is the cream paper.
+    await tester.pumpWidget(host());
+    await arrived(tester);
+    final light = tester.widget<StickyNote>(find.byType(StickyNote));
+    expect(light.color, const Color(0xFFF4EBDD));
+  });
+}

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/cycle_care.dart';
-import '../../logic/self_care.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/cycle_provider.dart';
@@ -102,7 +101,7 @@ class CycleGentleNote extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final lang = l10n.locale.languageCode;
-    final color = CategoryColors.pamper;
+    const color = CategoryColors.pamper;
     final ink = _ink(context);
     final line = l10n.get(cycleLineKeyFor(phase, today));
 
@@ -306,7 +305,7 @@ class CycleCard extends ConsumerWidget {
                   ref.read(cycleProvider.notifier).setGentleHeadsUp(v);
                 },
                 contentPadding: EdgeInsets.zero,
-                activeColor: _color,
+                activeThumbColor: _color,
                 title: Text(
                   l10n.get('cycleHeadsUpToggle'),
                   style: context.text.bodyMedium?.copyWith(color: p.ink),

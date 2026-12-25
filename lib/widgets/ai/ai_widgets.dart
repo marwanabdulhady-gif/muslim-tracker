@@ -644,6 +644,7 @@ class CoachButton extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(24),
                       onTap: () => _quickActions(context, ref),
                       child: SizedBox(
+                        key: const Key('coachQuickActionsButton'),
                         width: 44,
                         height: 44,
                         child: Icon(Icons.more_vert_rounded, size: 22, color: ink),
