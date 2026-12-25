@@ -29,6 +29,7 @@ import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/data_export_card.dart';
 import '../widgets/settings/qibla_card.dart';
+import '../widgets/settings/white_days_card.dart';
 import '../widgets/settings/zakat_card.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/madhab_card.dart';
@@ -116,6 +117,8 @@ class SettingsScreen extends ConsumerWidget {
             PrayerTimesPreview(),
             SizedBox(height: 16),
             QiblaCard(),
+            SizedBox(height: 16),
+            WhiteDaysCard(),
           ],
         ),
       ),

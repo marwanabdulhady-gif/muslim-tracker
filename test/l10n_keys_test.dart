@@ -39,6 +39,7 @@ void main() {
       'coachTitle', 'coachOpenChat', 'coachQuickActions', 'coachLongPressHint',
       'coachDisclaimer',
       'exportTitle', 'exportSub', 'exportCopy', 'exportDone',
+      'whiteDaysTitle', 'whiteDaysToday', 'whiteDaysIn',
       'logMode', 'urgeTitle',
       // Cycle care
       'cycleCareTitle', 'cycleMarkOn', 'cycleMarkedDone', 'cycleUnmarkedDone',
