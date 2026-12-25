@@ -143,11 +143,15 @@ class DialectProfile {
   }
 
   /// Prompt fragment for the cloud coach edge function.
-  String coachVoicePrompt({required bool arabic}) {
+  ///
+  /// Carries her chosen relationship too, so the coach she talks to online is
+  /// the same one she met on the first screen. Previously this took no account
+  /// of anything but the city.
+  String coachVoicePrompt({required bool arabic, String? persona, bool female = false}) {
     if (!arabic) {
       return 'Voice: warm, plain English (user is in $cityLabelEn).';
     }
-    return coachVoiceAr();
+    return coachVoiceAr(persona: persona, female: female);
   }
 
   String get code => dialect.name;
@@ -177,8 +181,19 @@ class DialectProfile {
     }
   }
 
-  /// Home-page greeting in the local register (falls back to فصحى labels).
-  String greetingFor(DateTime now, String lang) {
+  /// Home-page greeting in the local register.
+  ///
+  /// This used to give the same «صباح الخير» to Egyptian, Hijazi, Gulf,
+  /// Levantine and formal alike — five of the nine dialects identical, which
+  /// is the clearest possible way of saying we did not actually look at where
+  /// she is. Greetings are the first words she reads every day, and they are
+  /// also the ones that differ most: an Egyptian says «نوّرت», a Gulf host
+  /// says «يا هلا», a Levantine «يا أهلا وسهلا», a Moroccan «مرحبا بيك», and a
+  /// Maghrebi morning greeting is not the Levantine one.
+  ///
+  /// [female] decides the second-person ending, which Arabic requires and which
+  /// the app used to ignore.
+  String greetingFor(DateTime now, String lang, {bool female = false}) {
     if (lang != 'ar') {
       final hr = now.hour;
       if (hr < 12) return 'Good morning';
@@ -188,31 +203,98 @@ class DialectProfile {
     final hr = now.hour;
     final period = hr < 12 ? 0 : (hr < 17 ? 1 : 2);
     switch (dialect) {
-      case Dialect.algerian:
-      case Dialect.moroccan:
-        return const [
-          'صباح الخير، لاباس؟',
-          'طاب نهارك، لاباس؟',
-          'مساء الخير، لاباس؟',
-        ][period];
-      case Dialect.tunisian:
-        return const [
-          'صباح الخير، لاباس؟',
-          'نهارك مبروك، لاباس؟',
-          'مساء الخير، لاباس؟',
-        ][period];
-      case Dialect.libyan:
-        return const [
-          'صباح الخير',
-          'نهارك مبروك',
-          'مساء الخير',
-        ][period];
       case Dialect.egyptian:
+        return const ['صباح الفل', 'نهارك سعيد', 'مساء الفل'][period];
       case Dialect.hijazi:
+        return const ['صباح الخير', 'طاب يومك', 'مساء الخير'][period];
       case Dialect.gulf:
+        return const ['صباح الخير', 'الله يسعد يومك', 'مساء الخير'][period];
       case Dialect.levantine:
+        return const ['صباح النور', 'نهارك سعيد', 'مساء النور'][period];
+      case Dialect.algerian:
+        return const ['صباح الخير، لاباس؟', 'طاب نهارك، لاباس؟', 'مساء الخير، لاباس؟'][period];
+      case Dialect.moroccan:
+        return const ['صباح الخير، لاباس؟', 'نهارك مبروك، لاباس؟', 'مساء الخير، لاباس؟'][period];
+      case Dialect.tunisian:
+        return const ['صباح الخير، عالسلامة؟', 'نهارك زين', 'مساء الخير'][period];
+      case Dialect.libyan:
+        return const ['صباح الخير', 'نهارك مبروك', 'مساء الخير'][period];
       case Dialect.formal:
         return const ['صباح الخير', 'طاب يومك', 'مساء الخير'][period];
+    }
+  }
+
+  /// The welcome a host would give her where she lives — used when the coach
+  /// speaks for the first time.
+  String welcomeAr({bool female = false}) {
+    switch (dialect) {
+      case Dialect.egyptian:
+        return female ? 'نوّرتي' : 'نوّرت';
+      case Dialect.hijazi:
+        return 'حيّاك الله';
+      case Dialect.gulf:
+        return 'يا هلا والله';
+      case Dialect.levantine:
+        return 'يا أهلا وسهلا';
+      case Dialect.algerian:
+      case Dialect.moroccan:
+      case Dialect.tunisian:
+      case Dialect.libyan:
+        return 'مرحبا بيك';
+      case Dialect.formal:
+        return 'أهلاً وسهلاً';
+    }
+  }
+
+  /// The same greeting as a full first line: welcome, then how she is.
+  String firstGreetingAr({bool female = false}) =>
+      '${welcomeAr(female: female)}، ${howAreYouAr(female: female)}';
+
+  /// «How are you?» in this dialect and this gender, on its own.
+  String howAreYouAr({bool female = false}) {
+    switch (dialect) {
+      case Dialect.egyptian:
+        return female ? 'عاملة إيه النهارده؟' : 'عامل إيه النهارده؟';
+      case Dialect.hijazi:
+        return 'كيفك اليوم؟';
+      case Dialect.gulf:
+        return female ? 'شلونِش اليوم؟' : 'شلونَك اليوم؟';
+      case Dialect.levantine:
+        return female ? 'كيفِك اليوم؟' : 'كيفَك اليوم؟';
+      case Dialect.algerian:
+      case Dialect.moroccan:
+        return female ? 'لاباس عليكِ اليوم؟' : 'لاباس عليك اليوم؟';
+      case Dialect.tunisian:
+        return female ? 'شنوة أحوالكِ اليوم؟' : 'شنوة أحوالك اليوم؟';
+      case Dialect.libyan:
+        return female ? 'كيف حالكِ اليوم؟' : 'كيف حالك اليوم؟';
+      case Dialect.formal:
+        return female ? 'كيف حالكِ اليوم؟' : 'كيف حالك اليوم؟';
+    }
+  }
+
+  /// The word for "thank you" where she lives. Politeness formulas are among
+  /// the sharpest markers of a place, and one right word beats any amount of
+  /// generic warmth.
+  String thanksAr() {
+    switch (dialect) {
+      case Dialect.egyptian:
+        return 'ميرسي';
+      case Dialect.hijazi:
+        return 'الله يعطيك العافية';
+      case Dialect.gulf:
+      case Dialect.libyan:
+        return 'مشكور';
+      case Dialect.levantine:
+        return 'يسلمو';
+      case Dialect.algerian:
+        return 'صحيت';
+      case Dialect.moroccan:
+        return 'بارك الله فيك';
+      case Dialect.tunisian:
+        return 'يعيشك';
+      case Dialect.formal:
+        return 'جزاك الله خيرًا';
     }
   }
 
@@ -268,50 +350,4 @@ class DialectProfile {
     }
   }
 
-  /// The word for "thank you" where she lives. Politeness formulas are one of
-  /// the clearest markers of a place, and getting one right is worth more than
-  /// any amount of generic warmth.
-  String thanksAr({bool female = false}) {
-    switch (dialect) {
-      case Dialect.egyptian:
-        return 'ميرسي';
-      case Dialect.hijazi:
-        return 'الله يعطيك العافية';
-      case Dialect.gulf:
-        return 'مشكور';
-      case Dialect.levantine:
-        return female ? 'يسلمو' : 'يسلمو';
-      case Dialect.algerian:
-        return 'صحيت';
-      case Dialect.moroccan:
-        return 'بارك الله فيك';
-      case Dialect.tunisian:
-        return 'يعيشك';
-      case Dialect.libyan:
-        return 'مشكور';
-      case Dialect.formal:
-        return 'جزاك الله خيرًا';
-    }
-  }
-
-  /// How you say "welcome" to her, locally.
-  String welcomeAr({bool female = false}) {
-    switch (dialect) {
-      case Dialect.egyptian:
-        return female ? 'نوّرتي' : 'نوّرت';
-      case Dialect.hijazi:
-        return 'حيّاك الله';
-      case Dialect.gulf:
-        return 'يا هلا';
-      case Dialect.levantine:
-        return 'يا أهلا وسهلا';
-      case Dialect.algerian:
-      case Dialect.moroccan:
-      case Dialect.tunisian:
-      case Dialect.libyan:
-        return 'مرحبا بيك';
-      case Dialect.formal:
-        return 'أهلاً وسهلاً';
-    }
-  }
 }

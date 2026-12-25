@@ -100,7 +100,10 @@ class HeroHeader extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    kid ? l10n.get('appTitleKids') : dialect.greetingFor(DateTime.now(), lang),
+                    kid
+                        ? l10n.get('appTitleKids')
+                        : dialect.greetingFor(DateTime.now(), lang,
+                            female: ref.watch(userRoleProvider) == UserRole.adultFemale),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
                   Row(

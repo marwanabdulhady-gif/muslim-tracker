@@ -35,6 +35,7 @@ import '../illustrations/base.dart';
 import '../illustrations/figures.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
+import '../onboarding/persona_picker.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import 'local_model_widgets.dart';
@@ -526,6 +527,27 @@ String coachLabelFor(AppLocalizations l10n, CoachPersona persona, {required bool
   if (!persona.asked) return l10n.get('coachTitle');
   final name = l10n.get(coachNameKey(persona.person, coachIsFemale: coachIsFemale));
   return name == coachNameKey(persona.person, coachIsFemale: coachIsFemale) ? l10n.get('coachTitle') : name;
+}
+
+/// The coach's opening words to her: her dialect, her gender, her register,
+/// and her kunya if she has given one.
+String coachFirstWords(AppLocalizations l10n, WidgetRef ref) {
+  final lang = l10n.locale.languageCode;
+  if (lang != 'ar') return l10n.get('coachHello');
+  final role = ref.read(userRoleProvider);
+  final dialect = DialectProfile.fromCity(ref.read(cityProvider));
+  final persona = ref.read(coachPersonaProvider);
+  final female = role == UserRole.adultFemale;
+  final kunya = persona.kunya;
+  final call = (kunya != null && kunya.trim().isNotEmpty)
+      ? 'يا ${kunya.trim()}'
+      : addressTerm(
+          person: persona.person,
+          user: role,
+          userIsFemale: female,
+          dialect: dialect.dialect,
+        );
+  return '$call — ${dialect.firstGreetingAr(female: female)}';
 }
 
 class CoachButton extends ConsumerWidget {
@@ -1116,7 +1138,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         title: Row(children: [
           CoachAvatar(size: 36, mood: headMood, react: true),
           const SizedBox(width: 6),
-          Text(l10n.get('coachTitle'), style: context.text.titleLarge),
+          Text(
+            coachLabelFor(l10n, ref.watch(coachPersonaProvider), coachIsFemale: ref.watch(coachIsFemaleProvider)),
+            style: context.text.titleLarge,
+          ),
         ]),
         actions: [
           if (localModelsSupported)
@@ -1143,10 +1168,30 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     children: [
                       const Center(child: CoachAvatar(size: 120, mood: CoachMood.wave, react: true)),
                       const SizedBox(height: 10),
+                      // The first words the coach ever says to her, in her own
+                      // dialect and in the register she picked — «نوّرتي، عاملة
+                      // إيه؟» in Cairo, «يا هلا والله، شلونِش؟» in Jeddah,
+                      // «مرحبا بيك، لاباس عليكِ؟» in Casablanca. It used to be
+                      // one fixed sentence for everybody.
+                      Text(
+                        coachFirstWords(l10n, ref),
+                        textAlign: TextAlign.center,
+                        style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
                       Text(l10n.get('coachHello'),
-                          textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
+                          textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
                       const SizedBox(height: 16),
                       for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),
+                      // Asked here rather than pushed at her on the dashboard:
+                      // the research is unanimous that a question lands when the
+                      // person has come to it themselves. Shown once, and gone
+                      // for good the moment she answers or waves it past.
+                      if (!ref.watch(coachPersonaProvider).asked) ...[
+                        const SizedBox(height: 22),
+                        const CoachPersonaPicker(),
+                        const CoachPersonaSkip(),
+                      ],
                       const SizedBox(height: 8),
                       if (onPhone)
                         Text(l10n.get('lcPrivacy'), textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
