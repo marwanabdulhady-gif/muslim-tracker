@@ -201,7 +201,11 @@ void main() {
     await tester.pumpWidget(host(lang: 'ar'));
     await settle(tester);
 
-    expect(find.text('دلّعي نفسك وتوازنك'), findsOneWidget);
+    // The three block titles as CareCard itself renders them (the section
+    // title lives in CareSection — checked in its own test below).
+    expect(find.text('عناية بسيطة النهارده'), findsOneWidget);
+    expect(find.text('مواعيد الدلع (مش كل يوم)'), findsOneWidget);
+    expect(find.text('التوازن'), findsOneWidget);
     expect(find.textContaining('وإن لجسدك عليك حقًا'), findsOneWidget);
     expect(find.textContaining('وَلَهُنَّ مِثْلُ الَّذِي عَلَيْهِنَّ بِالْمَعْرُوفِ'), findsOneWidget);
     expect(find.text('مانيكير (الأيد)'), findsOneWidget);
@@ -211,6 +215,40 @@ void main() {
     expect(find.text('التوازن مش كمال. حتى دقايق لنفسك بتفرق.'), findsOneWidget);
     // Egyptian colloquial, no stiff MSA "يجب عليك"
     expect(find.textContaining('يجب'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the section itself carries the title and the gentle subtitle', (tester) async {
+    tester.view.physicalSize = const Size(1600, 4400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(UserRole.adultFemale)),
+      ],
+      child: MaterialApp(
+        theme: AppThemes.getTheme(UserRole.adultFemale, lang: 'en'),
+        locale: const Locale('en'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            padding: EdgeInsets.all(16),
+            child: CareSection(),
+          ),
+        ),
+      ),
+    ));
+    await settle(tester);
+
+    expect(find.text('Pamper & balance'), findsOneWidget);
+    expect(find.text('Your right, not a luxury'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }
