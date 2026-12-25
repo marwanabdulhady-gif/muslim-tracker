@@ -6,7 +6,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/user_role.dart';
-import 'package:muslim_leader/providers/weekly_engine_provider.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/weekly/weekly_review_sheet.dart';
 
