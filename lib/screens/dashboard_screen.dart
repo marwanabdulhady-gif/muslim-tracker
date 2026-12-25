@@ -19,6 +19,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/dashboard/fatigue_card.dart';
 import '../widgets/dashboard/hero_header.dart';
 import '../widgets/dashboard/overview.dart';
+import '../widgets/dashboard/prayer_anchor_card.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/saved_days_note.dart';
 import '../widgets/dashboard/week_strip.dart';
@@ -76,6 +77,7 @@ class DashboardScreen extends ConsumerWidget {
 
     final top = <Widget>[
       if (adult) const NextPrayerCard(),
+      if (adult) ...[const SizedBox(height: 24), const PrayerAnchorCard()],
       if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
       // A kind word on her days, without her having to open anything.
       if (role == UserRole.adultFemale) const CycleGentleNote(),
