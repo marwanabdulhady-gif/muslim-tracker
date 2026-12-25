@@ -159,6 +159,14 @@ Path _starPath() {
   return p..close();
 }
 
+/// A leaf lying on its side — the shape of resting, drawn in one stroke.
+Path _leafPath() => Path()
+  ..moveTo(4, 15.5)
+  ..cubicTo(4, 8.5, 9, 4.5, 18.5, 5)
+  ..cubicTo(19, 14.5, 15, 19.5, 8, 19.5)
+  ..cubicTo(6, 19.5, 4, 18, 4, 15.5)
+  ..close();
+
 Path _box(double l, double t, double r, double b) => Path()..addRRect(RRect.fromLTRBR(l, t, r, b, const Radius.circular(2)));
 
 void _lockFill(_Pen p) {
@@ -363,6 +371,16 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(12, 15.5), Offset(12, 18)]);
   },
   Icons.lock_outline: (p) => _lockFill(p),
+
+  /// «خدي راحتك» — a leaf at rest, for the excuse button on the home screen.
+  ///
+  /// Drawn rather than borrowed. `Icons.spa_outlined` had no glyph here and
+  /// would have fallen back to a crisp Material line next to pen-drawn ones —
+  /// which is precisely the defect the icon audit already had to fix once.
+  Icons.spa_outlined: (p) {
+    p.path(_leafPath());
+    p.line(const [Offset(12, 19), Offset(12, 12.5)]);
+  },
 
   /// A switch, drawn by hand — on and off.
   ///

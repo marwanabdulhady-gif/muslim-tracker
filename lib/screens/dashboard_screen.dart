@@ -7,12 +7,15 @@ import 'package:intl/intl.dart';
 
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/fatigue_mode.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/fatigue_provider.dart';
 import '../providers/ui_chrome_provider.dart';
 import '../widgets/ui/bottom_chrome.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/dashboard/fatigue_card.dart';
 import '../widgets/dashboard/hero_header.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -44,10 +47,30 @@ class DashboardScreen extends ConsumerWidget {
     final data = ref.watch(dailyEntryProvider);
     final date = ref.watch(currentDateProvider);
     final mode = ref.watch(overviewModeProvider);
-    final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
+    final allDefs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
     final adult = role != UserRole.child;
     final period = ref.watch(periodProvider);
+
+    // «اليوم صعب؟» sits directly under the header, before anything else.
+    //
+    // The brief is explicit: the excuse mode "must be accessible from the home
+    // screen. Do not hide it inside settings." The research reference names the
+    // exact failure that instruction is written against — Habitica buried the
+    // switch that stops the damage in its settings tree, and its own reviewers
+    // listed that among the reasons people left. A control that exists for the
+    // worst day has to be reachable on the worst day, and nobody goes looking
+    // through settings on their worst day.
+    final fatigue = ref.watch(fatiguePlanProvider);
+
+    // During an excuse the optional zones are not built at all — they are not
+    // dimmed, not collapsed, not marked. They are simply not there, and they
+    // are still untouched when the excuse ends. `zoneVisible` shows anything it
+    // does not recognise, so a section added later can never vanish during
+    // somebody's worst week.
+    final defs = fatigue.active
+        ? [for (final d in allDefs) if (zoneVisible(d.id, fatigue)) d]
+        : allDefs;
 
     final top = <Widget>[
       if (adult) const NextPrayerCard(),
@@ -78,6 +101,9 @@ class DashboardScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const HeroHeader(),
+            // Above the period switch, so it is within the first screenful
+            // without scrolling on every phone we know about.
+            if (adult) const FatigueCard(),
             const PeriodSwitch(),
             AnimatedSwitcher(
               duration: AppMotion.medium,
