@@ -1,6 +1,7 @@
 package com.marwanabdulhady.korrasti
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -17,6 +18,8 @@ class MainActivity : FlutterActivity() {
     private val channel = "muslim_leader/sms"
     private val requestCode = 4207
     private var pending: MethodChannel.Result? = null
+    private var shareChannel: MethodChannel? = null
+    private var initialSharedText: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,6 +32,18 @@ class MainActivity : FlutterActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
+        // Text shared from other apps (ACTION_SEND): no permission involved,
+        // the user picked us in the system share sheet.
+        initialSharedText = sharedTextFrom(intent)
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/share")
+        shareChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "initialSharedText") {
+                result.success(initialSharedText)
+                initialSharedText = null
             } else {
                 result.notImplemented()
             }
@@ -66,6 +81,26 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val text = sharedTextFrom(intent)
+        if (text != null) {
+            shareChannel?.invokeMethod("sharedText", text)
+        }
+    }
+
+    private fun sharedTextFrom(intent: Intent?): String? {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val uri = intent.dataString
+            return if (uri != null && uri.startsWith("muslimtracker://")) uri else null
+        }
+        if (intent?.action != Intent.ACTION_SEND) return null
+        if (intent.type?.startsWith("text/") != true) return null
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+        return if (text.isNullOrEmpty()) null else text
     }
 
     private fun granted(): Boolean =

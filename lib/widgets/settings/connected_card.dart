@@ -106,6 +106,7 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
           row('🏦', l10n.get('connBankSms'),
               smsOn && (_sms ?? false) ? l10n.get('connOn') : l10n.get('connOff'),
               on: smsOn && (_sms ?? false)),
+        row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
         const SizedBox(height: 8),
         Text(l10n.get('connRevokeHint'),
             style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),

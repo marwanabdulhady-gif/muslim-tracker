@@ -1,0 +1,95 @@
+import '../data/docs/expenses.dart';
+
+/// Deep-link contract for AI assistants and automations.
+///
+/// An assistant (Muse, Shortcuts, Tasker, a chat link) can *propose* an
+/// expense by opening:
+///
+///   muslimtracker://add-expense?amount=45.5&category=food&note=غداء&day=2026-12-25&currency=SAR
+///
+/// The link never writes anything by itself. Parsing produces a draft
+/// that the app must show to the user for explicit confirmation before
+/// saving — a link can be sent by anyone, so it is a suggestion, not an
+/// instruction. Unknown parameters are ignored; invalid values reject
+/// the whole link rather than guessing.
+class AssistantExpenseDraft {
+  final double amount;
+  final String category;
+  final String note;
+  final String day; // yyyy-MM-dd, '' = today (resolved by the UI)
+  final String currency; // '' = the user's saved currency
+  const AssistantExpenseDraft({
+    required this.amount,
+    this.category = 'other',
+    this.note = '',
+    this.day = '',
+    this.currency = '',
+  });
+
+  /// Always true: drafts from links require human confirmation.
+  bool get requiresConfirmation => true;
+
+  Expense toExpense({required String id, required String today}) => Expense(
+        id: id,
+        day: day.isEmpty ? today : day,
+        amount: amount,
+        category: category,
+        note: note,
+        source: 'assistant',
+      );
+}
+
+class AssistantDeepLink {
+  static const scheme = 'muslimtracker';
+  static const maxAmount = 1000000.0;
+  static const maxNoteLength = 200;
+
+  static final _dayRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  /// Parses [uri]; returns null for anything that is not a valid
+  /// add-expense proposal.
+  static AssistantExpenseDraft? parse(Uri uri) {
+    if (uri.scheme != scheme) return null;
+    final action = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
+    if (action != 'add-expense') return null;
+    final q = uri.queryParameters;
+
+    final amount = double.tryParse(q['amount'] ?? '');
+    if (amount == null || amount <= 0 || amount > maxAmount) return null;
+
+    var category = q['category'] ?? 'other';
+    if (!expenseCategories.any((c) => c.id == category)) category = 'other';
+
+    var note = (q['note'] ?? '').trim();
+    if (note.length > maxNoteLength) note = note.substring(0, maxNoteLength);
+
+    var day = q['day'] ?? '';
+    if (day.isNotEmpty && !_dayRe.hasMatch(day)) return null;
+
+    var currency = (q['currency'] ?? '').toUpperCase();
+    if (currency.isNotEmpty && !expenseCurrencies.contains(currency)) {
+      return null;
+    }
+
+    return AssistantExpenseDraft(
+      amount: amount,
+      category: category,
+      note: note,
+      day: day,
+      currency: currency,
+    );
+  }
+
+  /// Builds a proposal link an assistant can hand to the user.
+  static Uri buildExpenseLink(AssistantExpenseDraft d) => Uri(
+        scheme: scheme,
+        host: 'add-expense',
+        queryParameters: {
+          'amount': d.amount.toString(),
+          'category': d.category,
+          if (d.note.isNotEmpty) 'note': d.note,
+          if (d.day.isNotEmpty) 'day': d.day,
+          if (d.currency.isNotEmpty) 'currency': d.currency,
+        },
+      );
+}

@@ -55,6 +55,21 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Receive text shared from other apps (WhatsApp, SMS, browser).
+                 No permission: the user picks us in the system share sheet. -->
+            <intent-filter android:label="Korrasti">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <!-- AI-assistant proposal links: muslimtracker://add-expense?...
+                 A link only proposes; the app shows it for confirmation. -->
+            <intent-filter android:label="Korrasti">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="muslimtracker" android:host="add-expense"/>
+            </intent-filter>
         </activity>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">

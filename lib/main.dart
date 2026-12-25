@@ -19,6 +19,7 @@ import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/local_coach.dart';
 import 'package:muslim_leader/widgets/money/money_widgets.dart';
 import 'package:muslim_leader/widgets/settings/wellbeing_card.dart';
+import 'package:muslim_leader/widgets/share/share_sheet.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,7 +72,7 @@ class MuslimLeaderApp extends ConsumerWidget {
       // Grandmother test: honor the OS font size AND the in-app «أكبر» switch.
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: composeTextScaler(context, appScale)),
-        child: WellbeingSessionRecorder(child: child ?? const SizedBox.shrink()),
+        child: WellbeingSessionRecorder(child: ShareReceiverHost(child: child ?? const SizedBox.shrink())),
       ),
       theme: AppThemes.getTheme(
         userRole,
