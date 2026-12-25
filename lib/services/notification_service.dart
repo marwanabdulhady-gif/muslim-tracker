@@ -44,20 +44,21 @@ class NotificationService {
   }
 
   /// Android channels — sound lives on the channel (cannot change after
-  /// creation). The lightest adhan setup: one short raw file per voice.
+  /// creation). The lightest adhan setup: silent vibrate at the prayer time,
+  /// plus the “did you pray?” nudge 20 minutes later. Zero audio bytes.
   ///
-  /// To add a real adhan: drop `assets/audio/adhan_short.mp3` (first ~30s,
-  /// mono 64 kbps ≈ 150 KB) into `android/app/src/main/res/raw/adhan_short.mp3`
-  /// and set `sound: RawResourceAndroidNotificationSound('adhan_short')`.
+  /// To add a real adhan later: drop `assets/audio/adhan_short.mp3` (first ~30s,
+  /// mono 64 kbps ≈ 150 KB) into `android/app/src/main/res/raw/adhan_short.mp3`,
+  /// delete the old channel once (Android will not change sound on an existing
+  /// channel) and set `playSound: true` + `RawResourceAndroidNotificationSound`.
   /// iOS needs a ≤30s .caf/.wav in Runner + DarwinNotificationDetails(sound:).
-  /// Until then the channel is silent and only vibrates — zero size cost.
   static Future<void> _createChannels() async {
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (android == null) return;
     const adhan = AndroidNotificationChannel(
       'adhan_channel',
       'الأذان',
-      description: 'Adhan at prayer time',
+      description: 'Adhan at prayer time (silent until a sound is bundled)',
       importance: Importance.max,
       playSound: false, // flip to true once a raw sound is bundled
       enableVibration: true,
@@ -115,7 +116,14 @@ class NotificationService {
       final now = DateTime.now();
       var id = 100;
 
-      Future<void> at(DateTime when, String title, String body, String channel, String channelName) async {
+      Future<void> at(
+        DateTime when,
+        String title,
+        String body,
+        String channel,
+        String channelName, {
+        bool silent = false,
+      }) async {
         id++;
         if (!when.isAfter(now)) return;
         await _plugin.zonedSchedule(
@@ -125,8 +133,15 @@ class NotificationService {
           scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           notificationDetails: NotificationDetails(
-            android: AndroidNotificationDetails(channel, channelName, importance: Importance.high, priority: Priority.high),
-            iOS: const DarwinNotificationDetails(),
+            android: AndroidNotificationDetails(
+              channel,
+              channelName,
+              importance: Importance.high,
+              priority: Priority.high,
+              playSound: !silent,
+              enableVibration: true,
+            ),
+            iOS: DarwinNotificationDetails(presentSound: !silent),
           ),
         );
       }
@@ -137,11 +152,23 @@ class NotificationService {
         if (prayers) {
           for (final k in fardPrayers) {
             if (offset == 0 && loggedToday.contains(k)) {
-              id++;
+              id += 2;
               continue;
             }
+            final t = s.timeOf(k);
+            if (t == null) continue;
+            // Lightest adhan: a quiet vibrate at the prayer time itself.
             await at(
-              s.timeOf(k)!.add(const Duration(minutes: 20)),
+              t,
+              l10n.fmt('notifAdhanTitle', {'p': l10n.get(k)}),
+              l10n.get('notifAdhanBody'),
+              'adhan_channel',
+              l10n.get('adhanReminders'),
+              silent: true,
+            );
+            // Then the “did you pray?” nudge 20 minutes later.
+            await at(
+              t.add(const Duration(minutes: 20)),
               l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}),
               l10n.get('notifPrayerBody'),
               'prayer_reminders',
