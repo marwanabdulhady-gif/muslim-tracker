@@ -167,18 +167,19 @@ class _RecoveryHistoryEvent extends ConsumerWidget {
 Future<void> _confirmRemove(BuildContext context, WidgetRef ref, RecoveryEvent event) async {
   final l10n = AppLocalizations.of(context);
   final controller = ref.read(recoveryLogProvider.notifier);
+  final navigator = Navigator.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (_) => AlertDialog(
       title: Text(l10n.get('recoveryHistoryRemoveTitle')),
       content: Text(l10n.get('recoveryHistoryRemoveBody')),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
+          onPressed: () => navigator.pop(false),
           child: Text(l10n.get('cancel')),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
+          onPressed: () => navigator.pop(true),
           child: Text(l10n.get('recoveryHistoryRemove')),
         ),
       ],
@@ -190,18 +191,19 @@ Future<void> _confirmRemove(BuildContext context, WidgetRef ref, RecoveryEvent e
 Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
   final controller = ref.read(recoveryLogProvider.notifier);
+  final navigator = Navigator.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (_) => AlertDialog(
       title: Text(l10n.get('recoveryHistoryClearTitle')),
       content: Text(l10n.get('recoveryHistoryClearBody')),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
+          onPressed: () => navigator.pop(false),
           child: Text(l10n.get('cancel')),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
+          onPressed: () => navigator.pop(true),
           child: Text(l10n.get('recoveryHistoryClear')),
         ),
       ],
