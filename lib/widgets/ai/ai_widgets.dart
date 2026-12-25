@@ -24,6 +24,7 @@ import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/coach_persona_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/weekly_engine_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
@@ -37,6 +38,7 @@ import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../onboarding/persona_picker.dart';
 import '../recovery/recovery_sheet.dart';
+import '../weekly/weekly_review_sheet.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import 'local_model_widgets.dart';
@@ -431,8 +433,9 @@ class WeeklyReviewCard extends ConsumerWidget {
     final p = context.palette;
     ref.watch(dailyEntryProvider);
     final d = currentCoachData(ref, l10n);
-    final logged = daysOf(Period.week, weekStart).where((day) => HistoryRepo.onDay(d.history, day) != null).length;
-    final review = logged < 2 ? null : offlineReview(d, weekStart);
+    final start = ref.watch(weekStartDayProvider);
+    final logged = daysOf(Period.week, weekStart, start: start).where((day) => HistoryRepo.onDay(d.history, day) != null).length;
+    final review = logged < 2 ? null : offlineReview(d, weekStart, start: start);
 
     Widget list(String emoji, List<String> items) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -464,7 +467,7 @@ class WeeklyReviewCard extends ConsumerWidget {
                   size: 40,
                   mood: review == null
                       ? CoachMood.wave
-                      : moodForScore(PeriodSummary.of(daysOf(Period.week, weekStart), d.history, d.role, habits: d.habits).avgPercent)),
+                      : moodForScore(PeriodSummary.of(daysOf(Period.week, weekStart, start: start), d.history, d.role, habits: d.habits).avgPercent)),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(review?.title ?? l10n.get('aiReviewTitle'),
@@ -498,6 +501,15 @@ class WeeklyReviewCard extends ConsumerWidget {
                   child: Text(review.closing,
                       style: context.text.titleMedium?.copyWith(color: CategoryColors.prayer, fontStyle: FontStyle.italic, height: 1.5)),
                 ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: AppSpace.touch,
+                child: TextButton(
+                  onPressed: () => showWeeklyReviewSheet(context, weekStart),
+                  style: TextButton.styleFrom(foregroundColor: coachColor),
+                  child: Text(l10n.get('weeklyReviewOpen'), style: context.text.labelLarge),
+                ),
+              ),
             ],
           ],
         ),

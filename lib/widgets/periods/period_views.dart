@@ -14,6 +14,7 @@ import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/weekly_engine_provider.dart';
 import '../../providers/reward_term_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -317,8 +318,9 @@ class _PeriodData extends ConsumerWidget {
     final role = ref.watch(userRoleProvider);
     final habits = ref.watch(habitsProvider);
     final anchor = ref.watch(currentDateProvider);
+    final start = ref.watch(weekStartDayProvider);
     ref.watch(dailyEntryProvider); // today's live edits
-    final days = daysOf(period, anchor);
+    final days = daysOf(period, anchor, start: start);
     return ValueListenableBuilder(
       valueListenable: Hive.box<DailyEntry>('daily_entries').listenable(),
       builder: (context, _, __) {

@@ -188,8 +188,12 @@ DailyNudge offlineNudge(CoachData d, {bool useInsights = true}) {
 }
 
 /// The week's review, written on the phone from the week's numbers.
-WeeklyReview offlineReview(CoachData d, DateTime weekStartDay) {
-  final days = daysOf(Period.week, weekStartDay);
+WeeklyReview offlineReview(
+  CoachData d,
+  DateTime weekStartDay, {
+  WeekStartDay start = WeekStartDay.saturday,
+}) {
+  final days = daysOf(Period.week, weekStartDay, start: start);
   final s = PeriodSummary.of(days, d.history, d.role, habits: d.habits);
   final rows = habitRows(d.role, habits: d.habits);
   final rated = [for (final r in rows) (r, s.rowRate(r))]..sort((a, b) => b.$2.compareTo(a.$2));

@@ -12,6 +12,7 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/fatigue_provider.dart';
 import '../providers/ui_chrome_provider.dart';
+import '../providers/weekly_engine_provider.dart';
 import '../widgets/ui/bottom_chrome.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -51,6 +52,7 @@ class DashboardScreen extends ConsumerWidget {
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
     final adult = role != UserRole.child;
     final period = ref.watch(periodProvider);
+    final weekStartDay = ref.watch(weekStartDayProvider);
 
     // «اليوم صعب؟» sits directly under the header, before anything else.
     //
@@ -131,7 +133,7 @@ class DashboardScreen extends ConsumerWidget {
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
                             const DailyNudgeCard(),
                             const InsightsCard(),
-                            if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
+                            if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date, start: weekStartDay)),
                           ],
                           _ViewHeader(title: l10n.get('dayAtGlance')),
                           if (mode == 'cards')

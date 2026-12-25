@@ -24,23 +24,31 @@ String shortWeekday(DateTime d, String lang, String Function(DateTime) fallback)
 /// Which slice of time the journal is showing.
 enum Period { day, week, month }
 
-/// First day (Saturday) of the week holding [d] — the usual week start in the
-/// Arab world, and the order the printed journal uses.
-DateTime weekStart(DateTime d) {
+/// The week-start choices offered by the weekly engine. Saturday remains the
+/// default so existing journals and printed pages keep their current shape.
+enum WeekStartDay { saturday, sunday, monday }
+
+/// First day of the week holding [d], in the chosen [start] convention.
+DateTime weekStart(DateTime d, {WeekStartDay start = WeekStartDay.saturday}) {
   final day = DateUtils.dateOnly(d);
-  final back = (day.weekday - DateTime.saturday) % 7;
+  final target = switch (start) {
+    WeekStartDay.saturday => DateTime.saturday,
+    WeekStartDay.sunday => DateTime.sunday,
+    WeekStartDay.monday => DateTime.monday,
+  };
+  final back = (day.weekday - target) % 7;
   return day.subtract(Duration(days: back));
 }
 
 DateTime monthStart(DateTime d) => DateTime(d.year, d.month);
 
 /// The calendar days of the [period] that holds [anchor].
-List<DateTime> daysOf(Period period, DateTime anchor) {
+List<DateTime> daysOf(Period period, DateTime anchor, {WeekStartDay start = WeekStartDay.saturday}) {
   switch (period) {
     case Period.day:
       return [DateUtils.dateOnly(anchor)];
     case Period.week:
-      final s = weekStart(anchor);
+      final s = weekStart(anchor, start: start);
       return List.generate(7, (i) => DateTime(s.year, s.month, s.day + i));
     case Period.month:
       final n = DateUtils.getDaysInMonth(anchor.year, anchor.month);
