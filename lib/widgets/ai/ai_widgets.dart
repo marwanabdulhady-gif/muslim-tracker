@@ -17,6 +17,7 @@ import '../../data/docs/expenses.dart';
 import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
+import '../../providers/woop_provider.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
@@ -342,6 +343,7 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
     ref.watch(dailyEntryProvider);
     ref.watch(relativesProvider);
     final day = dayKey(DateTime.now());
+    final lang = ref.watch(localeProvider).languageCode;
     final data = currentCoachData(ref, l10n);
     // The card shows the time-of-day note (the insights have their own card);
     // the notification for later leads with the most useful insight.
@@ -364,6 +366,13 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
               Text(nudge.title, style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
               Text(nudge.body, style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),
+              if (ref.watch(woopProvider).isReady) ...[
+                const SizedBox(height: 6),
+                Text(
+                  ref.watch(woopProvider).ifThen(lang),
+                  style: context.text.labelMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w700, height: 1.35),
+                ),
+              ],
               if (nudge.action != null) ...[
                 const SizedBox(height: 8),
                 _actionChip(context, ref, nudge.action!),
@@ -473,6 +482,19 @@ class CoachButton extends ConsumerWidget {
 
   /// Long-press opens quick actions (Roamies-style nudge surface):
   /// chat, log mode, +1 water, open salawat — one thumb, no menu dive.
+  /// Surf the urge (Bowen & Marlatt): 90s countdown, no lecture.
+  void _showUrgeTimer(BuildContext context) {
+    final p = context.palette;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheet) => _UrgeTimerSheet(palette: p),
+    );
+  }
+
   Future<void> _quickActions(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
@@ -532,6 +554,14 @@ class CoachButton extends ConsumerWidget {
                   final e = ref.read(dailyEntryProvider);
                   ref.read(dailyEntryProvider.notifier).updateWaterIntake(e.waterIntake + 1 > 30 ? 30 : e.waterIntake + 1);
                   HapticFeedback.selectionClick();
+                },
+              ),
+              _QuickAction(
+                emoji: '🌊',
+                label: l10n.get('urgeTitle'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _showUrgeTimer(context);
                 },
               ),
             ],
@@ -606,6 +636,90 @@ class _QuickAction extends StatelessWidget {
       title: Text(label, style: context.text.titleSmall?.copyWith(color: p.ink)),
       onTap: onTap,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    );
+  }
+}
+
+/// 90-second urge timer — breathing cue, then done. No guilt (Bowen & Marlatt).
+class _UrgeTimerSheet extends StatefulWidget {
+  final AppPalette palette;
+  const _UrgeTimerSheet({required this.palette});
+
+  @override
+  State<_UrgeTimerSheet> createState() => _UrgeTimerSheetState();
+}
+
+class _UrgeTimerSheetState extends State<_UrgeTimerSheet> {
+  int _left = 90;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+  }
+
+  Future<void> _tick() async {
+    while (_left > 0 && mounted) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
+      setState(() => _left--);
+      if (_left == 0) HapticFeedback.mediumImpact();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final ar = Localizations.localeOf(context).languageCode != 'en';
+    final m = _left ~/ 60;
+    final s = (_left % 60).toString().padLeft(2, '0');
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(ar ? 'مهلة الرغبة' : 'Ride the urge',
+                style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(
+              ar ? 'تنفّس ببطء — الموجة بتعدّي بعد كم ثانية' : 'Breathe slowly — the wave passes in a minute',
+              textAlign: TextAlign.center,
+              style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 140,
+              height: 140,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: _left / 90,
+                    strokeWidth: 8,
+                    color: p.pen,
+                    backgroundColor: p.border,
+                  ),
+                  Text(
+                    '$m:$s',
+                    style: context.text.displaySmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: FilledButton.styleFrom(backgroundColor: p.pen, foregroundColor: p.card),
+                child: Text(ar ? 'تمام، عدّيت' : 'I’m okay now'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

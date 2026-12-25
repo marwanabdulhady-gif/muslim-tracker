@@ -26,6 +26,7 @@ import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/rukhsah_card.dart';
+import '../widgets/settings/woop_card.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -226,6 +227,15 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ],
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 12,
+        title: l10n.get('woopTitle'),
+        subtitle: l10n.get('woopSub'),
+        emoji: '🧭',
+        color: CategoryColors.knowledge,
+        child: const WoopCard(),
+      ),
       if (user != null) ...[
         const SizedBox(height: 26),
         BackupCard(uid: user.id, index: 8),

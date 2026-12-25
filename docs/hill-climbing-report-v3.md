@@ -472,3 +472,32 @@ deed_milestones (migration جاهزة 20261224120000 — RLS own-row):
 3. PR الأذان (res/raw ~150KB)
 4. Wellbeing stats (Android)
 5. deferred size للـ offline coach إن لزم
+
+---
+
+## 19) WOOP / إذا–فإن + مهلة الرغبة + UX الجدة (2026-12-24)
+
+### 19.1 WOOP / Implementation Intentions
+- منهج: Gollwitzer · Wang 2021 (g=0.336) · Sheeran 2024 (d=0.36 / 642 اختبارًا)
+- ملفات: `lib/logic/woop_plan.dart` · `lib/providers/woop_provider.dart` · `lib/widgets/settings/woop_card.dart`
+- بطاقة في **الإعدادات**: حقول كبيرة (≥48dp) + «أمثلة جاهزة» + «احفظ خطتي»
+- يظهر سطر «إذا… فسأفعل…» تحت **بطاقة نصيحة المرشد** اليومية
+- تخزين محلي فقط (Hive settings) — نية خاصة، ليست درجة
+
+### 19.2 مهلة الرغبة (urge timer)
+- من القائمة السريعة للـ FAB: عدّاد **٩٠ ثانية** + تنفّس (Bowen & Marlatt surfing the urge)
+- لا لوم بعد الانتهاء — «تمام، عدّيت»
+
+### 19.3 UX الجدة (grandmother test)
+| | |
+|---|---|
+| حقول قليلة + كلمات يومية | إذا / فسأفعل |
+| أهداف ≥48dp | أزرار الحفظ والمثال |
+| تغذية راجعة | snackbar بنص الخطة |
+| بلا رسوم بيانية معقّدة | جملة واحدة |
+
+### 19.4 ما تبقّى من التزكية
+Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · phone-away (Wellbeing)
+
+### 19.5 الدمج
+#32 أخضر ← rebase #25 ← #26–#31 ← أذان ← تلاوة ← Wellbeing

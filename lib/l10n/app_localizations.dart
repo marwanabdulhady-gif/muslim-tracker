@@ -125,7 +125,15 @@ class AppLocalizations {
       'seasonIsraMiraj': 'Isra’ wal-Mi‘raj',
       // Work garden (gentle Forest-like growth — empty ≠ failure)
       'gardenTitle': 'Work garden · last 28 days',
-      'gardenHint': 'Empty soil is not a failed day — like the ear of wheat, it stands again.',
+            'gardenHint': 'Empty soil is not a failed day — like the ear of wheat, it stands again.',
+      // WOOP / if-then (implementation intentions)
+      'woopTitle': 'My if-then plan',
+      'woopSub': 'Write one sentence: If…, then I will… — small and real.',
+      'woopSaved': 'Plan saved',
+      'woopEmpty': 'Write the wish and the then-action first',
+      'urgeTitle': 'Ride the urge',
+      'urgeBody': 'Ninety seconds. Breathe — the wave passes.',
+      'urgeStart': 'Start 90s',
       // Rukhsah (legal excuse) — private, local, never a red screen
       'rukhsahTitle': 'Rest days (rukhsah)',
       'rukhsahSub': 'Private pause for illness or menstruation — worship reframes, streak stays safe',
@@ -860,7 +868,15 @@ class AppLocalizations {
       'seasonIsraMiraj': 'الإسراء والمعراج',
       // حديقة الأعمال (نمو لطيف — الفراغ مش فشل)
       'gardenTitle': 'حديقة الأعمال · آخر ٢٨ يوم',
-      'gardenHint': 'أرض فاضية مش يوم ضايع — كالسنبلة تميل ثم تقوم.',
+            'gardenHint': 'أرض فاضية مش يوم ضايع — كالسنبلة تميل ثم تقوم.',
+      // WOOP / خطط إذا–فإن
+      'woopTitle': 'خطتي: إذا… فسأفعل…',
+      'woopSub': 'جملة واحدة صغيرة وواقعية: إذا… فسأفعل…',
+      'woopSaved': 'تم حفظ الخطة',
+      'woopEmpty': 'اكتب الأمنية والخطوة أولًا',
+      'urgeTitle': 'مهلة الرغبة',
+      'urgeBody': 'تسعون ثانية. تنفّس — الموجة بتعدّي.',
+      'urgeStart': 'ابدأ ٩٠ ثانية',
       // وضع الرخصة (خاص، محلي، بدون شاشة حمراء)
       'rukhsahTitle': 'أيام الرخصة',
       'rukhsahSub': 'وقفة خاصة للمرض أو الحيض — العبادة تتبدّل والسلسلة في أمان',
