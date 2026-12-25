@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
+import 'login_screen.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
@@ -275,6 +276,28 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             Text(l10n.get('signedInAs'), style: context.text.labelMedium?.copyWith(color: p.muted)),
             Text(user?.email ?? l10n.get('guest'), style: context.text.titleLarge),
+            // With no account there used to be nothing here at all — just the
+            // word «زائر» and no way forward. The account was being asked for
+            // at the worst possible moment (first launch, before she had seen
+            // anything) and then never mentioned again when it would actually
+            // have been useful.
+            if (user == null) ...[
+              const SizedBox(height: 8),
+              Text(l10n.get('guestYouAre'), style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
+              const SizedBox(height: 14),
+              TapScale(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+                ),
+                child: SketchBorder(
+                  color: p.pen,
+                  width: 2,
+                  seed: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Text('☁ ${l10n.get('guestMakeAccount')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             if (user != null)
               Wrap(

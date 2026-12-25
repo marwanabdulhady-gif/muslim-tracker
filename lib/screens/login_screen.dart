@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
+import '../providers/guest_mode_provider.dart';
+import '../providers/preferences_provider.dart';
 import '../theme/app_palette.dart';
 import '../widgets/journal/cover.dart';
 import 'signup_screen.dart';
@@ -58,16 +60,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    // First run or coming back? The app knows, because `onboarded` is stored
+    // on the phone. It used to say «أهلاً بعودتك» — *welcome back* — to somebody
+    // who had never been here before, and then ask them for a password.
+    final firstRun = !ref.watch(onboardedProvider);
     return JournalCover(
       title: l10n.get('appTitle'),
-      subtitle: l10n.get('signInSub'),
+      subtitle: firstRun ? l10n.get('guestStartWhy') : l10n.get('signInSub'),
       form: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.get('welcomeBack'), style: context.text.headlineMedium),
+            // The way in that needs nothing, offered first and largest. This is
+            // the whole point: the app works completely without an account and
+            // always did, so asking for one before showing anything was a
+            // toll booth on an open road.
+            InkButton(
+              label: l10n.get('guestStart'),
+              onPressed: () {
+                ref.read(guestModeProvider.notifier).continueAsGuest();
+                // Reached from Settings, this screen was pushed on top of the
+                // app rather than being the app's first screen — so go back
+                // instead of sitting there having apparently done nothing.
+                if (Navigator.of(context).canPop()) Navigator.of(context).maybePop();
+              },
+            ),
             const SizedBox(height: 10),
+            Text(
+              l10n.get('guestStartNote'),
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.45),
+            ),
+            const SizedBox(height: 22),
+            Text(firstRun ? l10n.get('firstRunWelcome') : l10n.get('welcomeBack'),
+                style: context.text.headlineMedium),
+            const SizedBox(height: 6),
+            Text(l10n.get('guestSignIn'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
+            const SizedBox(height: 14),
             TextFormField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
