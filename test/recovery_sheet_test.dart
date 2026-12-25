@@ -100,4 +100,15 @@ void main() {
     // The chosen cause remains available for correction, not as a verdict.
     expect(find.text('تعب'), findsWidgets);
   });
+
+  testWidgets('the private history opens from the recovery flow', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pump();
+
+    await tap(tester, 'View private history');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Private recovery history'), findsOneWidget);
+    expect(find.text('No recovery steps saved yet.'), findsOneWidget);
+  });
 }

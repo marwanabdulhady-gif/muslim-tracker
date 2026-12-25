@@ -8,6 +8,7 @@ import '../../providers/recovery_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../ui/motion.dart';
+import 'recovery_history.dart';
 
 /// Opens the recovery flow from the home screen's contextual actions.
 ///
@@ -126,6 +127,11 @@ class _RecoverySheetState extends ConsumerState<RecoverySheet> {
         _primaryButton(
           l10n.get('recoveryContinue'),
           () => ref.read(recoveryDraftProvider.notifier).openCause(),
+        ),
+        const SizedBox(height: 4),
+        _textAction(
+          l10n.get('recoveryHistoryOpen'),
+          () => showRecoveryHistorySheet(context),
         ),
       ],
     );
@@ -276,6 +282,11 @@ class _RecoverySheetState extends ConsumerState<RecoverySheet> {
         _primaryButton(
           l10n.get('recoveryClose'),
           () => Navigator.of(context).pop(),
+        ),
+        const SizedBox(height: 4),
+        _textAction(
+          l10n.get('recoveryHistoryOpen'),
+          () => showRecoveryHistorySheet(context),
         ),
       ],
     );
