@@ -38,27 +38,39 @@ class _AddItemFieldState extends State<AddItemField> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         Text('✎ ', style: TextStyle(color: widget.color, fontSize: 18)),
         Expanded(
-          child: TextField(
-            controller: _controller,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-            style: context.text.titleMedium,
-            decoration: InputDecoration(hintText: widget.hint),
+          // The hint is the field's only name; once text is typed a hint
+          // disappears, so give the field a real semantics label too.
+          child: Semantics(
+            label: widget.hint,
+            textField: true,
+            child: TextField(
+              controller: _controller,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => _submit(),
+              style: context.text.titleMedium,
+              decoration: InputDecoration(hintText: widget.hint),
+            ),
           ),
         ),
         const SizedBox(width: 8),
         TapScale(
           onTap: _submit,
-          child: SketchBorder(
-            color: widget.color,
-            seed: 12,
-            fill: widget.color.withValues(alpha: 0.12),
-            padding: const EdgeInsets.all(6),
-            child: Doodle(Icons.add_rounded, color: widget.color, size: 22),
+          semanticLabel: l10n.get('addNew'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: SketchBorder(
+              color: widget.color,
+              seed: 12,
+              fill: widget.color.withValues(alpha: 0.12),
+              padding: const EdgeInsets.all(6),
+              child: Doodle(Icons.add_rounded, color: widget.color, size: 22),
+            ),
           ),
         ),
       ],
@@ -67,13 +79,16 @@ class _AddItemFieldState extends State<AddItemField> {
 }
 
 /// Bullet-journal to-do line: pen box (✕ when done), handwritten text that
-/// gets a pen strike-through, swipe or ✕ to remove.
+/// gets a pen strike-through, swipe or ✕ to remove. Removal offers Undo
+/// when the caller can restore the line ([onUndo]) — a stray swipe while
+/// scrolling should not silently eat a task.
 class TodoTile extends StatelessWidget {
   final String label;
   final bool done;
   final Color color;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+  final VoidCallback? onUndo; // restore after delete
   final VoidCallback? onMove; // "move to tomorrow"
   final bool carried; // rolled over from yesterday
 
@@ -84,76 +99,103 @@ class TodoTile extends StatelessWidget {
     required this.color,
     required this.onToggle,
     required this.onDelete,
+    this.onUndo,
     this.onMove,
     this.carried = false,
   });
+
+  void _delete(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    onDelete();
+    if (onUndo != null && messenger != null) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(
+        content: Text('${l10n.get('taskRemoved')}: $label'),
+        action: SnackBarAction(label: l10n.get('undo'), onPressed: onUndo!),
+      ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    Widget deleteBg(AlignmentDirectional a) => Container(
+          alignment: a,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Doodle(Icons.delete_outline_rounded, color: p.margin),
+        );
     return Dismissible(
       key: ValueKey('todo_$label'),
-      onDismissed: (_) => onDelete(),
-      background: Container(
-        alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Doodle(Icons.delete_outline_rounded, color: p.margin),
-      ),
-      child: TapScale(
-        onTap: onToggle,
-        scale: 0.98,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
-          child: Row(
-            children: [
-              SketchCheckbox(
-                checked: done,
-                color: color,
-                boxColor: p.ink.withValues(alpha: 0.7),
-                size: 24,
-                cross: true,
-                seed: label.length,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: StrikeThrough(
-                    on: done,
-                    color: p.ink.withValues(alpha: 0.7),
-                    child: AnimatedDefaultTextStyle(
-                      duration: AppMotion.medium,
-                      style: context.text.titleMedium!.copyWith(color: done ? p.muted : p.ink),
-                      child: Text(label),
-                    ),
+      onDismissed: (_) => _delete(context),
+      background: deleteBg(AlignmentDirectional.centerStart),
+      secondaryBackground: deleteBg(AlignmentDirectional.centerEnd),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
+        child: Row(
+          children: [
+            Expanded(
+              child: TapScale(
+                onTap: onToggle,
+                scale: 0.98,
+                semanticLabel: label,
+                semanticSelected: done,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      SketchCheckbox(
+                        checked: done,
+                        color: color,
+                        boxColor: p.ink.withValues(alpha: 0.7),
+                        size: 24,
+                        cross: true,
+                        seed: label.length,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: StrikeThrough(
+                            on: done,
+                            color: p.ink.withValues(alpha: 0.7),
+                            child: AnimatedDefaultTextStyle(
+                              duration: AppMotion.medium,
+                              style: context.text.titleMedium!.copyWith(color: done ? p.muted : p.ink),
+                              child: Text(label),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (carried)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text('↪', style: TextStyle(color: p.margin, fontWeight: FontWeight.w900)),
+                        ),
+                    ],
                   ),
                 ),
               ),
-              if (carried)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('↪', style: TextStyle(color: p.margin, fontWeight: FontWeight.w900)),
-                ),
-              if (onMove != null)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  // This tooltip used to be the single character '↪' — a
-                  // picture of an arrow, read aloud as "rightwards arrow with
-                  // hook" or as nothing at all. A word, please.
-                  tooltip: l10n.get('moveUp'),
-                  icon: Doodle(Icons.redo_rounded, size: 18, color: p.muted),
-                  onPressed: onMove,
-                ),
+            ),
+            if (onMove != null)
               IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: l10n.get('delete'),
-                icon: Doodle(Icons.close_rounded, size: 18, color: p.muted),
-                onPressed: onDelete,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                // This tooltip used to be the single character '↪' — a
+                // picture of an arrow, read aloud as "rightwards arrow with
+                // hook" or as nothing at all. A word, please.
+                tooltip: l10n.get('moveUp'),
+                icon: Doodle(Icons.redo_rounded, size: 18, color: p.muted),
+                onPressed: onMove,
               ),
-            ],
-          ),
+            IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: l10n.get('delete'),
+              icon: Doodle(Icons.close_rounded, size: 18, color: p.muted),
+              onPressed: () => _delete(context),
+            ),
+          ],
         ),
       ),
     );
@@ -197,6 +239,8 @@ Future<T?> showPickerSheet<T>({
                     final isSel = item == selected;
                     return TapScale(
                       onTap: () => Navigator.pop(context, item),
+                      semanticLabel: labelOf(item),
+                      semanticSelected: isSel,
                       child: SketchBorder(
                         color: isSel ? p.pen : p.border,
                         width: isSel ? 2.2 : 1.3,
@@ -242,7 +286,9 @@ class PickerField extends StatelessWidget {
     return TapScale(
       onTap: onTap,
       scale: 0.98,
+      semanticLabel: has ? '$label: $value' : label,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.only(bottom: 4),
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled, width: 1.4))),
         child: Row(
@@ -292,16 +338,21 @@ class NumberStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget btn(IconData i, bool enabled, int next, int seed) => TapScale(
+    final l10n = AppLocalizations.of(context);
+    Widget btn(IconData i, bool enabled, int next, int seed, String name) => TapScale(
           onTap: enabled ? () => onChanged(next) : null,
+          semanticLabel: name,
           child: AnimatedOpacity(
             opacity: enabled ? 1 : 0.35,
             duration: AppMotion.fast,
-            child: SketchBorder(
-              color: color,
-              seed: seed,
-              padding: const EdgeInsets.all(6),
-              child: Doodle(i, color: color, size: 20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: SketchBorder(
+                color: color,
+                seed: seed,
+                padding: const EdgeInsets.all(6),
+                child: Doodle(i, color: color, size: 20),
+              ),
             ),
           ),
         );
@@ -309,25 +360,31 @@ class NumberStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        btn(Icons.remove_rounded, value > min, value - 1, 31),
+        btn(Icons.remove_rounded, value > min, value - 1, 31, l10n.get('decrease')),
         SizedBox(
           width: 58,
           child: Column(
             children: [
-              AnimatedSwitcher(
-                duration: AppMotion.fast,
+              Semantics(
+                label: unit == null ? '$value' : '$value $unit',
+                liveRegion: true,
+                child: ExcludeSemantics(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.fast,
                 transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                child: Text(
-                  '$value',
-                  key: ValueKey(value),
-                  style: context.text.headlineMedium?.copyWith(color: color, height: 1),
+                    child: Text(
+                      '$value',
+                      key: ValueKey(value),
+                      style: context.text.headlineMedium?.copyWith(color: color, height: 1),
+                    ),
+                  ),
                 ),
               ),
               if (unit != null) Text(unit!, style: context.text.labelSmall?.copyWith(color: context.palette.muted)),
             ],
           ),
         ),
-        btn(Icons.add_rounded, value < max, value + 1, 32),
+        btn(Icons.add_rounded, value < max, value + 1, 32, l10n.get('increase')),
       ],
     );
   }

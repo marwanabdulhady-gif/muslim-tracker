@@ -522,6 +522,7 @@ class AdultFactory implements SectionFactory {
                   carried: todoCarried(e.key),
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
                   onDelete: () => notifier.removeRoleTask(e.key),
+                  onUndo: () => notifier.updateRoleTask(e.key, e.value),
                   onMove: e.value
                       ? null
                       : () async {
@@ -729,6 +730,7 @@ class AdultFactory implements SectionFactory {
                   color: c,
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
                   onDelete: () => notifier.removeRoleTask(e.key),
+                  onUndo: () => notifier.updateRoleTask(e.key, e.value),
                 )),
           ],
         ],
@@ -771,6 +773,7 @@ class AdultFactory implements SectionFactory {
                   color: c,
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
                   onDelete: () => notifier.removeRoleTask(e.key),
+                  onUndo: () => notifier.updateRoleTask(e.key, e.value),
                 )),
           ],
         ],
