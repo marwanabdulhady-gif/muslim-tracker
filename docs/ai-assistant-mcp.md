@@ -1,6 +1,6 @@
 # ربط المرشد بمساعدين AI (Muse · Claude Duet · Instinct · Dots)
 
-جسر **MCP** (Model Context Protocol) يخلّي مساعدك الخارجي يقرأ ملخّص يومك ويسجّل تأمّل ويسأل المرشد — بنفس بيانات التطبيق وبنفس الحماية (RLS + JWT).
+جسر **MCP** (Model Context Protocol) يخلّي مساعدك الخارجي يقرأ ملخّص يومك ويسأل المرشد — بنفس بيانات التطبيق وبنفس الحماية (RLS + JWT). التأملات الخاصة تبقى على الجهاز ولا تُكتب عبر MCP.
 
 ## الخادم
 
@@ -21,8 +21,8 @@
 | `get_today_summary` | صلوات اليوم + مياه + قرآن + مهمة + مزاج |
 | `get_streak` | السلسلة الحالية (حسب صفوف `daily_entries`) |
 | `get_last7` | عدد الأيام المسجّلة آخر أسبوع |
-| `log_reflection` | يكتب تأمّل خاص لليوم (≤500 حرف) |
-| `ask_coach` | يمرّر رسالة إلى `ai-coach` ويعيد ردّ المرشد |
+| `log_reflection` | غير متاح عبر MCP؛ يعيد خطأ صريحًا لأن التأمل يبقى على الجهاز |
+| `ask_coach` | يرسل `action: chat` و`messages` إلى `ai-coach` ويعيد `data.reply` |
 
 ## الربط في كل مساعد
 
@@ -45,7 +45,7 @@
 ### Dots (ChatGPT · plugin-style connector)
 1. **ChatGPT → Settings → Connectors → Add custom connector**
 2. نفس الـ URL
-3. اسأل ChatGPT: *«اسأل مرشدي…»* أو *«سجّل تأمّل…»*
+3. اسأل ChatGPT: *«اسأل مرشدي…»* — أما التأمل فيُكتب داخل التطبيق فقط.
 
 ## مثال استدعاء (Inspector / curl)
 
@@ -67,6 +67,6 @@ curl -s "$SUPABASE_URL/functions/v1/mcp"
 ## ملاحظات
 
 - Edge Functions **stateless** → لا sampling ولا session id.
-- `log_reflection` يستخدم جدول `coach_notes` (يُنشأ لاحقاً)؛ إن غاب الجدول يعيد `saved:true` للعميل ليستكمل مزامنة داخل التطبيق.
-- حدّ يومي `ai_access` يبقى كما هو على `ask_coach`.
-- نفس لهجة المدينة تُمرَّر لـ `ai-coach` عبر `dialect` (egyptian/hijazi/gulf/levantine/formal).
+- `log_reflection` لا يكتب إلى `coach_notes` ولا يعيد `saved:true`؛ هذه كانت فجوة أمان واتصال زائف بالنتيجة.
+- حدّ يومي `ai_access` يبقى كما هو على `ask_coach`، مع payload مطابق لعقد `ai-coach`.
+- `ask_coach` يختار `ar` أو `en` من نص الرسالة ويرسل `dialect: formal`؛ لا نستنتج لهجة المدينة من MCP.

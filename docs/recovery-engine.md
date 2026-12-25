@@ -1,0 +1,30 @@
+# محرك التعافي الخصوصي
+
+## المسار
+
+`RecoveryStep`: `containment → cause → action → done`.
+
+1. احتواء هادئ بلا وصم.
+2. سبب اختياري: tired / pressure / worry / other، مع skipping.
+3. تسميات اختيارية من HALT أو العوائق الثمانية.
+4. خطوة بديلة واحدة قابلة للتغيير.
+5. تأكيد صغير، ولا reset للسجل أو السلسلة.
+
+## البنية
+
+- `RecoveryDraft`: state machine قابلة للرجوع.
+- `RecoveryEvent`: سجل محلي لا يحتوي note/location/AI payload.
+- `RecoveryLog`: idempotent، حد 20، `clear` و`remove` متاحان.
+- `RecoveryEvent.isPrivate` و`RecoveryLog.isPrivate` دائمًا true.
+
+## الواجهة
+
+`lib/widgets/recovery/recovery_sheet.dart` وزر سريع من الرئيسية والمدرّب. لا يحتاج حسابًا ولا network.
+
+## النسخة الاحتياطية
+
+`recoveryStorageKey = 'recoveryLog'` غير موجود في `CloudBackup.isBackedUp` allowlist. الاختبار `test/recovery_sheet_test.dart` يثبّت ذلك.
+
+## الحدود
+
+لا تشخيص سريري، ولا درجة دينية، ولا streak، ولا ملاحظة حرة. أي إضافة note أو cloud sync تحتاج مراجعة خصوصية جديدة وليست تعديلًا تفصيليًا.

@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/prayer_anchor_provider.dart';
+import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/dashboard/prayer_anchor_card.dart';
 
@@ -42,6 +43,10 @@ void main() {
           ),
         ),
       );
+
+  test('the routine preference stays out of cloud backup', () {
+    expect(CloudBackup.isBackedUp(prayerAnchorRoutinesKey), isFalse);
+  });
 
   test('the saved routine map rejects unknown prayers and ids', () {
     final notifier = PrayerAnchorNotifier();

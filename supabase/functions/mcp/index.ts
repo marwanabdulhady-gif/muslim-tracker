@@ -71,7 +71,7 @@ const TOOLS = [
   {
     name: "log_reflection",
     description:
-      "Write a short private reflection / note for today in the user's journal. Body is plain text, max ~500 chars.",
+      "Unavailable through MCP: private reflections stay on the device and must be saved in the app.",
     inputSchema: {
       type: "object",
       properties: {
@@ -255,41 +255,26 @@ async function handleToolsCall(
       }
 
       case "log_reflection": {
-        const body = String(args.body ?? "").slice(0, 500);
-        if (!body.trim()) {
-          return {
-            jsonrpc: "2.0",
-            id: null,
-            result: {
-              content: [{ type: "text", text: "body is required (max 500 chars)" }],
-              isError: true,
-            },
-          };
-        }
-        // Reflections live on-device today; MCP stores a note row if the table
-        // exists, otherwise returns success for the client to sync in-app.
-        const { error } = await db.from("coach_notes").insert({
-          user_id: user.id,
-          day: todayKey(),
-          body,
-          mood: args.mood ?? null,
-          source: "mcp",
-        });
-        if (error && error.code !== "PGRST204" && error.code !== "42P01") {
-          // table missing is fine — client can still treat as accepted
-          throw error;
-        }
+        // Never acknowledge a write that did not happen. More importantly,
+        // private reflections must not become a cloud/AI data source through a
+        // third-party MCP client. The app owns this write on the device.
         return {
           jsonrpc: "2.0",
           id: null,
           result: {
-            content: [{ type: "text", text: JSON.stringify({ saved: true, day: todayKey(), body }) }],
+            content: [{
+              type: "text",
+              text: "Reflections stay on this device. Save them in the app instead.",
+            }],
+            isError: true,
           },
         };
       }
 
       case "ask_coach": {
-        // Delegate to the existing ai-coach edge function (same JWT, same limits).
+        // Delegate to the existing ai-coach edge function with the same JWT,
+        // access check and daily limit. Its contract is action + messages, not
+        // the old {message, history} payload.
         const msg = String(args.message ?? "").slice(0, 2000);
         if (!msg.trim()) {
           return {
@@ -301,6 +286,7 @@ async function handleToolsCall(
             },
           };
         }
+        const lang = /[\u0600-\u06ff]/.test(msg) ? "ar" : "en";
         const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/ai-coach`, {
           method: "POST",
           headers: {
@@ -308,15 +294,34 @@ async function handleToolsCall(
             Authorization: `Bearer ${user.token}`,
             apikey: Deno.env.get("SUPABASE_ANON_KEY")!,
           },
-          body: JSON.stringify({ message: msg, history: [] }),
+          body: JSON.stringify({
+            action: "chat",
+            lang,
+            dialect: "formal",
+            context: {},
+            messages: [{ role: "user", content: msg }],
+          }),
         });
         const data = await res.json().catch(() => ({}));
-        const replyText = data.reply ?? data.text ?? JSON.stringify(data);
+        const replyText = data?.data?.reply ?? data?.reply;
+        if (!res.ok || typeof replyText !== "string") {
+          return {
+            jsonrpc: "2.0",
+            id: null,
+            result: {
+              content: [{
+                type: "text",
+                text: data?.error ? `Coach unavailable: ${data.error}` : "Coach returned an invalid response",
+              }],
+              isError: true,
+            },
+          };
+        }
         return {
           jsonrpc: "2.0",
           id: null,
           result: {
-            content: [{ type: "text", text: String(replyText) }],
+            content: [{ type: "text", text: replyText }],
           },
         };
       }
