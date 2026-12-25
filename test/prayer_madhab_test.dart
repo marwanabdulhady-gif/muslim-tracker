@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
@@ -107,11 +108,18 @@ void main() {
       expect(readMadhab(), AsrMadhab.shafi);
     });
 
-    test('a corrupt box is not a reason to refuse to start', () async {
+    test('a shut box is not a reason to refuse to start', () async {
+      // Teardown, a full disk, a bare unit test — none of these is a reason for
+      // the app to refuse to open. But this test must put the box back
+      // afterwards: closing the shared settings box and walking away took out
+      // every test below it.
       await Hive.box('settings').close();
       expect(readMadhab(), AsrMadhab.shafi);
       expect(readHighLatitude(), HighLatitudeChoice.automatic);
       expect(() => writeMadhab(AsrMadhab.hanafi), returnsNormally);
+      expect(() => writeHighLatitude(HighLatitudeChoice.seventhOfTheNight), returnsNormally);
+      await Hive.openBox('settings', bytes: Uint8List(0));
+      expect(Hive.box('settings').isOpen, isTrue);
     });
   });
 
