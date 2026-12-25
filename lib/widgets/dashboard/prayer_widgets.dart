@@ -122,14 +122,14 @@ class NextPrayerCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final data = ref.watch(dailyEntryProvider);
+    final prayerStatus = ref.watch(prayerStatusProvider);
     final day = ref.watch(currentDateProvider);
     final schedule = ref.watch(scheduleProvider);
     final now = currentTime(ref);
     final lang = ref.watch(localeProvider).languageCode;
     final p = context.palette;
     final today = _isToday(day);
-    final allDone = fardPrayers.every((k) => data.prayerStatus[k]?.fard == true);
+    final allDone = fardPrayers.every((k) => prayerStatus[k]?.fard == true);
     final pending = pendingPrayers(ref, now);
 
     Widget content;
@@ -139,7 +139,7 @@ class NextPrayerCard extends ConsumerWidget {
       content = _AllDone(gold: p.accent);
     } else {
       final current = today ? schedule.currentFard(now) : null;
-      final currentLogged = current != null && data.prayerStatus[current]?.fard == true;
+      final currentLogged = current != null && prayerStatus[current]?.fard == true;
       final next = today ? schedule.nextFard(now) : null;
       const ink = NoteInk.onPaper;
       const soft = Color(0xFF7A6A3A);
@@ -306,7 +306,7 @@ class PrayerTimeline extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final data = ref.watch(dailyEntryProvider);
+    final prayerStatus = ref.watch(prayerStatusProvider);
     final head = context.text.labelMedium?.copyWith(color: p.muted);
 
     return Column(
@@ -327,7 +327,7 @@ class PrayerTimeline extends ConsumerWidget {
         for (var i = 0; i < adultPrayers.length; i++)
           _PrayerRow(
             spec: adultPrayers[i],
-            status: data.prayerStatus[adultPrayers[i].key] ?? PrayerDetails(),
+            status: prayerStatus[adultPrayers[i].key] ?? PrayerDetails(),
             color: adultPrayers[i].isFard ? color : p.accent,
             seed: i,
           ),

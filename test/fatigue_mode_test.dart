@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/l10n/generated/app_localizations_gen.dart';
 import 'package:muslim_leader/logic/fatigue_mode.dart';
 
 /// «اليوم صعب» — the excuse mode and the three effort tiers.
@@ -10,8 +10,8 @@ import 'package:muslim_leader/logic/fatigue_mode.dart';
 /// Those are the assertions worth having, because a promise nobody can check is
 /// a promise that quietly stops being true.
 void main() {
-  final enL10n = AppLocalizations(const Locale('en'));
-  final arL10n = AppLocalizations(const Locale('ar'));
+  final enL10n = lookupAppLocalizationsGen(const Locale('en'));
+  final arL10n = lookupAppLocalizationsGen(const Locale('ar'));
   final hardDay = DateTime(2026, 12, 25, 14, 30);
 
   group('it is off unless she asks', () {

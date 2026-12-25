@@ -57,6 +57,29 @@ void main() {
       expect(AssistantDeepLink.parseTask(Uri.parse('muslimtracker://add-expense?amount=5')), isNull);
     });
 
+    test('rejects non-finite amounts and impossible calendar days', () {
+      // double.tryParse accepts NaN/Infinity; NaN comparisons are all false,
+      // so a NaN draft would poison expense totals if confirmed.
+      for (final a in ['NaN', 'Infinity', '-Infinity']) {
+        expect(
+            AssistantDeepLink.parse(
+                Uri.parse('muslimtracker://add-expense?amount=$a')),
+            isNull,
+            reason: a);
+      }
+      // A regex-shaped day that does not exist breaks month grouping/sorting.
+      for (final d in ['2026-02-30', '2026-13-01', '2026-00-10', '2023-02-29']) {
+        expect(
+            AssistantDeepLink.parse(
+                Uri.parse('muslimtracker://add-expense?amount=10&day=$d')),
+            isNull,
+            reason: d);
+      }
+      final leap = AssistantDeepLink.parse(
+          Uri.parse('muslimtracker://add-expense?amount=10&day=2024-02-29'));
+      expect(leap!.day, '2024-02-29');
+    });
+
     test('build/parse round-trips', () {
       const d = AssistantExpenseDraft(
           amount: 99, category: 'bills', note: 'كهرباء', currency: 'EGP');

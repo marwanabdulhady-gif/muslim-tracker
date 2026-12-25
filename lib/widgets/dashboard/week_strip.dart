@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../logic/friday.dart';
 import '../../models/daily_entry.dart';
@@ -100,22 +101,37 @@ class _Day extends StatelessWidget {
             ? friInk
             : p.muted;
 
+    final ar = lang == 'ar';
+    final pct = (progress * 100).round();
+    // Everything the eye gets — the date, the ring's fill, the today
+    // marker, Friday's star, the faded future days — in words. Before,
+    // the label was the weekday alone and progress was a drawn arc only.
+    final l10n = AppLocalizations(Locale(lang));
+    final spoken = [
+      DateFormat('EEEE d MMMM', lang).format(date),
+      if (isToday) l10n.get('today'),
+      if (friday) l10n.get('blessedDay'),
+      l10n.get('dayPercentComplete').replaceAll('{pct}', '$pct'),
+      if (disabled) l10n.get('dayNotYetAvailable'),
+    ].join(ar ? '، ' : ', ');
+
     return Opacity(
       opacity: disabled ? 0.3 : 1,
       child: Semantics(
         button: true,
+        enabled: !disabled,
         selected: selected,
-        label: friday
-            ? '${DateFormat('EEEE', lang).format(date)} — ${lang == 'ar' ? 'يوم مبارك' : 'a blessed day'}'
-            : DateFormat('EEEE', lang).format(date),
-        child: TapScale(
+        label: spoken,
+        onTap: disabled ? null : onTap,
+        child: ExcludeSemantics(child: TapScale(
           onTap: disabled ? null : onTap,
           child: Column(
             children: [
               Text(
                 DateFormat('E', lang).format(date),
-                maxLines: 1,
-                overflow: TextOverflow.clip,
+                // No clip: at 2.0 text scale the weekday wraps instead of
+                // being silently cut off inside its 48dp column.
+                textAlign: TextAlign.center,
                 style: context.text.labelMedium?.copyWith(
                   color: labelColor,
                   // Friday reads as Friday even when it is not the open day.
@@ -124,7 +140,7 @@ class _Day extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               AnimatedContainer(
-                duration: AppMotion.medium,
+                duration: AppMotion.perhaps(context, AppMotion.medium),
                 curve: AppMotion.emphasized,
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
@@ -162,7 +178,7 @@ class _Day extends StatelessWidget {
               ),
             ],
           ),
-        ),
+        )),
       ),
     );
   }

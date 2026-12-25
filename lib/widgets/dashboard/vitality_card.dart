@@ -184,6 +184,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                   child: NumberStepper(
                     value: steps,
                     max: 100000,
+                    quickAdds: const [500, 1000],
                     color: color,
                     onChanged: (value) => setState(() => steps = value),
                   ),
@@ -193,6 +194,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                   child: NumberStepper(
                     value: sleep,
                     max: 1440,
+                    quickAdds: const [30, 60],
                     color: color,
                     onChanged: (value) => setState(() => sleep = value),
                   ),
@@ -202,6 +204,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                   child: NumberStepper(
                     value: exercise,
                     max: 600,
+                    quickAdds: const [10, 30],
                     color: color,
                     onChanged: (value) => setState(() => exercise = value),
                   ),

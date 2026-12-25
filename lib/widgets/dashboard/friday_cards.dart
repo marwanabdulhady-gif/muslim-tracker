@@ -82,7 +82,7 @@ class FridayWeekCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final ink = fridayInk(context);
-    final data = ref.watch(dailyEntryProvider);
+    final roleTasks = ref.watch(roleTasksProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
     final today = DateUtils.dateOnly(DateTime.now());
     final isToday = DateUtils.isSameDay(friday, today);
@@ -107,7 +107,7 @@ class FridayWeekCard extends ConsumerWidget {
     // they stay read-only — honest rather than clever.
     final open = ref.watch(currentDateProvider);
     final canTick = DateUtils.isSameDay(open, friday);
-    final tasks = canTick ? data.roleSpecificTasks : const <String, bool>{};
+    final tasks = canTick ? roleTasks : const <String, bool>{};
     final done = fridayDone(tasks);
 
     final when = isToday
@@ -175,7 +175,7 @@ class FridayWeekCard extends ConsumerWidget {
                 onTap: canTick
                     ? () {
                         HapticFeedback.selectionClick();
-                        notifier.updateRoleTask(k, !(data.roleSpecificTasks[k] ?? false));
+                        notifier.updateRoleTask(k, !(roleTasks[k] ?? false));
                       }
                     : () {
                         // Tapping on the wrong day takes her to Friday instead

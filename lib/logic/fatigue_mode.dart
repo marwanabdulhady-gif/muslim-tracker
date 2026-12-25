@@ -32,7 +32,7 @@
 /// merged, and a test asserts they stay distinct.
 library;
 
-import '../l10n/app_localizations.dart';
+import '../l10n/generated/app_localizations_gen.dart';
 
 /// The three levels anything can be done at.
 ///
@@ -448,27 +448,28 @@ TierAdvice adviseTier({
 ///   direction.
 /// - The Arabic addresses a woman in the feminine, as the rest of this app does.
 ///
-/// The strings live in `AppLocalizations`, not beside this logic. That keeps a
+/// The strings live in the ARB files behind `AppLocalizationsGen` (typed
+/// gen-l10n), not beside this logic. That keeps a
 /// translator and a future dialect profile able to find every one of them.
 class FatigueCopy {
-  static String headline(FatigueReason r, {required AppLocalizations l10n}) {
+  static String headline(FatigueReason r, {required AppLocalizationsGen l10n}) {
     switch (r) {
       case FatigueReason.tired:
-        return l10n.get('fatigueHeadlineTired');
+        return l10n.fatigueHeadlineTired;
       case FatigueReason.unwell:
-        return l10n.get('fatigueHeadlineUnwell');
+        return l10n.fatigueHeadlineUnwell;
       case FatigueReason.pressure:
-        return l10n.get('fatigueHeadlinePressure');
+        return l10n.fatigueHeadlinePressure;
       case FatigueReason.low:
-        return l10n.get('fatigueHeadlineLow');
+        return l10n.fatigueHeadlineLow;
       case FatigueReason.travelling:
-        return l10n.get('fatigueHeadlineTravelling');
+        return l10n.fatigueHeadlineTravelling;
       case FatigueReason.unsaid:
-        return l10n.get('fatigueHeadlineUnsaid');
+        return l10n.fatigueHeadlineUnsaid;
     }
   }
 
-  static String body({required AppLocalizations l10n}) => l10n.get('fatigueBody');
+  static String body({required AppLocalizationsGen l10n}) => l10n.fatigueBody;
 
-  static String ended({required AppLocalizations l10n}) => l10n.get('fatigueEnded');
+  static String ended({required AppLocalizationsGen l10n}) => l10n.fatigueEnded;
 }

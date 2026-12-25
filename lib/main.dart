@@ -9,6 +9,7 @@ import 'models/user_role.dart';
 import 'models/gamification_stats.dart';
 import 'providers/app_providers.dart';
 import 'l10n/app_localizations.dart';
+import 'l10n/generated/app_localizations_gen.dart';
 import 'theme/app_themes.dart';
 import 'providers/seasonal_provider.dart';
 import 'providers/theme_mode_provider.dart';
@@ -72,7 +73,13 @@ class MuslimLeaderApp extends ConsumerWidget {
       // Grandmother test: honor the OS font size AND the in-app «أكبر» switch.
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: composeTextScaler(context, appScale)),
-        child: WellbeingSessionRecorder(child: ShareReceiverHost(child: AutoBankImportHost(child: child ?? const SizedBox.shrink()))),
+        // OS bold-text: Flutter reports it but never applies it to the
+        // Material text theme, so apply it here, above the navigator.
+        child: Theme(
+          data: AppThemes.withBoldText(Theme.of(context),
+              bold: MediaQuery.boldTextOf(context)),
+          child: WellbeingSessionRecorder(child: ShareReceiverHost(child: AutoBankImportHost(child: child ?? const SizedBox.shrink()))),
+        ),
       ),
       theme: AppThemes.getTheme(
         userRole,
@@ -96,6 +103,11 @@ class MuslimLeaderApp extends ConsumerWidget {
       ],
       localizationsDelegates: const [
         AppLocalizations.delegate,
+        // Typed gen-l10n, wired beside the legacy map while call sites
+        // migrate group by group (first: fatigue + saved-days note).
+        // Both read the same ARB-parity strings; see
+        // test/l10n_typed_migration_test.dart.
+        AppLocalizationsGen.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

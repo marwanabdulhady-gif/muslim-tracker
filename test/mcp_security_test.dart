@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final source = File('supabase/functions/mcp/index.ts').readAsStringSync();
+  // Pure logic (scopes, day shaping) lives beside the entry point.
+  final logic = File('supabase/functions/mcp/logic.ts').readAsStringSync();
 
   test('the MCP coach call uses the edge function contract', () {
     expect(source, contains('action: "chat"'));
@@ -62,6 +64,37 @@ void main() {
     expect(config, contains('enabled = false'));
     expect(config, contains('allow_dynamic_registration = false'));
     expect(config, contains('authorization_url_path = "/oauth/consent"'));
+  });
+
+  test('read tools query the real daily_entries schema (date + content)', () {
+    // The table is (user_id, date text, content jsonb); there are no
+    // day/prayer_status columns, so the old queries errored on every call.
+    expect(source, isNot(contains('.eq("day"')));
+    expect(source, isNot(contains('prayer_status')));
+    expect(source, contains('.eq("date"'));
+    expect(source, contains('select("date, content")'));
+    // The synced content carries the private reflection; a summary must
+    // never surface it (same rule as log_reflection).
+    expect(source, isNot(contains('content.reflection')));
+    expect(source, isNot(contains('.reflection')));
+    expect(logic, isNot(contains('.reflection')));
+  });
+
+  test('advertised scopes are enforced per tool, not just announced', () {
+    expect(logic, contains('TOOL_SCOPES'));
+    expect(logic, contains('get_today_summary: "today:read"'));
+    expect(logic, contains('get_expenses_summary: "expenses:read"'));
+    expect(logic, contains('propose_expense: "expenses:propose"'));
+    expect(logic, contains('propose_task: "tasks:propose"'));
+    expect(logic, contains('propose_health: "health:propose"'));
+    expect(logic, contains('ask_coach: "coach:chat"'));
+    expect(source, contains('insufficient scope'));
+  });
+
+  test('tool errors never leak internal messages to the client', () {
+    expect(source, isNot(contains(r'Tool error: ${')));
+    expect(source, isNot(contains(r'Coach unavailable: ${')));
+    expect(source, contains('console.error'));
   });
 
   test('a private reflection can never be acknowledged as a cloud write', () {

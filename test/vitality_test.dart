@@ -98,10 +98,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your body, in your own words'), findsOneWidget);
 
+    // The +1 button by its label — the stepper now also carries +500/+1000
+    // quick-add chips, so position no longer identifies it.
     final add = find.descendant(
       of: find.byType(NumberStepper).first,
-      matching: find.byType(TapScale),
-    ).last;
+      matching: find.bySemanticsLabel('Increase'),
+    );
     await tester.tap(add);
     await tester.pump();
     await tester.tap(find.text('Save'));

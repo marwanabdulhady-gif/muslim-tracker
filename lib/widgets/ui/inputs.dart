@@ -336,6 +336,11 @@ class PickerField extends StatelessWidget {
 }
 
 /// − value + with pen-drawn boxes (named to avoid clashing with Material Stepper).
+///
+/// [quickAdds] renders +N chips under the stepper (the fitness/salawat
+/// pattern): a ±1-only stepper makes logging 21 Quran pages cost 21 taps
+/// and 8,000 manual steps cost 8,000. Chips clamp at [max] and disable
+/// there, so a double-tap can never overshoot the cap.
 class NumberStepper extends StatelessWidget {
   final int value;
   final int min;
@@ -343,6 +348,7 @@ class NumberStepper extends StatelessWidget {
   final Color color;
   final ValueChanged<int> onChanged;
   final String? unit;
+  final List<int> quickAdds;
 
   const NumberStepper({
     super.key,
@@ -352,6 +358,7 @@ class NumberStepper extends StatelessWidget {
     this.min = 0,
     this.max = 999,
     this.unit,
+    this.quickAdds = const [],
   });
 
   @override
@@ -375,7 +382,7 @@ class NumberStepper extends StatelessWidget {
           ),
         );
 
-    return Row(
+    final stepper = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         btn(Icons.remove_rounded, value > min, value - 1, 31, l10n.get('decrease')),
@@ -403,6 +410,41 @@ class NumberStepper extends StatelessWidget {
           ),
         ),
         btn(Icons.add_rounded, value < max, value + 1, 32, l10n.get('increase')),
+      ],
+    );
+    if (quickAdds.isEmpty) return stepper;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        stepper,
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final add in quickAdds)
+              TapScale(
+                key: ValueKey('stepper-quick-$add'),
+                minTarget: 48,
+                semanticLabel: unit == null ? '+$add' : '+$add $unit',
+                onTap: value < max ? () => onChanged((value + add).clamp(min, max)) : null,
+                // Recovery for an accidental +N: long-press subtracts the
+                // same N (the salawat long-press precedent), clamped at min —
+                // otherwise undoing +1000 would cost 1,000 minus taps.
+                onLongPress: value > min ? () => onChanged((value - add).clamp(min, max)) : null,
+                child: AnimatedOpacity(
+                  opacity: value < max ? 1 : 0.35,
+                  duration: AppMotion.fast,
+                  child: SketchBorder(
+                    color: color,
+                    seed: add,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    child: Text('+$add', style: context.text.titleSmall?.copyWith(color: color)),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

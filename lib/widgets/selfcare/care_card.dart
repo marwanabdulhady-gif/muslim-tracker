@@ -65,12 +65,12 @@ class CareCard extends ConsumerWidget {
     final lang = l10n.locale.languageCode;
     final careCtx = ref.watch(careContextProvider);
     final rhythm = ref.watch(careRhythmProvider);
-    final data = ref.watch(dailyEntryProvider);
+    final roleTasks = ref.watch(roleTasksProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
     final now = DateTime.now();
     final ar = lang != 'en';
 
-    bool tick(String key) => data.roleSpecificTasks[key] == true;
+    bool tick(String key) => roleTasks[key] == true;
     void setTick(String key, bool v) {
       HapticFeedback.selectionClick();
       notifier.updateRoleTask(key, v);
@@ -78,7 +78,7 @@ class CareCard extends ConsumerWidget {
 
     final balVisible = balanceAreasFor(careCtx);
     final tickedToday = [
-      for (final e in data.roleSpecificTasks.entries)
+      for (final e in roleTasks.entries)
         if (e.value) e.key,
     ];
     final balDone = balanceDone(tickedToday, careCtx);

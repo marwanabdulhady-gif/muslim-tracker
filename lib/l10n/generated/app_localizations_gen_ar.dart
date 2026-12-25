@@ -228,6 +228,17 @@ class AppLocalizationsGenAr extends AppLocalizationsGen {
   String get today => 'اليوم';
 
   @override
+  String get blessedDay => 'يوم مبارك';
+
+  @override
+  String dayPercentComplete(Object pct) {
+    return 'اكتمل $pct٪';
+  }
+
+  @override
+  String get dayNotYetAvailable => 'غير متاح بعد';
+
+  @override
   String get insights => 'الإحصائيات';
 
   @override

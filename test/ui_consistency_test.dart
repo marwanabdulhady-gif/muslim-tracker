@@ -215,7 +215,12 @@ void main() {
     final offenders = <String>[];
     final re = RegExp(r'Radius\.circular\(([0-9]+(?:\.[0-9]+)?)\)');
     for (final f in dartFiles()) {
-      if (f.path.contains('doodle_icons') || f.path.endsWith('motion.dart')) continue; // bezier geometry and ripple
+      // Bezier geometry (the doodle pen, its icons and emoji glyphs — split
+      // out of doodle_icons.dart 2026-12-25) and ripple.
+      if (f.path.contains('doodle_icons') ||
+          f.path.endsWith('emoji_glyph.dart') ||
+          f.path.endsWith('doodle_pen.dart') ||
+          f.path.endsWith('motion.dart')) continue;
       final lines = f.readAsStringSync().split('\n');
       for (var n = 0; n < lines.length; n++) {
         final line = lines[n];

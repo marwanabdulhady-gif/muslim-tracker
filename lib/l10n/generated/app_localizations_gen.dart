@@ -533,6 +533,24 @@ abstract class AppLocalizationsGen {
   /// **'Today'**
   String get today;
 
+  /// No description provided for @blessedDay.
+  ///
+  /// In en, this message translates to:
+  /// **'a blessed day'**
+  String get blessedDay;
+
+  /// No description provided for @dayPercentComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'{pct}% complete'**
+  String dayPercentComplete(Object pct);
+
+  /// No description provided for @dayNotYetAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'not yet available'**
+  String get dayNotYetAvailable;
+
   /// No description provided for @insights.
   ///
   /// In en, this message translates to:

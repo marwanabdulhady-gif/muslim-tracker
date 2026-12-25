@@ -21,6 +21,17 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import {
+  isValidDay,
+  isValidMonth,
+  last7FromRows,
+  scopeAllowed,
+  shiftDay,
+  streakFromRows,
+  summarizeDay,
+  tokenScopes,
+  TOOL_SCOPES,
+} from "./logic.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,30 +52,36 @@ const TOOLS = [
   {
     name: "get_today_summary",
     description:
-      "Read today's journal snapshot for the signed-in user: prayer completion, water, Quran pages, main task, mood, family ties. Read-only.",
+      "Read one day's journal snapshot for the signed-in user: fard prayers done, water, Quran pages, main task. Defaults to today (UTC); pass day (YYYY-MM-DD, the user's local day) when known. Private reflections are never returned. Read-only.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        day: { type: "string", description: "Day as YYYY-MM-DD (default: today UTC)" },
+      },
       required: [],
     },
   },
   {
     name: "get_streak",
     description:
-      "Get the current prayer streak (consecutive days with all fard prayers). Read-only.",
+      "Get the current prayer streak: consecutive days with all five fard prayers, ending today (or yesterday while today is incomplete). Pass day (YYYY-MM-DD, the user's local day) when known. Read-only.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        day: { type: "string", description: "Anchor day as YYYY-MM-DD (default: today UTC)" },
+      },
       required: [],
     },
   },
   {
     name: "get_last7",
     description:
-      "Average completion % over the last 7 days, fard prayers done, Quran pages. Read-only.",
+      "The last 7 days ending on day (default today UTC): per-day fard count and Quran pages, days logged, days with all fard. Absent days are reported as not logged. Read-only.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        day: { type: "string", description: "Anchor day as YYYY-MM-DD (default: today UTC)" },
+      },
       required: [],
     },
   },
@@ -253,7 +270,8 @@ async function getUser(req: Request) {
   );
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data?.user) return null;
-  return { id: data.user.id as string, token, supabase };
+  // The token is verified above; decoding its scope claim is now safe.
+  return { id: data.user.id as string, token, supabase, scopes: tokenScopes(token) };
 }
 
 // ---------------------------------------------------------------- handlers
@@ -297,94 +315,76 @@ async function handleToolsCall(
   }
   const db = user.supabase;
 
+  // Advertised scopes are enforced, not just announced: a token granted
+  // only today:read at consent cannot read expenses or chat as the user.
+  if (!scopeAllowed(user.scopes, name)) {
+    return {
+      jsonrpc: "2.0",
+      id: null,
+      result: {
+        content: [{ type: "text", text: `insufficient scope: ${name} requires ${TOOL_SCOPES[name]}` }],
+        isError: true,
+      },
+    };
+  }
+
+  const anchorDay = () => (isValidDay(args.day) ? args.day : todayKey());
+
   try {
     switch (name) {
       case "get_today_summary": {
+        // Real schema: daily_entries(user_id, date, content jsonb).
+        const day = anchorDay();
         const { data, error } = await db
           .from("daily_entries")
-          .select("*")
+          .select("date, content")
           .eq("user_id", user.id)
-          .eq("day", todayKey())
+          .eq("date", day)
           .maybeSingle();
         if (error) throw error;
-        const row = data ?? {};
         return {
           jsonrpc: "2.0",
           id: null,
           result: {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(
-                  {
-                    day: todayKey(),
-                    prayerStatus: row.prayer_status ?? row.prayerStatus ?? null,
-                    waterIntake: row.water_intake ?? row.waterIntake ?? 0,
-                    quranPages: row.quran_pages ?? row.quranPages ?? 0,
-                    mainTask: row.main_task ?? row.mainTask ?? "",
-                    mood: row.mood ?? null,
-                  },
-                  null,
-                  2,
-                ),
-              },
-            ],
+            content: [{ type: "text", text: JSON.stringify(summarizeDay(day, data?.content), null, 2) }],
           },
         };
       }
 
       case "get_streak": {
-        // Read-only: streak is computed in the app; expose last known value if
-        // a row exists, else ask the client to open the app once.
+        const anchor = anchorDay();
         const { data, error } = await db
           .from("daily_entries")
-          .select("day, prayer_status, prayerStatus")
+          .select("date, content")
           .eq("user_id", user.id)
-          .order("day", { ascending: false })
-          .limit(30);
+          .lte("date", anchor)
+          .order("date", { ascending: false })
+          .limit(90);
         if (error) throw error;
-        let streak = 0;
-        for (const r of data ?? []) {
-          const st = r.prayer_status ?? r.prayerStatus;
-          const fard = st?.fard ?? st ?? {};
-          const all = typeof fard === "object" && fard !== null
-            ? Object.values(fard).every((v: any) => v === true || v === "done" || v === 2)
-            : false;
-          if (all) streak++;
-          else break;
-        }
         return {
           jsonrpc: "2.0",
           id: null,
           result: {
-            content: [{ type: "text", text: JSON.stringify({ currentStreakDays: streak }) }],
+            content: [{ type: "text", text: JSON.stringify({ currentStreakDays: streakFromRows(data ?? [], anchor), asOf: anchor }) }],
           },
         };
       }
 
       case "get_last7": {
-        const since = todayKey(new Date(Date.now() - 6 * 864e5));
+        const anchor = anchorDay();
         const { data, error } = await db
           .from("daily_entries")
-          .select("*")
+          .select("date, content")
           .eq("user_id", user.id)
-          .gte("day", since)
-          .order("day", { ascending: true });
+          .gte("date", shiftDay(anchor, -6))
+          .lte("date", anchor)
+          .order("date", { ascending: true });
         if (error) throw error;
-        const days = data ?? [];
         return {
           jsonrpc: "2.0",
           id: null,
           result: {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  daysLogged: days.length,
-                  note: "Open the app for full % averages — streaks are computed on-device.",
-                }),
-              },
-            ],
+            content: [{ type: "text", text: JSON.stringify(last7FromRows(data ?? [], anchor), null, 2) }],
           },
         };
       }
@@ -409,7 +409,10 @@ async function handleToolsCall(
 
       case "get_expenses_summary": {
         const monthArg = String(args.month ?? "").trim();
-        const month = /^\d{4}-\d{2}$/.test(monthArg) ? monthArg : todayKey().slice(0, 7);
+        if (monthArg && !isValidMonth(monthArg)) {
+          return { jsonrpc: "2.0", id: null, result: { content: [{ type: "text", text: "month must be YYYY-MM with month 01-12" }], isError: true } };
+        }
+        const month = monthArg || todayKey().slice(0, 7);
         const recentN = Math.max(0, Math.min(20, Math.floor(Number(args.recent ?? 5)) || 0));
         const { data, error } = await db
           .from("user_docs")
@@ -472,7 +475,10 @@ async function handleToolsCall(
         const note = String(args.note ?? "").trim().slice(0, 80);
         if (note) params.set("note", note);
         const day = String(args.day ?? "").trim();
-        if (/^\d{4}-\d{2}-\d{2}$/.test(day)) params.set("day", day);
+        if (day && !isValidDay(day)) {
+          return { jsonrpc: "2.0", id: null, result: { content: [{ type: "text", text: "day must be a real calendar day as YYYY-MM-DD" }], isError: true } };
+        }
+        if (day) params.set("day", day);
         const currencies = ["SAR","EGP","AED","KWD","QAR","USD","EUR"];
         if (currencies.includes(String(args.currency))) params.set("currency", String(args.currency));
         const link = `muslimtracker://add-expense?${params.toString()}`;
@@ -505,8 +511,9 @@ async function handleToolsCall(
       case "propose_health": {
         const params = new URLSearchParams();
         const put = (key: string, v: unknown, max: number) => {
-          const n = Math.floor(Number(v));
-          if (Number.isFinite(n) && n >= 0 && n <= max) params.set(key, String(n));
+          if (typeof v !== "number" || !Number.isFinite(v)) return;
+          const n = Math.floor(v);
+          if (n >= 0 && n <= max) params.set(key, String(n));
         };
         if (args.steps !== undefined) put("steps", args.steps, 200000);
         if (args.sleepMinutes !== undefined) put("sleep", args.sleepMinutes, 1440);
@@ -569,14 +576,12 @@ async function handleToolsCall(
         const data = await res.json().catch(() => ({}));
         const replyText = data?.data?.reply ?? data?.reply;
         if (!res.ok || typeof replyText !== "string") {
+          console.error(JSON.stringify({ mcp_coach_error: { status: res.status } }));
           return {
             jsonrpc: "2.0",
             id: null,
             result: {
-              content: [{
-                type: "text",
-                text: data?.error ? `Coach unavailable: ${data.error}` : "Coach returned an invalid response",
-              }],
+              content: [{ type: "text", text: "Coach unavailable right now. Try again later." }],
               isError: true,
             },
           };
@@ -598,11 +603,12 @@ async function handleToolsCall(
         };
     }
   } catch (e) {
+    console.error(JSON.stringify({ mcp_tool_error: { tool: String(name ?? "unknown").slice(0, 64), message: String(e?.message ?? e).slice(0, 300) } }));
     return {
       jsonrpc: "2.0",
       id: null,
       result: {
-        content: [{ type: "text", text: `Tool error: ${e?.message ?? e}` }],
+        content: [{ type: "text", text: "Tool failed. Try again, or open the app." }],
         isError: true,
       },
     };

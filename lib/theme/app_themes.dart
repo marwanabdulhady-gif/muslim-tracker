@@ -54,13 +54,16 @@ class AppThemes {
   }
 
   // ---------------- Paper specs ----------------
+  // muted is small-print ink, so it is held to WCAG AA (>= 4.5:1) on paper,
+  // card and cardAlt in every palette and seasonal dress — the light
+  // palettes used to sit at 3.3-3.8:1. test/a11y_deep_test.dart pins it.
 
   static const _maleLight = AppPalette(
     paper: Color(0xFFFBF6EA),
     ruled: Color(0xFFCADAE6),
     margin: Color(0xFFE59A9A),
     ink: Color(0xFF22324A),
-    muted: Color(0xFF7D8696),
+    muted: Color(0xFF606774),
     pen: Color(0xFF1E6B57),
     highlighter: Color(0x66FFE066),
     card: Color(0xFFFFFDF7),
@@ -79,7 +82,7 @@ class AppThemes {
     ruled: Color(0xFF2E3A3F),
     margin: Color(0xFF7A3F3F),
     ink: Color(0xFFEDE4D0),
-    muted: Color(0xFF9C9584),
+    muted: Color(0xFFA59E8C),
     pen: Color(0xFF5CC9A7),
     highlighter: Color(0x55E8C547),
     card: Color(0xFF26231D),
@@ -98,7 +101,7 @@ class AppThemes {
     ruled: Color(0xFFE6CFD6),
     margin: Color(0xFFE59AAE),
     ink: Color(0xFF3B2233),
-    muted: Color(0xFF8E7884),
+    muted: Color(0xFF74626C),
     pen: Color(0xFF9E3F68),
     highlighter: Color(0x66FFB3CF),
     card: Color(0xFFFFFBF8),
@@ -117,7 +120,7 @@ class AppThemes {
     ruled: Color(0xFF3A2C33),
     margin: Color(0xFF7E3E52),
     ink: Color(0xFFF3E4EA),
-    muted: Color(0xFFA9929C),
+    muted: Color(0xFFB098A2),
     pen: Color(0xFFEB8FB4),
     highlighter: Color(0x55F07AA8),
     card: Color(0xFF281F23),
@@ -136,7 +139,7 @@ class AppThemes {
     ruled: Color(0xFFBFDDF2),
     margin: Color(0xFFFF9C9C),
     ink: Color(0xFF263159),
-    muted: Color(0xFF7A82A3),
+    muted: Color(0xFF5F657F),
     pen: Color(0xFF2BA84A),
     highlighter: Color(0x77FFE45C),
     card: Color(0xFFFFFFFF),
@@ -203,6 +206,43 @@ class AppThemes {
       labelMedium: b(base.labelMedium, FontWeight.w500, 13),
       labelSmall: b(base.labelSmall, FontWeight.w500, 12),
     ).apply(bodyColor: p.ink, displayColor: p.ink);
+  }
+
+  /// Honour the OS "bold text" accessibility setting.
+  ///
+  /// Flutter exposes it as [MediaQueryData.boldText] but does not apply it
+  /// to Material text themes, so without this the setting did nothing in
+  /// the app. Every style steps up two weights (capped at w900); sizes are
+  /// untouched, so the 2.0 text-scale layouts keep their geometry.
+  static ThemeData withBoldText(ThemeData theme, {required bool bold}) {
+    if (!bold) return theme;
+    TextStyle? bump(TextStyle? s) {
+      if (s == null) return null;
+      final w = (s.fontWeight ?? FontWeight.w400).value + 200;
+      return s.copyWith(
+          fontWeight: FontWeight.values[(w ~/ 100 - 1).clamp(0, 8)]);
+    }
+
+    final t = theme.textTheme;
+    return theme.copyWith(
+      textTheme: TextTheme(
+        displayLarge: bump(t.displayLarge),
+        displayMedium: bump(t.displayMedium),
+        displaySmall: bump(t.displaySmall),
+        headlineLarge: bump(t.headlineLarge),
+        headlineMedium: bump(t.headlineMedium),
+        headlineSmall: bump(t.headlineSmall),
+        titleLarge: bump(t.titleLarge),
+        titleMedium: bump(t.titleMedium),
+        titleSmall: bump(t.titleSmall),
+        bodyLarge: bump(t.bodyLarge),
+        bodyMedium: bump(t.bodyMedium),
+        bodySmall: bump(t.bodySmall),
+        labelLarge: bump(t.labelLarge),
+        labelMedium: bump(t.labelMedium),
+        labelSmall: bump(t.labelSmall),
+      ),
+    );
   }
 
   // ---------------- Builder ----------------

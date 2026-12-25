@@ -13,11 +13,21 @@ class AnimatedCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: value.toDouble()),
-      duration: duration,
-      curve: AppMotion.emphasized,
-      builder: (context, v, _) => Text('${v.round()}', style: style),
+    // The spoken value is always the final one: a screen reader must not
+    // hear the count-up's intermediate numbers. Under reduced motion
+    // there is no count-up at all.
+    return Semantics(
+      label: '$value',
+      child: ExcludeSemantics(
+        child: AppMotion.reduced(context)
+            ? Text('$value', style: style)
+            : TweenAnimationBuilder<double>(
+                tween: Tween(end: value.toDouble()),
+                duration: duration,
+                curve: AppMotion.emphasized,
+                builder: (context, v, _) => Text('${v.round()}', style: style),
+              ),
+      ),
     );
   }
 }
@@ -94,8 +104,10 @@ class _TapScaleState extends State<TapScale> {
               widget.onLongPress!();
             },
       child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: AppMotion.fast,
+        // Press-shrink is motion too: under reduced motion the haptic and
+        // the tap still land, the shrink does not happen.
+        scale: _down && !AppMotion.reduced(context) ? widget.scale : 1,
+        duration: AppMotion.perhaps(context, AppMotion.fast),
         curve: Curves.easeOut,
         child: widget.minTarget == null
             ? widget.child

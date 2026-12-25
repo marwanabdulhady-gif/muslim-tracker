@@ -115,35 +115,66 @@ class KhatmaBlock extends ConsumerWidget {
 
   Widget _pagesRow(BuildContext context, AppLocalizations l10n, int pages, int? goal, dynamic notifier, WidgetRef ref) {
     final p = context.palette;
-    return Row(
+    void setPages(int v) {
+      notifier.updateQuranPages(v);
+      // Reaching today's portion ticks the daily wird automatically.
+      final data = ref.read(dailyEntryProvider);
+      if (goal != null && v >= goal && !data.quranRead) notifier.updateQuranRead(true);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(goal == null ? l10n.get('pagesRead') : l10n.get('todayPortion'), style: context.text.titleMedium),
-              if (goal != null) ...[
-                Text(l10n.fmt('ofGoal', {'n': pages, 'g': goal}),
-                    style: context.text.labelMedium?.copyWith(color: pages >= goal ? p.success : p.muted)),
-                const SizedBox(height: 4),
-                _HatchBar(progress: goal == 0 ? 1 : pages / goal, color: color),
-              ],
-            ],
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(goal == null ? l10n.get('pagesRead') : l10n.get('todayPortion'), style: context.text.titleMedium),
+                  if (goal != null) ...[
+                    Text(l10n.fmt('ofGoal', {'n': pages, 'g': goal}),
+                        style: context.text.labelMedium?.copyWith(color: pages >= goal ? p.success : p.muted)),
+                    const SizedBox(height: 4),
+                    _HatchBar(progress: goal == 0 ? 1 : pages / goal, color: color),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            NumberStepper(
+              value: pages,
+              max: mushafPages,
+              color: color,
+              unit: l10n.get('pages'),
+              quickAdds: const [5, 10],
+              onChanged: setPages,
+            ),
+          ],
+        ),
+        // One tap logs the whole portion (21 taps on a 30-day plan before).
+        // Exact-set, so a double-tap is idempotent; it disappears once
+        // reached, and the label states exactly what it records.
+        if (goal != null && goal > 0 && pages < goal) ...[
+          const SizedBox(height: 4),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TapScale(
+              key: const ValueKey('quran-portion-done'),
+              minTarget: 48,
+              semanticLabel: '${l10n.get('todayPortion')}: $goal ${l10n.get('pages')}',
+              onTap: () => setPages(goal),
+              child: SketchBorder(
+                color: color,
+                seed: 21,
+                fill: color.withValues(alpha: 0.10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Text('✓ ${l10n.get('todayPortion')} · $goal',
+                    style: context.text.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800)),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        NumberStepper(
-          value: pages,
-          max: mushafPages,
-          color: color,
-          unit: l10n.get('pages'),
-          onChanged: (v) {
-            notifier.updateQuranPages(v);
-            // Reaching today's portion ticks the daily wird automatically.
-            final data = ref.read(dailyEntryProvider);
-            if (goal != null && v >= goal && !data.quranRead) notifier.updateQuranRead(true);
-          },
-        ),
+        ],
       ],
     );
   }
@@ -361,7 +392,7 @@ class _SalawatCounterState extends ConsumerState<SalawatCounter> with SingleTick
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final c = widget.color;
-    final count = ref.watch(dailyEntryProvider).salawatCount;
+    final count = ref.watch(salawatCountProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
 
     return Row(
@@ -571,12 +602,12 @@ class FridayCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final data = ref.watch(dailyEntryProvider);
+    final roleTasks = ref.watch(roleTasksProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
     const ink = Color(0xFF3B2233);
     const softInk = Color(0xFF7A4A5E);
     const items = [('friday_kahf', '📖'), ('friday_ghusl', '🫧'), ('friday_dua', '🤲')];
-    final done = fridayDone(data.roleSpecificTasks);
+    final done = fridayDone(roleTasks);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 0, AppSpace.gutterEnd, 0),
       child: StickyNote(
@@ -599,13 +630,13 @@ class FridayCard extends ConsumerWidget {
             const SizedBox(height: 6),
             for (final it in items)
               TapScale(
-                onTap: () => notifier.updateRoleTask(it.$1, !(data.roleSpecificTasks[it.$1] ?? false)),
+                onTap: () => notifier.updateRoleTask(it.$1, !(roleTasks[it.$1] ?? false)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
                       SketchCheckbox(
-                        checked: data.roleSpecificTasks[it.$1] ?? false,
+                        checked: roleTasks[it.$1] ?? false,
                         color: const Color(0xFFC2185B),
                         boxColor: ink.withValues(alpha: 0.7),
                         size: 26,

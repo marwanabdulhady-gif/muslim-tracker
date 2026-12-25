@@ -13,6 +13,11 @@ no seconds promised.
 | Expense (widget) | home widget 💸 → sheet → amount → save | 3 | 1 | 1 | ≤3 ✓ |
 | Repeat last expense | ExpensePanel "Repeat {n} {c} · category/note" tap → recorded + undo snackbar | 1 | 0 | 0 | ≤1 ✓ |
 | Manual expense (keyboard) | sheet → amount → keyboard Done (same save path as Save button) | 2 | 1 | 1 | ≤2 ✓ |
+| Quran portion (30-day khatma) | "✓ Today's portion · 21" chip → pages=goal + wird ticked | 1 | 0 | 0 | ≤1 ✓ (was 21) |
+| Quran pages (no plan) | +10 chip per 10 pages | 1/10pg | 0 | 0 | was 10/10pg |
+| Vitality manual steps 8,000 | open sheet → 8× +1000 → save | 10 | 0 | 1 | was 8,002 |
+| Vitality manual sleep 420m | 7× +60 (in same sheet) | 7 | 0 | 0 | was 420 |
+| Prayer / water / azkar / main task | re-traced 2026-12-25: 1-tap toggle / direct-set glass / 1-tap / inline + 1-tap complete | 1 | 0–1 | 0 | at budget ✓ |
 
 ## Done since this audit
 - Manual expense category defaults to last-used category (`lastUsedCategory`).
@@ -29,6 +34,23 @@ no seconds promised.
   (1 tap, auto on-time, log-pending bulk) and main task (inline, carry-over
   automatic, 1-tap complete) were re-traced and are already at budget.
 
+- **Stepper quick-adds + portion infer (2026-12-25):** `NumberStepper` was
+  ±1 only, so the daily khatma portion cost one tap per page (traced:
+  ceil(604/30)=21 taps on a 30-day plan) and the vitality manual entry —
+  the exit when health permission is denied — cost up to 8,000 taps for
+  steps and 420 for sleep: a practical dead end the earlier audit missed.
+  Now: opt-in `quickAdds` chips (fitness/salawat pattern) on Quran pages
+  (+5/+10) and vitality (steps +500/+1000, sleep +30/+60, exercise
+  +10/+30), plus a one-tap exact-set "✓ Today's portion · {goal}" chip
+  that also ticks the wird. Traced after: portion 21→**1 tap**, 8,000
+  steps 8,002→**10 taps** incl. open+save, sleep 420→**7**. XP unchanged
+  (`updateQuranPages` awards by diff). Unhappy: chips clamp at max and
+  disable there (double-submit cannot overshoot), portion chip is
+  idempotent and disappears once reached, accidental +N recovers by
+  long-press −N clamped at min (salawat precedent), empty=0 stays valid,
+  offline is local Hive. Pinned in `test/flow_cost_stepper_test.dart`;
+  `vitality_test.dart` finder moved from position to the Increase label.
+
 ## Ranked reductions (next)
 1. Manual expense category defaults to last-used merchant category
    (merchant learning already exists for bank import) — saves 1 tap +
@@ -37,4 +59,6 @@ no seconds promised.
    dialogs where undo exists (expense delete already undoable).
 3. Unhappy paths checked: empty amount blocked, double-submit guarded
    in bank sheet, offline = local-first (Hive), permission denied has
-   manual-city / manual-entry exits. No dead ends found in traced flows.
+   manual-city / manual-entry exits — but the vitality manual exit was
+   ±1-only (thousands of taps) until the quick-adds above; re-check any
+   future manual exit by tap count, not by existence.

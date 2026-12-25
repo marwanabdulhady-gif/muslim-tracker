@@ -85,6 +85,27 @@ final dailyEntryProvider = StateNotifierProvider<DailyEntryNotifier, DailyEntry>
   return DailyEntryNotifier(date, role, userId, ref);
 });
 
+/// Narrow slices of the daily entry (flutter_performance: `select`, never
+/// the whole state for one field). The prayer card/timeline, the Friday
+/// week card, the care card and the salawat counter each render one field,
+/// but watching the whole entry rebuilt all of them on every checkbox
+/// anywhere in the day. Sound because [DailyEntry.copyWith] shares the
+/// untouched maps by identity and every notifier write replaces only the
+/// map it changes — so a slice emits exactly when its field does. Pinned
+/// by test/perf_rebuild_scope_test.dart; if copyWith ever starts copying
+/// the maps, that test fails instead of frames silently costing more.
+final prayerStatusProvider = Provider<Map<String, PrayerDetails>>(
+  (ref) => ref.watch(dailyEntryProvider.select((e) => e.prayerStatus)),
+);
+
+final roleTasksProvider = Provider<Map<String, bool>>(
+  (ref) => ref.watch(dailyEntryProvider.select((e) => e.roleSpecificTasks)),
+);
+
+final salawatCountProvider = Provider<int>(
+  (ref) => ref.watch(dailyEntryProvider.select((e) => e.salawatCount)),
+);
+
 class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   final DateTime date;
   final UserRole role; // Add role dependency

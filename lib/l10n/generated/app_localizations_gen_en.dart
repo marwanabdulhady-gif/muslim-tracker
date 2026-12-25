@@ -228,6 +228,17 @@ class AppLocalizationsGenEn extends AppLocalizationsGen {
   String get today => 'Today';
 
   @override
+  String get blessedDay => 'a blessed day';
+
+  @override
+  String dayPercentComplete(Object pct) {
+    return '$pct% complete';
+  }
+
+  @override
+  String get dayNotYetAvailable => 'not yet available';
+
+  @override
   String get insights => 'Insights';
 
   @override

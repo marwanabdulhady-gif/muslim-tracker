@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/app_localizations.dart';
+import '../../l10n/gen_lookup.dart';
 import '../../logic/fatigue_mode.dart';
 import '../../providers/fatigue_provider.dart';
 import '../../theme/app_palette.dart';
@@ -62,7 +62,7 @@ class _Off extends ConsumerWidget {
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Text(
-                AppLocalizations.of(context).get('fatigueAsk'),
+                context.genL10n.fatigueAsk,
                 style: context.text.bodyMedium?.copyWith(color: muted),
               ),
             ),
@@ -80,7 +80,7 @@ class _On extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
+    final l10n = context.genL10n;
     final p = context.palette;
     final left = mode.daysLeft(DateTime.now());
     const color = CategoryColors.evening;
@@ -118,7 +118,7 @@ class _On extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  left > 0 ? l10n.fmt('fatigueEndsIn', {'n': '$left'}) : l10n.get('fatigueOnNow'),
+                  left > 0 ? l10n.fatigueEndsIn('$left') : l10n.fatigueOnNow,
                   style: context.text.labelMedium?.copyWith(color: p.muted),
                 ),
               ),
@@ -131,7 +131,7 @@ class _On extends ConsumerWidget {
                   constraints: const BoxConstraints(minHeight: AppSpace.touchCompact),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                   child: Text(
-                    l10n.get('fatigueEndNow'),
+                    l10n.fatigueEndNow,
                     style: context.text.labelLarge?.copyWith(color: p.pen),
                   ),
                 ),

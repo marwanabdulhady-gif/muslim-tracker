@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/l10n/generated/app_localizations_gen.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/providers/gamification_provider.dart';
@@ -289,6 +290,7 @@ void main() {
           supportedLocales: const [Locale('ar')],
           localizationsDelegates: const [
             AppLocalizations.delegate,
+            AppLocalizationsGen.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,

@@ -44,7 +44,20 @@ class AssistantDeepLink {
   static const maxAmount = 1000000.0;
   static const maxNoteLength = 200;
 
-  static final _dayRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static final _dayRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  /// Regex shape is not enough: 2026-02-30 would break month grouping
+  /// and sorting once saved. DateTime normalizes overflow, so a real
+  /// day must round-trip its components.
+  static bool _isRealDay(String day) {
+    final m = _dayRe.firstMatch(day);
+    if (m == null) return false;
+    final y = int.parse(m.group(1)!);
+    final mo = int.parse(m.group(2)!);
+    final d = int.parse(m.group(3)!);
+    final dt = DateTime.utc(y, mo, d);
+    return dt.year == y && dt.month == mo && dt.day == d;
+  }
 
   /// Parses [uri]; returns null for anything that is not a valid
   /// add-expense proposal.
@@ -55,7 +68,12 @@ class AssistantDeepLink {
     final q = uri.queryParameters;
 
     final amount = double.tryParse(q['amount'] ?? '');
-    if (amount == null || amount <= 0 || amount > maxAmount) return null;
+    // tryParse accepts NaN/Infinity and NaN comparisons are all false,
+    // so finiteness must be checked explicitly or a NaN expense poisons
+    // every total it joins.
+    if (amount == null || !amount.isFinite || amount <= 0 || amount > maxAmount) {
+      return null;
+    }
 
     var category = q['category'] ?? 'other';
     if (!expenseCategories.any((c) => c.id == category)) category = 'other';
@@ -64,7 +82,7 @@ class AssistantDeepLink {
     if (note.length > maxNoteLength) note = note.substring(0, maxNoteLength);
 
     var day = q['day'] ?? '';
-    if (day.isNotEmpty && !_dayRe.hasMatch(day)) return null;
+    if (day.isNotEmpty && !_isRealDay(day)) return null;
 
     var currency = (q['currency'] ?? '').toUpperCase();
     if (currency.isNotEmpty && !expenseCurrencies.contains(currency)) {

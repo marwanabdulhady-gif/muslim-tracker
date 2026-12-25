@@ -83,7 +83,9 @@ void main() {
         expect(placeholders(arArb[key]), e,
             reason: '$key: a renamed placeholder breaks one locale at runtime');
       }
-      expect(withPlaceholders, 76,
+      // 77 since 2026-12-25: dayPercentComplete ({pct}) for the week
+      // strip's spoken progress.
+      expect(withPlaceholders, 77,
           reason: 'placeholder-key count changed; update this pin deliberately');
     });
   });
