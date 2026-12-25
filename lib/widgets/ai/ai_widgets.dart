@@ -501,10 +501,17 @@ class CoachButton extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.card,
+      // Scroll-controlled + scrollable, because a bottom sheet is otherwise
+      // capped at 9/16 of the screen and a Column inside it overflows. This
+      // app lets text scale to 2.0 for older eyes, so "it fits on my phone"
+      // is not good enough. See _quickActions below — same reason.
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (sheet) => _UrgeTimerSheet(palette: p),
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(child: _UrgeTimerSheet(palette: p)),
+      ),
     );
   }
 
@@ -515,11 +522,19 @@ class CoachButton extends ConsumerWidget {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.card,
+      // Without this the sheet is capped at 9/16 of the screen, and the four
+      // quick actions plus the title overflowed it on a small phone — a
+      // RenderFlex overflow, caught by test/coach_fab_test.dart. With text
+      // scaled to 2.0, which this app explicitly supports for older eyes, it
+      // overflowed on an ordinary phone too. Scrollable now, so it cannot
+      // happen at any size or any text scale.
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (sheetCtx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -578,6 +593,7 @@ class CoachButton extends ConsumerWidget {
                 },
               ),
             ],
+          ),
           ),
         ),
       ),

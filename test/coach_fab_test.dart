@@ -124,6 +124,33 @@ void main() {
     expect(find.text('Coach'), findsWidgets);
   });
 
+  testWidgets('the quick actions sheet survives a small screen and 2.0 text', (tester) async {
+    // A bottom sheet is capped at 9/16 of the screen unless it is
+    // scroll-controlled, and this app lets text scale to 2.0 for older eyes.
+    // The four actions plus the title overflowed — a RenderFlex error that
+    // this test now pins down for good.
+    tester.view.physicalSize = const Size(900, 1200);
+    tester.view.devicePixelRatio = 3.0; // 300x400 logical: a small phone
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+        child: host(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byKey(const Key('coachQuickActionsButton')), warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(tester.takeException(), isNull, reason: 'nothing may overflow at 2.0 text scale');
+    expect(find.text('Ride the urge'), findsOneWidget);
+  });
+
   testWidgets('the note does NOT bob up and down forever (WCAG 2.2.2)', (tester) async {
     bigScreen(tester);
     await tester.pumpWidget(host());
