@@ -113,12 +113,9 @@ void main() {
     for (final f in files) {
       if (f.path.contains('l10n/')) continue;
       final s = f.readAsStringSync();
-      for (final m in RegExp(r"lang\s*==\s*'ar'\s*\?\s*'((?:[^'\\]|\\.)*)'\s*:\s*''").allMatches(s)) {
-        offenders.add(f.path);
-      }
-      for (final m in RegExp(r"lang\s*==\s*'en'\s*\?\s*''\s*:\s*'((?:[^'\\]|\\.)*)'").allMatches(s)) {
-        offenders.add(f.path);
-      }
+      final arOnly = RegExp(r"lang\s*==\s*'ar'\s*\?\s*'(?:[^'\\]|\\.)*'\s*:\s*''");
+      final enOnly = RegExp(r"lang\s*==\s*'en'\s*\?\s*''\s*:\s*'(?:[^'\\]|\\.)*'");
+      if (arOnly.hasMatch(s) || enOnly.hasMatch(s)) offenders.add(f.path);
     }
     expect(offenders, isEmpty, reason: 'copy exists in one language only: $offenders');
   });
