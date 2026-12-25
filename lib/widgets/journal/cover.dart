@@ -181,3 +181,43 @@ class InkButton extends StatelessWidget {
     );
   }
 }
+
+/// Persistent inline form error for the auth screens.
+///
+/// A SnackBar disappears on a timer and sits far from the fields, so a slow
+/// reader — or a screen reader — can miss why sign-in failed. This note
+/// stays put above the button until the next attempt, and announces itself
+/// as a live region when it appears.
+class AuthErrorNote extends StatelessWidget {
+  final String message;
+  const AuthErrorNote({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: p.margin.withValues(alpha: 0.10),
+          border: Border.all(color: p.margin.withValues(alpha: 0.55)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('⚠', style: context.text.titleMedium?.copyWith(color: p.margin)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

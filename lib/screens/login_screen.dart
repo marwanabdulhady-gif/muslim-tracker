@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
+import '../logic/auth_validation.dart';
 import '../providers/app_providers.dart';
 import '../providers/guest_mode_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -26,6 +27,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscure = true;
+  String? _errorKey;
 
   @override
   void dispose() {
@@ -36,23 +38,99 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-    final l10n = AppLocalizations.of(context);
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorKey = null;
+    });
     try {
       await ref.read(authServiceProvider).signIn(
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
     } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      // Translated, persistent, next to the fields — not raw server English
+      // in a SnackBar that vanishes mid-read.
+      if (mounted) setState(() => _errorKey = authErrorKey(e.message));
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('unexpectedError'))));
-      }
+      if (mounted) setState(() => _errorKey = 'unexpectedError');
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final l10n = AppLocalizations.of(context);
+    final emailController =
+        TextEditingController(text: _emailController.text.trim());
+    final formKey = GlobalKey<FormState>();
+    var sending = false;
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(l10n.get('forgotPassword')),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.get('forgotPasswordBody')),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.done,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.none,
+                  decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
+                  validator: (v) {
+                    final key = emailErrorKey(v);
+                    return key == null ? null : l10n.get(key);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.get('cancel')),
+            ),
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDialogState(() => sending = true);
+                      try {
+                        await ref
+                            .read(authServiceProvider)
+                            .resetPassword(email: emailController.text.trim());
+                      } catch (_) {
+                        // Same confirmation either way: never reveal whether
+                        // the address is registered.
+                      }
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext, true);
+                      }
+                    },
+              child: Text(l10n.get('sendResetLink')),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailController.dispose();
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.get('resetLinkSent')),
+          duration: const Duration(seconds: 6),
+        ),
+      );
     }
   }
 
@@ -69,6 +147,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       subtitle: firstRun ? l10n.get('guestStartWhy') : l10n.get('signInSub'),
       form: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -108,7 +187,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               textCapitalization: TextCapitalization.none,
               style: context.text.titleMedium,
               decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
-              validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterEmail') : null,
+              validator: (v) {
+                final key = emailErrorKey(v);
+                return key == null ? null : l10n.get(key);
+              },
             ),
             const SizedBox(height: 8),
             TextFormField(
@@ -131,7 +213,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterPassword') : null,
             ),
-            const SizedBox(height: 24),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: _isLoading ? null : _forgotPassword,
+                child: Text(l10n.get('forgotPassword')),
+              ),
+            ),
+            if (_errorKey != null) ...[
+              AuthErrorNote(message: l10n.get(_errorKey!)),
+              const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 12),
             InkButton(label: l10n.get('signIn'), loading: _isLoading, onPressed: _login),
             const SizedBox(height: 12),
             Wrap(

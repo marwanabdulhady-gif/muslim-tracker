@@ -32,6 +32,13 @@ class AuthService {
     await _client.auth.signOut();
   }
 
+  /// Sends a password-reset email. The caller shows the same confirmation
+  /// whether or not the address has an account, so this never reveals who
+  /// is registered.
+  Future<void> resetPassword({required String email}) async {
+    await _client.auth.resetPasswordForEmail(email);
+  }
+
   /// Checks the current password, then sets a new one.
   /// Throws [AuthException] (bad current password, weak password, offline…).
   Future<void> changePassword({required String current, required String next}) async {
