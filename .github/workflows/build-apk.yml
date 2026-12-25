@@ -103,8 +103,10 @@ jobs:
             echo "### flutter test failed (exit $CODE) on ${GITHUB_SHA:0:7}"
             echo '```'
             echo "$OUT" | grep -E "\[E\]|Expected:|Actual:|Which:|TestFailure|Exception|failed" | head -n 120
-            echo '--- last 60 lines ---'
-            echo "$OUT" | tail -n 60
+            echo '--- exception context and last 400 lines ---'
+            echo "$OUT" | grep -n -B 8 -A 35 -E 'EXCEPTION CAUGHT|The following TestFailure|Expected:|Actual:|Which:' | head -n 240
+            echo '--- last 400 lines ---'
+            echo "$OUT" | tail -n 400
             echo '```'
           } > /tmp/test-comment.md
           gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/test-comment.md || true
