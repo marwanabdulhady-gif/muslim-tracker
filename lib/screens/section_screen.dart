@@ -79,13 +79,16 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                 child: Row(
                   children: [
-                    TapScale(
+                    Semantics(
+                      button: true,
+                      label: l10n.get('backToOverview'),
+                      child: TapScale(
                       onTap: () => Navigator.of(context).maybePop(),
                       child: SketchBorder(
                         color: p.ink.withValues(alpha: 0.7),
                         seed: 501,
                         fill: p.card,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -94,6 +97,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                             Text(l10n.get('backToOverview'), style: context.text.titleSmall),
                           ],
                         ),
+                      ),
                       ),
                     ),
                     const Spacer(),
@@ -120,11 +124,17 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                   itemBuilder: (context, i) {
                     final d = defs[i];
                     final sel = i == index;
-                    return TapScale(
+                    return Semantics(
+                      button: true,
+                      selected: sel,
+                      label: d.title,
+                      child: TapScale(
                       key: _tabKeys.putIfAbsent(d.id, GlobalKey.new),
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        _pages!.animateToPage(i, duration: AppMotion.slow, curve: AppMotion.emphasized);
+                        _pages!.animateToPage(i,
+                            duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.slow,
+                            curve: AppMotion.emphasized);
                       },
                       child: AnimatedContainer(
                         duration: AppMotion.medium,
@@ -147,6 +157,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                                 )),
                           ],
                         ),
+                      ),
                       ),
                     );
                   },

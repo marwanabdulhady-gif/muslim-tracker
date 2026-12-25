@@ -1,0 +1,128 @@
+import 'dart:io';
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/models/daily_entry.dart';
+import 'package:muslim_leader/models/user_role.dart';
+import 'package:muslim_leader/providers/app_providers.dart';
+import 'package:muslim_leader/screens/onboarding_screen.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/habit_meta.dart';
+
+import 'helpers/test_helper.dart';
+
+/// UX hill-climb round: onboarding back behaviour, choice semantics, and
+/// tab-state preservation promises.
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    HttpOverrides.global = TestHttpOverrides();
+    SharedPreferences.setMockInitialValues({});
+    await initializeDateFormatting();
+    await openTestBoxes();
+    await Supabase.initialize(
+        url: 'https://example.supabase.co',
+        anonKey: 'fake-anon-key',
+        debug: false);
+  });
+
+  setUp(() async {
+    await Hive.box('settings').clear();
+    await Hive.box<DailyEntry>('daily_entries').clear();
+  });
+
+  tearDownAll(() async => Hive.close());
+
+  Widget host(Widget child, {String lang = 'en'}) => ProviderScope(
+        overrides: [
+          userRoleProvider.overrideWith(
+              (ref) => UserRoleNotifier()..setRole(UserRole.adultFemale)),
+          localeProvider
+              .overrideWith((ref) => LocaleNotifier()..setLocale(lang)),
+        ],
+        child: MaterialApp(
+          theme: AppThemes.getTheme(UserRole.adultFemale, lang: lang),
+          locale: Locale(lang),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('en'), Locale('ar')],
+          home: child,
+        ),
+      );
+
+  void bigScreen(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+  }
+
+  testWidgets('onboarding: system back steps back instead of leaving setup',
+      (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host(const OnboardingScreen()));
+    await tester.pump(const Duration(seconds: 1));
+
+    final en = AppLocalizations(const Locale('en'));
+    // Advance to step 2, then simulate the system back button.
+    await tester.tap(find.text(en.get('next')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text(en.get('myHabits')), findsWidgets);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    final popped = await navigator.maybePop();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(popped, isTrue);
+    // Still in onboarding, back on the welcome step — not exited.
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.text(en.get('whoAreYou')), findsWidgets);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('onboarding choices announce selected state to screen readers',
+      (tester) async {
+    bigScreen(tester);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(host(const OnboardingScreen()));
+    await tester.pump(const Duration(seconds: 1));
+
+    final en = AppLocalizations(const Locale('en'));
+    final woman = tester.getSemantics(find.text(en.get('woman')).first);
+    expect(woman.flagsCollection.isSelected, Tristate.isTrue);
+    expect(woman.flagsCollection.isButton, isTrue);
+    semantics.dispose();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('habit grid cards announce selected state', (tester) async {
+    bigScreen(tester);
+    final semantics = tester.ensureSemantics();
+    final metas = HabitMeta.forRole(female: true);
+    await tester.pumpWidget(host(Scaffold(
+      body: SingleChildScrollView(
+        child: HabitGrid(
+            metas: metas, selected: {metas.first.id}, onToggle: (_) {}),
+      ),
+    )));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final en = AppLocalizations(const Locale('en'));
+    final first =
+        tester.getSemantics(find.text(en.get(metas.first.labelKey())).first);
+    expect(first.flagsCollection.isSelected, Tristate.isTrue);
+    expect(first.flagsCollection.isButton, isTrue);
+    semantics.dispose();
+  });
+}

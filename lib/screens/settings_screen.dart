@@ -462,6 +462,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final visible = searching ? sections.where(matches).toList() : sections;
 
     return SingleChildScrollView(
+      // UX: dragging the list puts the search keyboard away instead of
+      // leaving it covering the sections she just filtered to.
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: PaperBackground(
         kind: PaperKind.dots,
         margin: true,
@@ -483,7 +486,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 }),
               for (var i = searching ? 0 : 1; i < visible.length; i++) ...[
                 if (searching && i > 0) const SizedBox(height: 26),
-                visible[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.05),
+                // While searching, results appear instantly — replaying a
+                // stagger on every keystroke made filtering feel laggy.
+                (searching || AppMotion.reduced(context))
+                    ? visible[i]
+                    : visible[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.05),
               ],
               const SizedBox(height: 120),
             ],

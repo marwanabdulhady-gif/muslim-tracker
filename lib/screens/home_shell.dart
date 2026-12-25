@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_themes.dart';
 import '../theme/app_tokens.dart';
 import 'analytics_screen.dart';
 import 'dashboard_screen.dart';
@@ -159,14 +158,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       extendBody: true,
       body: Stack(
         children: [
-          AnimatedSwitcher(
-            duration: AppMotion.page,
-            switchInCurve: AppMotion.emphasized,
-            switchOutCurve: Curves.easeIn,
-            transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
-            layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
-            child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
-          ),
+          // UX: IndexedStack keeps every tab's scroll position and state
+          // alive. The page-turn AnimatedSwitcher destroyed them on every
+          // switch, so checking Insights and coming back dumped her at the
+          // top of Today (and Settings search/scroll reset too) — the single
+          // most repeated friction in a three-tab app. Offstage tabs are
+          // excluded from semantics by IndexedStack itself.
+          IndexedStack(index: _index, children: _pages),
           if (_index == 0)
             PositionedDirectional(
               end: AppSpace.page,

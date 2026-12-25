@@ -82,7 +82,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _ => const _CityStep(),
     };
 
-    return Scaffold(
+    // UX: system back steps back through onboarding instead of leaving the
+    // app mid-setup; on the first step it exits as usual.
+    return PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
       body: PaperBackground(
         kind: _step == 1 ? PaperKind.dots : PaperKind.ruled,
         child: SafeArea(
@@ -90,7 +97,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             children: [
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: AppMotion.page,
+                  duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.page,
                   transitionBuilder: (c, a) => PageTurn(animation: a, child: c),
                   layoutBuilder: (cur, prev) => Stack(children: [...prev, if (cur != null) cur]),
                   child: KeyedSubtree(key: ValueKey(_step), child: page),
@@ -132,6 +139,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -261,7 +269,11 @@ class HabitGrid extends StatelessWidget {
           for (final m in metas)
             SizedBox(
               width: w,
-              child: TapScale(
+              child: Semantics(
+                button: true,
+                selected: selected.contains(m.id),
+                label: l10n.get(m.labelKey()),
+                child: TapScale(
                 onTap: () => onToggle(m.id),
                 child: AnimatedOpacity(
                   duration: AppMotion.medium,
@@ -303,6 +315,7 @@ class HabitGrid extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
                 ),
               ),
             ),
@@ -367,7 +380,7 @@ class CityPicker extends ConsumerWidget {
             width: current.isCustom ? 2.2 : 1.6,
             seed: 3,
             fill: current.isCustom ? p.highlighter : CategoryColors.knowledge.withValues(alpha: 0.08),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
             child: Text(
               current.isCustom ? '📍 ${l10n.get('myLocation')}' : '📍 ${l10n.get('useMyLocation')}',
               style: context.text.titleSmall?.copyWith(color: current.isCustom ? p.pen : CategoryColors.knowledge),
@@ -382,7 +395,7 @@ class CityPicker extends ConsumerWidget {
               width: c.id == current.id ? 2.2 : 1.2,
               seed: c.id.length,
               fill: c.id == current.id ? p.highlighter : null,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
               child: Text(
                 c.name(lang),
                 style: context.text.titleSmall?.copyWith(color: c.id == current.id ? p.pen : p.ink),
@@ -447,7 +460,11 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return TapScale(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: TapScale(
       onTap: onTap,
       child: SketchBorder(
         color: selected ? p.pen : p.border,
@@ -468,6 +485,7 @@ class _Choice extends StatelessWidget {
                 style: context.text.titleSmall?.copyWith(color: selected ? p.pen : p.ink, fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
           ],
         ),
+      ),
       ),
     );
   }

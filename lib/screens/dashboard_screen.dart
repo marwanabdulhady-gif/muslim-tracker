@@ -133,7 +133,9 @@ class DashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var i = 0; i < top.length; i++)
-                            top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
+                            AppMotion.reduced(context)
+                                ? top[i]
+                                : top[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.06),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
                             const DailyNudgeCard(),
                             const InsightsCard(),
@@ -145,10 +147,12 @@ class DashboardScreen extends ConsumerWidget {
                           else
                             for (var i = 0; i < defs.length; i++) ...[
                               if (i > 0) const SizedBox(height: 26),
-                              Builder(builder: defs[i].build)
-                                  .animate(delay: AppMotion.stagger * i)
-                                  .fadeIn(duration: 380.ms)
-                                  .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
+                              AppMotion.reduced(context)
+                                ? Builder(builder: defs[i].build)
+                                : Builder(builder: defs[i].build)
+                                    .animate(delay: AppMotion.stagger * i)
+                                    .fadeIn(duration: 380.ms)
+                                    .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
                             ],
                         ],
                       ),

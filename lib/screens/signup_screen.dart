@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/doodle_icons.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -20,6 +21,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
+  bool _obscure = true;
 
   @override
   void dispose() {
@@ -90,6 +92,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             TextFormField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
               style: context.text.titleMedium,
               decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
               validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterEmail') : null,
@@ -97,9 +101,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             const SizedBox(height: 8),
             TextFormField(
               controller: _passwordController,
-              obscureText: true,
+              obscureText: _obscure,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '🔒 ${l10n.get('password')}'),
+              decoration: InputDecoration(
+                labelText: '🔒 ${l10n.get('password')}',
+                suffixIcon: IconButton(
+                  tooltip: l10n.get(_obscure ? 'showPassword' : 'hidePassword'),
+                  icon: Doodle(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.muted),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.get('enterPassword');
                 if (v.length < 6) return l10n.get('passwordShort');
@@ -109,7 +122,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             const SizedBox(height: 8),
             TextFormField(
               controller: _confirmPasswordController,
-              obscureText: true,
+              obscureText: _obscure,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _signUp(),
               style: context.text.titleMedium,
               decoration: InputDecoration(labelText: '🔒 ${l10n.get('confirmPassword')}'),
               validator: (v) => v != _passwordController.text ? l10n.get('passwordsDontMatch') : null,
