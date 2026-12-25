@@ -35,41 +35,48 @@ class PrayerAnchorCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final spec in prayerAnchorSpecs) ...[
-              ExpansionTile(
-                key: ValueKey('prayer_anchor_${spec.prayerKey}'),
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsetsDirectional.only(bottom: 12),
-                title: Text(
-                  l10n.get(spec.prayerKey),
-                  style: context.text.titleMedium?.copyWith(color: p.ink),
-                ),
-                subtitle: Text(
-                  l10n.get(prayerRoutineFor(spec.prayerKey, selected[spec.prayerKey])!.labelKey),
-                  style: context.text.bodySmall?.copyWith(color: p.muted),
-                ),
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final routine in spec.routines)
-                          _AnchorOption(
-                            label: l10n.get(routine.labelKey),
-                            selected: selected[spec.prayerKey] == routine.id,
-                            seed: spec.routines.indexOf(routine) + spec.prayerKey.length,
-                            onTap: () => choose.selectRoutine(spec.prayerKey, routine.id),
-                          ),
-                      ],
+              // JournalNote paints a DecoratedBox behind this card. Give each
+              // ListTile its own transparent Material so Flutter can paint the
+              // tile's ink splash instead of reporting a hidden-background
+              // assertion on newer Flutter versions.
+              Material(
+                type: MaterialType.transparency,
+                child: ExpansionTile(
+                  key: ValueKey('prayer_anchor_${spec.prayerKey}'),
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsetsDirectional.only(bottom: 12),
+                  title: Text(
+                    l10n.get(spec.prayerKey),
+                    style: context.text.titleMedium?.copyWith(color: p.ink),
+                  ),
+                  subtitle: Text(
+                    l10n.get(prayerRoutineFor(spec.prayerKey, selected[spec.prayerKey])!.labelKey),
+                    style: context.text.bodySmall?.copyWith(color: p.muted),
+                  ),
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final routine in spec.routines)
+                            _AnchorOption(
+                              label: l10n.get(routine.labelKey),
+                              selected: selected[spec.prayerKey] == routine.id,
+                              seed: spec.routines.indexOf(routine) + spec.prayerKey.length,
+                              onTap: () => choose.selectRoutine(spec.prayerKey, routine.id),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.get(prayerRoutineFor(spec.prayerKey, selected[spec.prayerKey])!.actionKey),
-                    style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.35),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.get(prayerRoutineFor(spec.prayerKey, selected[spec.prayerKey])!.actionKey),
+                      style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.35),
+                    ),
+                  ],
+                ),
               ),
               if (spec != prayerAnchorSpecs.last) Divider(color: p.ruled, height: 1),
             ],
