@@ -28,6 +28,7 @@ import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
+import '../widgets/settings/madhab_card.dart';
 import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -230,6 +231,18 @@ class SettingsScreen extends ConsumerWidget {
           emoji: '✨',
           color: p.pen,
           child: const _RewardTermSettingsBody(),
+        ),
+        const SizedBox(height: 26),
+        // The most consequential setting in the app, and until now it did not
+        // exist: Asr was hard-coded to the Shafi'i/Maliki/Hanbali time, so
+        // Hanafi users were being told Asr had begun when it had not.
+        SectionCard(
+          index: 13,
+          title: l10n.get('madhabTitle'),
+          subtitle: l10n.get('madhabSub'),
+          emoji: '🕌',
+          color: CategoryColors.prayer,
+          child: const MadhabCard(),
         ),
         if (role == UserRole.adultFemale) ...[
           const SizedBox(height: 26),

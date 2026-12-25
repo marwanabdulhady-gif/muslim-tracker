@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/cities.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import 'prayer_settings.dart';
 
 enum PrayerState { upcoming, current, passed }
 
@@ -14,9 +15,29 @@ class PrayerSchedule {
 
   PrayerSchedule._(this.day, this.fajr, this.sunrise, this.dhuhr, this.asr, this.maghrib, this.isha, this.nextFajr);
 
-  factory PrayerSchedule.of(City city, DateTime day) {
-    final params = city.method.getParameters()..madhab = Madhab.shafi;
+  /// Times for [day] in [city].
+  ///
+  /// The school and the high-latitude rule are **read from settings by
+  /// default**, so every caller — the countdown on the Today page, the adhan
+  /// notification, the home-screen widget, the Maghrib that decides whether the
+  /// Hijri day has turned over — all follow the same choice without any of them
+  /// having to remember to pass it.
+  ///
+  /// They used to be `..madhab = Madhab.shafi`, hard-coded. Asr is the one
+  /// prayer the four Sunni schools genuinely disagree on, and the Hanafi time
+  /// is **later** — by roughly 25 to 40 minutes on a summer afternoon. Every
+  /// Hanafi user was being told Asr had begun when by their own school it had
+  /// not. The default is still `shafi`, so nobody's times move unless they ask.
+  factory PrayerSchedule.of(City city, DateTime day, {AsrMadhab? madhab, HighLatitudeChoice? highLatitude}) {
+    final m = madhab ?? readMadhab();
+    final h = highLatitude ?? readHighLatitude();
     final coords = Coordinates(city.lat, city.lng);
+    final params = city.method.getParameters()
+      ..madhab = m.adhanValue
+      // Was left at the library default. It still is for anyone who has not
+      // chosen — `automatic` reproduces the old behaviour everywhere below 48°
+      // and applies the library authors' own recommendation above it.
+      ..highLatitudeRule = highLatitudeRuleFor(h, city.lat);
     final d = DateTime(day.year, day.month, day.day);
     final t = PrayerTimes(coords, DateComponents.from(d), params);
     final n = PrayerTimes(coords, DateComponents.from(d.add(const Duration(days: 1))), params);

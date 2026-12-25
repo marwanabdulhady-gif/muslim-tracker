@@ -364,6 +364,17 @@ final Map<IconData, _Draw> _glyphs = {
   },
   Icons.lock_outline: (p) => _lockFill(p),
 
+  /// One choice out of a small set — the Asr school, in Settings.
+  ///
+  /// Drawn by hand for the same reason every other icon in this app is: a
+  /// crisp Material radio button sitting beside a wobbly pen-drawn line is two
+  /// different hands on the same screen.
+  Icons.radio_button_unchecked: (p) => p.circle(const Offset(12, 12), 7.4),
+  Icons.radio_button_checked: (p) {
+    p.circle(const Offset(12, 12), 7.4);
+    p.circle(const Offset(12, 12), 3.4, fill: true);
+  },
+
   /// Sliders — "tune this".
   Icons.tune: (p) {
     p.line(const [Offset(3.5, 7), Offset(20.5, 7)]);
