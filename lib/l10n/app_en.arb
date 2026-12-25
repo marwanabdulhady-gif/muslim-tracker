@@ -727,6 +727,7 @@
   "aiErrRefusal": "The coach couldn’t help with that one.",
   "aiErrServer": "Something went wrong. Try again in a bit.",
   "libLink": "Link (optional)",
+  "libColor": "Colour",
   "libAddLink": "Add a link",
   "libEditLink": "Change the link",
   "libBadLink": "That link doesn’t look right. Try e.g. youtube.com/…",

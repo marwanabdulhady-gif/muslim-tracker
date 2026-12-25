@@ -401,7 +401,7 @@ class _PrayerRow extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            width: 40,
+            width: 48,
             child: spec.isFard
                 ? OnTimeStar(
                     label: '${l10n.get(spec.key)} · ${l10n.get('onTime')}',
@@ -482,8 +482,11 @@ class _Box extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 '$count',
@@ -497,6 +500,7 @@ class _Box extends StatelessWidget {
                 seed: seed,
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -524,6 +528,7 @@ class OnTimeStar extends StatelessWidget {
       checked: on,
       label: label,
       child: TapScale(
+        minTarget: 48,
         onTap: onTap,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: on ? 1 : 0),

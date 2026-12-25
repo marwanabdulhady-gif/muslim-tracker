@@ -931,6 +931,7 @@
   "aiErrRefusal": "المرشد مقدرش يساعد في دي.",
   "aiErrServer": "حصلت مشكلة. جرّب تاني كمان شوية.",
   "libLink": "رابط (اختياري)",
+  "libColor": "لون",
   "libAddLink": "ضيف رابط",
   "libEditLink": "غيّر الرابط",
   "libBadLink": "الرابط ده شكله مش مظبوط. جرّب مثلًا youtube.com/…",

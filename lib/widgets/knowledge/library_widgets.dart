@@ -379,6 +379,9 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                     children: [
                       for (var i = 0; i < libColors.length; i++)
                         TapScale(
+                          minTarget: 48,
+                          semanticLabel: '${l10n.get('libColor')} ${i + 1}',
+                          semanticSelected: i == color,
                           onTap: () => setState(() => color = i),
                           child: AnimatedContainer(
                             duration: AppMotion.fast,

@@ -244,6 +244,9 @@ class _TodayRow extends ConsumerWidget {
             child: Tooltip(
               message: l10n.get('tie_${w.name}'),
               child: TapScale(
+                minTarget: 48,
+                semanticLabel: l10n.get('tie_${w.name}'),
+                semanticSelected: way == w.name,
                 onTap: () {
                   final wasDone = way == w.name;
                   ref.read(relativesProvider.notifier).mark(day, person.id, w);

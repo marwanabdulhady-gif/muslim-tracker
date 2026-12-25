@@ -115,7 +115,14 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
       label: AppLocalizations.of(context).get('coachTitle'),
       onTap: _poke,
       child: ExcludeSemantics(
-        child: GestureDetector(onTap: _poke, child: avatar),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _poke,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(child: avatar),
+          ),
+        ),
       ),
     );
   }

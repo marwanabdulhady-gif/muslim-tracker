@@ -32,6 +32,9 @@ class TapScale extends StatefulWidget {
   final String? semanticLabel;
   final String? semanticHint;
   final bool? semanticSelected;
+  /// Minimum hit target (dp) around a smaller visual, per the 48dp
+  /// accessibility standard; the visual itself does not grow.
+  final double? minTarget;
 
   const TapScale({
     super.key,
@@ -43,6 +46,7 @@ class TapScale extends StatefulWidget {
     this.semanticLabel,
     this.semanticHint,
     this.semanticSelected,
+    this.minTarget,
   });
 
   @override
@@ -93,7 +97,15 @@ class _TapScaleState extends State<TapScale> {
         scale: _down ? widget.scale : 1,
         duration: AppMotion.fast,
         curve: Curves.easeOut,
-        child: widget.child,
+        child: widget.minTarget == null
+            ? widget.child
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: widget.minTarget!,
+                  minHeight: widget.minTarget!,
+                ),
+                child: Center(child: widget.child),
+              ),
       ),
     );
   }
