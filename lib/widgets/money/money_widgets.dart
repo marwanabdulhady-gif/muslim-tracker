@@ -237,7 +237,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
   final day = dayKey(ref.read(currentDateProvider));
   final amount = TextEditingController(text: edit == null ? '' : money(edit.amount).replaceAll(',', ''));
   final note = TextEditingController(text: edit?.note ?? '');
-  var cat = edit?.category ?? 'food';
+  var cat = edit?.category ?? lastUsedCategory(ref.read(expensesProvider).items);
   String? error;
   await showModalBottomSheet(
     context: context,

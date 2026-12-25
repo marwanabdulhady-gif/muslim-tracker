@@ -28,6 +28,12 @@ const expenseCategories = [
 ExpenseCategory expenseCategory(String id) =>
     expenseCategories.firstWhere((c) => c.id == id, orElse: () => expenseCategories.last);
 
+/// Most recent expense category, so a new manual expense starts where the
+/// user left off instead of a fixed guess (flow-cost audit: one less tap
+/// and decision on repeat spending). Falls back to 'food'.
+String lastUsedCategory(List<Expense> items) =>
+    items.isEmpty ? 'food' : items.last.category;
+
 /// Currencies offered in the picker (the user's choice is saved in the doc).
 const expenseCurrencies = ['SAR', 'EGP', 'AED', 'KWD', 'QAR', 'USD', 'EUR'];
 
