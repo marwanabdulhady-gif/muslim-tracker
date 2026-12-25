@@ -6,6 +6,7 @@ import '../../logic/vitality.dart';
 import '../../providers/vitality_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../journal/doodle_icons.dart';
 import '../ui/cards.dart';
 import '../ui/inputs.dart';
 
@@ -49,7 +50,7 @@ class VitalityCard extends ConsumerWidget {
               const SizedBox(height: AppSpace.sm),
               FilledButton.icon(
                 onPressed: () => showVitalityEntry(context, ref),
-                icon: const Icon(Icons.edit_rounded),
+                icon: const Doodle(Icons.edit_note_rounded),
                 label: Text(l10n.get('vitalityAddManual')),
               ),
             ] else ...[
@@ -102,12 +103,12 @@ class VitalityCard extends ConsumerWidget {
                 children: [
                   FilledButton.icon(
                     onPressed: () => showVitalityEntry(context, ref),
-                    icon: const Icon(Icons.edit_rounded),
+                    icon: const Doodle(Icons.edit_note_rounded),
                     label: Text(l10n.get('vitalityEdit')),
                   ),
                   TextButton.icon(
                     onPressed: () => controller.clear(),
-                    icon: const Icon(Icons.delete_outline_rounded),
+                    icon: const Doodle(Icons.delete_outline_rounded),
                     label: Text(l10n.get('vitalityClear')),
                   ),
                 ],
