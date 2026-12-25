@@ -36,7 +36,6 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  int _index = 0;
   Timer? _debounce;
 
   StreamSubscription<Uri?>? _widgetTaps;
@@ -151,7 +150,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // knew about the gesture bar — so the note landed on top of the tabs on
     // some phones. Here the offset is derived from the tabs' own height, which
     // this file already knows exactly.
-    final showCoach = _index == 0 && ref.watch(coachFabVisibleProvider);
+    final index = ref.watch(homeTabProvider);
+    final showCoach = index == 0 && ref.watch(coachFabVisibleProvider);
     final reduceMotion = AppMotion.reduced(context);
 
     return Scaffold(
@@ -164,8 +164,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           // top of Today (and Settings search/scroll reset too) — the single
           // most repeated friction in a three-tab app. Offstage tabs are
           // excluded from semantics by IndexedStack itself.
-          IndexedStack(index: _index, children: _pages),
-          if (_index == 0)
+          IndexedStack(index: index, children: _pages),
+          if (index == 0)
             PositionedDirectional(
               end: AppSpace.page,
               bottom: bottomChromeHeight(context) + 12,
@@ -197,11 +197,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ),
       bottomNavigationBar: _IndexTabs(
         tabs: tabs,
-        index: _index,
+        index: index,
         onTap: (i) {
-          if (i == _index) return;
+          if (i == index) return;
           HapticFeedback.selectionClick();
-          setState(() => _index = i);
+          ref.read(homeTabProvider.notifier).state = i;
         },
       ),
     );

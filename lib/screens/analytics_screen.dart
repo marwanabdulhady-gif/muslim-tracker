@@ -12,6 +12,7 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/gamification_provider.dart';
+import '../providers/ui_chrome_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart' show formatHijri;
@@ -88,7 +89,12 @@ class _Body extends ConsumerWidget {
         children: [
           title,
           const SizedBox(height: 40),
-          EmptyState(title: l10n.get('noDataTitle'), message: l10n.get('noDataSub')),
+          EmptyState(
+            title: l10n.get('noDataTitle'),
+            message: l10n.get('noDataSub'),
+            actionLabel: l10n.get('today'),
+            onAction: () => ref.read(homeTabProvider.notifier).state = 0,
+          ),
           const SizedBox(height: 120),
         ],
       );

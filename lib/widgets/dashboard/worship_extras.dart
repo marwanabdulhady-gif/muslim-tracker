@@ -492,7 +492,7 @@ class _ScaleBar extends StatelessWidget {
           children: [
             for (final m in marks)
               Expanded(
-                child: Text('$m', textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted, fontSize: 9)),
+                child: Text('$m', textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted, fontSize: 11)),
               ),
           ],
         ),

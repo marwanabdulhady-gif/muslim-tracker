@@ -8,3 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// and it comes back as soon as you stop or scroll up, which is the ordinary
 /// behaviour people expect from a floating button.
 final coachFabVisibleProvider = StateProvider<bool>((ref) => true);
+
+/// Which notebook section is open (0 Today, 1 Insights, 2 Settings).
+///
+/// Lifted out of HomeShell so an empty state can send her somewhere useful
+/// ("log your first prayer" -> Today) instead of describing a door she then
+/// has to find herself.
+final homeTabProvider = StateProvider<int>((ref) => 0);

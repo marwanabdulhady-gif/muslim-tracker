@@ -125,4 +125,43 @@ void main() {
     expect(first.flagsCollection.isButton, isTrue);
     semantics.dispose();
   });
+
+  // --- UX hill climb 2026-12-25 evening guards ---
+  test('auth fields do not autocorrect or capitalise credentials', () {
+    for (final path in ['lib/screens/login_screen.dart', 'lib/screens/signup_screen.dart']) {
+      final src = File(path).readAsStringSync();
+      expect('autocorrect: false'.allMatches(src).length, greaterThanOrEqualTo(2), reason: path);
+      expect(src, contains('enableSuggestions: false'), reason: path);
+      expect(src, contains('textCapitalization: TextCapitalization.none'), reason: path);
+      expect(src, contains('textInputAction: TextInputAction.next'), reason: path);
+      expect(src, contains('textInputAction: TextInputAction.done'), reason: path);
+    }
+  });
+
+  test('no informational text below 11sp anywhere in lib', () {
+    final offenders = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      for (final m in RegExp(r'fontSize:\s*(\d+(?:\.\d+)?)').allMatches(f.readAsStringSync())) {
+        if (double.parse(m.group(1)!) < 11) offenders.add('${f.path}: fontSize ${m.group(1)}');
+      }
+    }
+    expect(offenders, isEmpty);
+  });
+
+  test('prayer checkboxes announce which prayer and which part', () {
+    final src = File('lib/widgets/dashboard/prayer_widgets.dart').readAsStringSync();
+    for (final part in ['sunnahBefore', 'fard', 'sunnahAfter', 'onTime']) {
+      expect(src, contains("l10n.get('$part')"), reason: part);
+    }
+    expect(src, contains('label: label'));
+  });
+
+  test('insights empty state offers the door, not just a description', () {
+    final src = File('lib/screens/analytics_screen.dart').readAsStringSync();
+    expect(src, contains('homeTabProvider'));
+    expect(src, contains('onAction:'));
+    expect(File('lib/screens/home_shell.dart').readAsStringSync(),
+        contains('ref.watch(homeTabProvider)'));
+  });
 }

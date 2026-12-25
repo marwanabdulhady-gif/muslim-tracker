@@ -487,7 +487,19 @@ class EmptyState extends StatelessWidget {
   final String message;
   final IconData icon;
 
-  const EmptyState({super.key, required this.title, required this.message, this.icon = Icons.edit_note_rounded});
+  /// Optional next step. An empty state that only explains itself leaves
+  /// her to find the door; one button takes her through it.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const EmptyState({
+    super.key,
+    required this.title,
+    required this.message,
+    this.icon = Icons.edit_note_rounded,
+    this.actionLabel,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -520,6 +532,14 @@ class EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: context.text.bodyLarge?.copyWith(color: p.muted),
           ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
+              child: Text(actionLabel!),
+            ),
+          ],
         ],
       ),
     );

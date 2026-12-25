@@ -317,7 +317,7 @@ class PrayerTimeline extends ConsumerWidget {
           child: Row(
             children: [
               const Expanded(child: SizedBox()),
-              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
+              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 11, height: 1.1), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahBefore'), style: head, textAlign: TextAlign.center)),
               _col(Text(l10n.get('fard'), style: head?.copyWith(color: color, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahAfter'), style: head, textAlign: TextAlign.center)),
@@ -404,12 +404,14 @@ class _PrayerRow extends ConsumerWidget {
             width: 40,
             child: spec.isFard
                 ? OnTimeStar(
+                    label: '${l10n.get(spec.key)} · ${l10n.get('onTime')}',
                     on: status.onTime && status.fard,
                     onTap: () => setFard(context, ref, spec.key, true, onTime: !(status.onTime && status.fard)),
                   )
                 : const SizedBox(),
           ),
           _Box(
+            label: '${l10n.get(spec.key)} · ${l10n.get('sunnahBefore')}',
             count: spec.before,
             checked: status.sunnahBefore,
             color: color,
@@ -417,6 +419,7 @@ class _PrayerRow extends ConsumerWidget {
             onTap: () => notifier.updatePrayer(spec.key, status.copyWith(sunnahBefore: !status.sunnahBefore)),
           ),
           _Box(
+            label: '${l10n.get(spec.key)} · ${l10n.get('fard')}',
             count: spec.fard,
             checked: status.fard,
             color: color,
@@ -425,6 +428,7 @@ class _PrayerRow extends ConsumerWidget {
             onTap: () => setFard(context, ref, spec.key, !status.fard),
           ),
           _Box(
+            label: '${l10n.get(spec.key)} · ${l10n.get('sunnahAfter')}',
             count: spec.after,
             checked: status.sunnahAfter,
             color: color,
@@ -438,6 +442,7 @@ class _PrayerRow extends ConsumerWidget {
 }
 
 class _Box extends StatelessWidget {
+  final String label;
   final int? count;
   final bool checked;
   final Color color;
@@ -446,6 +451,7 @@ class _Box extends StatelessWidget {
   final VoidCallback onTap;
 
   const _Box({
+    required this.label,
     required this.count,
     required this.checked,
     required this.color,
@@ -469,6 +475,7 @@ class _Box extends StatelessWidget {
       child: Semantics(
         button: true,
         checked: checked,
+        label: label,
         child: TapScale(
           haptic: false,
           onTap: () {
@@ -504,9 +511,10 @@ double fardProgress(DailyEntry d) =>
 
 /// The red "prayed on time" star from the printed journal: pops and spins in.
 class OnTimeStar extends StatelessWidget {
+  final String label;
   final bool on;
   final VoidCallback onTap;
-  const OnTimeStar({super.key, required this.on, required this.onTap});
+  const OnTimeStar({super.key, required this.label, required this.on, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +522,7 @@ class OnTimeStar extends StatelessWidget {
     return Semantics(
       button: true,
       checked: on,
+      label: label,
       child: TapScale(
         onTap: onTap,
         child: TweenAnimationBuilder<double>(

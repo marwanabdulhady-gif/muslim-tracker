@@ -513,7 +513,7 @@ class _WeekGrid extends ConsumerWidget {
                               ),
                             ),
                             Text(isFri ? '★' : ' ',
-                                style: TextStyle(fontSize: 8, color: isFri ? friInk : Colors.transparent)),
+                                style: TextStyle(fontSize: 11, color: isFri ? friInk : Colors.transparent)),
                           ],
                         ),
                       );
