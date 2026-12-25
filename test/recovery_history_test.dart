@@ -55,6 +55,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  Future<void> tapDialogButton(WidgetTester tester, Type buttonType, String label) async {
+    final finder = find.widgetWithText(buttonType, label);
+    await tester.ensureVisible(finder);
+    await tester.tap(finder);
+    await tester.pump();
+  }
+
   Widget host({String lang = 'en'}) => ProviderScope(
         child: MaterialApp(
           theme: AppThemes.getTheme(UserRole.adultFemale, lang: lang),
@@ -94,18 +101,18 @@ void main() {
     await tester.pumpWidget(host());
     await tester.pump();
 
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
     await tester.pumpAndSettle();
     expect(find.text('Remove this recovery step?'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(AlertDialog, 'Cancel'));
+    await tapDialogButton(tester, TextButton, 'Cancel');
     await settleDialog(tester);
     expect(find.byType(AlertDialog), findsNothing);
     expect(savedEvents(), hasLength(1));
 
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AlertDialog, 'Remove'));
+    await tapDialogButton(tester, FilledButton, 'Remove');
     await settleDialog(tester);
 
     expect(savedEvents(), isEmpty);
@@ -120,10 +127,10 @@ void main() {
     await tester.pumpWidget(host());
     await tester.pump();
 
-    await tester.tap(find.text('Clear history'));
+    await tester.tap(find.widgetWithText(TextButton, 'Clear history'));
     await tester.pumpAndSettle();
     expect(find.text('Clear recovery history?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(AlertDialog, 'Clear history'));
+    await tapDialogButton(tester, FilledButton, 'Clear history');
     await settleDialog(tester);
 
     expect(savedEvents(), isEmpty);
