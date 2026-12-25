@@ -364,6 +364,20 @@ final Map<IconData, _Draw> _glyphs = {
   },
   Icons.lock_outline: (p) => _lockFill(p),
 
+  /// A switch, drawn by hand — on and off.
+  ///
+  /// Added because `Doodle` had no glyph for either of these and would have
+  /// fallen back to a crisp Material switch, silently, next to pen-drawn lines.
+  /// That exact thing is what the icon audit already had to fix once.
+  Icons.toggle_off_rounded: (p) {
+    p.path(_box(2.5, 7, 15.5, 17));
+    p.circle(const Offset(7.6, 12), 3.1);
+  },
+  Icons.toggle_on_rounded: (p) {
+    p.path(_box(2.5, 7, 21.5, 17));
+    p.circle(const Offset(16.4, 12), 3.1, fill: true);
+  },
+
   /// One choice out of a small set — the Asr school, in Settings.
   ///
   /// Drawn by hand for the same reason every other icon in this app is: a

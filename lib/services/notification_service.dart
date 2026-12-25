@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
+import '../logic/nudge_governor.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
 import '../providers/preferences_provider.dart';
@@ -131,17 +132,25 @@ class NotificationService {
         );
       }
 
+      // Prayer and azkar times are collected as they are scheduled, so the
+      // governor below can treat them as already-claimed moments. One pass over
+      // the three days rather than two — `PrayerSchedule.of` was about to be
+      // called twice for every day, which is exactly the repeated calculation
+      // the performance audit flagged.
+      final reserved = <DateTime>[];
       for (var offset = 0; offset < 3; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         final s = PrayerSchedule.of(city, day);
         if (prayers) {
           for (final k in fardPrayers) {
+            final when = s.timeOf(k)!.add(const Duration(minutes: 20));
+            reserved.add(when);
             if (offset == 0 && loggedToday.contains(k)) {
               id++;
               continue;
             }
             await at(
-              s.timeOf(k)!.add(const Duration(minutes: 20)),
+              when,
               l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}),
               l10n.get('notifPrayerBody'),
               'prayer_reminders',
@@ -150,13 +159,23 @@ class NotificationService {
           }
         }
         if (azkar) {
-          await at(s.fajr.add(const Duration(minutes: 40)), l10n.get('notifMorning'), l10n.get('notifAzkarBody'),
-              'azkar_reminders', l10n.get('azkarReminders'));
-          await at(s.asr.add(const Duration(minutes: 30)), l10n.get('notifEvening'), l10n.get('notifAzkarBody'),
-              'azkar_reminders', l10n.get('azkarReminders'));
+          final morning = s.fajr.add(const Duration(minutes: 40));
+          final evening = s.asr.add(const Duration(minutes: 30));
+          reserved..add(morning)..add(evening);
+          await at(morning, l10n.get('notifMorning'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
+          await at(evening, l10n.get('notifEvening'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
         }
       }
-      for (final n in planHabitNudges(prefs, now, today)) {
+      // Quiet hours and prioritisation, applied here rather than inside each
+      // planner, so there is one place that decides whether this app is allowed
+      // to speak. Both are off by default: a person who never turns quiet hours
+      // on gets exactly the reminders she got before, in the same order.
+      final governed = governNudges(
+        planHabitNudges(prefs, now, today),
+        quiet: readQuietHours(),
+        reserved: reserved,
+      );
+      for (final n in governed.kept) {
         await _plugin.zonedSchedule(
           id: n.id,
           title: n.text.title(lang),

@@ -29,6 +29,7 @@ import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/madhab_card.dart';
+import '../widgets/settings/quiet_hours_card.dart';
 import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -233,7 +234,20 @@ class SettingsScreen extends ConsumerWidget {
           child: const _RewardTermSettingsBody(),
         ),
         const SizedBox(height: 26),
-        // The most consequential setting in the app, and until now it did not
+        // Phase 11 of the brief asks for a proactive companion with quiet
+        // hours, prioritisation and easy opt-out. Opt-out was already right —
+        // everything defaults to off — but there was no way to say *when* the
+        // app may speak, and nothing stopped four reminders landing together.
+        SectionCard(
+          index: 14,
+          title: l10n.get('quietTitle'),
+          subtitle: l10n.get('quietSub'),
+          emoji: '🌙',
+          color: CategoryColors.evening,
+          child: const QuietHoursCard(),
+        ),
+        const SizedBox(height: 26),
+        // The most consequential setting in the app, and until now it did
         // exist: Asr was hard-coded to the Shafi'i/Maliki/Hanbali time, so
         // Hanafi users were being told Asr had begun when it had not.
         SectionCard(
