@@ -298,17 +298,44 @@ class CycleCard extends ConsumerWidget {
               const SizedBox(height: 8),
               // Opt-in, and easy to turn off — some women told researchers
               // plainly that they do not want notifications.
-              SwitchListTile(
-                value: log.gentleHeadsUp,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  ref.read(cycleProvider.notifier).setGentleHeadsUp(v);
-                },
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: _color,
-                title: Text(
-                  l10n.get('cycleHeadsUpToggle'),
-                  style: context.text.bodyMedium?.copyWith(color: p.ink),
+              //
+              // A plain Row + Switch rather than a SwitchListTile: the note it
+              // sits in paints its own opaque paper, and a ListTile drawn over
+              // one throws "background color or ink splashes may be invisible".
+              // It also lets us make the whole row a ≥48dp tap target, so the
+              // label is tappable too, not only the small switch.
+              Semantics(
+                toggled: log.gentleHeadsUp,
+                label: l10n.get('cycleHeadsUpToggle'),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    ref.read(cycleProvider.notifier).setGentleHeadsUp(!log.gentleHeadsUp);
+                  },
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.get('cycleHeadsUpToggle'),
+                            style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.35),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Switch(
+                          value: log.gentleHeadsUp,
+                          activeThumbColor: _color,
+                          onChanged: (v) {
+                            HapticFeedback.selectionClick();
+                            ref.read(cycleProvider.notifier).setGentleHeadsUp(v);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               Text(

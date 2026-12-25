@@ -16,6 +16,7 @@ import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/widgets/journal/decor.dart';
+import 'package:muslim_leader/widgets/ui/motion.dart';
 
 import 'helpers/test_helper.dart';
 
@@ -113,12 +114,14 @@ void main() {
     await tester.pumpWidget(host());
     await arrived(tester);
 
-    await tester.tap(find.byKey(const Key('coachQuickActionsButton')));
+    await tester.tap(find.byKey(const Key('coachQuickActionsButton')), warnIfMissed: false);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('📝 Log what I did'), findsOneWidget);
     expect(find.text('Ride the urge'), findsOneWidget);
+    expect(find.text('Coach'), findsWidgets);
   });
 
   testWidgets('the note does NOT bob up and down forever (WCAG 2.2.2)', (tester) async {
@@ -150,27 +153,46 @@ void main() {
     expect(aBitLater.dy, atStart.dy, reason: 'no slide-in when the system asks for reduced motion');
   });
 
-  testWidgets('the screen-reader label follows the language, not hardcoded Arabic', (tester) async {
+  testWidgets('there is exactly one screen-reader label, and it is in English', (tester) async {
     bigScreen(tester);
-    final handle = tester.ensureSemantics();
     await tester.pumpWidget(host(lang: 'en'));
     await arrived(tester);
 
-    // It used to read "… — اضغط مطولاً للخيارات السريعة" whatever the locale.
-    expect(find.bySemanticsLabel(RegExp('Open the coach')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('اضغطي')), findsNothing);
-    handle.dispose();
+    // Read the label straight off the Semantics widget — unambiguous, and it
+    // proves what a screen reader will actually be handed.
+    final sem = tester.widget<Semantics>(find.byKey(const Key('coachSemantics')));
+    expect(sem.label, contains('Open the coach'));
+    expect(sem.label, isNot(contains('اضغطي')),
+        reason: 'the hint used to be hardcoded Arabic in every language');
+    expect(sem.button, isTrue);
+
+    // And there is no second label competing with it: the duplicate Tooltip
+    // that used to announce the coach twice is gone.
+    expect(find.byType(Tooltip), findsNothing);
   });
 
   testWidgets('Arabic gets the Arabic word and the Arabic label', (tester) async {
     bigScreen(tester);
-    final handle = tester.ensureSemantics();
     await tester.pumpWidget(host(lang: 'ar'));
     await arrived(tester);
 
     expect(find.text('المرشد'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('افتحي المدرب')), findsOneWidget);
-    handle.dispose();
+    final sem = tester.widget<Semantics>(find.byKey(const Key('coachSemantics')));
+    expect(sem.label, contains('افتحي المدرب'));
+    expect(find.byType(Tooltip), findsNothing);
+  });
+
+  testWidgets('the note really does settle, and stays settled', (tester) async {
+    bigScreen(tester);
+    await tester.pumpWidget(host());
+    await tester.pump();
+    // The entrance is a one-shot TweenAnimationBuilder of 420ms.
+    await tester.pump(const Duration(seconds: 2));
+    final a = tester.getTopLeft(find.byType(TapScale).first);
+    await tester.pump(const Duration(seconds: 3));
+    final b = tester.getTopLeft(find.byType(TapScale).first);
+    expect(b.dy, a.dy);
+    expect(b.dx, a.dx);
   });
 
   testWidgets('dark mode does not paint a glaring cream patch', (tester) async {

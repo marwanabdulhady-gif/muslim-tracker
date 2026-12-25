@@ -23,9 +23,12 @@ bool isFriday(DateTime day) => day.weekday == DateTime.friday;
 /// Friday of a week is the *last* day of it, never the next one.
 DateTime fridayOf(DateTime day) {
   final d = DateTime(day.year, day.month, day.day);
-  // DateTime.friday == 5; Saturday == 6.
-  // Days since Saturday: Sat=0, Sun=1 … Fri=6.
-  final sinceSaturday = d.weekday == DateTime.saturday ? 0 : d.weekday + 1;
+  // DateTime.monday == 1 … saturday == 6, sunday == 7, so with a week that
+  // starts on Saturday the days elapsed since it are (weekday + 1) % 7:
+  // Sat 6→0, Sun 7→1, Mon 1→2 … Fri 5→6. The first version of this wrote
+  // `weekday == saturday ? 0 : weekday + 1`, which sent Sunday *backwards* to
+  // the Friday before — caught by test/friday_test.dart.
+  final sinceSaturday = (d.weekday + 1) % 7;
   return d.add(Duration(days: 6 - sinceSaturday));
 }
 

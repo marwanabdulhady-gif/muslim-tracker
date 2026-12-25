@@ -177,7 +177,7 @@ void main() {
 
     test('the heads-up only ever looks FORWARD, never backward', () {
       expect(maybeNextStart(log), d(1, 17, 2027));
-      expect(maybeNearStart(log, d(1, 14, 2027)), isFalse, reason: 'four days out');
+      expect(maybeNearStart(log, d(1, 13, 2027)), isFalse, reason: 'four days out');
       expect(maybeNearStart(log, d(1, 15, 2027)), isTrue);
       expect(maybeNearStart(log, d(1, 17, 2027)), isTrue);
       // The important one: once the day has passed, the app says NOTHING.

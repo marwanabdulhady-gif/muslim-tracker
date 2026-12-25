@@ -668,6 +668,7 @@ class CoachButton extends ConsumerWidget {
     // and a Semantics label with the same words, so a screen reader announced
     // the coach twice — and the hint was hardcoded Arabic in every language.
     final tappable = Semantics(
+      key: const Key('coachSemantics'),
       button: true,
       label: '${l10n.get('coachOpenChat')} — ${l10n.get('coachLongPressHint')}',
       child: ExcludeSemantics(
@@ -680,11 +681,21 @@ class CoachButton extends ConsumerWidget {
     );
 
     if (reduceMotion) return tappable;
-    // Arrives once, then stays put. No endless loop.
-    return tappable
-        .animate()
-        .fadeIn(delay: 300.ms, duration: 260.ms)
-        .slideY(begin: 0.35, curve: Curves.easeOutBack);
+    // Arrives once, then stays put for good. TweenAnimationBuilder is used
+    // rather than a looping effect precisely because it animates from begin to
+    // end a single time and is then completely inert — the flutter_animate
+    // chain it replaced was still shifting the note seconds later, which is
+    // exactly the "moving forever" problem this button was reported for.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      child: tappable,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 14), child: child),
+      ),
+    );
   }
 }
 
@@ -697,11 +708,30 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return ListTile(
-      leading: Text(emoji, style: const TextStyle(fontSize: 22)),
-      title: Text(label, style: context.text.titleSmall?.copyWith(color: p.ink)),
-      onTap: onTap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    // A plain InkWell rather than a ListTile: the sheet paints its own opaque
+    // background, and a ListTile drawn over one throws "background color or
+    // ink splashes may be invisible". This also makes the row an explicit
+    // ≥48dp target, which is what the grandmother test asks for.
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 22)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label, style: context.text.titleSmall?.copyWith(color: p.ink)),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

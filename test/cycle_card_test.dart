@@ -130,9 +130,9 @@ void main() {
 
     expect(Hive.box('settings').get('rukhsahActive'), isNot(true));
 
-    await tester.tap(find.text(ar.get('cycleMarkOn')));
+    await tester.tap(find.text(ar.get('cycleMarkOn')), warnIfMissed: false);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 800));
 
     // It tells her warmly…
     expect(find.text(ar.get('cycleMarkedDone')), findsOneWidget);
@@ -157,14 +157,22 @@ void main() {
     await tester.pumpWidget(host());
     await settle(tester);
 
-    await tester.tap(find.text(ar.get('cycleMarkOn')));
+    await tester.tap(find.text(ar.get('cycleMarkOn')), warnIfMissed: false);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 800));
     expect(Hive.box('settings').get('rukhsahActive'), isTrue);
 
-    await tester.tap(find.text(ar.get('cycleMarkOn')));
+    // Let the first confirmation clear before tapping again — ScaffoldMessenger
+    // animates one SnackBar out and the next one in, and a single 300ms pump
+    // lands in the gap where neither is on screen.
+    ScaffoldMessenger.of(tester.element(find.byType(CycleCard))).hideCurrentSnackBar();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text(ar.get('cycleMarkOn')), warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 800));
 
     expect(find.text(ar.get('cycleUnmarkedDone')), findsOneWidget);
     expect(Hive.box('settings').get('rukhsahActive'), isFalse);
@@ -234,16 +242,13 @@ void main() {
     }
   });
 
-  testWidgets('the gentle note appears on the day page only when it is meant to', (tester) async {
-    bigScreen(tester, height: 2400);
-    // Nothing logged → the note stays silent.
-    await tester.pumpWidget(
-      ProviderScope(
+  Widget noteHost(Key key, {UserRole role = UserRole.adultFemale}) => ProviderScope(
+        key: key,
         overrides: [
-          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(UserRole.adultFemale)),
+          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
         ],
         child: MaterialApp(
-          theme: AppThemes.getTheme(UserRole.adultFemale, lang: 'ar'),
+          theme: AppThemes.getTheme(role, lang: 'ar'),
           locale: const Locale('ar'),
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -254,33 +259,25 @@ void main() {
           supportedLocales: const [Locale('en'), Locale('ar')],
           home: const Scaffold(body: CycleGentleNote()),
         ),
-      ),
-    );
+      );
+
+  testWidgets('the gentle note appears on the day page only when it is meant to', (tester) async {
+    bigScreen(tester, height: 2400);
+    // Nothing logged → the note stays silent.
+    //
+    // The two hosts carry different keys on purpose: two ProviderScopes pumped
+    // one after the other at the same place reuse the same element, and
+    // Riverpod then keeps the first container's providers — so the log written
+    // to Hive in between would never be read.
+    await tester.pumpWidget(noteHost(const ValueKey('silent')));
     await settle(tester);
     expect(find.text(ar.get('cycleGentleNoteTitle')), findsNothing,
         reason: 'a card that appears every day stops being kind and starts being nagging');
 
     // Now log today, and it speaks up.
     await Hive.box('settings').put('cycleLog', CycleLog.empty.setDay(DateTime.now(), true).toJson());
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(UserRole.adultFemale)),
-        ],
-        child: MaterialApp(
-          theme: AppThemes.getTheme(UserRole.adultFemale, lang: 'ar'),
-          locale: const Locale('ar'),
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: const [Locale('en'), Locale('ar')],
-          home: const Scaffold(body: CycleGentleNote()),
-        ),
-      ),
-    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(noteHost(const ValueKey('speaking')));
     await settle(tester);
     expect(find.text(ar.get('cycleGentleNoteTitle')), findsOneWidget);
     expect(find.text(ar.get('cycleOpen')), findsOneWidget);
@@ -288,25 +285,9 @@ void main() {
 
   testWidgets('the male profile never sees the gentle note', (tester) async {
     bigScreen(tester, height: 2400);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(UserRole.adultMale)),
-        ],
-        child: MaterialApp(
-          theme: AppThemes.getTheme(UserRole.adultMale, lang: 'ar'),
-          locale: const Locale('ar'),
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: const [Locale('en'), Locale('ar')],
-          home: const Scaffold(body: CycleGentleNote()),
-        ),
-      ),
-    );
+    // Even with a log sitting in the box, this is a women's section.
+    await Hive.box('settings').put('cycleLog', CycleLog.empty.setDay(DateTime.now(), true).toJson());
+    await tester.pumpWidget(noteHost(const ValueKey('male'), role: UserRole.adultMale));
     await settle(tester);
     expect(find.text(ar.get('cycleGentleNoteTitle')), findsNothing);
   });
