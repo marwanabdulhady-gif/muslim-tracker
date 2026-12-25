@@ -180,7 +180,11 @@ class AppThemes {
 
     TextStyle h(TextStyle? s, FontWeight w) =>
         _hand(head, s!.copyWith(fontSize: (s.fontSize ?? 14) * headScale, height: 1.25), w, fbHead);
-    TextStyle b(TextStyle? s, FontWeight w) => _hand(body, s!.copyWith(height: 1.45), w, fbBody);
+    // Grandmother test: never ship body copy smaller than these floors.
+    TextStyle b(TextStyle? s, FontWeight w, double minSize) {
+      final raw = s?.fontSize ?? minSize;
+      return _hand(body, s!.copyWith(fontSize: raw < minSize ? minSize : raw, height: 1.45), w, fbBody);
+    }
 
     return TextTheme(
       displayLarge: h(base.displayLarge, FontWeight.w700),
@@ -191,13 +195,13 @@ class AppThemes {
       headlineSmall: h(base.headlineSmall, FontWeight.w700),
       titleLarge: h(base.titleLarge, FontWeight.w700),
       titleMedium: h(base.titleMedium, FontWeight.w700),
-      titleSmall: b(base.titleSmall, FontWeight.w600),
-      bodyLarge: b(base.bodyLarge, FontWeight.w400),
-      bodyMedium: b(base.bodyMedium, FontWeight.w400),
-      bodySmall: b(base.bodySmall, FontWeight.w400),
-      labelLarge: b(base.labelLarge, FontWeight.w600),
-      labelMedium: b(base.labelMedium, FontWeight.w500),
-      labelSmall: b(base.labelSmall, FontWeight.w500),
+      titleSmall: b(base.titleSmall, FontWeight.w600, 14),
+      bodyLarge: b(base.bodyLarge, FontWeight.w400, 16),
+      bodyMedium: b(base.bodyMedium, FontWeight.w400, 15),
+      bodySmall: b(base.bodySmall, FontWeight.w400, 13),
+      labelLarge: b(base.labelLarge, FontWeight.w600, 14),
+      labelMedium: b(base.labelMedium, FontWeight.w500, 13),
+      labelSmall: b(base.labelSmall, FontWeight.w500, 12),
     ).apply(bodyColor: p.ink, displayColor: p.ink);
   }
 
@@ -264,13 +268,28 @@ class AppThemes {
         style: FilledButton.styleFrom(
           backgroundColor: p.ink,
           foregroundColor: p.paper,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          // Grandmother test: every filled button ≥48dp tall.
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
           textStyle: textTheme.titleMedium,
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: p.pen,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          side: BorderSide(color: p.border),
+          textStyle: textTheme.titleSmall,
+        ),
+      ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: p.pen, textStyle: textTheme.titleSmall),
+        style: TextButton.styleFrom(
+          foregroundColor: p.pen,
+          minimumSize: const Size(48, 48),
+          textStyle: textTheme.titleSmall?.copyWith(fontSize: (textTheme.titleSmall?.fontSize ?? 14) + 1),
+        ),
       ),
       sliderTheme: SliderThemeData(
         trackHeight: 4,
@@ -305,7 +324,10 @@ class AppThemes {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.ink,
-        contentTextStyle: textTheme.bodyMedium?.copyWith(color: p.paper),
+        // Bigger line + big action word so «تراجع» is easy to hit and read.
+        contentTextStyle: textTheme.bodyLarge?.copyWith(color: p.paper),
+        actionTextStyle: textTheme.titleMedium?.copyWith(color: p.highlighter, fontWeight: FontWeight.w800),
+        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       ),
       dividerTheme: DividerThemeData(color: p.ruled, space: 24),
       appBarTheme: AppBarTheme(

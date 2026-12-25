@@ -54,7 +54,10 @@ class _WoopCardState extends ConsumerState<WoopCard> {
     );
     if (!plan.isReady) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(lang == 'ar' ? 'اكتب الأمنية والخطوة (إذا… فسأفعل…)' : 'Write the wish and the then-action')),
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          content: Text(lang == 'ar' ? 'اكتب الأمنية والخطوة (إذا… فسأفعل…)' : 'Write the wish and the then-action'),
+        ),
       );
       return;
     }
@@ -62,7 +65,10 @@ class _WoopCardState extends ConsumerState<WoopCard> {
     if (!mounted) return;
     HapticFeedback.selectionClick();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(plan.ifThen(lang))),
+      SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text('${AppLocalizations.of(context).get('woopSaved')} — ${plan.ifThen(lang)}'),
+      ),
     );
   }
 
