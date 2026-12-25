@@ -363,7 +363,6 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     ref.watch(dailyEntryProvider);
     ref.watch(relativesProvider);
     final day = dayKey(DateTime.now());
