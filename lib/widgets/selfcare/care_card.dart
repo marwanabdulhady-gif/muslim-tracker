@@ -50,6 +50,13 @@ class CareCard extends ConsumerWidget {
 
   static const _color = CategoryColors.pamper;
 
+  /// [CategoryColors.pamper] as *text* is only 3.2:1 on its own tint — fine for
+  /// fills and borders, not for a 14px label. [CategoryColors.pamperInk] is the
+  /// same plum pushed dark enough to clear WCAG AA (5.4:1 light / 7.5:1 dark),
+  /// because a tile a grandmother cannot read is not really a big button.
+  static Color _accentInk(BuildContext context) =>
+      context.isDark ? CategoryColors.pamperInkDark : CategoryColors.pamperInk;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -98,6 +105,7 @@ class CareCard extends ConsumerWidget {
                     label: l10n.get('careSkinAm'),
                     active: tick(CareDaily.skinAm),
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => setTick(CareDaily.skinAm, !tick(CareDaily.skinAm)),
                   ),
                   _CareTile(
@@ -105,6 +113,7 @@ class CareCard extends ConsumerWidget {
                     label: l10n.get('careSkinPm'),
                     active: tick(CareDaily.skinPm),
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => setTick(CareDaily.skinPm, !tick(CareDaily.skinPm)),
                   ),
                   _CareTile(
@@ -112,6 +121,7 @@ class CareCard extends ConsumerWidget {
                     label: l10n.get('carePamper'),
                     active: tick(CareDaily.pamper),
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => setTick(CareDaily.pamper, !tick(CareDaily.pamper)),
                   ),
                   _CareTile(
@@ -119,6 +129,7 @@ class CareCard extends ConsumerWidget {
                     label: l10n.get('careRest'),
                     active: tick(CareDaily.rest),
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => setTick(CareDaily.rest, !tick(CareDaily.rest)),
                   ),
                 ],
@@ -153,6 +164,7 @@ class CareCard extends ConsumerWidget {
                   due: rhythm.isDue(k, now),
                   dueSoon: rhythm.isDueSoon(k, now),
                   color: _color,
+                  inkColor: _accentInk(context),
                   doneLabel: l10n.get('careDidIt'),
                   onDone: () async {
                     HapticFeedback.selectionClick();
@@ -202,18 +214,21 @@ class CareCard extends ConsumerWidget {
                     label: l10n.get('balMarried'),
                     on: careCtx.married,
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => ref.read(careContextProvider.notifier).toggle(married: !careCtx.married),
                   ),
                   _ToggleChip(
                     label: l10n.get('balHasKids'),
                     on: careCtx.hasKids,
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => ref.read(careContextProvider.notifier).toggle(hasKids: !careCtx.hasKids),
                   ),
                   _ToggleChip(
                     label: l10n.get('balHasWork'),
                     on: careCtx.hasWork,
                     color: _color,
+                    inkColor: _accentInk(context),
                     onTap: () => ref.read(careContextProvider.notifier).toggle(hasWork: !careCtx.hasWork),
                   ),
                 ],
@@ -238,6 +253,7 @@ class CareCard extends ConsumerWidget {
                       label: l10n.get(a.l10nKey),
                       active: tick(a.id),
                       color: _color,
+                      inkColor: _accentInk(context),
                       onTap: () => setTick(a.id, !tick(a.id)),
                     ),
                 ],
@@ -253,7 +269,7 @@ class CareCard extends ConsumerWidget {
                 child: Text(
                   balanceSummary(balDone, balVisible.length, lang),
                   style: context.text.bodyMedium?.copyWith(
-                    color: p.ink,
+                    color: p.ink, // 11.9:1 on the tint — the kind line must be easy
                     fontWeight: FontWeight.w700,
                     height: 1.45,
                   ),
@@ -330,13 +346,15 @@ class _CareTile extends StatelessWidget {
   final String emoji;
   final String label;
   final bool active;
-  final Color color;
+  final Color color; // fills & borders
+  final Color inkColor; // the same accent, but dark enough to read as text
   final VoidCallback onTap;
   const _CareTile({
     required this.emoji,
     required this.label,
     required this.active,
     required this.color,
+    required this.inkColor,
     required this.onTap,
   });
 
@@ -375,7 +393,7 @@ class _CareTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: context.text.labelLarge?.copyWith(
-                  color: active ? color : p.ink,
+                  color: active ? inkColor : p.ink,
                   fontWeight: active ? FontWeight.w800 : FontWeight.w600,
                   height: 1.25,
                 ),
@@ -391,12 +409,14 @@ class _CareTile extends StatelessWidget {
 class _ToggleChip extends StatelessWidget {
   final String label;
   final bool on;
-  final Color color;
+  final Color color; // fills & borders
+  final Color inkColor; // the same accent, but dark enough to read as text
   final VoidCallback onTap;
   const _ToggleChip({
     required this.label,
     required this.on,
     required this.color,
+    required this.inkColor,
     required this.onTap,
   });
 
@@ -422,13 +442,13 @@ class _ToggleChip extends StatelessWidget {
             Icon(
               on ? Icons.check_circle_rounded : Icons.circle_outlined,
               size: 20,
-              color: on ? color : p.muted,
+              color: on ? inkColor : p.muted,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: context.text.labelLarge?.copyWith(
-                color: on ? color : p.ink,
+                color: on ? inkColor : p.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -446,7 +466,8 @@ class _RhythmRow extends StatelessWidget {
   final String doneLabel;
   final bool due;
   final bool dueSoon;
-  final Color color;
+  final Color color; // fills & borders
+  final Color inkColor; // the same accent, but dark enough to read as text
   final VoidCallback onDone;
   const _RhythmRow({
     required this.kind,
@@ -456,6 +477,7 @@ class _RhythmRow extends StatelessWidget {
     required this.due,
     required this.dueSoon,
     required this.color,
+    required this.inkColor,
     required this.onDone,
   });
 
@@ -488,7 +510,7 @@ class _RhythmRow extends StatelessWidget {
                 Text(
                   status,
                   style: context.text.bodySmall?.copyWith(
-                    color: due || dueSoon ? color : p.muted,
+                    color: due || dueSoon ? inkColor : p.muted,
                     fontWeight: due ? FontWeight.w700 : FontWeight.w500,
                     height: 1.3,
                   ),

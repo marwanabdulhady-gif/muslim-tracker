@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
@@ -6,6 +8,7 @@ import 'package:muslim_leader/logic/self_care.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/theme/app_tokens.dart';
 import 'package:muslim_leader/widgets/habit_meta.dart';
 
 DailyEntry _woman({Map<String, bool> tasks = const {}, int fard = 5}) => DailyEntry(
@@ -298,6 +301,69 @@ void main() {
         expect(en.get(m.labelKey()), isNot(m.labelKey()), reason: 'en ${m.id}');
         expect(ar.get(m.labelKey()), isNot(m.labelKey()), reason: 'ar ${m.id}');
       }
+    });
+  });
+
+  group('care tiles stay readable (grandmother test)', () {
+    // Colour maths done through toARGB32(): Color.red/green/blue are
+    // deprecated in current Flutter and this repo stays clean of them.
+    List<int> rgb(Color c) {
+      final v = c.toARGB32();
+      return [(v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF];
+    }
+
+    double lum(Color c) {
+      double ch(int v) {
+        final x = v / 255.0;
+        return x <= 0.04045 ? x / 12.92 : math.pow((x + 0.055) / 1.055, 2.4).toDouble();
+      }
+
+      final p = rgb(c).map(ch).toList();
+      return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+    }
+
+    double ratio(Color a, Color b) {
+      final la = lum(a), lb = lum(b);
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    /// [fg] painted over [bg] at [alpha] — the tile's "active" background.
+    Color over(Color fg, Color bg, double alpha) {
+      final f = rgb(fg), b = rgb(bg);
+      int mix(int i) => (f[i] * alpha + b[i] * (1 - alpha)).round().clamp(0, 255).toInt();
+      return Color.fromARGB(255, mix(0), mix(1), mix(2));
+    }
+
+    // The exact papers the female journal uses (see app_themes.dart).
+    const lightPaper = Color(0xFFFCF4EF);
+    const darkPaper = Color(0xFF1E171A);
+    const darkCard = Color(0xFF281F23);
+
+    test('the plain accent is NOT good enough as text — too faint for 14px', () {
+      final tint = over(CategoryColors.pamper, lightPaper, 0.16);
+      expect(ratio(CategoryColors.pamper, tint), lessThan(4.5),
+          reason: 'if this ever passes, the light/dark ink split is unnecessary');
+    });
+
+    test('active tile label clears WCAG AA in light mode', () {
+      final tint = over(CategoryColors.pamper, lightPaper, 0.16);
+      expect(ratio(CategoryColors.pamperInk, tint), greaterThanOrEqualTo(4.5));
+      expect(ratio(CategoryColors.pamperInk, lightPaper), greaterThanOrEqualTo(4.5));
+    });
+
+    test('active tile label clears WCAG AA in dark mode', () {
+      final tint = over(CategoryColors.pamper, darkPaper, 0.16);
+      final cardTint = over(CategoryColors.pamper, darkCard, 0.16);
+      expect(ratio(CategoryColors.pamperInkDark, tint), greaterThanOrEqualTo(4.5));
+      expect(ratio(CategoryColors.pamperInkDark, cardTint), greaterThanOrEqualTo(4.5));
+    });
+
+    test('the kind closing line is near-maximum contrast', () {
+      // "التوازن مش كمال…" is the sentence that must never be hard to read.
+      final lightTint = over(CategoryColors.pamper, lightPaper, 0.10);
+      expect(ratio(const Color(0xFF3B2233), lightTint), greaterThanOrEqualTo(7.0));
     });
   });
 }

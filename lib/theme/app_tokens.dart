@@ -46,6 +46,13 @@ class CategoryColors {
   static const tasks = Color(0xFF0D9488);
   static const household = Color(0xFFE0558A);
   static const pamper = Color(0xFFB85C9E); // women's self-care & balance
+
+  /// Readable ink for [pamper] text. The accent itself is fine for fills and
+  /// borders, but as 14px text on a 16% tint it only reaches 3.2:1 — under
+  /// WCAG AA. These reach 5.4:1 (light) and 7.5:1 (dark) on that tint, which
+  /// matters for the grandmother test: big, but also actually legible.
+  static const pamperInk = Color(0xFF8A3C74);
+  static const pamperInkDark = Color(0xFFE9A6CD);
   static const gold = Color(0xFFC9A227);
   static const streak = Color(0xFFF97316);
   static const money = Color(0xFFB7791F);
