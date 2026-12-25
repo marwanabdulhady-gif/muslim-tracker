@@ -85,9 +85,12 @@ class FridayWeekCard extends ConsumerWidget {
     final ink = fridayInk(context);
     final data = ref.watch(dailyEntryProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
-    final today = DateTime.now();
+    final today = DateUtils.dateOnly(DateTime.now());
     final isToday = DateUtils.isSameDay(friday, today);
-    final left = daysUntilFriday(DateUtils.dateOnly(today));
+    // Count from the Friday this card is actually describing, not from the
+    // coming one. Reading last week's page used to promise "3 days left" about
+    // a Friday that had already been and gone.
+    final left = DateUtils.dateOnly(friday).difference(today).inDays;
     final tint = CategoryColors.friday.withValues(alpha: context.isDark ? 0.18 : 0.10);
 
     // When the open day *is* the Friday we are describing, the ticks write to
@@ -100,9 +103,11 @@ class FridayWeekCard extends ConsumerWidget {
 
     final when = isToday
         ? l10n.get('friTodayIs')
-        : left == 1
-            ? l10n.get('friTomorrow')
-            : l10n.get('friDaysLeft').replaceAll('{n}', '$left');
+        : left < 0
+            ? l10n.get('friPast')
+            : left == 1
+                ? l10n.get('friTomorrow')
+                : l10n.get('friDaysLeft').replaceAll('{n}', '$left');
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
@@ -165,21 +170,50 @@ class FridayWeekCard extends ConsumerWidget {
                       }
                     : () {
                         // Tapping on the wrong day takes her to Friday instead
-                        // of quietly doing nothing.
+                        // of quietly doing nothing — and says so, because a
+                        // tick that does not tick needs explaining.
                         HapticFeedback.selectionClick();
                         ref.read(currentDateProvider.notifier).state = friday;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.get('friGoToFriday')),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
                       },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(
                     children: [
-                      SketchCheckbox(
-                        checked: tasks[k] == true,
-                        color: CategoryColors.friday,
-                        boxColor: ink.withValues(alpha: 0.7),
-                        size: 26,
-                        seed: k.length,
-                      ),
+                      // A tick box is a promise that tapping will tick.
+                      // When the open day is not this Friday it cannot, so we
+                      // show a "go there" arrow instead of a box that lies.
+                      if (canTick)
+                        SketchCheckbox(
+                          checked: tasks[k] == true,
+                          color: CategoryColors.friday,
+                          boxColor: ink.withValues(alpha: 0.7),
+                          size: 26,
+                          seed: k.length,
+                        )
+                      else
+                        // A word, not an arrow: this is the grandmother test,
+                        // and "Open" beats a chevron that has to be read in the
+                        // right direction on the right platform.
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: ink.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            l10n.get('friOpenDay'),
+                            style: context.text.labelLarge?.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                       const SizedBox(width: 8),
                       Text(fridaySunnahEmoji[k] ?? '•', style: const TextStyle(fontSize: 18)),
                       const SizedBox(width: 6),
