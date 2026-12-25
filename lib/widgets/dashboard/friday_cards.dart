@@ -150,7 +150,7 @@ class FridayWeekCard extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: tint,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Text(
                 '★ $when · ${friday.day}/${friday.month}',
@@ -213,7 +213,7 @@ class FridayWeekCard extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: ink.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                           ),
                           child: Text(
                             l10n.get('friOpenDay'),

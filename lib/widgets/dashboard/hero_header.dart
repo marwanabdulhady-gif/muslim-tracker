@@ -134,7 +134,7 @@ class HeroHeader extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: p.cardAlt,
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                             border: Border.all(color: p.accent.withValues(alpha: 0.7)),
                           ),
                           child: Text(

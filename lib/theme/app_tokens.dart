@@ -11,10 +11,40 @@ class AppSpace {
   static const double page = 16; // horizontal page gutter
 }
 
+/// Corner radii for every rounded surface in the app.
+///
+/// Before this was written the app contained **eighteen** different corner
+/// radii — 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30 — and this
+/// class, which is supposed to be the answer to that question, was referenced
+/// exactly twice in thirty-five thousand lines. A card in the settings had one
+/// radius, the card below it another, and nothing in between could tell you
+/// why. That is what "the UI is not one system" means in practice.
+///
+/// The scale below was not invented and then imposed; it was read off what the
+/// app was already doing, then tidied. Radii 12/14/16 were all being used for
+/// *cards and tiles*, so they are now one value. 18/20/22 were all *sheet tops
+/// and large cards*. 24 and 30 were both *pills*. Three roles, three numbers.
 class AppRadius {
+  /// Hand-drawn details — a dot in a row, a strip of tape, a thin bar.
+  /// Deliberately fine-grained and not part of the surface scale below.
+  static const double detail = 4;
+
+  /// Small boxes inside a card: a counter, a badge, a thumbnail.
+  static const double xs = 8;
+
+  /// Chips, small tiles, inner boxes.
   static const double sm = 10;
+
+  /// Cards, inputs, list rows — the radius most surfaces in the app use.
   static const double md = 14;
+
+  /// Large cards and the tops of bottom sheets.
   static const double lg = 20;
+
+  /// Fully rounded pills: the chat input, selection pills, title pills.
+  static const double pill = 24;
+
+  /// Hero blocks.
   static const double xl = 28;
 }
 

@@ -161,7 +161,7 @@ class _NudgeTile extends ConsumerWidget {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               border: Border.all(color: kind.color.withValues(alpha: 0.35)),
                             ),
                             child: Row(
@@ -279,7 +279,7 @@ class _MoodToggle extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: on ? color : p.border.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             boxShadow: on ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 10)] : null,
           ),
           child: AnimatedAlign(
@@ -324,7 +324,7 @@ class _Pill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected ? color : Colors.white.withValues(alpha: 0.75),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: color.withValues(alpha: selected ? 1 : 0.4)),
         ),
         child: Text(label,
@@ -359,7 +359,7 @@ class _TimePill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: color, width: 1.4),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -436,7 +436,7 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: p.card,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 border: Border.all(color: widget.color.withValues(alpha: 0.5), width: 1.5),
                 boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
               ),

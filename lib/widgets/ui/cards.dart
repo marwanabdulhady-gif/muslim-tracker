@@ -120,7 +120,7 @@ class TitlePill extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(14, 3, 30, 5),
             decoration: BoxDecoration(
               color: context.isDark && !p.isKid ? p.ink : color,
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
               boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4, offset: const Offset(0, 2))],
             ),
             child: Text(

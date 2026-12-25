@@ -131,7 +131,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
                           color: sel ? d.color.withValues(alpha: 0.16) : p.card,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                           border: Border.all(color: sel ? d.color : p.border, width: sel ? 2 : 1),
                         ),
                         child: Row(

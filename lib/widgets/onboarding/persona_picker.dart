@@ -69,7 +69,7 @@ class CoachPersonaPicker extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: CategoryColors.friday.withValues(alpha: context.isDark ? 0.18 : 0.10),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(color: CategoryColors.friday.withValues(alpha: 0.4), width: 1.2),
           ),
           child: Column(
@@ -202,7 +202,7 @@ class _Chip extends StatelessWidget {
       selected: selected,
       label: label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),

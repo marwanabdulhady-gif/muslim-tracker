@@ -250,7 +250,7 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: e == emoji ? p.highlighter : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: Text(e, style: const TextStyle(fontSize: 24)),
                         ),
@@ -512,7 +512,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.sm)),
         child: Text(text, style: context.text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
       );
 }

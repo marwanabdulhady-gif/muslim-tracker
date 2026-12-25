@@ -126,7 +126,7 @@ class _LocalModelsSettingsCardState extends ConsumerState<LocalModelsSettingsCar
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: coachColor.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: coachColor.withValues(alpha: 0.4)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -241,7 +241,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
         color: current && bytes != null ? coachColor : p.border,
         seed: m.id.hashCode & 0xff,
         fill: p.card,
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -328,7 +328,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
                   isDense: true,
                   filled: true,
                   fillColor: p.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
                 ),
               ),
             ),

@@ -158,7 +158,7 @@ class _ViewHeader extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: sel ? p.highlighter : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Doodle(icon, size: 16, color: sel ? p.pen : p.muted),

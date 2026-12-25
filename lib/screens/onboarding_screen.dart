@@ -116,7 +116,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             height: 8,
                             decoration: BoxDecoration(
                               color: on ? p.pen : p.border,
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                           );
                         }),

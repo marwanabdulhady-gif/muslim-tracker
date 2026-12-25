@@ -65,7 +65,7 @@ class RelativesPanel extends ConsumerWidget {
         if (doc.people.isEmpty)
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: _c.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: _c.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(AppRadius.md)),
             child: Row(children: [
               const AnimatedEmoji('👵', motion: EmojiMotion.wiggle, size: 34, active: true),
               const SizedBox(width: 10),
@@ -121,7 +121,7 @@ class RelativesPanel extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
                       color: reached[r.id] == TieWay.duaa.name ? const Color(0xFFEFF6F1) : p.card,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                       border: Border.all(color: reached[r.id] == TieWay.duaa.name ? CategoryColors.prayer : p.border),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -162,10 +162,10 @@ class _PersonChip extends StatelessWidget {
           child: AnimatedContainer(
             duration: AppMotion.medium,
             curve: AppMotion.emphasized,
-            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 5, 12, 5),
             decoration: BoxDecoration(
               color: reached ? _c.withValues(alpha: 0.18) : (selected ? _c.withValues(alpha: 0.1) : p.card),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(color: selected || reached ? _c : p.border, width: selected ? 2 : 1),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -217,7 +217,7 @@ class _TodayRow extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
         color: done ? _c.withValues(alpha: 0.1) : p.cardAlt,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: done ? _c.withValues(alpha: 0.6) : p.border.withValues(alpha: 0.6)),
       ),
       child: Row(children: [

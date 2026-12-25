@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_tokens.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../theme/app_palette.dart';
 import '../ui/islamic_pattern.dart';
@@ -130,7 +131,7 @@ class _StitchedFrame extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14));
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.md));
     final path = Path()..addRRect(r);
     final pen = Sketch.pen(color, width: 1.4);
     for (final m in path.computeMetrics()) {

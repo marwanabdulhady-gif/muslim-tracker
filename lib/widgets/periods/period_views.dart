@@ -114,7 +114,7 @@ class PeriodSwitch extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               color: sel ? tape : tape.withValues(alpha: 0.35),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sm)),
               boxShadow: sel ? [BoxShadow(color: p.shadow, blurRadius: 6, offset: const Offset(0, 2))] : null,
             ),
             child: FittedBox(
@@ -791,7 +791,7 @@ class _MonthCalendar extends ConsumerWidget {
                 margin: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: hasEntry ? Color.lerp(p.card, p.pen, 0.06 + prog * 0.3) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                   border: isToday ? Border.all(color: p.margin, width: 1.6) : null,
                 ),
                 child: Center(

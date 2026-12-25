@@ -805,7 +805,7 @@ class MonthPrintPage extends StatelessWidget {
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: has ? Color.lerp(p.card, p.pen, 0.06 + prog * 0.3) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
           ),
           child: Center(
             child: SketchRing(

@@ -451,7 +451,7 @@ class AdultFactory implements SectionFactory {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                       decoration: BoxDecoration(
                         color: const Color(0x22E5484D),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                       child: Text('↪ ${l10n.get('fromYesterday')}',
                           style: context.text.labelMedium?.copyWith(color: const Color(0xFFB4383C))),

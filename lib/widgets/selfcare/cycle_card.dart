@@ -113,7 +113,7 @@ class CycleGentleNote extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: color.withValues(alpha: context.isDark ? 0.16 : 0.10),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: color.withValues(alpha: 0.45), width: 1.2),
         ),
         child: Column(
@@ -222,7 +222,7 @@ class CycleCard extends ConsumerWidget {
                 selected: isPeriodToday,
                 label: l10n.get('cycleMarkOn'),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   onTap: () async {
                     final next = !isPeriodToday;
                     await setPeriodDay(ref, today, next);
@@ -240,7 +240,7 @@ class CycleCard extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
                       color: isPeriodToday ? _color.withValues(alpha: 0.18) : p.paper,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(color: isPeriodToday ? _color : p.border, width: isPeriodToday ? 2 : 1.2),
                     ),
                     child: Row(
@@ -297,7 +297,7 @@ class CycleCard extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 decoration: BoxDecoration(
                   color: _color.withValues(alpha: context.isDark ? 0.16 : 0.10),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(
                   l10n.get(cycleLineKeyFor(phase, today)),
@@ -317,7 +317,7 @@ class CycleCard extends ConsumerWidget {
                 toggled: log.gentleHeadsUp,
                 label: l10n.get('cycleHeadsUpToggle'),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     ref.read(cycleProvider.notifier).setGentleHeadsUp(!log.gentleHeadsUp);
@@ -526,7 +526,7 @@ class _SmallTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       decoration: BoxDecoration(
         color: p.paper,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(color: p.border, width: 1.1),
       ),
       child: Column(
@@ -562,7 +562,7 @@ class _Assurance extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: context.isDark ? 0.14 : 0.09),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -598,7 +598,7 @@ class _Quote extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: color.withValues(alpha: context.isDark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: BorderDirectional(start: BorderSide(color: ink, width: 3)),
         ),
         child: Text(

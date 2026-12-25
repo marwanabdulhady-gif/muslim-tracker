@@ -255,7 +255,7 @@ Widget _actionChip(BuildContext context, WidgetRef ref, CoachAction a, {String? 
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: color.withValues(alpha: 0.6)),
       ),
       child: Text('✓ ${label ?? a.label}', style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w800)),
@@ -310,7 +310,7 @@ class _InsightsCardState extends ConsumerState<InsightsCard> {
                 angle: n.isEven ? -0.01 : 0.01,
                 edge: n.isEven ? NoteEdge.torn : NoteEdge.spiral,
                 curl: n.isOdd,
-                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(all[n].emoji, style: const TextStyle(fontSize: 22)),
                   const SizedBox(width: 8),
@@ -575,7 +575,7 @@ class CoachButton extends ConsumerWidget {
       // is not good enough. See _quickActions below — same reason.
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
       builder: (sheet) => SafeArea(
         child: SingleChildScrollView(child: _UrgeTimerSheet(palette: p)),
@@ -598,7 +598,7 @@ class CoachButton extends ConsumerWidget {
       // happen at any size or any text scale.
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
       builder: (sheetCtx) => SafeArea(
         child: SingleChildScrollView(
@@ -733,7 +733,7 @@ class CoachButton extends ConsumerWidget {
                     button: true,
                     label: l10n.get('coachQuickActions'),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                       onTap: () => _quickActions(context, ref),
                       child: SizedBox(
                         key: const Key('coachQuickActionsButton'),
@@ -808,7 +808,7 @@ class _QuickAction extends StatelessWidget {
       button: true,
       label: label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
@@ -1225,7 +1225,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                               decoration: BoxDecoration(
                                 color: p.card,
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
                                 border: Border.all(color: p.border),
                               ),
                               child: Text('${_streaming!}▍', style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.45)),
@@ -1256,7 +1256,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                             decoration: BoxDecoration(
                               color: mine ? coachColor.withValues(alpha: 0.14) : p.card,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                               border: Border.all(color: mine ? coachColor.withValues(alpha: 0.4) : p.border),
                             ),
                             child: Column(
@@ -1352,7 +1352,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                         counterText: '',
                         filled: true,
                         fillColor: p.card,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
                       ),
                     ),
                   ),
@@ -1390,7 +1390,7 @@ class AiSettingsCard extends ConsumerWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: coachColor.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: coachColor.withValues(alpha: 0.4)),
         ),
         child: Column(

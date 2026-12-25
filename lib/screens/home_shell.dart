@@ -248,7 +248,7 @@ class _IndexTabs extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.only(bottom: 10 + bottom, left: 16, right: 16),
+            padding: EdgeInsets.only(bottom: 10 + bottom, left: AppSpace.page, right: AppSpace.page),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: List.generate(tabs.length, (i) {
@@ -274,7 +274,7 @@ class _IndexTabs extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
                           color: surface,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sm)),
                           boxShadow: [
                             BoxShadow(
                               color: p.shadow,

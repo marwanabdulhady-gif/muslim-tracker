@@ -71,7 +71,7 @@ class _SavedDaysNoteState extends ConsumerState<SavedDaysNote> {
           child: StickyNote(
             color: const Color(0xFFDDF3E4),
             angle: 0,
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 14),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

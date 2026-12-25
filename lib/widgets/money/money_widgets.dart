@@ -167,7 +167,7 @@ class ExpenseTile extends ConsumerWidget {
     final p = context.palette;
     final cat = expenseCategory(expense.category);
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       onTap: () => showExpenseSheet(context, ref, edit: expense),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -219,7 +219,7 @@ class CategoryPicker extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c.id == value ? moneyColor.withValues(alpha: 0.16) : Colors.transparent,
                 border: Border.all(color: c.id == value ? moneyColor : p.border),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               child: Text('${c.emoji} ${l10n.get(c.labelKey)}', style: context.text.labelLarge),
             ),

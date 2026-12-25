@@ -136,7 +136,7 @@ class _SlotRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: current ? moodColor.withValues(alpha: 0.08) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: current ? moodColor.withValues(alpha: 0.5) : Colors.transparent, width: 1.4),
       ),
       child: Opacity(
@@ -234,7 +234,7 @@ class NiyyahCard extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             decoration: BoxDecoration(
               color: niyyahColor.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               border: BorderDirectional(start: BorderSide(color: niyyahColor.withValues(alpha: 0.6), width: 4)),
             ),
             child: Column(
@@ -286,7 +286,7 @@ class NiyyahCard extends ConsumerWidget {
       builder: (ctx) {
         final p = ctx.palette;
         return Container(
-          decoration: BoxDecoration(color: p.paper, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
+          decoration: BoxDecoration(color: p.paper, borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg))),
           padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.paddingOf(ctx).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -308,7 +308,7 @@ class NiyyahCard extends ConsumerWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: renewed ? p.muted : niyyahColor,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
                 ),
                 icon: Doodle(renewed ? Icons.undo_rounded : Icons.favorite_rounded),
                 label: Text(l10n.get(renewed ? 'niyyahUndo' : 'niyyahRenew'),
@@ -402,7 +402,7 @@ class _NiyyahChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: renewed ? niyyahColor.withValues(alpha: 0.14) : p.card,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(color: renewed ? niyyahColor : p.border, width: renewed ? 1.8 : 1),
           boxShadow: renewed ? [BoxShadow(color: niyyahColor.withValues(alpha: 0.25), blurRadius: 10)] : null,
         ),

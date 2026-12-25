@@ -258,7 +258,7 @@ class _FamilyBody extends ConsumerWidget {
               const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(AppRadius.sm)),
                 child: Text('${state.unseen}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
               ).animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(end: 1.15, duration: 600.ms),
             ],

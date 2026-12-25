@@ -271,7 +271,7 @@ class CareCard extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: _color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(
                   balanceSummary(balDone, balVisible.length, lang),
@@ -373,7 +373,7 @@ class _CareTile extends StatelessWidget {
       selected: active,
       label: label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
@@ -381,7 +381,7 @@ class _CareTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           decoration: BoxDecoration(
             color: active ? color.withValues(alpha: 0.16) : p.paper,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: active ? color : p.border, width: active ? 1.8 : 1.1),
           ),
           child: Column(
@@ -435,14 +435,14 @@ class _ToggleChip extends StatelessWidget {
       selected: on,
       label: label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: on ? color.withValues(alpha: 0.16) : p.paper,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: on ? color : p.border, width: on ? 1.8 : 1.1),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -498,10 +498,10 @@ class _RhythmRow extends StatelessWidget {
       TreatmentKind.faceMask => '🧖‍♀️',
     };
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
       decoration: BoxDecoration(
         color: due ? color.withValues(alpha: 0.10) : p.paper,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(color: due ? color.withValues(alpha: 0.55) : p.border),
       ),
       child: Row(
