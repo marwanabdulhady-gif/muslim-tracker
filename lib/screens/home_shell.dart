@@ -171,16 +171,26 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             PositionedDirectional(
               end: AppSpace.page,
               bottom: bottomChromeHeight(context) + 12,
-              child: IgnorePointer(
-                ignoring: !showCoach,
-                child: AnimatedSlide(
-                  duration: reduceMotion ? Duration.zero : AppMotion.medium,
-                  curve: AppMotion.emphasized,
-                  offset: showCoach ? Offset.zero : const Offset(0, 1.4),
-                  child: AnimatedOpacity(
-                    duration: reduceMotion ? Duration.zero : AppMotion.fast,
-                    opacity: showCoach ? 1 : 0,
-                    child: const CoachButton(),
+              // Hide it from screen readers as well as from the finger.
+              // IgnorePointer alone stops touches but leaves the button in the
+              // semantics tree — so scrolling down with TalkBack or VoiceOver
+              // still announced "open the coach" for something invisible, and a
+              // screen-reader activate gesture bypasses IgnorePointer entirely.
+              // An invisible control you can still trigger is worse than one
+              // that is merely ugly.
+              child: ExcludeSemantics(
+                excluding: !showCoach,
+                child: IgnorePointer(
+                  ignoring: !showCoach,
+                  child: AnimatedSlide(
+                    duration: reduceMotion ? Duration.zero : AppMotion.medium,
+                    curve: AppMotion.emphasized,
+                    offset: showCoach ? Offset.zero : const Offset(0, 1.4),
+                    child: AnimatedOpacity(
+                      duration: reduceMotion ? Duration.zero : AppMotion.fast,
+                      opacity: showCoach ? 1 : 0,
+                      child: const CoachButton(),
+                    ),
                   ),
                 ),
               ),
