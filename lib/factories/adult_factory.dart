@@ -40,6 +40,9 @@ import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
 import '../widgets/family/relatives_widgets.dart';
 import '../widgets/selfcare/care_card.dart';
+import '../widgets/selfcare/cycle_card.dart';
+import '../logic/cycle_care.dart';
+import '../providers/cycle_provider.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -134,6 +137,20 @@ class AdultFactory implements SectionFactory {
           summary: careSummary(data, l10n, ref),
           wide: true,
           build: (c) => const CareSection(index: 3),
+        ),
+      // Her days. Gated on the same "care" habit rather than a new one, so
+      // nothing has to be migrated and nothing new appears for anyone who
+      // turned the women's section off. Never scored, never a streak.
+      if (female && on(Habit.care))
+        SectionDef(
+          id: 'cycle',
+          title: l10n.get('cycleTitle'),
+          color: CategoryColors.pamper,
+          painter: cyclePainter,
+          // No progress ring: these days are not something to complete.
+          summary: cycleSummary(ref.watch(cycleProvider), DateTime.now(), l10n.locale.languageCode),
+          wide: true,
+          build: (c) => const CycleSection(index: 4),
         ),
       if (on(Habit.parents))
         SectionDef(
@@ -906,6 +923,27 @@ class AdultFactory implements SectionFactory {
     if (today > 0) return ar ? '🤍 $today النهارده · 💅 $due دلع ممكن' : '🤍 $today today · 💅 $due pamper possible';
     if (due > 0) return ar ? '💅 $due حاجة ممكن دلع خفيف' : '💅 $due gentle pamper${due == 1 ? '' : 's'} possible';
     return l10n.get('careSummaryDefault');
+  }
+
+  // ----------------------------------------------------------------- Cycle
+  /// Short, gentle line under the "أيامك" tile. Never a countdown, never a
+  /// warning, never a number she has to live up to.
+  String cycleSummary(CycleLog log, DateTime now, String lang) {
+    final ar = lang != 'en';
+    final phase = cyclePhaseOn(log, now);
+    switch (phase) {
+      case CyclePhase.period:
+        final n = dayOfPeriod(log, now) ?? 1;
+        return ar ? '🌙 اليوم $n — خديها بالراحة' : '🌙 Day $n — take it easy';
+      case CyclePhase.after:
+        return ar ? '🤍 أيام استعادة — بالراحة' : '🤍 Recovery days — gently';
+      case CyclePhase.usual:
+        final since = daysSinceLastPeriod(log, now);
+        if (since == null) return ar ? '🌙 مكانك هنا' : '🌙 Your space is here';
+        return ar ? '🌙 آخر تسجيل من $since يوم' : '🌙 Last logged $since day${since == 1 ? '' : 's'} ago';
+      case CyclePhase.untracked:
+        return ar ? '🌙 لو احتاجتيه — موجود' : '🌙 Here if you want it';
+    }
   }
 }
 

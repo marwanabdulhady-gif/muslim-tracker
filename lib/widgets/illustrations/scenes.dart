@@ -914,3 +914,34 @@ void carePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
   }
   doneSparkles(canvas, done, c.accent);
 }
+
+// ------------------------------------------------------------------ Cycle
+/// Rest days: a crescent moon resting over a soft pillow, one small star.
+/// Deliberately calm — nothing in this section should look like an alarm.
+void cyclePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
+  glow(canvas, const Offset(50, 50), 44, c.accent, done);
+  final breathe = 1 + 0.03 * wave(t, 1);
+  // pillow
+  final pillow = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(50, 72), width: 62 * breathe, height: 26),
+    const Radius.circular(13),
+  );
+  canvas.drawRRect(pillow, fillP(c.soft));
+  canvas.drawRRect(pillow, strokeP(c.ink, 2.4));
+  // a soft seam across the pillow
+  canvas.drawLine(
+    Offset(50 - 22 * breathe, 72),
+    Offset(50 + 22 * breathe, 72),
+    strokeP(c.ink.withValues(alpha: 0.35), 1.4),
+  );
+  // crescent moon, gently bobbing
+  final bob = 2.2 * wave(t, 1, 0.25);
+  final centre = Offset(50, 38 + bob);
+  canvas.drawCircle(centre, 20, fillP(c.accent));
+  canvas.drawCircle(centre, 20, strokeP(c.ink, 2.4));
+  canvas.drawCircle(centre.translate(9, -5), 16, fillP(c.paper));
+  // one small star
+  sparkle(canvas, Offset(76, 28 + bob * 0.6), 3.4, c.accent);
+  sparkle(canvas, Offset(24, 40 - bob * 0.4), 2.4, c.accent.withValues(alpha: 0.7));
+  doneSparkles(canvas, done, c.accent);
+}

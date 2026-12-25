@@ -35,8 +35,9 @@ class CareContextNotifier extends StateNotifier<CareContext> {
     await Hive.box('settings').put(_kContext, next.toJson());
   }
 
-  Future<void> toggle({bool? married, bool? hasKids, bool? hasWork}) => set(state.copyWith(
+  Future<void> toggle({bool? married, bool? engaged, bool? hasKids, bool? hasWork}) => set(state.copyWith(
         married: married ?? state.married,
+        engaged: engaged ?? state.engaged,
         hasKids: hasKids ?? state.hasKids,
         hasWork: hasWork ?? state.hasWork,
       ));

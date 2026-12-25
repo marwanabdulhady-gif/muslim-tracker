@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
+import '../../logic/friday.dart';
 import '../../logic/period_summary.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
@@ -26,6 +27,7 @@ import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
 import '../ui/garden_plot.dart';
+import '../dashboard/friday_cards.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -356,6 +358,10 @@ class WeekView extends ConsumerWidget {
               ('${sum.hasanat}', l10n.get(kid ? 'hasanat' : rewardTerm.l10nKey)),
             ]),
             WeeklyReviewCard(weekStart: sum.days.first),
+            const SizedBox(height: 16),
+            // Friday used to exist only on Friday. In the week it now has its
+            // own card: what the day carries, and its sunnahs for that week.
+            if (!kid) FridayWeekCard(friday: fridayOf(sum.days.first)),
             const SizedBox(height: 18),
             _WeekGrid(sum: sum, rows: rows),
             // حديقة الأعمال — gentle 28-day garden (Forest-like growth,
@@ -462,35 +468,51 @@ class _WeekGrid extends ConsumerWidget {
                 const SizedBox(width: 86),
                 for (final d in sum.days)
                   Expanded(
-                    child: TapScale(
-                      onTap: d.isAfter(today) ? null : () => openDay(ref, d),
-                      child: Column(
-                        children: [
-                          Text(shortWeekday(d, lang, DateFormat('E', lang).format),
-                              maxLines: 1, overflow: TextOverflow.clip, style: context.text.labelSmall?.copyWith(color: p.muted)),
-                          Container(
-                            padding: const EdgeInsets.all(1.5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: DateUtils.isSameDay(d, selected) ? p.highlighter : Colors.transparent,
+                    child: Builder(builder: (context) {
+                      // Friday keeps its own colour in the week grid too, so
+                      // the eye finds the day without reading anything.
+                      final isFri = isFriday(d);
+                      final friInk = context.isDark ? CategoryColors.fridayInkDark : CategoryColors.fridayInk;
+                      final friTint = CategoryColors.friday.withValues(alpha: context.isDark ? 0.22 : 0.14);
+                      return TapScale(
+                        onTap: d.isAfter(today) ? null : () => openDay(ref, d),
+                        child: Column(
+                          children: [
+                            Text(shortWeekday(d, lang, DateFormat('E', lang).format),
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                style: context.text.labelSmall?.copyWith(
+                                  color: isFri ? friInk : p.muted,
+                                  fontWeight: isFri ? FontWeight.w800 : FontWeight.w500,
+                                )),
+                            Container(
+                              padding: const EdgeInsets.all(1.5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: DateUtils.isSameDay(d, selected)
+                                    ? p.highlighter
+                                    : (isFri ? friTint : Colors.transparent),
+                              ),
+                              child: SketchRing(
+                                progress: sum.progressOn(d),
+                                size: 30,
+                                stroke: isFri ? 2.4 : 2,
+                                color: isFri ? CategoryColors.friday : p.pen,
+                                track: p.border.withValues(alpha: 0.4),
+                                seed: d.day,
+                                child: Text('${d.day}',
+                                    style: context.text.labelLarge?.copyWith(
+                                      color: isFri ? friInk : p.ink,
+                                      fontWeight: DateUtils.isSameDay(d, today) || isFri ? FontWeight.w900 : FontWeight.w600,
+                                    )),
+                              ),
                             ),
-                            child: SketchRing(
-                              progress: sum.progressOn(d),
-                              size: 30,
-                              stroke: 2,
-                              color: p.pen,
-                              track: p.border.withValues(alpha: 0.4),
-                              seed: d.day,
-                              child: Text('${d.day}',
-                                  style: context.text.labelLarge?.copyWith(
-                                    color: p.ink,
-                                    fontWeight: DateUtils.isSameDay(d, today) ? FontWeight.w900 : FontWeight.w600,
-                                  )),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                            Text(isFri ? '★' : ' ',
+                                style: TextStyle(fontSize: 8, color: isFri ? friInk : Colors.transparent)),
+                          ],
+                        ),
+                      );
+                    }),
                   ),
               ],
             ),

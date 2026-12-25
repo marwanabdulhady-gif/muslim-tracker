@@ -477,6 +477,19 @@ class WeeklyReviewCard extends ConsumerWidget {
 
 /// The coach, as a small paper note taped to the page: same paper, tape,
 /// handwriting and pencil outline as the rest of the journal.
+///
+/// It is the app's floating action button, and it had five real problems that
+/// are fixed here:
+///  1. it bobbed up and down **forever** (WCAG 2.2.2, wasted battery, and the
+///     reason `pumpAndSettle` could never settle);
+///  2. the only route to the quick actions was a **long press**, hinted at by
+///     a Tooltip that needs a mouse — invisible on a phone, and hard for an
+///     older hand; there is now a visible 48dp ⋮ button;
+///  3. the washi tape painted **outside** the touch target, so the top edge of
+///     the button looked tappable and was not;
+///  4. a screen reader announced it **twice** (Tooltip + Semantics) and the
+///     hint was hardcoded Arabic whatever the language;
+///  5. in dark mode it was a bright cream patch on a dark page.
 class CoachButton extends ConsumerWidget {
   const CoachButton({super.key});
 
@@ -571,58 +584,106 @@ class CoachButton extends ConsumerWidget {
     );
   }
 
+  /// Paper colours for the note. In the dark theme the old cream (#F4EBDD) was a
+  /// bright patch glaring on a dark page — and this note sits at the bottom of
+  /// the screen where it is looked at most at night. The dark pair is 11.9:1,
+  /// the light one 10.5:1, both far above WCAG AA.
+  static const _noteLight = Color(0xFFF4EBDD);
+  static const _inkLight = Color(0xFF2E3446);
+  static const _noteDark = Color(0xFF2A2622);
+  static const _inkDark = Color(0xFFEFE3D2);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      button: true,
-      label: '${l10n.get('coachTitle')} — اضغط مطولاً للخيارات السريعة',
-      child: Tooltip(
-        message: l10n.get('coachTitle'),
-        child: ConstrainedBox(
-          // Grandmother test: coach note is a ≥48dp tap target, with a word label.
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: TapScale(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
-          onLongPress: () => _quickActions(context, ref),
-          child: Transform.rotate(
-            angle: -0.05,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: StickyNote(
-                    color: const Color(0xFFF4EBDD),
-                    angle: 0,
-                    curl: true,
-                    padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      CoachAvatar(size: 38, mood: moodForToday(ref)),
-                      const SizedBox(width: 6),
-                      Text(l10n.get('coachTitle'),
-                          style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E3446), fontWeight: FontWeight.w700, height: 1.1)),
-                    ]),
+    final dark = context.isDark;
+    final paper = dark ? _noteDark : _noteLight;
+    final ink = dark ? _inkDark : _inkLight;
+    // WCAG 2.2.2: nothing may move by itself for more than five seconds with
+    // no way to stop it. The note used to bob up and down forever — which
+    // cost a repaint every frame, never let `pumpAndSettle` settle in the
+    // tests, and is genuinely unpleasant for anyone with a vestibular
+    // disorder. Now it arrives once and then keeps still, and even the
+    // arrival is skipped when the system asks for reduced motion.
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+
+    final note = ConstrainedBox(
+      // Grandmother test: the coach note is a ≥48dp tap target with a word on it.
+      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      child: Transform.rotate(
+        angle: -0.05,
+        child: Stack(
+          // The tape used to be at `top: -2`, i.e. painted *outside* this
+          // box: visible, but not part of the touch target, so the top edge of
+          // the button looked tappable and was not. It is inside the box now.
+          clipBehavior: Clip.none,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: StickyNote(
+                color: paper,
+                angle: 0,
+                curl: true,
+                padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  CoachAvatar(size: 38, mood: moodForToday(ref)),
+                  const SizedBox(width: 6),
+                  Text(l10n.get('coachTitle'),
+                      style: context.text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700, height: 1.1)),
+                  const SizedBox(width: 2),
+                  // The quick actions used to be reachable *only* by a long
+                  // press, hinted at by a Tooltip — which needs a mouse and so
+                  // does not exist on a phone. For an older user a long press
+                  // is both undiscoverable and physically hard, so the sheet
+                  // now has a real, visible, 48dp button of its own. The long
+                  // press still works, as a shortcut for whoever knows it.
+                  Semantics(
+                    button: true,
+                    label: l10n.get('coachQuickActions'),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(24),
+                      onTap: () => _quickActions(context, ref),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(Icons.more_vert_rounded, size: 22, color: ink),
+                      ),
+                    ),
                   ),
-                ),
-                const PositionedDirectional(
-                  top: -2,
-                  start: 22,
-                  child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
-                ),
-              ],
+                ]),
+              ),
             ),
-          ),
-          ),
+            const PositionedDirectional(
+              top: 0,
+              start: 22,
+              child: WashiTape(color: Color(0xFF9FB096), width: 46, height: 14, angle: 0.06, pattern: 0),
+            ),
+          ],
         ),
       ),
-    )
+    );
+
+    // One semantics node for the whole note. There used to be both a Tooltip
+    // and a Semantics label with the same words, so a screen reader announced
+    // the coach twice — and the hint was hardcoded Arabic in every language.
+    final tappable = Semantics(
+      button: true,
+      label: '${l10n.get('coachOpenChat')} — ${l10n.get('coachLongPressHint')}',
+      child: ExcludeSemantics(
+        child: TapScale(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachScreen())),
+          onLongPress: () => _quickActions(context, ref),
+          child: note,
+        ),
+      ),
+    );
+
+    if (reduceMotion) return tappable;
+    // Arrives once, then stays put. No endless loop.
+    return tappable
         .animate()
-        .fadeIn(delay: 500.ms, duration: 300.ms)
-        .slideY(begin: 0.4, curve: Curves.easeOutBack)
-        .then(delay: 1.seconds)
-        .animate(onPlay: (c) => c.repeat(reverse: true))
-        .moveY(begin: 0, end: -3, duration: 1600.ms, curve: Curves.easeInOut);
+        .fadeIn(delay: 300.ms, duration: 260.ms)
+        .slideY(begin: 0.35, curve: Curves.easeOutBack);
   }
 }
 

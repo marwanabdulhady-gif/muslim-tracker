@@ -54,6 +54,19 @@ class CategoryColors {
   static const pamperInk = Color(0xFF8A3C74);
   static const pamperInkDark = Color(0xFFE9A6CD);
   static const gold = Color(0xFFC9A227);
+
+  /// Friday. The week's own day gets its own colour so it is recognisable at
+  /// a glance in the strip and in the week grid, not just on the day itself.
+  /// Green rather than gold because gold on the light journal paper is only
+  /// 2.2:1 — pretty, and unreadable.
+  static const friday = Color(0xFF0E7A62);
+
+  /// [friday] as *text*: the green pushed darker (light) / lighter (dark) so a
+  /// 14px "الجمعة" clears WCAG AA — 7.2:1 on the light paper, 10.4:1 on the
+  /// dark one. Same reason [pamperInk] exists: big is not enough, it must be
+  /// legible.
+  static const fridayInk = Color(0xFF0B5D4A);
+  static const fridayInkDark = Color(0xFF7FD8BC);
   static const streak = Color(0xFFF97316);
   static const money = Color(0xFFB7791F);
 }

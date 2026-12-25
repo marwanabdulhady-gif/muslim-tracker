@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../../logic/day_score.dart';
+import '../../logic/friday.dart';
 import '../../models/daily_entry.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
@@ -13,7 +14,9 @@ import '../journal/sketch.dart';
 import '../ui/motion.dart';
 
 /// Seven dates written across the page; each has a pen loop showing how full
-/// that day was. The open day is circled with a highlighter.
+/// that day was. The open day is circled with a highlighter, and **Friday is
+/// marked as its own day** — it always carries a green ring and a small star,
+/// whichever day of the week you happen to be looking at.
 class WeekStrip extends ConsumerWidget {
   const WeekStrip({super.key});
 
@@ -48,6 +51,7 @@ class WeekStrip extends ConsumerWidget {
                   progress: progress,
                   selected: isSel,
                   isToday: DateUtils.isSameDay(d, today),
+                  friday: isFriday(d),
                   disabled: d.isAfter(today),
                   onTap: () => ref.read(currentDateProvider.notifier).state = d,
                 ),
@@ -64,7 +68,7 @@ class _Day extends StatelessWidget {
   final DateTime date;
   final String lang;
   final double progress;
-  final bool selected, isToday, disabled;
+  final bool selected, isToday, disabled, friday;
   final VoidCallback onTap;
 
   const _Day({
@@ -73,56 +77,91 @@ class _Day extends StatelessWidget {
     required this.progress,
     required this.selected,
     required this.isToday,
+    required this.friday,
     required this.disabled,
     required this.onTap,
   });
 
+  /// Friday keeps its own colour in both themes; 7.2:1 on light paper,
+  /// 10.4:1 on dark — a grandmother has to be able to read it.
+  static Color _fridayInk(BuildContext context) =>
+      context.isDark ? CategoryColors.fridayInkDark : CategoryColors.fridayInk;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final friInk = _fridayInk(context);
+    // Friday is always tinted, so the eye finds it without reading anything.
+    final friTint = CategoryColors.friday.withValues(alpha: context.isDark ? 0.22 : 0.14);
+
+    final labelColor = selected
+        ? p.pen
+        : friday
+            ? friInk
+            : p.muted;
+
     return Opacity(
       opacity: disabled ? 0.3 : 1,
-      child: TapScale(
-        onTap: disabled ? null : onTap,
-        child: Column(
-          children: [
-            Text(
-              DateFormat('E', lang).format(date),
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              style: context.text.labelMedium?.copyWith(
-                color: selected ? p.pen : p.muted,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: friday
+            ? '${DateFormat('EEEE', lang).format(date)} — ${lang == 'ar' ? 'يوم مبارك' : 'a blessed day'}'
+            : DateFormat('EEEE', lang).format(date),
+        child: TapScale(
+          onTap: disabled ? null : onTap,
+          child: Column(
+            children: [
+              Text(
+                DateFormat('E', lang).format(date),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: context.text.labelMedium?.copyWith(
+                  color: labelColor,
+                  // Friday reads as Friday even when it is not the open day.
+                  fontWeight: selected || friday ? FontWeight.w800 : FontWeight.w500,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            AnimatedContainer(
-              duration: AppMotion.medium,
-              curve: AppMotion.emphasized,
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? p.highlighter : Colors.transparent,
-              ),
-              child: SketchRing(
-                progress: progress,
-                size: 38,
-                stroke: selected ? 2.6 : 2,
-                color: p.pen,
-                track: p.border.withValues(alpha: 0.5),
-                seed: date.day,
-                child: Text(
-                  '${date.day}',
-                  style: context.text.titleMedium?.copyWith(
-                    color: p.ink,
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                    height: 1,
+              const SizedBox(height: 2),
+              AnimatedContainer(
+                duration: AppMotion.medium,
+                curve: AppMotion.emphasized,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  // The open day gets the highlighter; Friday gets its own
+                  // green wash underneath, so it stays marked either way.
+                  color: selected ? p.highlighter : (friday ? friTint : Colors.transparent),
+                ),
+                child: SketchRing(
+                  progress: progress,
+                  size: 38,
+                  stroke: selected || friday ? 2.6 : 2,
+                  color: friday ? CategoryColors.friday : p.pen,
+                  track: p.border.withValues(alpha: 0.5),
+                  seed: date.day,
+                  child: Text(
+                    '${date.day}',
+                    style: context.text.titleMedium?.copyWith(
+                      color: friday ? friInk : p.ink,
+                      fontWeight: selected || friday ? FontWeight.w900 : FontWeight.w600,
+                      height: 1,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Text(isToday ? '▲' : ' ', style: TextStyle(fontSize: 8, color: p.margin)),
-          ],
+              // Today keeps its ▲; Friday gets a star so it is findable in
+              // any week, not only the one you are living in.
+              Text(
+                isToday ? '▲' : (friday ? '★' : ' '),
+                style: TextStyle(
+                  fontSize: isToday ? 8 : 9,
+                  color: isToday ? p.margin : (friday ? friInk : p.margin),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

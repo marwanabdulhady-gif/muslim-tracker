@@ -24,6 +24,8 @@ import '../logic/day_score.dart';
 import '../logic/habit_reminders.dart';
 import '../data/docs/relatives.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../providers/ui_chrome_provider.dart';
+import '../widgets/ui/bottom_chrome.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -144,18 +146,46 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       _TabSpec('⚙️', l10n.get('settings'), p.tapes[2]),
     ];
 
+    // The coach note is placed by hand instead of through
+    // `Scaffold.floatingActionButton`. The Scaffold's own position and the
+    // hand-written `bottom: 64` padding were fighting each other, and neither
+    // knew about the gesture bar — so the note landed on top of the tabs on
+    // some phones. Here the offset is derived from the tabs' own height, which
+    // this file already knows exactly.
+    final showCoach = _index == 0 && ref.watch(coachFabVisibleProvider);
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+
     return Scaffold(
       extendBody: true,
-      floatingActionButton: _index == 0
-          ? const Padding(padding: EdgeInsets.only(bottom: 64), child: CoachButton())
-          : null,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 520),
-        switchInCurve: AppMotion.emphasized,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
-        layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
-        child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+      body: Stack(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 520),
+            switchInCurve: AppMotion.emphasized,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, animation) => PageTurn(animation: animation, child: child),
+            layoutBuilder: (current, previous) => Stack(children: [...previous, if (current != null) current]),
+            child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+          ),
+          if (_index == 0)
+            PositionedDirectional(
+              end: AppSpace.page,
+              bottom: bottomChromeHeight(context) + 12,
+              child: IgnorePointer(
+                ignoring: !showCoach,
+                child: AnimatedSlide(
+                  duration: reduceMotion ? Duration.zero : AppMotion.medium,
+                  curve: AppMotion.emphasized,
+                  offset: showCoach ? Offset.zero : const Offset(0, 1.4),
+                  child: AnimatedOpacity(
+                    duration: reduceMotion ? Duration.zero : AppMotion.fast,
+                    opacity: showCoach ? 1 : 0,
+                    child: const CoachButton(),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
       bottomNavigationBar: _IndexTabs(
         tabs: tabs,
@@ -190,7 +220,7 @@ class _IndexTabs extends StatelessWidget {
     final p = context.palette;
     final bottom = MediaQuery.paddingOf(context).bottom;
     return SizedBox(
-      height: 70 + bottom,
+      height: kIndexTabsHeight + bottom,
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [

@@ -8,6 +8,8 @@ import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/ui_chrome_provider.dart';
+import '../widgets/ui/bottom_chrome.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart';
@@ -16,6 +18,7 @@ import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/saved_days_note.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
+import '../widgets/selfcare/cycle_card.dart';
 import '../logic/period_summary.dart';
 import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -48,10 +51,25 @@ class DashboardScreen extends ConsumerWidget {
     final top = <Widget>[
       if (adult) const NextPrayerCard(),
       if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
+      // A kind word on her days, without her having to open anything.
+      if (role == UserRole.adultFemale) const CycleGentleNote(),
     ];
 
-    return SingleChildScrollView(
-      child: PaperBackground(
+    // The coach note used to sit on top of this page forever, covering the
+    // bottom corner of whatever you were reading. Scrolling down now sends it
+    // away; stopping or scrolling up brings it back.
+    return NotificationListener<UserScrollNotification>(
+      onNotification: (n) {
+        final visible = n.direction != ScrollDirection.reverse;
+        if (ref.read(coachFabVisibleProvider) != visible) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            ref.read(coachFabVisibleProvider.notifier).state = visible;
+          });
+        }
+        return false;
+      },
+      child: SingleChildScrollView(
+        child: PaperBackground(
         kind: PaperKind.ruled,
         margin: true,
         spacing: 30,
@@ -105,8 +123,12 @@ class DashboardScreen extends ConsumerWidget {
                   ),
               },
             ),
-            const SizedBox(height: 120),
+            // Room for the index tabs, the gesture bar and the coach note.
+            // Was a bare `120`, which knew about none of them, so the last
+            // card of a long page hid behind the note on some phones.
+            SizedBox(height: bottomChromeHeight(context) + 96),
           ],
+        ),
         ),
       ),
     );

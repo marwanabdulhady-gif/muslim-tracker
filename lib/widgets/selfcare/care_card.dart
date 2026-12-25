@@ -218,6 +218,13 @@ class CareCard extends ConsumerWidget {
                     onTap: () => ref.read(careContextProvider.notifier).toggle(married: !careCtx.married),
                   ),
                   _ToggleChip(
+                    label: l10n.get('balEngaged'),
+                    on: careCtx.engaged,
+                    color: _color,
+                    inkColor: _accentInk(context),
+                    onTap: () => ref.read(careContextProvider.notifier).toggle(engaged: !careCtx.engaged),
+                  ),
+                  _ToggleChip(
                     label: l10n.get('balHasKids'),
                     on: careCtx.hasKids,
                     color: _color,

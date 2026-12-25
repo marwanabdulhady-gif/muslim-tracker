@@ -5,6 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
+import '../../logic/friday.dart';
 import '../../logic/khatma.dart';
 import '../../models/daily_entry.dart';
 import '../../providers/app_providers.dart';
@@ -18,6 +19,7 @@ import '../ui/cards.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import 'friday_cards.dart';
 
 // =================================================================== Khatma
 
@@ -549,7 +551,11 @@ class ReflectionCard extends ConsumerWidget {
 
 const fridayKeys = ['friday_kahf', 'friday_ghusl', 'friday_dua'];
 
-/// Shown on Fridays: the day's sunnahs as a pink sticky note.
+/// Shown on Fridays: the day's sunnahs, and — new — **what the day carries**.
+///
+/// It used to list three things to do and never say why Friday is not like the
+/// other six days. The virtues are now part of the card itself, each with the
+/// narration it comes from.
 class FridayCard extends ConsumerWidget {
   const FridayCard({super.key});
 
@@ -559,7 +565,9 @@ class FridayCard extends ConsumerWidget {
     final data = ref.watch(dailyEntryProvider);
     final notifier = ref.read(dailyEntryProvider.notifier);
     const ink = Color(0xFF3B2233);
+    const softInk = Color(0xFF7A4A5E);
     const items = [('friday_kahf', '📖'), ('friday_ghusl', '🫧'), ('friday_dua', '🤲')];
+    final done = fridayDone(data.roleSpecificTasks);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 0, AppSpace.page + 10, 0),
       child: StickyNote(
@@ -569,7 +577,16 @@ class FridayCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('🕌 ${l10n.get('fridayTitle')}', style: context.text.headlineSmall?.copyWith(color: ink)),
-            Text(l10n.get('fridaySub'), style: context.text.labelMedium?.copyWith(color: const Color(0xFF7A4A5E))),
+            Text(l10n.get('fridaySub'), style: context.text.labelMedium?.copyWith(color: softInk)),
+            const SizedBox(height: 10),
+            // Why this day is not like the rest.
+            Text(l10n.get('friVirtuesTitle'),
+                style: context.text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            const FridayVirtuesList(ink: ink, muted: softInk),
+            const SizedBox(height: 4),
+            Text(l10n.get('friSunnahsOf'),
+                style: context.text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             for (final it in items)
               TapScale(
@@ -593,6 +610,13 @@ class FridayCard extends ConsumerWidget {
                   ),
                 ),
               ),
+            const SizedBox(height: 6),
+            Text(
+              fridayClosingLine(done, l10n.locale.languageCode),
+              style: context.text.bodyMedium?.copyWith(color: ink, fontWeight: FontWeight.w700, height: 1.45),
+            ),
+            const SizedBox(height: 4),
+            Text(l10n.get('friWindowNote'), style: context.text.labelSmall?.copyWith(color: softInk, height: 1.35)),
           ],
         ),
       ),

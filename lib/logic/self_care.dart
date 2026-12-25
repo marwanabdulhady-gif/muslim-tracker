@@ -14,30 +14,42 @@ import 'package:flutter/foundation.dart';
 class CareContext {
   const CareContext({
     this.married = false,
+    this.engaged = false,
     this.hasKids = false,
     this.hasWork = false,
   });
 
   final bool married;
+
+  /// مخطوبة — the cycle block speaks to her partner too, and she asked for
+  /// engaged women to be included, not only married ones. Added as a plain
+  /// defaulted field so an already-saved context keeps working unchanged.
+  final bool engaged;
   final bool hasKids;
   final bool hasWork;
 
-  bool get anyRole => married || hasKids || hasWork;
+  bool get anyRole => married || engaged || hasKids || hasWork;
 
-  CareContext copyWith({bool? married, bool? hasKids, bool? hasWork}) => CareContext(
+  /// Married or engaged — whoever there is a partner to talk about.
+  bool get hasPartner => married || engaged;
+
+  CareContext copyWith({bool? married, bool? engaged, bool? hasKids, bool? hasWork}) => CareContext(
         married: married ?? this.married,
+        engaged: engaged ?? this.engaged,
         hasKids: hasKids ?? this.hasKids,
         hasWork: hasWork ?? this.hasWork,
       );
 
   Map<String, dynamic> toJson() => {
         'married': married,
+        'engaged': engaged,
         'hasKids': hasKids,
         'hasWork': hasWork,
       };
 
   factory CareContext.fromJson(Map<String, dynamic> j) => CareContext(
         married: j['married'] == true,
+        engaged: j['engaged'] == true,
         hasKids: j['hasKids'] == true,
         hasWork: j['hasWork'] == true,
       );
@@ -105,6 +117,8 @@ extension BalanceAreaX on BalanceArea {
   bool visibleFor(CareContext c) => switch (this) {
         BalanceArea.me => true,
         BalanceArea.home => true,
+        // «جوزي» is for a married woman; an engaged one gets the partner words
+        // in the cycle block instead, so the balance tiles stay honest.
         BalanceArea.husband => c.married,
         BalanceArea.kids => c.hasKids,
         BalanceArea.work => c.hasWork,
