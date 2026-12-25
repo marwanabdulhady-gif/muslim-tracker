@@ -185,6 +185,13 @@ void main() {
         'todayStepTitle',
         'todayStepTap',
         'todayStepDone',
+        'recitationTitle',
+        'recitationSub',
+        'recitationPlay',
+        'recitationPause',
+        'recitationMore',
+        'recitationNeedsNet',
+        'recitationNeedsNetNote',
       ]) {
         // get() falls back to the key itself — so assert the real string exists.
         expect(ar.get(key), isNot(key), reason: 'ar $key missing');

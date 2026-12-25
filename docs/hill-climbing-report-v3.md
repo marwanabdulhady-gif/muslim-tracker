@@ -613,3 +613,19 @@ Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · p
 ### 22.5 اختبارات
 - intensity ramp + odd-night boost + theme decor flags
 - تغطية مفاتيح l10n الجديدة ar/en (get() يرجّع المفتاح لو ناقص — الاختبار بيتأكد `isNot(key)`)
+
+---
+
+## 23) أخف تلاوة — stream من mp3quran (2026-12-25)
+
+| بند | تفاصيل |
+|---|---|
+| **السبب** | tilawa/ONZX = 25–68 MB — مؤجّل؛ المطلوب أخف مسار |
+| **المصدر** | mp3quran.net API v3 — عام، بدون مفتاح. URL = `{server}{NNN}.mp3` |
+| **الحجم في APK** | ~0 (لا ملفات صوت) + `just_audio` فقط |
+| **القراء الافتراضيون** | العفاسي · الحصري · الغامدي · عبد الباسط (murattal، 114 سورة) |
+| **الجدّة** | 4 chips سور قصيرة أولًا (الفاتحة، الإخلاص، الفلق، الناس…) + زر ≥52dp + ملاحظة «يحتاج نت» |
+| **الشبكة** | HTTPS فقط (موجود أصلًا) · fallback لأسماء السور الـ builtin لو API وقع |
+| **حدود مقصودة** | سورة واحدة في المرة · بدون تنزيل · بدون إشعارات وسائط · بدون background playback |
+| **ملفات** | `logic/recitation.dart` · `widgets/quran/recitation_card.dart` · `test/recitation_test.dart` |
+| **إذن الاستخدام** | موقع mp3quran يذكر أن المادة والروابط متاحة لأي مطوّر — النسخ والمصدر ظاهر في الكارت |

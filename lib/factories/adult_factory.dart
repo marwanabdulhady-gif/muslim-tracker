@@ -26,6 +26,7 @@ import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
+import '../widgets/quran/recitation_card.dart';
 import '../widgets/fitness/fitness_widgets.dart';
 import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
@@ -342,6 +343,8 @@ class AdultFactory implements SectionFactory {
           ),
           const SizedBox(height: 16),
           SalawatCounter(color: c),
+          const SizedBox(height: 16),
+          const RecitationCard(),
         ],
       ),
     );

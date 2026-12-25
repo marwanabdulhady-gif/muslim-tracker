@@ -26,6 +26,9 @@ dependencies:
   printing: ^5.15.1
   home_widget: ^0.10.0
   url_launcher: ^6.3.3
+  # Recitation streaming (mp3quran.net) — no audio files bundled in the APK.
+  just_audio: ^0.9.46
+  http: ^1.2.0
   # The offline coach: runs a GGUF model on the phone (llama.cpp).
   llamadart: 0.26.2
   path_provider: ^2.1.6
