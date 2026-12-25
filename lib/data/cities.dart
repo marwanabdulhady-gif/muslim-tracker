@@ -30,6 +30,8 @@ CalculationMethod methodFor(double lat, double lng) {
   if (box(22.5, 26.3, 51.7, 56.5)) return CalculationMethod.dubai;
   if (box(28.5, 30.2, 46.5, 48.5)) return CalculationMethod.kuwait;
   if (box(16, 32.5, 34.5, 55.7)) return CalculationMethod.umm_al_qura;
+  // Maghreb (Morocco / Algeria / Tunisia / Libya) — MWL is the common default.
+  if (box(19.5, 37.6, -13.5, 25.0)) return CalculationMethod.muslim_world_league;
   return CalculationMethod.muslim_world_league;
 }
 
@@ -57,6 +59,16 @@ const cities = <City>[
   City('manama', 'المنامة', 'Manama', 26.2285, 50.5860, CalculationMethod.umm_al_qura),
   City('muscat', 'مسقط', 'Muscat', 23.5880, 58.3829, CalculationMethod.muslim_world_league),
   City('amman', 'عمّان', 'Amman', 31.9539, 35.9106, CalculationMethod.muslim_world_league),
+  // Maghreb — Morocco / Algeria / Tunisia / Libya (MWL).
+  City('casablanca', 'الدار البيضاء', 'Casablanca', 33.5731, -7.5898, CalculationMethod.muslim_world_league),
+  City('rabat', 'الرباط', 'Rabat', 34.0209, -6.8416, CalculationMethod.muslim_world_league),
+  City('marrakech', 'مراكش', 'Marrakech', 31.6295, -7.9811, CalculationMethod.muslim_world_league),
+  City('algiers', 'الجزائر', 'Algiers', 36.7538, 3.0588, CalculationMethod.muslim_world_league),
+  City('oran', 'وهران', 'Oran', 35.6971, -0.6308, CalculationMethod.muslim_world_league),
+  City('tunis', 'تونس', 'Tunis', 36.8065, 10.1815, CalculationMethod.muslim_world_league),
+  City('sfax', 'صفاقس', 'Sfax', 34.7406, 10.7603, CalculationMethod.muslim_world_league),
+  City('tripoli', 'طرابلس', 'Tripoli', 32.8872, 13.1913, CalculationMethod.muslim_world_league),
+  City('benghazi', 'بنغازي', 'Benghazi', 32.1167, 20.0667, CalculationMethod.muslim_world_league),
 ];
 
 City cityById(String? id) => cities.firstWhere((c) => c.id == id, orElse: () => cities.first);

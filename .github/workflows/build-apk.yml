@@ -62,7 +62,9 @@ jobs:
           {
             echo "### flutter analyze failed (exit $CODE)"
             echo '```'
-            echo "$OUT" | tail -n 120
+            echo "$OUT" | grep -E "error •|warning •|error -|warning -" | head -n 80
+            echo '--- last 40 lines ---'
+            echo "$OUT" | tail -n 40
             echo '```'
           } > /tmp/analyze-comment.md
           gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/analyze-comment.md || true

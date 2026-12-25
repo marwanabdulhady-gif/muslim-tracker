@@ -179,7 +179,7 @@ class AppThemes {
     final headScale = head == 'caveat' ? 1.25 : (head == 'ruqaa' ? 1.22 : 1.0);
 
     TextStyle h(TextStyle? s, FontWeight w) =>
-        _hand(head, s!.copyWith(fontSize: (s.fontSize ?? 14) * headScale, height: 1.25), w, fbHead);
+        _hand(head, s!.copyWith(fontSize: ((s.fontSize ?? 14.0) * headScale).toDouble(), height: 1.25), w, fbHead);
     // Grandmother test: never ship body copy smaller than these floors.
     TextStyle b(TextStyle? s, FontWeight w, double minSize) {
       final raw = s?.fontSize ?? minSize;
@@ -288,7 +288,7 @@ class AppThemes {
         style: TextButton.styleFrom(
           foregroundColor: p.pen,
           minimumSize: const Size(48, 48),
-          textStyle: textTheme.titleSmall?.copyWith(fontSize: (textTheme.titleSmall?.fontSize ?? 14) + 1),
+          textStyle: textTheme.titleSmall?.copyWith(fontSize: (textTheme.titleSmall?.fontSize ?? 14.0) + 1.0),
         ),
       ),
       sliderTheme: SliderThemeData(

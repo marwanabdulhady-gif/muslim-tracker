@@ -13,6 +13,7 @@ import '../../providers/gamification_provider.dart';
 import '../../providers/reward_term_provider.dart';
 import '../../providers/seasonal_provider.dart';
 import '../../logic/deed_metaphor.dart';
+import '../../logic/dialect_profile.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -59,6 +60,8 @@ class HeroHeader extends ConsumerWidget {
     final data = ref.watch(dailyEntryProvider);
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
+    final city = ref.watch(cityProvider);
+    final dialect = DialectProfile.fromCity(city);
     final stats = ref.watch(gamificationProvider);
     final gamification = ref.read(gamificationProvider.notifier);
     final streakGrace = gamification.streakGrace;
@@ -97,7 +100,7 @@ class HeroHeader extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(DateTime.now())),
+                    kid ? l10n.get('appTitleKids') : dialect.greetingFor(DateTime.now(), lang),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
                   Row(

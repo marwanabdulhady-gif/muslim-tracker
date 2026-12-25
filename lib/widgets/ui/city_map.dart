@@ -23,8 +23,8 @@ class CityMap extends ConsumerWidget {
     final lang = ref.watch(localeProvider).languageCode;
     final dialect = DialectProfile.fromCity(current);
 
-    // MENA bounding box for the decorative board.
-    const latMin = 12.0, latMax = 40.0, lngMin = 20.0, lngMax = 62.0;
+    // MENA + Maghreb bounding box so Casablanca/Algiers/Tunis pins sit on the board.
+    const latMin = 15.0, latMax = 40.0, lngMin = -13.5, lngMax = 62.0;
     Offset posOf(City c) {
       final x = (c.lng - lngMin) / (lngMax - lngMin);
       final y = 1 - (c.lat - latMin) / (latMax - latMin);

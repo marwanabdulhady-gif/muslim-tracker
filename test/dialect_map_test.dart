@@ -30,6 +30,32 @@ void main() {
       expect(DialectProfile.fromCity(c).dialect, Dialect.levantine);
     });
 
+    test('Maghrebi cities → algerian / moroccan / tunisian / libyan', () {
+      for (final id in ['algiers', 'oran']) {
+        expect(DialectProfile.fromCity(cityById(id)).dialect, Dialect.algerian, reason: id);
+      }
+      for (final id in ['casablanca', 'rabat', 'marrakech']) {
+        expect(DialectProfile.fromCity(cityById(id)).dialect, Dialect.moroccan, reason: id);
+      }
+      for (final id in ['tunis', 'sfax']) {
+        expect(DialectProfile.fromCity(cityById(id)).dialect, Dialect.tunisian, reason: id);
+      }
+      for (final id in ['tripoli', 'benghazi']) {
+        expect(DialectProfile.fromCity(cityById(id)).dialect, Dialect.libyan, reason: id);
+      }
+    });
+
+    test('GPS in Maghreb boxes → matching dialect', () {
+      // Algiers
+      expect(DialectProfile.fromCity(City.custom(36.7538, 3.0588)).dialect, Dialect.algerian);
+      // Casablanca
+      expect(DialectProfile.fromCity(City.custom(33.5731, -7.5898)).dialect, Dialect.moroccan);
+      // Tunis
+      expect(DialectProfile.fromCity(City.custom(36.8065, 10.1815)).dialect, Dialect.tunisian);
+      // Tripoli
+      expect(DialectProfile.fromCity(City.custom(32.8872, 13.1913)).dialect, Dialect.libyan);
+    });
+
     test('GPS in Egypt box → egyptian', () {
       final c = City.custom(30.0444, 31.2357); // Cairo
       expect(DialectProfile.fromCity(c).dialect, Dialect.egyptian);
@@ -68,6 +94,38 @@ void main() {
       final d = DialectProfile.fromCity(cityById('dubai'));
       expect(d.coachVoiceAr(), contains('الخليجية'));
       expect(d.code, 'gulf');
+    });
+
+    test('Maghrebi coach voices and UI lines are local', () {
+      final dz = DialectProfile.fromCity(cityById('algiers'));
+      expect(dz.coachVoiceAr(), contains('الجزائرية'));
+      expect(dz.label('ar'), 'جزائرية');
+      expect(dz.greetingFor(DateTime(2026, 1, 1, 9), 'ar'), contains('لاباس'));
+      expect(dz.moodAsk('ar'), contains('لاباس'));
+
+      final ma = DialectProfile.fromCity(cityById('casablanca'));
+      expect(ma.coachVoiceAr(), contains('المغربية'));
+      expect(ma.label('ar'), 'مغربية');
+      expect(ma.greetingFor(DateTime(2026, 1, 1, 9), 'ar'), contains('لاباس'));
+
+      final tn = DialectProfile.fromCity(cityById('tunis'));
+      expect(tn.coachVoiceAr(), contains('التونسية'));
+      expect(tn.label('ar'), 'تونسية');
+      expect(tn.moodAsk('ar'), contains('شنوة'));
+
+      final ly = DialectProfile.fromCity(cityById('tripoli'));
+      expect(ly.coachVoiceAr(), contains('الليبية'));
+      expect(ly.label('ar'), 'ليبية');
+      expect(ly.code, 'libyan');
+    });
+
+    test('every Maghrebi city has a pin on the map box', () {
+      const lngMin = -13.5, lngMax = 62.0, latMin = 15.0, latMax = 40.0;
+      for (final id in ['casablanca', 'rabat', 'marrakech', 'algiers', 'oran', 'tunis', 'sfax', 'tripoli', 'benghazi']) {
+        final c = cityById(id);
+        expect(c.lng >= lngMin && c.lng <= lngMax, isTrue, reason: id);
+        expect(c.lat >= latMin && c.lat <= latMax, isTrue, reason: id);
+      }
     });
 
     test('UI labels are short and non-empty', () {

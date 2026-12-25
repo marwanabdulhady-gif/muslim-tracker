@@ -5,6 +5,7 @@ import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
+import '../logic/dialect_profile.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
@@ -189,7 +190,8 @@ class AdultFactory implements SectionFactory {
         emoji: heart.lastMood(day) ?? '🙂',
         progress: moods.length / moodSlots.length,
         summary: moods.isEmpty
-            ? l10n.get('moodAskShort')
+            ? DialectProfile.fromCity(ref.watch(cityProvider))
+                .moodAsk(ref.watch(localeProvider).languageCode, short: true)
             : [for (final s in moodSlots) moods[s.id] ?? '·'].join(' '),
         build: (c) => const MoodCard(index: 0),
       ),
