@@ -75,6 +75,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       title: l10n.get('appTitle'),
       subtitle: l10n.get('signUpSub'),
       leading: IconButton(
+        tooltip: l10n.get('back'),
         icon: const BackButtonIcon(),
         color: Colors.white,
         onPressed: () => Navigator.pop(context),

@@ -689,7 +689,7 @@ class CoachButton extends ConsumerWidget {
     // tests, and is genuinely unpleasant for anyone with a vestibular
     // disorder. Now it arrives once and then keeps still, and even the
     // arrival is skipped when the system asks for reduced motion.
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final reduceMotion = AppMotion.reduced(context);
 
     final note = ConstrainedBox(
       // Grandmother test: the coach note is a ≥48dp tap target with a word on it.
@@ -739,7 +739,7 @@ class CoachButton extends ConsumerWidget {
                         key: const Key('coachQuickActionsButton'),
                         width: 44,
                         height: 44,
-                        child: Icon(Icons.more_vert_rounded, size: 22, color: ink),
+                        child: Doodle(Icons.more_vert_rounded, size: 22, color: ink),
                       ),
                     ),
                   ),
@@ -1239,7 +1239,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(8),
                             child: Text('✨ ${l10n.get('aiThinking')}', style: context.text.bodyMedium?.copyWith(color: p.muted)),
-                          ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(begin: 0.4, end: 1, duration: 700.ms),
+                          ).animate(onPlay: (c) {
+                            if (!AppMotion.reduced(context)) c.repeat(reverse: true);
+                          }).fade(begin: 0.4, end: 1, duration: 700.ms),
                         );
                       }
                       final m = chat[i];

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../journal/doodle_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -152,7 +153,7 @@ class CoachPersonaPicker extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lock_outline_rounded, size: 15, color: p.muted),
+            Doodle(Icons.lock_outline_rounded, size: 15, color: p.muted),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -278,7 +279,7 @@ class OnboardTimeNote extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.schedule_rounded, size: 15, color: p.muted),
+        Doodle(Icons.schedule_rounded, size: 15, color: p.muted),
         const SizedBox(width: 5),
         Flexible(
           child: Text(
@@ -340,7 +341,7 @@ class _KunyaFieldState extends ConsumerState<KunyaField> {
             isDense: true,
             suffixIcon: IconButton(
               tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              icon: const Icon(Icons.close_rounded),
+              icon: const Doodle(Icons.close_rounded),
               onPressed: () {
                 _controller.clear();
                 ref.read(coachPersonaProvider.notifier).setKunya(null);

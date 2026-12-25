@@ -83,6 +83,33 @@ class AppMotion {
 
   /// Delay between staggered dashboard sections.
   static const Duration stagger = Duration(milliseconds: 70);
+
+  /// Whether the person using this phone has asked the system for less motion.
+  ///
+  /// Written after an audit found the app holding two opinions about this at
+  /// once. The coach's floating note carried a five-line comment citing WCAG
+  /// 2.2.2 — *nothing may move by itself for more than five seconds with no way
+  /// to stop it* — and carefully obeyed it. So did the dashboard's page turn,
+  /// the illustrations, the animated emoji and the Islamic pattern. Four other
+  /// things did not:
+  ///
+  ///   * the **score ring on the home screen** rotates back and forth forever,
+  ///     every 900ms, from the moment the day is complete and for as long as
+  ///     the app is open;
+  ///   * the **next-prayer doodle** bobs up and down forever, 1.3s a cycle;
+  ///   * the **unread family cheers badge** pulses forever, 600ms a cycle;
+  ///   * the **"thinking" line** in the coach chat fades in and out forever.
+  ///
+  /// The setting exists on every phone in accessibility options, and it is not
+  /// decoration: sustained movement is genuinely unpleasant for anyone with a
+  /// vestibular disorder. One helper, used everywhere, so the app cannot hold
+  /// two opinions about it again.
+  static bool reduced(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// [d] normally, and [Duration.zero] when less motion has been asked for.
+  static Duration perhaps(BuildContext context, Duration d) =>
+      reduced(context) ? Duration.zero : d;
 }
 
 /// Semantic colors for each area of the day. They stay the same across roles

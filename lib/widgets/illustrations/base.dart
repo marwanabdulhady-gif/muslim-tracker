@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../theme/app_tokens.dart';
 import '../../theme/app_palette.dart';
 
 /// Colors handed to every illustration painter.
@@ -82,7 +83,7 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduce = AppMotion.reduced(context);
     final colors = IlloColors.of(context, widget.color);
     return RepaintBoundary(
       child: AnimatedBuilder(

@@ -182,7 +182,7 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
                           }
                         },
                   child: busy
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const ButtonSpinner(color: Colors.white)
                       : Text(l10n.get(join ? 'familyJoinGo' : 'familyCreateGo')),
                 ),
               ],
@@ -260,7 +260,13 @@ class _FamilyBody extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                 decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(AppRadius.sm)),
                 child: Text('${state.unseen}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-              ).animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(end: 1.15, duration: 600.ms),
+              ).animate(
+                  // A badge that pulses forever at 600ms is exactly what the
+                  // coach note's own comment calls "genuinely unpleasant for
+                  // anyone with a vestibular disorder". Once, not forever.
+                  onPlay: (c) {
+                    if (!AppMotion.reduced(context)) c.repeat(reverse: true);
+                  }).scaleXY(end: 1.15, duration: 600.ms),
             ],
           ]),
           const SizedBox(height: 8),

@@ -92,6 +92,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
     InputDecoration deco(String key) => InputDecoration(
           labelText: l10n.get(key),
           suffixIcon: IconButton(
+            tooltip: l10n.get(_show ? 'hidePassword' : 'showPassword'),
             icon: Doodle(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
             onPressed: () => setState(() => _show = !_show),
           ),
@@ -126,7 +127,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
                 style: FilledButton.styleFrom(backgroundColor: p.pen, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: _busy ? null : _save,
                 child: _busy
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const ButtonSpinner(color: Colors.white)
                     : Text(l10n.get('pwSave')),
               ),
             ],

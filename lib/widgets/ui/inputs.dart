@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -89,6 +90,7 @@ class TodoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return Dismissible(
       key: ValueKey('todo_$label'),
@@ -137,12 +139,16 @@ class TodoTile extends StatelessWidget {
               if (onMove != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: '↪',
+                  // This tooltip used to be the single character '↪' — a
+                  // picture of an arrow, read aloud as "rightwards arrow with
+                  // hook" or as nothing at all. A word, please.
+                  tooltip: l10n.get('moveUp'),
                   icon: Doodle(Icons.redo_rounded, size: 18, color: p.muted),
                   onPressed: onMove,
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,
+                tooltip: l10n.get('delete'),
                 icon: Doodle(Icons.close_rounded, size: 18, color: p.muted),
                 onPressed: onDelete,
               ),

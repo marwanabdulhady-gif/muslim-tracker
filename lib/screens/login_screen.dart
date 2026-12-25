@@ -86,6 +86,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               decoration: InputDecoration(
                 labelText: '🔒 ${l10n.get('password')}',
                 suffixIcon: IconButton(
+                  tooltip: l10n.get(_obscure ? 'showPassword' : 'hidePassword'),
                   icon: Doodle(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.muted),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),

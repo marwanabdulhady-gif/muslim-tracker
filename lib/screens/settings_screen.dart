@@ -511,8 +511,9 @@ class _SeasonalSettingsBody extends ConsumerWidget {
                 ),
               ),
               IconButton(
+                tooltip: l10n.get('hijriLess'),
                 onPressed: offset > -2 ? () => ref.read(hijriOffsetProvider.notifier).set(offset - 1) : null,
-                icon: const Icon(Icons.remove_circle_outline),
+                icon: const Doodle(Icons.remove_circle_outline),
                 color: p.pen,
               ),
               Text(
@@ -520,8 +521,9 @@ class _SeasonalSettingsBody extends ConsumerWidget {
                 style: context.text.titleMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w800),
               ),
               IconButton(
+                tooltip: l10n.get('hijriMore'),
                 onPressed: offset < 2 ? () => ref.read(hijriOffsetProvider.notifier).set(offset + 1) : null,
-                icon: const Icon(Icons.add_circle_outline),
+                icon: const Doodle(Icons.add_circle_outline),
                 color: p.pen,
               ),
             ],

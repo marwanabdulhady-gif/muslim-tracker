@@ -49,7 +49,7 @@ class LocalModelStatus extends ConsumerWidget {
           Align(alignment: AlignmentDirectional.centerStart, child: _pencilButton(context, l10n.get('cancel'), n.cancelDownload)),
         ]),
       LocalStage.loading => Row(children: [
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: coachColor)),
+          const ButtonSpinner(color: coachColor),
           const SizedBox(width: 10),
           Expanded(child: Text(l10n.get('lcLoading'), style: context.text.bodyMedium?.copyWith(color: p.ink))),
         ]),
@@ -268,7 +268,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
             if (bytes != null)
               IconButton(
                 tooltip: l10n.get('lcRemove'),
-                icon: Doodle(Icons.delete_outline, color: p.margin),
+                icon: Doodle(Icons.delete_outline_rounded, color: p.margin),
                 onPressed: () async {
                   if (await _confirm(l10n.fmt('lcRemoveOne', {'m': m.name}), l10n.get('lcRemove'))) await _then(n.remove(m));
                 },
@@ -276,7 +276,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
             if (m.custom)
               IconButton(
                 tooltip: l10n.get('lcForget'),
-                icon: Doodle(Icons.close, color: p.muted),
+                icon: Doodle(Icons.close_rounded, color: p.muted),
                 onPressed: () async {
                   if (await _confirm(l10n.fmt('lcForgetAsk', {'m': m.name}), l10n.get('lcForget'))) await _then(n.forget(m));
                 },

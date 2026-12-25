@@ -246,6 +246,9 @@ class ChildFactory implements SectionFactory {
                   ),
                 ),
                 IconButton(
+                  // An IconButton's tooltip is also its screen-reader label;
+                  // without one this button was silent to both.
+                  tooltip: l10n.get('suggestedIdeas'),
                   icon: const Text('💡', style: TextStyle(fontSize: 22)),
                   onPressed: () => showModalBottomSheet(
                     context: context,

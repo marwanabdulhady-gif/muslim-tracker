@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../theme/app_tokens.dart';
 
 /// A faint tiled eight-point star (Khatam) pattern used behind hero areas.
 /// With [animate] the tiles drift very slowly to give the header some life.
@@ -41,7 +42,7 @@ class _IslamicPatternState extends State<IslamicPattern> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = AppMotion.reduced(context);
     return IgnorePointer(
       child: RepaintBoundary(
         child: AnimatedBuilder(

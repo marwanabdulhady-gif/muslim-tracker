@@ -274,6 +274,129 @@ void main() {
         reason: 'Use PageHeading, which owns the title, the squiggle and the subtitle gap:\n${offenders.join('\n')}');
   });
 
+  test('the app draws its icons with one hand, not two', () {
+    // The journal's icons are hand-drawn: wobbly strokes, round ends, a little
+    // overshoot. `Doodle` falls back to a plain Material `Icon` when it has no
+    // glyph — silently, with no warning and no visible seam in the code. So
+    // the app asked for twenty-six different icons and got twenty-two in the
+    // journal's pen and four in crisp geometric Material, side by side. Two of
+    // those four were icons that already had a glyph, asked for under a
+    // different Material name.
+    final doodleSource = File('lib/widgets/journal/doodle_icons.dart').readAsStringSync();
+    final glyphs = RegExp(r'Icons\.(\w+)\s*:').allMatches(doodleSource).map((m) => m.group(1)!).toSet();
+
+    final rawIcons = <String>[];
+    final missingGlyphs = <String>[];
+    final rawIcon = RegExp(r'(?<![A-Za-z])Icon\((?:const )?Icons\.(\w+)');
+    final doodleUse = RegExp(r'Doodle\((?:const )?Icons\.(\w+)');
+    for (final f in dartFiles()) {
+      if (f.path.endsWith('doodle_icons.dart')) continue;
+      final lines = f.readAsLinesSync();
+      for (var n = 0; n < lines.length; n++) {
+        final line = lines[n];
+        if (line.trimLeft().startsWith('//')) continue;
+        final r = rawIcon.firstMatch(line);
+        if (r != null) rawIcons.add('${f.path}:${n + 1} Icon(Icons.${r.group(1)}) — use Doodle');
+        for (final m in doodleUse.allMatches(line)) {
+          if (!glyphs.contains(m.group(1))) {
+            missingGlyphs.add('${f.path}:${n + 1} Doodle(Icons.${m.group(1)}) has no hand-drawn glyph, '
+                'so it silently renders a plain Material icon');
+          }
+        }
+      }
+    }
+    expect(rawIcons, isEmpty, reason: rawIcons.join('\n'));
+    expect(missingGlyphs, isEmpty, reason: missingGlyphs.join('\n'));
+  });
+
+  test('every icon-only button can say what it does', () {
+    // In Flutter an IconButton's tooltip *is* its screen-reader label. Without
+    // one the button is silent when read aloud and shows nothing when held —
+    // which matters here more than most apps, because the brief for this one is
+    // that a grandmother should be able to use it.
+    //
+    // Eight of them had none. One had `tooltip: '↪'` — a picture of an arrow,
+    // read aloud as "rightwards arrow with hook" or as nothing.
+    final offenders = <String>[];
+    for (final f in dartFiles()) {
+      if (f.path.endsWith('doodle_icons.dart')) continue;
+      final src = f.readAsStringSync();
+      final lines = src.split('\n');
+      for (var n = 0; n < lines.length; n++) {
+        if (!RegExp(r'\bIconButton\s*\(').hasMatch(lines[n])) continue;
+        // Look at this line and the next few, which is where the arguments are.
+        final window = lines.sublist(n, (n + 6).clamp(0, lines.length)).join(' ');
+        if (!window.contains('tooltip:')) offenders.add('${f.path}:${n + 1} ${lines[n].trim()}');
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'An IconButton without a tooltip has no accessible name:\n${offenders.join('\n')}');
+  });
+
+  test('nothing moves forever when less motion has been asked for', () {
+    // WCAG 2.2.2: nothing may move by itself for more than five seconds with no
+    // way to stop it. The coach's floating note cites that rule in a comment
+    // and obeys it — and in the same app the home screen's score ring rocked
+    // back and forth forever once the day was complete, the next-prayer doodle
+    // bobbed forever, the unread-cheers badge pulsed forever, the coach's
+    // "thinking" line faded in and out forever, and the water surface rippled
+    // forever. The app knew the rule and applied it in five places out of ten.
+    //
+    // This is a file-level check rather than a line-level one on purpose. Three
+    // of the repeating animations in the app are guarded *away from the
+    // `repeat()` itself* — the next-prayer doodle returns early from a Builder,
+    // and the Islamic pattern and the water glass keep their controller running
+    // and neutralise its value on the way into the painter. All three are
+    // correct. A guard that demanded the check on the same line would have
+    // failed them, and the honest fix is to state what is actually being
+    // checked: a file that starts something repeating must know about reduced
+    // motion somewhere.
+    final offenders = <String>[];
+    for (final f in dartFiles()) {
+      final src = f.readAsStringSync();
+      if (src.contains('AppMotion.reduced(')) continue;
+      final lines = src.split('\n');
+      for (var n = 0; n < lines.length; n++) {
+        final line = lines[n];
+        if (line.trimLeft().startsWith('//')) continue;
+        if (line.contains('repeat(')) offenders.add('${f.path}:${n + 1} ${line.trim()}');
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'A repeating animation must respect AppMotion.reduced(context) somewhere in its file:\n${offenders.join('\n')}');
+  });
+
+  test('the reduced-motion answer is read in exactly one way', () {
+    // Five different spellings of the same question were in use. They now all
+    // go through AppMotion.reduced, so the app cannot hold two opinions.
+    final offenders = <String>[];
+    for (final f in dartFiles()) {
+      if (f.path.endsWith('app_tokens.dart')) continue;
+      if (f.path.endsWith('offscreen.dart')) continue; // constructs the data, does not read it
+      final lines = f.readAsLinesSync();
+      for (var n = 0; n < lines.length; n++) {
+        final line = lines[n];
+        if (line.trimLeft().startsWith('//')) continue;
+        if (line.contains('disableAnimations')) offenders.add('${f.path}:${n + 1} ${line.trim()}');
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'Use AppMotion.reduced(context):\n${offenders.join('\n')}');
+  });
+
+  test('the spinner inside a button is one widget, not three sizes', () {
+    final offenders = <String>[];
+    final handRolled = RegExp(r'CircularProgressIndicator\(strokeWidth: 2');
+    for (final f in dartFiles()) {
+      if (f.path.endsWith('motion.dart')) continue;
+      final lines = f.readAsLinesSync();
+      for (var n = 0; n < lines.length; n++) {
+        if (handRolled.hasMatch(lines[n])) offenders.add('${f.path}:${n + 1} ${lines[n].trim()}');
+      }
+    }
+    expect(offenders, isEmpty, reason: 'Use ButtonSpinner:\n${offenders.join('\n')}');
+  });
+
   test('the slur never appears in any shipped text', () {
     // Standing instruction: «مبنقولش نجسه خالص، دي كلمة عيب في العرف» — not
     // even to deny it. `l10n_keys_test.dart` already scans the whole

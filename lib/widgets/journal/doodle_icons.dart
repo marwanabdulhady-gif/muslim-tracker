@@ -161,6 +161,16 @@ Path _starPath() {
 
 Path _box(double l, double t, double r, double b) => Path()..addRRect(RRect.fromLTRBR(l, t, r, b, const Radius.circular(2)));
 
+void _lockFill(_Pen p) {
+  p.path(_box(4.5, 10.5, 19.5, 21), fill: true);
+  p.path(Path()
+    ..moveTo(8, 10.5)
+    ..lineTo(8, 7.5)
+    ..quadraticBezierTo(8, 3.2, 12, 3.2)
+    ..quadraticBezierTo(16, 3.2, 16, 7.5)
+    ..lineTo(16, 10.5));
+}
+
 void _chevron(_Pen p, bool left) =>
     left ? p.line(const [Offset(15, 5), Offset(8.5, 12), Offset(15, 19)]) : p.line(const [Offset(9, 5), Offset(15.5, 12), Offset(9, 19)]);
 
@@ -307,6 +317,77 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(17, 12), Offset(17, 15.5)]);
     p.line(const [Offset(20, 12), Offset(20, 14.5)]);
   },
+  // ---------------------------------------------------------------------
+  // Seven icons the app was already drawing in plain Material style.
+  //
+  // `Doodle` falls back to a regular `Icon` when it has no hand-drawn glyph
+  // for something, and it does so silently — no warning, no failing test, no
+  // visible seam in the code. So the app asked for twenty-six different icons
+  // and got twenty-two in the journal's own wobbly pen and four in crisp
+  // geometric Material, sitting next to each other on the same screen. Two of
+  // those four were the *same icon* as one that already had a glyph, asked for
+  // under a different Material name: `Icons.close` instead of
+  // `Icons.close_rounded`, `Icons.delete_outline` instead of
+  // `Icons.delete_outline_rounded`. Two close buttons in one app, drawn by two
+  // different hands, for no reason anybody chose.
+  //
+  // Drawn here in the same pen as the rest. ----------------------------------
+
+  /// A map pin — the marker on the city picker.
+  Icons.place: (p) {
+    p.circle(const Offset(12, 9.5), 5);
+    p.line(const [Offset(7.6, 12.6), Offset(12, 21), Offset(16.4, 12.6)]);
+    p.dot(const Offset(12, 9.5), 1.7);
+  },
+
+  /// "Use my location" — a sight with a dot in the middle.
+  Icons.my_location: (p) {
+    p.circle(const Offset(12, 12), 6.5);
+    p.dot(const Offset(12, 12), 1.9);
+    p.line(const [Offset(12, 2.2), Offset(12, 5.2)]);
+    p.line(const [Offset(12, 18.8), Offset(12, 21.8)]);
+    p.line(const [Offset(2.2, 12), Offset(5.2, 12)]);
+    p.line(const [Offset(18.8, 12), Offset(21.8, 12)]);
+  },
+
+  /// A padlock — "this stays on your phone".
+  Icons.lock_outline_rounded: (p) {
+    p.path(_box(4.5, 10.5, 19.5, 21));
+    p.path(Path()
+      ..moveTo(8, 10.5)
+      ..lineTo(8, 7.5)
+      ..quadraticBezierTo(8, 3.2, 12, 3.2)
+      ..quadraticBezierTo(16, 3.2, 16, 7.5)
+      ..lineTo(16, 10.5));
+    p.dot(const Offset(12, 14.5), 1.4);
+    p.line(const [Offset(12, 15.5), Offset(12, 18)]);
+  },
+  Icons.lock_outline: (p) => _lockFill(p),
+
+  /// Sliders — "tune this".
+  Icons.tune: (p) {
+    p.line(const [Offset(3.5, 7), Offset(20.5, 7)]);
+    p.circle(const Offset(9, 7), 2.4, fill: true);
+    p.line(const [Offset(3.5, 12.5), Offset(20.5, 12.5)]);
+    p.circle(const Offset(15.5, 12.5), 2.4, fill: true);
+    p.line(const [Offset(3.5, 18), Offset(20.5, 18)]);
+    p.circle(const Offset(7.5, 18), 2.4, fill: true);
+  },
+
+  /// Plus and minus inside a circle, for the steppers in settings.
+  Icons.add_circle_outline: (p) {
+    p.circle(const Offset(12, 12), 8.5);
+    p.line(const [Offset(12, 7.8), Offset(12, 16.2)]);
+    p.line(const [Offset(7.8, 12), Offset(16.2, 12)]);
+  },
+  Icons.remove_circle_outline: (p) {
+    p.circle(const Offset(12, 12), 8.5);
+    p.line(const [Offset(7.8, 12.2), Offset(16.2, 11.8)]);
+  },
+
+  /// A plain small dot, used as a bullet.
+  Icons.circle: (p) => p.dot(const Offset(12, 12), 6.5),
+
   Icons.add_home_rounded: (p) {
     p.line(const [Offset(3, 11), Offset(12, 3.5), Offset(21, 11)]);
     p.line(const [Offset(5.5, 9), Offset(5.5, 20.5), Offset(18.5, 20.5), Offset(18.5, 9)]);

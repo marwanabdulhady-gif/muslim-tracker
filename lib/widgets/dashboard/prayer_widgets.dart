@@ -182,9 +182,13 @@ class NextPrayerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(doodle, style: const TextStyle(fontSize: 34))
-                    .animate(onPlay: (c) => c.repeat(reverse: true))
-                    .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
+                Builder(builder: (context) {
+                  final moon = Text(doodle, style: const TextStyle(fontSize: 34));
+                  if (AppMotion.reduced(context)) return moon;
+                  return moon
+                      .animate(onPlay: (c) => c.repeat(reverse: true))
+                      .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut);
+                }),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

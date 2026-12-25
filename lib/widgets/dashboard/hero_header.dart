@@ -323,10 +323,13 @@ class _ScoreRing extends StatelessWidget {
         ],
       ),
     );
-    if (score.progress >= 1) {
-      ring = ring
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .rotate(begin: -0.01, end: 0.01, duration: 900.ms, curve: Curves.easeInOut);
+    // It used to rock back and forth forever from the moment the day was
+    // done. A one-off wiggle to say "you did it" is a celebration; the same
+    // wiggle repeating for the rest of the afternoon is a hazard, and WCAG
+    // 2.2.2 names it. So: once, and not at all if less motion was asked for.
+    if (score.progress >= 1 && !AppMotion.reduced(context)) {
+      ring = ring.animate().rotate(
+          begin: -0.01, end: 0.01, duration: AppMotion.ring, curve: Curves.easeInOut);
     }
     return ring;
   }

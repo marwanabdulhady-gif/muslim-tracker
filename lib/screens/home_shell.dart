@@ -153,7 +153,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // some phones. Here the offset is derived from the tabs' own height, which
     // this file already knows exactly.
     final showCoach = _index == 0 && ref.watch(coachFabVisibleProvider);
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final reduceMotion = AppMotion.reduced(context);
 
     return Scaffold(
       extendBody: true,

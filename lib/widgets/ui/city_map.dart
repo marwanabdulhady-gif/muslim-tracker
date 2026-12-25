@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../journal/doodle_icons.dart';
 import '../../theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -120,7 +121,7 @@ class _Pin extends StatelessWidget {
                     color: p.highlighter.withValues(alpha: 0.9),
                   ),
                 ),
-              Icon(Icons.place, size: selected ? 22 : 16, color: color),
+              Doodle(Icons.place, size: selected ? 22 : 16, color: color),
             ],
           ),
         ),
@@ -157,7 +158,7 @@ class _GpsButton extends ConsumerWidget {
           },
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: Icon(Icons.my_location, size: 18, color: p.pen),
+            child: Doodle(Icons.my_location, size: 18, color: p.pen),
           ),
         ),
       ),

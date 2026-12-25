@@ -41,9 +41,12 @@ class _WaterGlassState extends State<WaterGlass> with SingleTickerProviderStateM
       curve: AppMotion.emphasized,
       builder: (context, level, _) => AnimatedBuilder(
         animation: _wave,
+        // The water surface ripples forever, which is lovely and is also
+        // continuous movement with no way to stop it. Held still when the
+        // system has been asked for less motion.
         builder: (context, _) => CustomPaint(
           size: Size(widget.width, widget.height),
-          painter: _GlassPainter(level, _wave.value, widget.color),
+          painter: _GlassPainter(level, AppMotion.reduced(context) ? 0.0 : _wave.value, widget.color),
         ),
       ),
     );

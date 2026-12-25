@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../journal/doodle_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -567,7 +568,7 @@ class _Assurance extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.favorite_rounded, size: 16, color: ink),
+          Doodle(Icons.favorite_rounded, size: 16, color: ink),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -624,7 +625,7 @@ class _DoLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.circle, size: 8, color: ink),
+          Doodle(Icons.circle, size: 8, color: ink),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

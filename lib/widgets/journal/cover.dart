@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import '../../theme/app_tokens.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../theme/app_palette.dart';
@@ -166,11 +167,7 @@ class InkButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Center(
           child: loading
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: p.paper),
-                )
+              ? ButtonSpinner(color: p.paper, size: 22)
               : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
         ),
       ),

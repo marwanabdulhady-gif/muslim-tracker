@@ -84,7 +84,7 @@ class Celebration {
   static void burst(BuildContext context, {List<Color>? colors, int count = 70}) {
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+    if (AppMotion.reduced(context)) return;
     HapticFeedback.mediumImpact();
     late OverlayEntry entry;
     entry = OverlayEntry(
@@ -210,4 +210,30 @@ class _BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BurstPainter old) => old.t != t;
+}
+
+/// The spinner that appears inside a button while its work is running.
+///
+/// The app had three of these, hand-written each time, at 18dp, 20dp and 22dp,
+/// with the stroke written out by hand each time too. Same object, same job,
+/// three sizes — which is how a UI stops feeling like one thing without anyone
+/// being able to say why.
+///
+/// The colour defaults to whatever the button's own foreground is, so a
+/// spinner inside a filled pen-coloured button is paper-coloured and one inside
+/// a plain button is pen-coloured, without either call site having to know.
+class ButtonSpinner extends StatelessWidget {
+  final Color? color;
+  final double size;
+  const ButtonSpinner({super.key, this.color, this.size = 20});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: color ?? DefaultTextStyle.of(context).style.color,
+        ),
+      );
 }

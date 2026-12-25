@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../theme/app_tokens.dart';
 
 import '../journal/doodle_icons.dart';
 
@@ -32,7 +33,7 @@ class _AnimatedEmojiState extends State<AnimatedEmoji> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduce = AppMotion.reduced(context);
     final s = widget.size;
     return SizedBox(
       width: s * 1.5,
