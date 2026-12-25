@@ -14,7 +14,10 @@ import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
+import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/onboarding_screen.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/providers/ui_chrome_provider.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/habit_meta.dart';
 
@@ -163,5 +166,51 @@ void main() {
     expect(src, contains('onAction:'));
     expect(File('lib/screens/home_shell.dart').readAsStringSync(),
         contains('ref.watch(homeTabProvider)'));
+  });
+
+  testWidgets('back from a side tab returns to Today; re-tap scrolls to top',
+      (tester) async {
+    bigScreen(tester);
+    final container = ProviderContainer(overrides: [
+      userRoleProvider.overrideWith(
+          (ref) => UserRoleNotifier()..setRole(UserRole.adultFemale)),
+      localeProvider.overrideWith((ref) => LocaleNotifier()..setLocale('en')),
+      onboardedProvider.overrideWith((ref) => OnboardedNotifier()..complete()),
+    ]);
+    addTearDown(container.dispose);
+    container.read(homeTabProvider.notifier).state = 2;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: AppThemes.getTheme(UserRole.adultFemale, lang: 'en'),
+        locale: const Locale('en'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        home: const HomeShell(),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+
+    // Scroll Settings down, re-tap its tab, land back at the top.
+    await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -600));
+    await tester.pump(const Duration(milliseconds: 600));
+    final en = AppLocalizations(const Locale('en'));
+    await tester.tap(find.text(en.get('settings')).last);
+    await tester.pump(const Duration(seconds: 1));
+    final pos = tester.state<ScrollableState>(find.byType(Scrollable).last).position;
+    expect(pos.pixels, 0);
+
+    // System back from Settings goes to Today, not out of the app.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    await navigator.maybePop();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(container.read(homeTabProvider), 0);
+    expect(find.byType(HomeShell), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 }

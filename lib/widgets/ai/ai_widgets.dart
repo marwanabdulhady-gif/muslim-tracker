@@ -1373,11 +1373,17 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                 child: Row(children: [
                   Expanded(
-                    child: TextField(
+                    child: Semantics(
+                      label: l10n.get(logMode ? 'logMode' : 'coachTitle'),
+                      child: TextField(
                       controller: _input,
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 600,
+                      // Sentence capitalisation for English; Arabic is
+                      // unaffected. Hint-only fields announce nothing to a
+                      // screen reader once text exists, so label it too.
+                      textCapitalization: TextCapitalization.sentences,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
@@ -1386,6 +1392,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                         filled: true,
                         fillColor: p.card,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+                      ),
                       ),
                     ),
                   ),

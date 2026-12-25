@@ -217,14 +217,23 @@ class _ViewHeader extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 22, AppSpace.page, 16),
       child: Row(
         children: [
-          Highlight(
-            color: p.highlighter,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink)),
+          // Flexible, not Spacer: at large text scale the title plus the
+          // two view options overflowed the row and clipped the switch.
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Highlight(
+                color: p.highlighter,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.headlineSmall?.copyWith(color: p.ink)),
+                ),
+              ),
             ),
           ),
-          const Spacer(),
           opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
           opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
         ],

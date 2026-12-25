@@ -38,6 +38,12 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   Timer? _debounce;
 
+  /// One scroll controller per tab, handed to each page through
+  /// PrimaryScrollController so re-tapping the open tab can return it to
+  /// the top — the gesture every three-tab app trains people to expect.
+  /// Without it, a long Today page meant a long thumb-drag back up.
+  final _tabScroll = [ScrollController(), ScrollController(), ScrollController()];
+
   StreamSubscription<Uri?>? _widgetTaps;
 
   @override
@@ -68,6 +74,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void dispose() {
     _debounce?.cancel();
     _widgetTaps?.cancel();
+    for (final c in _tabScroll) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -154,7 +163,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final showCoach = index == 0 && ref.watch(coachFabVisibleProvider);
     final reduceMotion = AppMotion.reduced(context);
 
-    return Scaffold(
+    // UX: system back from Insights/Settings returns to Today instead of
+    // leaving the app. Back meant "up one level" everywhere else in her
+    // phone; here it used to close the notebook from two of three tabs.
+    return PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(homeTabProvider.notifier).state = 0;
+      },
+      child: Scaffold(
       extendBody: true,
       body: Stack(
         children: [
@@ -164,7 +181,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           // top of Today (and Settings search/scroll reset too) — the single
           // most repeated friction in a three-tab app. Offstage tabs are
           // excluded from semantics by IndexedStack itself.
-          IndexedStack(index: index, children: _pages),
+          IndexedStack(
+            index: index,
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                PrimaryScrollController(controller: _tabScroll[i], child: _pages[i]),
+            ],
+          ),
           if (index == 0)
             PositionedDirectional(
               end: AppSpace.page,
@@ -199,10 +222,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         tabs: tabs,
         index: index,
         onTap: (i) {
-          if (i == index) return;
           HapticFeedback.selectionClick();
+          if (i == index) {
+            final c = _tabScroll[i];
+            if (c.hasClients && c.offset > 0) {
+              if (reduceMotion) {
+                c.jumpTo(0);
+              } else {
+                c.animateTo(0, duration: AppMotion.medium, curve: AppMotion.emphasized);
+              }
+            }
+            return;
+          }
           ref.read(homeTabProvider.notifier).state = i;
         },
+      ),
       ),
     );
   }
