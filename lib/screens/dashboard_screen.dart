@@ -180,23 +180,31 @@ class _ViewHeader extends ConsumerWidget {
     final mode = ref.watch(overviewModeProvider);
     Widget opt(String m, IconData icon, String label) {
       final sel = mode == m;
-      return TapScale(
+      // UX/a11y: was ~24dp tall with no semantics; now a 48dp target that
+      // announces itself as a selected/unselected button.
+      return Semantics(
+        button: true,
+        selected: sel,
+        label: label,
+        child: TapScale(
         onTap: () {
           ref.read(overviewModeProvider.notifier).state = m;
           Hive.box('settings').put('overviewMode', m);
         },
         child: AnimatedContainer(
           duration: AppMotion.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: sel ? p.highlighter : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             Doodle(icon, size: 16, color: sel ? p.pen : p.muted),
             const SizedBox(width: 3),
             Text(label, style: context.text.labelMedium?.copyWith(color: sel ? p.pen : p.muted)),
           ]),
+        ),
         ),
       );
     }

@@ -188,6 +188,10 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(4.5, 12), Offset(19.5, 12)]);
   },
   Icons.remove_rounded: (p) => p.line(const [Offset(4.5, 12.3), Offset(19.5, 11.7)]),
+  Icons.search: (p) {
+    p.circle(const Offset(10.5, 10.5), 6.5);
+    p.line(const [Offset(15.5, 15.5), Offset(20.5, 20.5)]);
+  },
   Icons.close_rounded: (p) {
     p.line(const [Offset(6, 6), Offset(18, 18)]);
     p.line(const [Offset(18, 6), Offset(6, 18)]);

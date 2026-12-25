@@ -31,6 +31,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 /// they already had.
 const _kMadhab = 'asrMadhab';
 const _kHighLat = 'highLatitudeRule';
+const _kCalcMethod = 'calculationMethod';
 
 /// Which school's rule to use for Asr.
 enum AsrMadhab {
@@ -74,6 +75,56 @@ enum HighLatitudeChoice {
         HighLatitudeChoice.middleOfTheNight => 'highLatMiddle',
         HighLatitudeChoice.seventhOfTheNight => 'highLatSeventh',
         HighLatitudeChoice.twilightAngle => 'highLatTwilight',
+      };
+}
+
+
+/// Which authority's angles to use for Fajr and Isha (roadmap 14).
+///
+/// Until now the method came only from the chosen city (or, for GPS, from a
+/// rough regional box). That is right for most people and stays the default:
+/// [automatic] means "the city's method", so nobody's times move. But a person
+/// whose mosque follows a different authority — Umm al-Qura in Cairo, MWL in
+/// Riyadh, ISNA in North America — had no way to say so. The choice is theirs
+/// to make explicitly; like the madhab, it is never inferred for them.
+enum CalculationMethodChoice {
+  /// The city's own method — exactly the behaviour before this setting.
+  automatic,
+  ummAlQura,
+  muslimWorldLeague,
+  egyptian,
+  karachi,
+  northAmerica,
+  dubai,
+  kuwait,
+  qatar,
+  turkey;
+
+  /// The adhan method, or null for [automatic] (use the city's).
+  CalculationMethod? get adhanValue => switch (this) {
+        CalculationMethodChoice.automatic => null,
+        CalculationMethodChoice.ummAlQura => CalculationMethod.umm_al_qura,
+        CalculationMethodChoice.muslimWorldLeague => CalculationMethod.muslim_world_league,
+        CalculationMethodChoice.egyptian => CalculationMethod.egyptian,
+        CalculationMethodChoice.karachi => CalculationMethod.karachi,
+        CalculationMethodChoice.northAmerica => CalculationMethod.north_america,
+        CalculationMethodChoice.dubai => CalculationMethod.dubai,
+        CalculationMethodChoice.kuwait => CalculationMethod.kuwait,
+        CalculationMethodChoice.qatar => CalculationMethod.qatar,
+        CalculationMethodChoice.turkey => CalculationMethod.turkey,
+      };
+
+  String get l10nKey => switch (this) {
+        CalculationMethodChoice.automatic => 'calcMethodAuto',
+        CalculationMethodChoice.ummAlQura => 'calcMethodUmmAlQura',
+        CalculationMethodChoice.muslimWorldLeague => 'calcMethodMwl',
+        CalculationMethodChoice.egyptian => 'calcMethodEgyptian',
+        CalculationMethodChoice.karachi => 'calcMethodKarachi',
+        CalculationMethodChoice.northAmerica => 'calcMethodIsna',
+        CalculationMethodChoice.dubai => 'calcMethodDubai',
+        CalculationMethodChoice.kuwait => 'calcMethodKuwait',
+        CalculationMethodChoice.qatar => 'calcMethodQatar',
+        CalculationMethodChoice.turkey => 'calcMethodTurkey',
       };
 }
 
@@ -145,5 +196,33 @@ class HighLatitudeNotifier extends StateNotifier<HighLatitudeChoice> {
   void set(HighLatitudeChoice h) {
     state = h;
     writeHighLatitude(h);
+  }
+}
+
+CalculationMethodChoice readCalculationMethod() {
+  try {
+    final saved = Hive.box('settings').get(_kCalcMethod, defaultValue: CalculationMethodChoice.automatic.name) as String;
+    return CalculationMethodChoice.values.firstWhere((c) => c.name == saved, orElse: () => CalculationMethodChoice.automatic);
+  } catch (_) {
+    return CalculationMethodChoice.automatic;
+  }
+}
+
+void writeCalculationMethod(CalculationMethodChoice c) {
+  try {
+    Hive.box('settings').put(_kCalcMethod, c.name);
+  } catch (_) {}
+}
+
+/// The chosen calculation method. Changing it re-reads every prayer time.
+final calculationMethodProvider =
+    StateNotifierProvider<CalculationMethodNotifier, CalculationMethodChoice>((ref) => CalculationMethodNotifier());
+
+class CalculationMethodNotifier extends StateNotifier<CalculationMethodChoice> {
+  CalculationMethodNotifier() : super(readCalculationMethod());
+
+  void set(CalculationMethodChoice c) {
+    state = c;
+    writeCalculationMethod(c);
   }
 }

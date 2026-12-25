@@ -30,9 +30,15 @@ import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/data_export_card.dart';
 import '../widgets/settings/qibla_card.dart';
 import '../widgets/settings/white_days_card.dart';
+import '../widgets/settings/sunnah_fasting_card.dart';
 import '../widgets/settings/zakat_card.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/madhab_card.dart';
+import '../widgets/settings/calculation_method_card.dart';
+import '../widgets/settings/wellbeing_card.dart';
+import '../widgets/settings/settings_search.dart';
+import '../widgets/settings/hide_numbers_card.dart';
+import '../logic/settings_search.dart';
 import '../widgets/settings/quiet_hours_card.dart';
 import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
@@ -41,11 +47,25 @@ import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
 
 /// The journal's back page: who's writing, language, paper color, account.
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
@@ -119,6 +139,8 @@ class SettingsScreen extends ConsumerWidget {
             QiblaCard(),
             SizedBox(height: 16),
             WhiteDaysCard(),
+            SizedBox(height: 16),
+            SunnahFastingCard(),
           ],
         ),
       ),
@@ -149,9 +171,9 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       const SizedBox(height: 26),
-      const AiSettingsCard(),
-      const LocalModelsSettingsCard(),
-      const FunRemindersCard(index: 7),      const SizedBox(height: 26),
+      const _Tagged('ai coach assistant نموذج ذكاء مدرب', AiSettingsCard()),
+      const _Tagged('local model offline نموذج محلي بدون نت', LocalModelsSettingsCard()),
+      const _Tagged('fun reminders تذكيرات مرحة', FunRemindersCard(index: 7)),      const SizedBox(height: 26),
       SectionCard(
         index: 1,
         title: l10n.get('language'),
@@ -266,6 +288,35 @@ class SettingsScreen extends ConsumerWidget {
           color: CategoryColors.prayer,
           child: const MadhabCard(),
         ),
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 17,
+          title: l10n.get('calcMethodTitle'),
+          subtitle: l10n.get('calcMethodSub'),
+          emoji: '🧭',
+          color: CategoryColors.prayer,
+          child: const CalculationMethodCard(),
+        ),
+        const SizedBox(height: 26),
+        // Roadmap 10: opt-in, local-only, adult-only (the summary voice is
+        // an adult's, and a child's notebook carries no usage accounting).
+        SectionCard(
+          index: 18,
+          title: l10n.get('wellbeingTitle'),
+          subtitle: l10n.get('wellbeingSub'),
+          emoji: '🌿',
+          color: p.accent,
+          child: const WellbeingCard(),
+        ),
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 19,
+          title: l10n.get('hideNumbersTitle'),
+          subtitle: l10n.get('hideNumbersSub'),
+          emoji: '🌿',
+          color: p.accent,
+          child: const HideNumbersCard(),
+        ),
         if (role == UserRole.adultFemale) ...[
           const SizedBox(height: 26),
           SectionCard(
@@ -298,7 +349,7 @@ class SettingsScreen extends ConsumerWidget {
       ),
       if (user != null) ...[
         const SizedBox(height: 26),
-        BackupCard(uid: user.id, index: 8),
+        _Tagged('backup cloud نسخة احتياطية سحابة', BackupCard(uid: user.id, index: 8)),
       ],
       if (role != UserRole.child) ...[
         const SizedBox(height: 26),
@@ -398,6 +449,18 @@ class SettingsScreen extends ConsumerWidget {
       ),
     ];
 
+    // UX: eighteen-plus sections is a scroll, not a choice. While searching,
+    // only matching sections stay (spacers/title/stamp step aside); clearing
+    // the search restores the page exactly as it was — nothing is hidden by
+    // default, the filter is entirely hers.
+    final searching = _query.trim().isNotEmpty;
+    bool matches(Widget w) => switch (w) {
+          SectionCard(:final title, :final subtitle) => matchesSettingsQuery(_query, [title, subtitle]),
+          _Tagged(:final keywords) => matchesSettingsQuery(_query, [keywords]),
+          _ => false,
+        };
+    final visible = searching ? sections.where(matches).toList() : sections;
+
     return SingleChildScrollView(
       child: PaperBackground(
         kind: PaperKind.dots,
@@ -407,8 +470,21 @@ class SettingsScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < sections.length; i++)
-                sections[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.05),
+              if (searching) _Title(l10n.get('settings')),
+              if (!searching && visible.isNotEmpty) visible.first,
+              SettingsSearchField(
+                controller: _searchController,
+                onChanged: (q) => setState(() => _query = q),
+              ),
+              if (searching && visible.isEmpty)
+                SettingsSearchEmpty(onClear: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                }),
+              for (var i = searching ? 0 : 1; i < visible.length; i++) ...[
+                if (searching && i > 0) const SizedBox(height: 26),
+                visible[i].animate(delay: AppMotion.stagger * i).fadeIn(duration: 350.ms).slideY(begin: 0.05),
+              ],
               const SizedBox(height: 120),
             ],
           ),
@@ -731,4 +807,16 @@ class _CoachPersonaSettingsBody extends ConsumerWidget {
       ],
     );
   }
+}
+
+
+/// Marks a settings entry that is not a [SectionCard] with search keywords
+/// (both languages) so Settings search can find it too.
+class _Tagged extends StatelessWidget {
+  final String keywords;
+  final Widget child;
+  const _Tagged(this.keywords, this.child);
+
+  @override
+  Widget build(BuildContext context) => child;
 }
