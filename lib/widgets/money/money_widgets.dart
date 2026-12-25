@@ -37,12 +37,27 @@ class ExpensePanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final doc = ref.watch(expensesProvider);
+    // Slice, not the whole doc: SMS snooze/seen and learned-merchant writes
+    // must not rebuild this panel (expensePanelSliceProvider).
+    final slice = ref.watch(expensePanelSliceProvider);
     final date = ref.watch(currentDateProvider);
     final day = dayKey(date);
-    final today = doc.on(day).reversed.toList();
-    final month = doc.monthTotal(date);
-    final cur = l10n.get('cur_${doc.currency}');
+    // One pass for today's rows, today's total and the month total —
+    // was three full scans of the items list in every build.
+    final monthPrefix = day.substring(0, 8); // "2026-12-"
+    final today = <Expense>[];
+    var totalToday = 0.0;
+    var month = 0.0;
+    for (final e in slice.items) {
+      if (e.day == day) {
+        today.add(e);
+        totalToday += e.amount;
+      }
+      if (e.day.startsWith(monthPrefix)) month += e.amount;
+    }
+    final todayRows = today.reversed.toList();
+    final cur = l10n.get('cur_${slice.currency}');
+    final last = slice.items.isEmpty ? null : slice.items.last;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -54,7 +69,7 @@ class ExpensePanel extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(l10n.get('spentToday'), style: context.text.labelMedium?.copyWith(color: p.muted)),
-                  Text('${money(doc.totalOn(day))} $cur',
+                  Text('${money(totalToday)} $cur',
                       style: context.text.headlineSmall?.copyWith(color: moneyColor, fontWeight: FontWeight.w800)),
                 ],
               ),
@@ -67,14 +82,14 @@ class ExpensePanel extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 6),
-        _MonthBar(spent: month, budget: doc.monthlyBudget, cur: cur),
+        _MonthBar(spent: month, budget: slice.monthlyBudget, cur: cur),
         const SizedBox(height: 12),
-        if (today.isEmpty)
+        if (todayRows.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(l10n.get('noSpendingToday'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
           ),
-        for (final e in today) ExpenseTile(expense: e, cur: cur),
+        for (final e in todayRows) ExpenseTile(expense: e, cur: cur),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -120,6 +135,46 @@ class ExpensePanel extends ConsumerWidget {
             ],
           ],
         ),
+        // Repeat the last expense in one tap (flow-cost audit): the daily
+        // coffee/transport used to cost open sheet + type amount + save.
+        // The label shows exactly what will be recorded — amount, category
+        // and note — so nothing is hidden, and undo replaces a confirmation
+        // dialog. A bank-sourced last expense repeats as a manual entry
+        // with no bank fingerprint, so dedupe state is never duplicated.
+        if (last != null) ...[
+          const SizedBox(height: 8),
+          TapScale(
+            key: const ValueKey('repeat-last-expense'),
+            minTarget: 48,
+            semanticLabel:
+                '${l10n.fmt('repeatExpense', {'n': money(last.amount), 'c': cur})} · ${last.note.isEmpty ? catLabel(last.category, l10n) : last.note}',
+            onTap: () {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              final n = ref.read(expensesProvider.notifier);
+              final added = n.add(day, last.amount, category: last.category, note: last.note);
+              messenger
+                ?..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(
+                  content: Text(l10n.fmt('expenseAdded', {'n': money(added.amount), 'c': cur})),
+                  action: SnackBarAction(label: l10n.get('undo'), onPressed: () => n.remove(added.id)),
+                ));
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Doodle(Icons.refresh_rounded, color: moneyColor, size: 18),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '${l10n.fmt('repeatExpense', {'n': money(last.amount), 'c': cur})} · ${expenseCategory(last.category).emoji} ${last.note.isEmpty ? catLabel(last.category, l10n) : last.note}',
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.titleSmall?.copyWith(color: moneyColor),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -247,6 +302,24 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
     isScrollControlled: true,
     builder: (context) => StatefulBuilder(builder: (context, setState) {
       final cur = l10n.get('cur_${ref.read(expensesProvider).currency}');
+      // One save path for the button and the keyboard's Done key: finishing
+      // the amount no longer means dismissing/reaching past the keyboard
+      // for Save (flow-cost audit). Same validation either way.
+      void save() {
+        final v = parseAmount(amount.text);
+        if (v == null) {
+          setState(() => error = l10n.get('amountInvalid'));
+          return;
+        }
+        final n = ref.read(expensesProvider.notifier);
+        if (edit == null) {
+          n.add(day, v, category: cat, note: note.text);
+        } else {
+          n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim()));
+        }
+        HapticFeedback.lightImpact();
+        Navigator.pop(context);
+      }
       return Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SafeArea(
@@ -264,6 +337,8 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   controller: amount,
                   autofocus: edit == null,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => save(),
                   inputFormatters: [_amountInputFormatter],
                   style: context.text.headlineSmall?.copyWith(color: moneyColor),
                   decoration: InputDecoration(labelText: l10n.get('amount'), suffixText: cur, errorText: error),
@@ -271,6 +346,8 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                 TextField(
                   key: const ValueKey('expense-note'),
                   controller: note,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => save(),
                   style: context.text.titleMedium,
                   decoration: InputDecoration(labelText: '✎ ${l10n.get('spentOn')}'),
                 ),
@@ -295,21 +372,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                     const Spacer(),
                     FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: moneyColor),
-                      onPressed: () {
-                        final v = parseAmount(amount.text);
-                        if (v == null) {
-                          setState(() => error = l10n.get('amountInvalid'));
-                          return;
-                        }
-                        final n = ref.read(expensesProvider.notifier);
-                        if (edit == null) {
-                          n.add(day, v, category: cat, note: note.text);
-                        } else {
-                          n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim()));
-                        }
-                        HapticFeedback.lightImpact();
-                        Navigator.pop(context);
-                      },
+                      onPressed: save,
                       child: Text(l10n.get('save')),
                     ),
                   ],
@@ -743,12 +806,13 @@ class SpendingSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final doc = ref.watch(expensesProvider);
+    final slice = ref.watch(expensePanelSliceProvider);
+    final doc = ExpensesDoc(items: slice.items, currency: slice.currency);
     final keys = days.map(dayKey).toList();
     final total = doc.totalIn(keys);
     if (total <= 0) return const SizedBox.shrink();
     final cats = doc.byCategory(keys);
-    final cur = l10n.get('cur_${doc.currency}');
+    final cur = l10n.get('cur_${slice.currency}');
     final charity = cats.where((e) => e.key == 'charity').fold<double>(0, (a, e) => a + e.value);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

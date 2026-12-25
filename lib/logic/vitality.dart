@@ -2,13 +2,14 @@ library;
 
 /// A small, honest planning layer for the body, not a medical model.
 ///
-/// The first version accepts aggregate values supplied by the caller. It does
-/// not request HealthKit, Health Connect, or any other OS permission, and it
-/// does not claim to have read steps or sleep. A zero sleep value means
-/// "unknown", never "no sleep".
+/// Values arrive either typed by the person ([VitalityInputSource.manual])
+/// or read from the phone's health store and explicitly confirmed by the
+/// person before saving ([VitalityInputSource.platform], see
+/// logic/health_source.dart). Nothing is read or saved silently. A zero
+/// sleep value means "unknown", never "no sleep".
 enum VitalityActivity { walking, stretching, strength }
 
-enum VitalityInputSource { manual, unavailable }
+enum VitalityInputSource { manual, platform, unavailable }
 
 class VitalityDay {
   final int steps;
@@ -50,9 +51,13 @@ class VitalityDay {
     if (steps == null || sleep == null || exercise == null) return null;
     final fasting = raw['fasting'];
     if (fasting is! bool) return null;
-    final rawSource = raw['source'];
-    if (rawSource != 'manual' && rawSource != 'unavailable') return null;
-    final source = rawSource == 'manual' ? VitalityInputSource.manual : VitalityInputSource.unavailable;
+    final source = switch (raw['source']) {
+      'manual' => VitalityInputSource.manual,
+      'platform' => VitalityInputSource.platform,
+      'unavailable' => VitalityInputSource.unavailable,
+      _ => null,
+    };
+    if (source == null) return null;
     return VitalityDay(
       steps: steps,
       sleepMinutes: sleep,

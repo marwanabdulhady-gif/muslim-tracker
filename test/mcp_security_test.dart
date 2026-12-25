@@ -44,6 +44,26 @@ void main() {
     expect(source, contains('authorization_servers: [`\${base}/auth/v1`]'));
   });
 
+  test('RFC 7591 registration is advertised on Auth, never handled here, and off by default', () {
+    // Health/discovery names the same registration endpoint the RFC 8414
+    // metadata advertises — one source of truth, on Supabase Auth.
+    expect(source, contains('oauth_registration: authorizationServerMetadata(req).registration_endpoint'));
+    // This function must never mint clients or touch client secrets:
+    // registration is Auth's job, gated by its own enable flag + consent.
+    // "client_secret_basic" appears once, as an advertised auth method name.
+    expect('client_secret'.allMatches(source).length, 1);
+    expect(source, isNot(contains('registration_access_token')));
+    // The register path appears exactly once: the advertised Auth URL.
+    expect('oauth/clients/register'.allMatches(source).length, 1);
+    // Safe default in config: OAuth server + dynamic registration stay off
+    // until a consent UI exists (anyone can register once it is on).
+    final config = File('supabase/config.toml').readAsStringSync();
+    expect(config, contains('[auth.oauth_server]'));
+    expect(config, contains('enabled = false'));
+    expect(config, contains('allow_dynamic_registration = false'));
+    expect(config, contains('authorization_url_path = "/oauth/consent"'));
+  });
+
   test('a private reflection can never be acknowledged as a cloud write', () {
     final start = source.indexOf('case "log_reflection"');
     final end = source.indexOf('case "ask_coach"', start);

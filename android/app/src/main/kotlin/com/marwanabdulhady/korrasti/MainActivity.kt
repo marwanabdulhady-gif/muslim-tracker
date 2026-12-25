@@ -48,6 +48,26 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+        // Health reading (muslim_leader/health): contract in
+        // lib/services/platform_health_source.dart. Health Connect reads
+        // need the Jetpack connect-client dependency, which is not in the
+        // build yet (no new dependency without approval), so this handler
+        // honestly reports availability instead of pretending to read:
+        // providerMissing when no Health Connect provider is present,
+        // notWired when one is. No health permission is declared in the
+        // manifest until the reader actually ships — declaring one we do
+        // not use is exactly what Play reviews hard. Wiring steps:
+        // docs/health-native-reading.md.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/health").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "availability" -> result.success(
+                    if (healthConnectProviderPresent()) "notWired" else "providerMissing"
+                )
+                "requestPermission" -> result.success(false)
+                "readToday" -> result.error("not_wired", "Health Connect reader not wired yet", null)
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasPermission" -> result.success(granted())
@@ -101,6 +121,18 @@ class MainActivity : FlutterActivity() {
         if (intent.type?.startsWith("text/") != true) return null
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
         return if (text.isNullOrEmpty()) null else text
+    }
+
+    // Android 14+ ships Health Connect in the system image; older phones
+    // use the provider APK. Presence only — reading needs connect-client.
+    private fun healthConnectProviderPresent(): Boolean {
+        if (Build.VERSION.SDK_INT >= 34) return true
+        return try {
+            packageManager.getPackageInfo("com.google.android.apps.healthdata", 0)
+            true
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
     }
 
     private fun granted(): Boolean =

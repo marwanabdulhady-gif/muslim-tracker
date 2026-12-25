@@ -410,6 +410,8 @@ class AppLocalizations {
       'budgetLeft': '{n} {c} left of {m}',
       'noSpendingToday': 'Nothing spent yet today.',
       'addExpense': 'Add spending',
+      'repeatExpense': 'Repeat {n} {c}',
+      'expenseAdded': 'Added {n} {c}',
       'editExpense': 'Edit spending',
       'fromBank': 'Bank messages',
       'amount': 'Amount',
@@ -1117,9 +1119,13 @@ class AppLocalizations {
       'prayerAnchorHint': 'Choose one gentle routine for each prayer. Your choice, without pressure.',
       'vitalityTitle': 'A calm view of your energy',
       'vitalityHint': 'Only what you choose to share, without health scores.',
-      'vitalityLocalNote': 'These values stay on this phone. You enter them yourself; this app does not read HealthKit or Health Connect.',
+      'vitalityLocalNote': 'These values stay on this phone. Nothing is read from HealthKit or Health Connect without your tap, and nothing is saved without your confirmation.',
       'vitalityEmpty': 'Add a few numbers if you want a gentle movement suggestion.',
       'vitalityAddManual': 'Add values manually',
+      'vitalityReadHealth': 'Read from phone health',
+      'vitalityHealthUnavailable': 'Phone health reading is not available yet. Manual entry and add-health links still work.',
+      'vitalityHealthDenied': 'Health permission was not granted, so nothing was read.',
+      'vitalityHealthEmpty': 'No health numbers for today yet, so nothing was saved.',
       'vitalitySteps': 'steps',
       'vitalitySleep': 'sleep minutes',
       'vitalityExercise': 'exercise minutes',
@@ -1540,9 +1546,13 @@ class AppLocalizations {
       'prayerAnchorHint': 'اختاري خطوة واحدة لطيفة لكل صلاة. اختيارك، من غير ضغط.',
       'vitalityTitle': 'لمحة هادئة عن طاقتك',
       'vitalityHint': 'بس اللي تختاره أنت، من غير درجات صحية.',
-      'vitalityLocalNote': 'القيم دي على تليفونك بس. إنت اللي بتكتبها، والتطبيق مش بيقراها من HealthKit أو Health Connect.',
+      'vitalityLocalNote': 'القيم دي على تليفونك بس. مفيش قراءة من HealthKit أو Health Connect من غير ضغطتك، ومفيش حفظ من غير تأكيدك.',
       'vitalityEmpty': 'ضيف كام رقم لو عايز اقتراح حركة لطيف.',
       'vitalityAddManual': 'إدخال القيم يدويًا',
+      'vitalityReadHealth': 'اقرأ من صحة التليفون',
+      'vitalityHealthUnavailable': 'قراءة صحة التليفون لسه مش متاحة. الإدخال اليدوي وروابط add-health شغالين.',
+      'vitalityHealthDenied': 'إذن الصحة ما اتمنحش، فما اتقراش حاجة.',
+      'vitalityHealthEmpty': 'مفيش أرقام صحة لليوم لسه، فما اتحفظش حاجة.',
       'vitalitySteps': 'خطوة',
       'vitalitySleep': 'دقائق نوم',
       'vitalityExercise': 'دقائق رياضة',
@@ -1876,6 +1886,8 @@ class AppLocalizations {
       'budgetLeft': 'فاضل {n} {c} من {m}',
       'noSpendingToday': 'لسه ماصرفتش حاجة النهارده.',
       'addExpense': 'سجّل مصروف',
+      'repeatExpense': 'كرر {n} {c}',
+      'expenseAdded': 'اتسجّل {n} {c}',
       'editExpense': 'عدّل المصروف',
       'fromBank': 'رسايل البنك',
       'amount': 'المبلغ',
@@ -2544,7 +2556,16 @@ class AppLocalizations {
   };
 
   String get(String key) {
-    return _localizedValues[locale.languageCode]?[key] ?? key;
+    // Fallback chain: active locale -> English -> the key itself.
+    // Before this, an unsupported locale (or a key missing from one map)
+    // rendered the raw identifier on screen; English copy is a far
+    // better failure than `rewardTermTitle`. The key-as-last-resort
+    // behaviour stays, and l10n_keys_test.dart pins it, because the
+    // dynamic-key call sites (rel_*, cur_*) rely on it to detect a
+    // missing entry.
+    return _localizedValues[locale.languageCode]?[key] ??
+        _localizedValues['en']?[key] ??
+        key;
   }
 
   bool get isRtl => locale.languageCode == 'ar';

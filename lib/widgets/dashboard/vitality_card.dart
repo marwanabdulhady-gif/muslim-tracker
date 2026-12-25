@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/health_source.dart';
 import '../../logic/vitality.dart';
+import '../../providers/health_source_provider.dart';
 import '../../providers/vitality_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/doodle_icons.dart';
+import '../share/share_sheet.dart' show AssistantHealthSheet;
 import '../ui/cards.dart';
 import '../ui/inputs.dart';
 
 /// A quiet, optional body-care dashboard.
 ///
-/// The values in this first version are entered by the person. This card does
-/// not pretend to read HealthKit, Health Connect, steps, or sleep, and it never
+/// Values are typed by the person, or proposed by a native health reading
+/// the person explicitly asked for and confirmed (see
+/// logic/health_source.dart). This card never reads silently and never
 /// turns a suggestion into an automatic training-plan change.
 class VitalityCard extends ConsumerWidget {
   const VitalityCard({super.key});
@@ -24,7 +28,7 @@ class VitalityCard extends ConsumerWidget {
     final p = context.palette;
     final day = ref.watch(vitalityProvider);
     final controller = ref.read(vitalityProvider.notifier);
-    final available = day.source == VitalityInputSource.manual;
+    final available = day.source != VitalityInputSource.unavailable;
     final suggestion = controller.suggestion;
 
     return Padding(
@@ -52,6 +56,12 @@ class VitalityCard extends ConsumerWidget {
                 onPressed: () => showVitalityEntry(context, ref),
                 icon: const Doodle(Icons.edit_note_rounded),
                 label: Text(l10n.get('vitalityAddManual')),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              OutlinedButton.icon(
+                onPressed: () => readPhoneHealth(context, ref),
+                icon: const Doodle(Icons.favorite_border),
+                label: Text(l10n.get('vitalityReadHealth')),
               ),
             ] else ...[
               const SizedBox(height: AppSpace.md),
@@ -107,6 +117,11 @@ class VitalityCard extends ConsumerWidget {
                     label: Text(l10n.get('vitalityEdit')),
                   ),
                   TextButton.icon(
+                    onPressed: () => readPhoneHealth(context, ref),
+                    icon: const Doodle(Icons.favorite_border),
+                    label: Text(l10n.get('vitalityReadHealth')),
+                  ),
+                  TextButton.icon(
                     onPressed: () => controller.clear(),
                     icon: const Doodle(Icons.delete_outline_rounded),
                     label: Text(l10n.get('vitalityClear')),
@@ -142,9 +157,9 @@ class _Metric extends StatelessWidget {
 Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
   final current = ref.read(vitalityProvider);
-  var steps = current.source == VitalityInputSource.manual ? current.steps : 0;
-  var sleep = current.source == VitalityInputSource.manual ? current.sleepMinutes : 0;
-  var exercise = current.source == VitalityInputSource.manual ? current.exerciseMinutes : 0;
+  var steps = current.source != VitalityInputSource.unavailable ? current.steps : 0;
+  var sleep = current.source != VitalityInputSource.unavailable ? current.sleepMinutes : 0;
+  var exercise = current.source != VitalityInputSource.unavailable ? current.exerciseMinutes : 0;
   var fasting = current.fasting;
   final color = CategoryColors.fitness;
 
@@ -235,5 +250,37 @@ class _EntryRow extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// One explicit tap → availability/permission/read → the same confirmation
+/// sheet an add-health link gets. Nothing is saved here; the sheet's
+/// confirm button is the only write, with platform provenance.
+Future<void> readPhoneHealth(BuildContext context, WidgetRef ref) async {
+  final l10n = AppLocalizations.of(context);
+  final proposal = await proposeHealthReading(ref.read(healthSourceProvider));
+  if (!context.mounted) return;
+  switch (proposal.status) {
+    case HealthProposalStatus.ready:
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => AssistantHealthSheet(
+          draft: proposal.draft!,
+          source: VitalityInputSource.platform,
+        ),
+      );
+    case HealthProposalStatus.permissionDenied:
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.get('vitalityHealthDenied'))),
+      );
+    case HealthProposalStatus.empty:
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.get('vitalityHealthEmpty'))),
+      );
+    case HealthProposalStatus.unavailable:
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.get('vitalityHealthUnavailable'))),
+      );
   }
 }

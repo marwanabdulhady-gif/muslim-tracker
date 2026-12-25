@@ -644,6 +644,10 @@ Deno.serve(async (req: Request) => {
           rpc: "POST with JSON-RPC",
           oauth_protected_resource: "/.well-known/oauth-protected-resource",
           oauth_authorization_server: "/.well-known/oauth-authorization-server",
+          // RFC 7591 dynamic client registration lives on Supabase Auth,
+          // never in this function: it must not mint clients or handle
+          // client secrets. Same URL the RFC 8414 metadata advertises.
+          oauth_registration: authorizationServerMetadata(req).registration_endpoint,
         },
       }),
       { status: 200, headers: { ...cors, "Content-Type": "application/json" } },

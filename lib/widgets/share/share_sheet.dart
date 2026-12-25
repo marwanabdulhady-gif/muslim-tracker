@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/docs/expenses.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/ai_deep_link.dart';
+import '../../logic/vitality.dart' show VitalityInputSource;
 import '../../logic/bank_sms.dart' show learnedCategoryFor;
 import '../../logic/shared_text.dart';
 import '../../providers/app_providers.dart';
@@ -266,11 +267,18 @@ class AssistantExpenseSheet extends ConsumerWidget {
 }
 
 
-/// Confirmation for health numbers proposed by an automation/assistant link.
-/// Merges with what is already saved today; the link itself writes nothing.
+/// Confirmation for proposed health numbers — from an automation/assistant
+/// add-health link, or from a native health reading the user just asked for.
+/// Merges with what is already saved today; the proposal itself writes
+/// nothing, and [source] records where the confirmed numbers came from.
 class AssistantHealthSheet extends ConsumerWidget {
   final AssistantHealthDraft draft;
-  const AssistantHealthSheet({super.key, required this.draft});
+  final VitalityInputSource source;
+  const AssistantHealthSheet({
+    super.key,
+    required this.draft,
+    this.source = VitalityInputSource.manual,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -294,12 +302,11 @@ class AssistantHealthSheet extends ConsumerWidget {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () async {
-                final cur = ref.read(vitalityProvider);
-                await ref.read(vitalityProvider.notifier).saveManual(
-                      steps: draft.steps ?? cur.steps,
-                      sleepMinutes: draft.sleepMinutes ?? cur.sleepMinutes,
-                      exerciseMinutes: draft.exerciseMinutes ?? cur.exerciseMinutes,
-                      fasting: cur.fasting,
+                await ref.read(vitalityProvider.notifier).saveConfirmed(
+                      steps: draft.steps,
+                      sleepMinutes: draft.sleepMinutes,
+                      exerciseMinutes: draft.exerciseMinutes,
+                      source: source,
                     );
                 if (context.mounted) {
                   Navigator.of(context).pop();

@@ -1,0 +1,17 @@
+# gen-l10n bridge (flutter_official_practices / flutter_i18n_rtl_performance).
+#
+# The runtime source is still the hand-written stringly map in
+# lib/l10n/app_localizations.dart (925 get()/fmt() call sites, some with
+# dynamic keys like 'cur_$currency' that a typed API cannot express).
+# Generated code therefore goes to lib/l10n/generated/ under a distinct
+# class name and is NOT wired into MaterialApp yet: this step proves the
+# ARB files compile through official gen-l10n and lets tests diff the
+# generated strings against the runtime map, so the eventual call-site
+# migration starts from verified parity instead of hope.
+# Do not set synthetic-package (removed from Flutter; breaks gen-l10n).
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/generated
+output-localization-file: app_localizations_gen.dart
+output-class: AppLocalizationsGen
+nullable-getter: false

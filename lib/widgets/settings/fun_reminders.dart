@@ -274,8 +274,15 @@ class _MoodToggle extends StatelessWidget {
       onTap: onTap,
       child: ExcludeSemantics(
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-        child: AnimatedContainer(
+          // The drawn switch is 62x34; the hit area must still meet the
+          // app's 48dp touch standard (flutter_accessibility_as_code).
+          // ConstrainedBox+Center grows the target, not the visual.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              child: AnimatedContainer(
           duration: AppMotion.medium,
           curve: AppMotion.emphasized,
           width: 62,
@@ -306,6 +313,8 @@ class _MoodToggle extends StatelessWidget {
               ),
             ),
           ),
+              ),
+            ),
           ),
         ),
       ),
@@ -324,6 +333,9 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return TapScale(
       onTap: onTap,
+      semanticLabel: label,
+      semanticSelected: selected,
+      minTarget: 48,
       child: AnimatedContainer(
         duration: AppMotion.fast,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -353,6 +365,8 @@ class _TimePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TapScale(
+      semanticLabel: formatMinutes(context, minutes),
+      minTarget: 48,
       onTap: () async {
         final t = await showTimePicker(
           context: context,

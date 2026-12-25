@@ -287,3 +287,16 @@ final expensesProvider = StateNotifierProvider<ExpensesNotifier, ExpensesDoc>((r
   ref.watch(authUserIdProvider);
   return ExpensesNotifier();
 });
+
+/// The slice money surfaces actually render (flutter_performance: shrink
+/// rebuild scope with `select`). Watching the whole doc rebuilt the panel
+/// and the spending summary on changes they never show — SMS snooze/seen
+/// fingerprints, learned merchants. The record only changes when the items
+/// list identity, currency or budget changes, so unrelated doc writes no
+/// longer rebuild them. Pinned by test/flow_perf_test.dart.
+final expensePanelSliceProvider =
+    Provider<({List<Expense> items, String currency, double monthlyBudget})>(
+  (ref) => ref.watch(expensesProvider.select(
+    (d) => (items: d.items, currency: d.currency, monthlyBudget: d.monthlyBudget),
+  )),
+);

@@ -3,8 +3,10 @@ import 'package:hive/hive.dart';
 
 import '../logic/vitality.dart';
 
-/// Aggregate values entered by the user on this device. There is deliberately
-/// no OS health integration and no cloud payload in this provider.
+/// Aggregate values for today, kept only on this device (no cloud payload).
+/// One write path per origin: [VitalityController.saveManual] for typed
+/// values, [VitalityController.saveConfirmed] for a proposal (add-health
+/// link or native health reading) the person explicitly confirmed.
 class VitalityController extends StateNotifier<VitalityDay> {
   VitalityController(this._box)
       : super(_read(_box.get('vitalityDay')) ?? VitalityDay.unavailable);
@@ -25,6 +27,28 @@ class VitalityController extends StateNotifier<VitalityDay> {
       sleepMinutes: sleepMinutes < 0 ? 0 : sleepMinutes,
       exerciseMinutes: exerciseMinutes < 0 ? 0 : exerciseMinutes,
       fasting: fasting,
+    );
+    await _box.put(_key, state.toMap());
+  }
+
+  /// Saves a confirmed proposal, merging over today's saved values:
+  /// a null field means "not proposed", so the current value (and fasting,
+  /// which no proposal carries) survives. [source] records provenance —
+  /// manual for add-health links, platform for a native health reading.
+  Future<void> saveConfirmed({
+    int? steps,
+    int? sleepMinutes,
+    int? exerciseMinutes,
+    required VitalityInputSource source,
+  }) async {
+    assert(source != VitalityInputSource.unavailable);
+    int clamp(int? v, int current) => v == null ? current : (v < 0 ? 0 : v);
+    state = VitalityDay(
+      steps: clamp(steps, state.steps),
+      sleepMinutes: clamp(sleepMinutes, state.sleepMinutes),
+      exerciseMinutes: clamp(exerciseMinutes, state.exerciseMinutes),
+      fasting: state.fasting,
+      source: source,
     );
     await _box.put(_key, state.toMap());
   }
