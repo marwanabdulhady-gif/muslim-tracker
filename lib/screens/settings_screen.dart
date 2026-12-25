@@ -21,6 +21,7 @@ import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
+import '../widgets/onboarding/persona_picker.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
@@ -196,6 +197,19 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+      // Who the coach is to her. Offered here as well as in onboarding,
+      // because the research is clear that a personalisation choice must be
+      // changeable later or it stops feeling like a choice. Open to children
+      // too — they get a shorter list.
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 8,
+        title: l10n.get('coachPersonaSettings'),
+        subtitle: l10n.get('coachPersonaSettingsSub'),
+        emoji: '🤍',
+        color: p.accent,
+        child: const _CoachPersonaSettingsBody(),
       ),
       if (role != UserRole.child) ...[
         const SizedBox(height: 26),
@@ -618,3 +632,23 @@ class _TextSizeSettingsBody extends ConsumerWidget {
   }
 }
 
+
+
+/// The coach-persona settings: the same two questions she saw on the first run,
+/// plus the kunya, which lives here rather than in onboarding because it is the
+/// only part that needs a keyboard.
+class _CoachPersonaSettingsBody extends ConsumerWidget {
+  const _CoachPersonaSettingsBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CoachPersonaPicker(inSettings: true),
+        SizedBox(height: 22),
+        KunyaField(),
+      ],
+    );
+  }
+}
