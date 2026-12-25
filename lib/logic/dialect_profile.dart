@@ -228,7 +228,7 @@ class DialectProfile {
       case Dialect.moroccan:
         return short ? 'لاباس على نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
       case Dialect.tunisian:
-        return short ? 'شنوة أحوال نهارك؟' : 'لاباس؟ اختار وجه لكل جزء من النهار.';
+        return short ? 'شنوة أحوال نهارك؟' : 'شنوة أحوال نهارك؟ اختار وجه لكل جزء من النهار.';
       case Dialect.libyan:
         return short ? 'كيف كان نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
       case Dialect.formal:

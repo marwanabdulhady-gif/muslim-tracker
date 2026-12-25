@@ -112,6 +112,7 @@ void main() {
       expect(tn.coachVoiceAr(), contains('التونسية'));
       expect(tn.label('ar'), 'تونسية');
       expect(tn.moodAsk('ar'), contains('شنوة'));
+      expect(tn.moodAsk('ar', short: true), contains('شنوة'));
 
       final ly = DialectProfile.fromCity(cityById('tripoli'));
       expect(ly.coachVoiceAr(), contains('الليبية'));

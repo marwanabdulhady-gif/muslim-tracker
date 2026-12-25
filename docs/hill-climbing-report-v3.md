@@ -580,3 +580,5 @@ Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · p
 
 ### 21.3 ملاحظة CI
 - تعليق analyze صار يطبع **error/warning أولاً** ثم tail — لأن `tail -n 120` كان يخفي التحذيرات وسط معلومات deprecation.
+- `actionTextStyle` غير موجود على `SnackBarThemeData` في Flutter الحالي → أُزيل، واللون عبر `SnackBarAction.textColor`.
+- بعد ذلك: analyze أخضر · 199/200 tests — سقوط واحد = سطر تونسي طويل بلا «شنوة» → أُصلح النص والاختبار.
