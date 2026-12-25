@@ -29,6 +29,9 @@ class TapScale extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double scale;
   final bool haptic;
+  final String? semanticLabel;
+  final String? semanticHint;
+  final bool? semanticSelected;
 
   const TapScale({
     super.key,
@@ -37,6 +40,9 @@ class TapScale extends StatefulWidget {
     this.onLongPress,
     this.scale = 0.95,
     this.haptic = true,
+    this.semanticLabel,
+    this.semanticHint,
+    this.semanticSelected,
   });
 
   @override
@@ -52,6 +58,20 @@ class _TapScaleState extends State<TapScale> {
 
   @override
   Widget build(BuildContext context) {
+    final child = _gesture(context);
+    if (widget.semanticLabel == null) return child;
+    return Semantics(
+      button: true,
+      selected: widget.semanticSelected,
+      label: widget.semanticLabel,
+      hint: widget.semanticHint,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: ExcludeSemantics(child: child),
+    );
+  }
+
+  Widget _gesture(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (widget.onTap == null && widget.onLongPress == null) ? null : (_) => _set(true),

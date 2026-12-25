@@ -245,7 +245,12 @@ class _FinishedSpine extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final color = libColors[item.color % libColors.length];
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: item.title,
+      hint: l10n.get('holdToUndo'),
+      onLongPress: () => ref.read(libraryProvider.notifier).markFinished(item.id, false),
+      child: GestureDetector(
       onLongPress: () => ref.read(libraryProvider.notifier).markFinished(item.id, false),
       child: Stack(
         clipBehavior: Clip.none,
@@ -277,6 +282,7 @@ class _FinishedSpine extends ConsumerWidget {
             child: InkStamp(center: '✓', color: p.accent, size: 40, angle: 0.2),
           ),
         ],
+      ),
       ),
     );
   }

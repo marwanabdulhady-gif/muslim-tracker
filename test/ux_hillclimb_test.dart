@@ -20,6 +20,8 @@ import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/providers/ui_chrome_provider.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/habit_meta.dart';
+import 'package:muslim_leader/widgets/journal/cover.dart';
+import 'package:muslim_leader/widgets/ui/motion.dart';
 
 import 'helpers/test_helper.dart';
 
@@ -212,5 +214,35 @@ void main() {
     expect(container.read(homeTabProvider), 0);
     expect(find.byType(HomeShell), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('drawn buttons announce themselves to screen readers',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(host(Scaffold(
+      body: Column(children: [
+        InkButton(label: 'Sign in', onPressed: () => taps++),
+        const InkButton(label: 'Working', loading: true, onPressed: null),
+        TapScale(
+          semanticLabel: 'Running: 20 min',
+          semanticHint: 'Press and hold to delete',
+          semanticSelected: true,
+          onTap: () => taps++,
+          child: const SizedBox(width: 80, height: 48),
+        ),
+      ]),
+    )));
+    await tester.pump();
+
+    final signIn = tester.getSemantics(find.bySemanticsLabel('Sign in'));
+    expect(signIn.flagsCollection.isButton, isTrue);
+    expect(signIn.flagsCollection.isEnabled, Tristate.isTrue);
+    final working = tester.getSemantics(find.bySemanticsLabel('Working'));
+    expect(working.flagsCollection.isEnabled, Tristate.isFalse);
+    final chip = tester.getSemantics(find.bySemanticsLabel('Running: 20 min'));
+    expect(chip.flagsCollection.isButton, isTrue);
+    expect(chip.flagsCollection.isSelected, Tristate.isTrue);
+    handle.dispose();
   });
 }

@@ -109,6 +109,9 @@ class RelativesPanel extends ConsumerWidget {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final r in remembered)
               TapScale(
+                semanticLabel: '${r.name} — ${l10n.get('rahimahullah')}',
+                semanticHint: l10n.get('holdToEdit'),
+                semanticSelected: reached[r.id] == TieWay.duaa.name,
                 onTap: () {
                   final was = reached[r.id] == TieWay.duaa.name;
                   ref.read(relativesProvider.notifier).mark(day, r.id, TieWay.duaa);

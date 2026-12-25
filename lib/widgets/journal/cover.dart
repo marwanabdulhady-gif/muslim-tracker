@@ -157,7 +157,12 @@ class InkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      enabled: !loading && onPressed != null,
+      label: label,
+      child: ExcludeSemantics(
+        child: GestureDetector(
       onTap: loading ? null : onPressed,
       child: SketchBorder(
         color: p.ink,
@@ -169,6 +174,8 @@ class InkButton extends StatelessWidget {
           child: loading
               ? ButtonSpinner(color: p.paper, size: 22)
               : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
+        ),
+      ),
         ),
       ),
     );

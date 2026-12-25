@@ -367,7 +367,13 @@ class _SalawatCounterState extends ConsumerState<SalawatCounter> with SingleTick
     return Row(
       children: [
         // The big tap button
-        GestureDetector(
+        Semantics(
+          button: true,
+          label: '${l10n.get('salawat')}: $count',
+          hint: l10n.get('salawatHint'),
+          onTap: () => _add(1),
+          child: ExcludeSemantics(
+            child: GestureDetector(
           onTap: () => _add(1),
           onLongPress: () {
             HapticFeedback.mediumImpact();
@@ -404,6 +410,8 @@ class _SalawatCounterState extends ConsumerState<SalawatCounter> with SingleTick
               ),
             ),
           ),
+            ),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -422,6 +430,7 @@ class _SalawatCounterState extends ConsumerState<SalawatCounter> with SingleTick
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
                       child: TapScale(
+                        semanticLabel: '${l10n.get('salawat')} +$n',
                         onTap: () => _add(n),
                         child: SketchBorder(
                           color: c,

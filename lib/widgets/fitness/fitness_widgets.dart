@@ -115,6 +115,9 @@ class _SportChip extends ConsumerWidget {
     final p = context.palette;
     final on = minutes > 0;
     return TapScale(
+      semanticLabel: on ? '${sportName(sport, l10n)}: $minutes ${l10n.get('minShort')}' : sportName(sport, l10n),
+      semanticHint: sport.custom ? l10n.get('holdToDelete') : null,
+      semanticSelected: on,
       onTap: () => showLogMinutesSheet(context, ref, sport),
       child: GestureDetector(
         onLongPress: sport.custom

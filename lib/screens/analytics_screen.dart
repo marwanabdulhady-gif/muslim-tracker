@@ -449,7 +449,12 @@ class _DiaryEntryState extends State<_DiaryEntry> {
       index: widget.index + 2,
       tape: widget.index.isEven,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        expanded: _open,
+        label: '${AppLocalizations.of(context).get('dayDetails')}: ${DateFormat(widget.lang == 'ar' ? 'EEEE، d MMMM yyyy' : 'EEEE, d MMM yyyy', widget.lang).format(date)}',
+        onTap: () => setState(() => _open = !_open),
+        child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _open = !_open),
         child: Column(
@@ -509,6 +514,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
                     ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -632,28 +638,80 @@ class _SportsInsights extends ConsumerWidget {
 }
 
 /// The task of the day over recent days: done ✓, not done ✕, moved on ↪.
-class _TaskHistory extends StatelessWidget {
+/// Task-of-the-day history with gentle filters (all / still open /
+/// finished) and a guilt-free weekly finished count. Pattern inspired by
+/// moabedo/my-tasks-skill (MIT) — one place, kind filters, weekly count;
+/// original implementation, no code copied.
+class _TaskHistory extends StatefulWidget {
   final List<DailyEntry> history;
   final String lang;
   const _TaskHistory({required this.history, required this.lang});
 
   @override
+  State<_TaskHistory> createState() => _TaskHistoryState();
+}
+
+class _TaskHistoryState extends State<_TaskHistory> {
+  int _filter = 0; // 0 all, 1 still open, 2 finished
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final rows = history.where((e) => e.mainTask.trim().isNotEmpty).take(10).toList();
-    if (rows.isEmpty) {
+    final all = widget.history.where((e) => e.mainTask.trim().isNotEmpty).toList();
+    if (all.isEmpty) {
       return Text(l10n.get('noTask'), style: context.text.bodyMedium?.copyWith(color: p.muted));
     }
+    final today = DateUtils.dateOnly(DateTime.now());
+    final finishedWeek = all.where((e) {
+      final d = HistoryRepo.dateOf(e);
+      return e.mainTaskCompleted && d != null && !d.isBefore(today.subtract(const Duration(days: 6)));
+    }).length;
+    final rows = all
+        .where((e) => _filter == 0 || (_filter == 1 ? !e.mainTaskCompleted : e.mainTaskCompleted))
+        .take(10)
+        .toList();
+    final labels = [l10n.get('tasksAll'), l10n.get('tasksOpen'), l10n.get('tasksFinished')];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(l10n.fmt('finishedThisWeek', {'n': finishedWeek}),
+            style: context.text.labelLarge?.copyWith(color: p.success)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          for (var i = 0; i < labels.length; i++)
+            Semantics(
+              button: true,
+              selected: _filter == i,
+              label: labels[i],
+              onTap: () => setState(() => _filter = i),
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  onTap: () => setState(() => _filter = i),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: _filter == i ? p.pen.withValues(alpha: 0.14) : p.card,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: _filter == i ? p.pen : p.border, width: _filter == i ? 2 : 1),
+                    ),
+                    child: Text(labels[i], style: context.text.labelLarge?.copyWith(color: p.ink)),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 6),
         for (final e in rows)
           () {
             final date = HistoryRepo.dateOf(e) ?? DateTime.now();
-            final next = HistoryRepo.onDay(history, date.add(const Duration(days: 1)));
+            final next = HistoryRepo.onDay(widget.history, date.add(const Duration(days: 1)));
             final rolled = !e.mainTaskCompleted && next != null && next.mainTask.trim() == e.mainTask.trim();
-            final mark = e.mainTaskCompleted ? '✓' : (rolled ? '↪' : '✕');
-            final color = e.mainTaskCompleted ? p.success : (rolled ? p.accent : p.margin);
+            // No ✕ for an unfinished day — a quiet dot, not a verdict.
+            final mark = e.mainTaskCompleted ? '✓' : (rolled ? '↪' : '·');
+            final color = e.mainTaskCompleted ? p.success : (rolled ? p.accent : p.muted);
             return Container(
               padding: const EdgeInsets.symmetric(vertical: 6),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ruled))),
@@ -661,7 +719,7 @@ class _TaskHistory extends StatelessWidget {
                 children: [
                   SizedBox(width: 26, child: Text(mark, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900))),
                   Expanded(child: Text(e.mainTask, style: context.text.titleMedium)),
-                  Text(DateFormat('d MMM', lang).format(date), style: context.text.labelMedium?.copyWith(color: p.muted)),
+                  Text(DateFormat('d MMM', widget.lang).format(date), style: context.text.labelMedium?.copyWith(color: p.muted)),
                 ],
               ),
             );
