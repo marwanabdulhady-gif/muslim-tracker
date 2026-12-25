@@ -19,7 +19,6 @@ import '../providers/theme_mode_provider.dart';
 import '../screens/dashboard_screen.dart' show overviewModeProvider;
 import '../services/ai_coach.dart' show aiDocProvider;
 import '../services/cloud_backup.dart';
-import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import 'journal/cover.dart';
@@ -54,8 +53,10 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);
   ref.invalidate(aiDocProvider);
-  // A new install has to ask again before reminders can show.
-  if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
+  // No cold OS prompt here: restoring a journal must not ambush the user
+  // with a permission dialog they never asked for. Reminder prefs come
+  // back as saved; Settings shows honest notification state with a
+  // one-tap enable (see the "What's connected" card).
 }
 
 /// Runs the first full sync before the journal opens, so a new install starts

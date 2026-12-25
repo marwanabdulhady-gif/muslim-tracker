@@ -366,6 +366,24 @@ class CityPicker extends ConsumerWidget {
       children: [
         TapScale(
           onTap: () async {
+            // Permission priming: explain the value in plain words before
+            // the OS prompt appears, and name the no-permission way out.
+            // Already granted -> no dialog, straight to the fix.
+            if (!await LocationService.hasPermission()) {
+              if (!context.mounted) return;
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: Text('📍 ${l10n.get('locationAskTitle')}'),
+                  content: Text(l10n.get('locationAskBody')),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('locationAskManual'))),
+                    FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('locationAskAllow'))),
+                  ],
+                ),
+              );
+              if (ok != true) return;
+            }
             final r = await LocationService.currentCity();
             if (r.city != null) {
               ref.read(cityProvider.notifier).set(r.city!);

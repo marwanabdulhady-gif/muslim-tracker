@@ -38,6 +38,7 @@ import '../widgets/settings/calculation_method_card.dart';
 import '../widgets/settings/wellbeing_card.dart';
 import '../widgets/settings/settings_search.dart';
 import '../widgets/settings/hide_numbers_card.dart';
+import '../widgets/settings/connected_card.dart';
 import '../logic/settings_search.dart';
 import '../widgets/settings/quiet_hours_card.dart';
 import '../widgets/settings/rukhsah_card.dart';
@@ -369,6 +370,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: const DataExportCard(),
         ),
       ],
+      const SizedBox(height: 26),
+      SectionCard(
+        index: 20,
+        title: l10n.get('connectedTitle'),
+        subtitle: l10n.get('connectedSub'),
+        emoji: '🔗',
+        color: p.accent,
+        child: const ConnectedCard(),
+      ),
       const SizedBox(height: 26),
       SectionCard(
         index: 3,

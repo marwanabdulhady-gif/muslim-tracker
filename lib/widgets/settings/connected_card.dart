@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/docs/expenses.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/user_role.dart';
+import '../../providers/app_providers.dart';
+import '../../providers/preferences_provider.dart';
+import '../../services/notification_service.dart';
+import '../../services/sms_reader.dart';
+import '../../theme/app_palette.dart';
+
+/// "What's connected" — one honest place that says what is linked to the
+/// app (account, notifications, location, bank messages), what is not, and
+/// how to undo each. Granting access should feel as easy as it does in the
+/// tools people already trust: one permission at a time, value explained
+/// first, and the current state always visible afterwards.
+class ConnectedCard extends ConsumerStatefulWidget {
+  /// Injectable for tests; defaults to the real OS checks.
+  final Future<bool> Function()? notificationsAllowed;
+  final Future<bool> Function()? smsAllowed;
+
+  const ConnectedCard({super.key, this.notificationsAllowed, this.smsAllowed});
+
+  @override
+  ConsumerState<ConnectedCard> createState() => _ConnectedCardState();
+}
+
+class _ConnectedCardState extends ConsumerState<ConnectedCard> {
+  bool? _notif;
+  bool? _sms;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final n = await (widget.notificationsAllowed ?? NotificationService.hasPermission)();
+    final s = SmsReader.supported ? await (widget.smsAllowed ?? SmsReader.hasPermission)() : false;
+    if (mounted) {
+      setState(() {
+        _notif = n;
+        _sms = s;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final user = ref.watch(authServiceProvider).currentUser;
+    final city = ref.watch(cityProvider);
+    final role = ref.watch(userRoleProvider);
+    final smsOn = ref.watch(expensesProvider).smsOn;
+
+    Widget row(String emoji, String label, String state, {bool on = false, Widget? action}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: context.text.titleSmall),
+                  Text(state, style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.4)),
+                ],
+              ),
+            ),
+            if (action != null) action,
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row('👤', l10n.get('connAccount'), user == null ? l10n.get('connGuest') : l10n.get('connSignedIn'),
+            on: user != null),
+        row(
+          '🔔',
+          l10n.get('connNotifications'),
+          _notif == null ? '…' : l10n.get(_notif! ? 'connOn' : 'connOff'),
+          on: _notif ?? false,
+          action: _notif == false
+              ? TextButton(
+                  onPressed: () async {
+                    await NotificationService.requestPermission();
+                    await _load();
+                  },
+                  child: Text(l10n.get('connEnable')),
+                )
+              : null,
+        ),
+        row('📍', l10n.get('connLocation'),
+            city.isCustom ? l10n.get('connLocationMine') : l10n.get('connLocationManual'),
+            on: city.isCustom),
+        if (SmsReader.supported && role != UserRole.child)
+          row('🏦', l10n.get('connBankSms'),
+              smsOn && (_sms ?? false) ? l10n.get('connOn') : l10n.get('connOff'),
+              on: smsOn && (_sms ?? false)),
+        const SizedBox(height: 8),
+        Text(l10n.get('connRevokeHint'),
+            style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),
+      ],
+    );
+  }
+}

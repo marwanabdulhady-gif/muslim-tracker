@@ -87,6 +87,26 @@ class NotificationService {
     await android.createNotificationChannel(coach);
   }
 
+  /// Whether notifications are currently allowed, without asking. Used to
+  /// show honest on/off state instead of firing a cold OS prompt.
+  static Future<bool> hasPermission() async {
+    if (!supported) return true;
+    await init();
+    if (!_ready) return true;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) return await android.areNotificationsEnabled() ?? false;
+      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) {
+        final opts = await ios.checkPermissions();
+        return opts?.isAlertEnabled ?? false;
+      }
+    } catch (_) {
+      return false;
+    }
+    return true;
+  }
+
   /// Asks the OS for permission; returns true when granted (or not needed).
   static Future<bool> requestPermission() async {
     if (!supported) return true;
