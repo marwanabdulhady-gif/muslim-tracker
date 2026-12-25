@@ -9,7 +9,7 @@ import 'package:muslim_leader/services/cloud_backup.dart';
 ///
 /// These tests guard the promises that were made to her, not the arithmetic:
 ///  * there is no "late" and no "abnormal", ever;
-///  * the copy never pathologises her (and a denial like «إنتِ مش نجسة» is
+///  * the copy never pathologises her (and a denial like «إنتِ مش متأخرة» is
 ///    allowed, because the denial *is* the comfort);
 ///  * it is private and never leaves the phone;
 ///  * the partner block speaks to married **and engaged** women.
@@ -37,7 +37,7 @@ void main() {
         'cycleOpen',
         'cycleCareTitle',
         'cycleWorshipTitle',
-        'cycleNotNajis',
+        'cycleBodyPure',
         'cycleNoQada',
         'cycleReward',
         'cyclePartnerTitle',
@@ -264,15 +264,26 @@ void main() {
     });
 
     test('…but a denial is allowed, because the denial IS the comfort', () {
-      expect(usesForbiddenWord('إنتِ مش نجسة — بدنك طاهر'), isFalse);
+      // «نجسة» is a slur in Arabic custom and must never reach her screen at
+      // all — not even denied. The denial still says the word to her, so it is
+      // banned outright and the copy affirms the positive instead.
+      expect(usesForbiddenWord('إنتِ مش نجسة — بدنك طاهر'), isTrue,
+          reason: 'the word itself is the insult; denying it still says it');
+      expect(usesForbiddenWord('بدنك طاهر — والحمد لله'), isFalse);
+      expect(usesForbiddenWord('you are not impure', arabic: false), isTrue);
+      expect(usesForbiddenWord('your body is pure', arabic: false), isFalse);
       expect(usesForbiddenWord('إنتِ مش متأخرة. إنتِ إنسانة مش ماكينة.'), isFalse);
       expect(usesForbiddenWord('you are not late', arabic: false), isFalse);
     });
 
     test('and the app really does say the two denials that matter most', () {
       final ar = AppLocalizations(const Locale('ar'));
-      expect(ar.get('cycleNotNajis'), contains('نجسة'));
-      expect(ar.get('cycleNotNajis'), contains('طاهر'));
+      // The purity line is affirmative only. The user of this app was clear
+      // that the other word is عيب in custom and is not to be said at all.
+      expect(ar.get('cycleBodyPure'), contains('طاهر'));
+      expect(ar.get('cycleBodyPure'), isNot(contains('نجس')));
+      expect(en.get('cycleBodyPure'), contains('pure'));
+      expect(en.get('cycleBodyPure'), isNot(contains('impure')));
       expect(ar.get('cycleNoQada'), contains('قضاء'));
       expect(ar.get('cycleReward'), contains('أجر'));
       expect(ar.get('cycleP5'), contains('مش متأخرة'));

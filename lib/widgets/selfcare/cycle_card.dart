@@ -32,8 +32,10 @@ import '../ui/cards.dart';
 ///  * **The partner.** Supportive partner → self-care; unsupportive partner →
 ///    self-blame. So for a married *or engaged* woman there is one sentence
 ///    she can say and one small thing he can do. Never a lecture at him.
-///  * **Islam, gently.** She is not impure — her body is pure. Prayer is
-///    lifted in these days with no making it up, dhikr and dua stay open by
+///  * **Islam, gently.** Her body is pure — said as an affirmation, never as
+///    a denial, because the word for the thing being denied is itself an
+///    insult in Arabic custom and has no business on her screen at all. Prayer
+///    is lifted in these days with no making it up, dhikr and dua stay open by
 ///    agreement, and stepping back in obedience carries reward. That is the
 ///    opposite of guilt, so it is said plainly.
 ///
@@ -376,7 +378,7 @@ class CycleCard extends ConsumerWidget {
               _Title(l10n.get('cycleWorshipTitle')),
               const SizedBox(height: 8),
               // Said plainly, because women arrive carrying this fear.
-              _Assurance(l10n.get('cycleNotNajis'), ink: ink, color: _color),
+              _Assurance(l10n.get('cycleBodyPure'), ink: ink, color: _color),
               const SizedBox(height: 6),
               _Assurance(l10n.get('cycleNoQada'), ink: ink, color: _color),
               const SizedBox(height: 6),

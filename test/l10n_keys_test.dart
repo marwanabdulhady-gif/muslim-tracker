@@ -40,7 +40,7 @@ void main() {
       'logMode', 'urgeTitle',
       // Cycle care
       'cycleCareTitle', 'cycleMarkOn', 'cycleMarkedDone', 'cycleUnmarkedDone',
-      'cycleGentleNoteTitle', 'cycleOpen', 'cycleNotNajis', 'cycleNoQada',
+      'cycleGentleNoteTitle', 'cycleOpen', 'cycleBodyPure', 'cycleNoQada',
       'cycleReward', 'cycleNotMedical', 'cyclePrivate', 'cycleNeverLogged',
       'cycleWorshipTitle', 'cyclePartnerTitle', 'cycleLoadTitle',
       'cycleSay1', 'cycleHe1', 'cycleLoadBoth', 'cycleLoadPlain',
@@ -108,6 +108,23 @@ void main() {
     expect(missingInArabic, isEmpty,
         reason: 'English has these keys and Arabic does not, so Arabic users '
             'see the raw key on screen: $missingInArabic');
+  });
+
+  test('the slur is nowhere in the app, in any language, ever', () {
+    // The user of this app was explicit: «مبنقولش نجسة خالص — دي كلمة عيب في
+    // العرف». Not even denied, not even to reassure her, because the word
+    // itself is the insult and repeating it to deny it still puts it in front
+    // of her. So this scans the WHOLE table, not just the women's section, and
+    // it fails on an occurrence anywhere.
+    final source = File('lib/l10n/app_localizations.dart').readAsStringSync();
+    for (final word in const ['نجسة', 'نجس', 'نجاسة', 'قذرة', 'وسخة', 'رجسة']) {
+      expect(source.contains(word), isFalse,
+          reason: '«$word» must not appear anywhere in the app — say the positive instead');
+    }
+    for (final word in const ['impure', 'unclean', 'filthy']) {
+      expect(source.toLowerCase().contains(word), isFalse,
+          reason: '"$word" must not appear anywhere in the app');
+    }
   });
 
   test('no shipped string is empty or just whitespace', () {

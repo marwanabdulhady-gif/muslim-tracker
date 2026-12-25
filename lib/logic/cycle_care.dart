@@ -369,9 +369,25 @@ const cycleForbiddenWords = <String>[
   'غريبة',
   'متأخرة',
   'تأخرت',
-  'نرجسة',
+];
+
+/// Words that must never appear **at all** — not even denied, not even to
+/// comfort her.
+///
+/// «نجسة» is a slur in Arabic custom. Telling a woman «إنتِ مش نجسة» still puts
+/// the word in front of her eyes and in her mouth, and the word itself is the
+/// insult — the denial does not take it back. So this list is checked with no
+/// negation exemption whatsoever, and the copy says the affirmative instead:
+/// «بدنك طاهر». Same for the English words below.
+const cycleAlwaysForbidden = <String>[
   'نجسة',
+  'نجس',
+  'نجاسة',
+  'قذرة',
+  'قذر',
   'وسخة',
+  'وسخ',
+  'رجسة',
 ];
 
 /// Words that must never reach her screen in English either.
@@ -382,16 +398,25 @@ const cycleForbiddenWordsEn = <String>[
   'crazy',
   'abnormal',
   'late',
-  'dirty',
+];
+
+/// Same rule in English: these never appear, not even inside a denial.
+const cycleAlwaysForbiddenEn = <String>[
+  'impure',
   'unclean',
+  'dirty',
+  'filthy',
 ];
 
 /// Negations that turn one of those words from an insult into a comfort.
 ///
-/// The app *does* say «إنتِ مش نجسة» and «إنتِ مش متأخرة» — deliberately, and
-/// they are two of the most useful lines in the whole section, because women
-/// arrive carrying exactly that fear. So the rule is not "never use the
-/// word"; it is "never use the word **without denying it**".
+/// The app *does* say «إنتِ مش متأخرة» — deliberately, because women arrive
+/// carrying exactly that fear and the denial is the comfort. So for *these* words the rule is not "never use the word"; it is
+/// "never use the word **without denying it**".
+///
+/// That exemption does **not** extend to [cycleAlwaysForbidden]. Some words are
+/// themselves the insult, and repeating them in order to deny them still says
+/// them to her. The user of this app said so plainly, and she is right.
 const cycleNegations = <String>['مش ', 'لستِ ', 'لست ', 'مش ب', 'مش بـ'];
 
 /// The same in English ("you are not late").
@@ -401,9 +426,17 @@ const cycleNegationsEn = <String>['not ', 'not a ', 'never ', 'no '];
 /// actually read as a judgement. Used by the tests to scan the real copy, so
 /// a future well-meaning edit cannot slip a diagnosis onto her screen.
 bool usesForbiddenWord(String text, {bool arabic = true}) {
+  final always = arabic ? cycleAlwaysForbidden : cycleAlwaysForbiddenEn;
+  final hay = arabic ? text : text.toLowerCase();
+
+  // First, the words that are never allowed in any form. No negation saves
+  // them — «مش نجسة» still says «نجسة» to her.
+  for (final w in always) {
+    if (hay.contains(w)) return true;
+  }
+
   final words = arabic ? cycleForbiddenWords : cycleForbiddenWordsEn;
   final negations = arabic ? cycleNegations : cycleNegationsEn;
-  final hay = arabic ? text : text.toLowerCase();
   for (final w in words) {
     var from = 0;
     while (true) {

@@ -99,7 +99,7 @@ void main() {
     expect(find.text(ar.get('cycleLoadTitle')), findsOneWidget);
 
     // The three things a woman is most likely to be carrying as fear.
-    expect(find.text(ar.get('cycleNotNajis')), findsOneWidget);
+    expect(find.text(ar.get('cycleBodyPure')), findsOneWidget);
     expect(find.text(ar.get('cycleNoQada')), findsOneWidget);
     expect(find.text(ar.get('cycleReward')), findsOneWidget);
 
@@ -233,7 +233,7 @@ void main() {
     await settle(tester);
 
     expect(find.text(en.get('cycleMarkOn')), findsOneWidget);
-    expect(find.text(en.get('cycleNotNajis')), findsOneWidget);
+    expect(find.text(en.get('cycleBodyPure')), findsOneWidget);
     expect(find.text(en.get('cycleNoQada')), findsOneWidget);
     expect(find.text(en.get('cycleReward')), findsOneWidget);
     // No word in the English copy should be a judgement.
