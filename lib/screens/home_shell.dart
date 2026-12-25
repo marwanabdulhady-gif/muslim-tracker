@@ -15,6 +15,7 @@ import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/money/money_widgets.dart' show showExpenseSheet;
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -60,7 +61,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// The widget's 💧 button opens today and adds a glass of water.
   void _onWidgetTap(Uri? uri) {
-    if (!mounted || !HomeWidgetSync.isAddWater(uri)) return;
+    if (!mounted) return;
+    if (HomeWidgetSync.isAddExpense(uri)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showExpenseSheet(context, ref);
+      });
+      return;
+    }
+    if (!HomeWidgetSync.isAddWater(uri)) return;
     final now = DateTime.now();
     ref.read(currentDateProvider.notifier).state = now;
     WidgetsBinding.instance.addPostFrameCallback((_) {

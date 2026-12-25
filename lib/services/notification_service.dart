@@ -139,6 +139,8 @@ class NotificationService {
     final prayers = prefs.prayers, azkar = prefs.azkar;
     try {
       await _plugin.cancelAll();
+      // Paused from "What's connected": silence until tomorrow, no exceptions.
+      if (prefs.pausedUntil != null && prefs.pausedUntil!.isAfter(DateTime.now())) return;
       await _scheduleAiNudge();
       if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));

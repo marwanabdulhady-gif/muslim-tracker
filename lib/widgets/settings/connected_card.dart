@@ -56,6 +56,8 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
     final city = ref.watch(cityProvider);
     final role = ref.watch(userRoleProvider);
     final smsOn = ref.watch(expensesProvider).smsOn;
+    final reminders = ref.watch(remindersProvider);
+    final paused = reminders.pausedUntil != null && reminders.pausedUntil!.isAfter(DateTime.now());
 
     Widget row(String emoji, String label, String state, {bool on = false, Widget? action}) {
       return Padding(
@@ -88,8 +90,12 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
         row(
           '🔔',
           l10n.get('connNotifications'),
-          _notif == null ? '…' : l10n.get(_notif! ? 'connOn' : 'connOff'),
-          on: _notif ?? false,
+          _notif == null
+              ? '…'
+              : paused
+                  ? l10n.get('connPaused')
+                  : l10n.get(_notif! ? 'connOn' : 'connOff'),
+          on: (_notif ?? false) && !paused,
           action: _notif == false
               ? TextButton(
                   onPressed: () async {
@@ -98,7 +104,18 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
                   },
                   child: Text(l10n.get('connEnable')),
                 )
-              : null,
+              : reminders.any
+                  ? TextButton(
+                      onPressed: () {
+                        final now = DateTime.now();
+                        ref.read(remindersProvider.notifier).set(reminders.copyWith(
+                              pausedUntil: paused ? null : DateTime(now.year, now.month, now.day + 1),
+                              clearPaused: paused,
+                            ));
+                      },
+                      child: Text(l10n.get(paused ? 'connResume' : 'connPauseToday')),
+                    )
+                  : null,
         ),
         row('📍', l10n.get('connLocation'),
             city.isCustom ? l10n.get('connLocationMine') : l10n.get('connLocationManual'),
@@ -127,7 +144,8 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
           row('🏦', l10n.get('connBankSms'), l10n.get('connIosShortcuts')),
         row('💬', l10n.get('connWhatsApp'), l10n.get('connWhatsAppHint')),
         row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
-        row('🤖', l10n.get('connAssistant'), l10n.get('connAssistantHint'),
+        row('🤖', l10n.get('connAssistant'),
+            '${l10n.get('connAssistantHint')}\n${l10n.get('connAssistantScopes')}',
             on: user != null),
         const SizedBox(height: 8),
         Text(l10n.get('connRevokeHint'),

@@ -58,6 +58,10 @@ class JournalWidget : HomeWidgetProvider() {
                 HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("muslimleader://open")),
             )
             views.setOnClickPendingIntent(
+                R.id.w_add_expense,
+                HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("muslimleader://expense")),
+            )
+            views.setOnClickPendingIntent(
                 R.id.w_add_water,
                 HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("muslimleader://water")),
             )

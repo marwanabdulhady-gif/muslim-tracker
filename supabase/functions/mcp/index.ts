@@ -139,6 +139,43 @@ const TOOLS = [
   },
 ];
 
+// ------------------------------------------------------- OAuth discovery
+// RFC 9728 protected-resource metadata: an MCP client that gets a 401 can
+// find the authorization server (Supabase Auth) and the scopes on offer
+// without anyone pasting endpoints by hand — "connect" becomes one tap.
+const SCOPES = ["today:read", "expenses:read", "expenses:propose", "coach:chat"];
+
+function resourceUrl(req: Request) {
+  const base = (Deno.env.get("SUPABASE_URL") ?? new URL(req.url).origin).replace(/\/$/, "");
+  return `${base}/functions/v1/mcp`;
+}
+
+function protectedResourceMetadata(req: Request) {
+  const base = (Deno.env.get("SUPABASE_URL") ?? new URL(req.url).origin).replace(/\/$/, "");
+  return {
+    resource: resourceUrl(req),
+    authorization_servers: [`${base}/auth/v1`],
+    scopes_supported: SCOPES,
+    bearer_methods_supported: ["header"],
+    resource_name: "Korrasti (Muslim Tracker)",
+  };
+}
+
+function unauthorized(req: Request, id: unknown) {
+  const meta = `${resourceUrl(req)}/.well-known/oauth-protected-resource`;
+  return new Response(
+    JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32001, message: "Unauthorized" } }),
+    {
+      status: 401,
+      headers: {
+        ...cors,
+        "Content-Type": "application/json",
+        "WWW-Authenticate": `Bearer resource_metadata="${meta}", scope="${SCOPES.join(" ")}"`,
+      },
+    },
+  );
+}
+
 // ---------------------------------------------------------------- auth
 
 async function getUser(req: Request) {
@@ -468,6 +505,14 @@ Deno.serve(async (req: Request) => {
     return new Response(null, { status: 204, headers: cors });
   }
 
+  // RFC 9728 metadata — no auth needed, that is the point of discovery.
+  if (req.method === "GET" && new URL(req.url).pathname.endsWith("/.well-known/oauth-protected-resource")) {
+    return new Response(JSON.stringify(protectedResourceMetadata(req)), {
+      status: 200,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+
   // Discovery / health — no auth needed (MCP clients probe first).
   if (req.method === "GET") {
     return new Response(
@@ -509,6 +554,7 @@ Deno.serve(async (req: Request) => {
     payload = { ...handleToolsList(), id };
   } else if (method === "tools/call") {
     const user = await getUser(req);
+    if (!user) return unauthorized(req, id);
     payload = { ...(await handleToolsCall(user, body?.params)), id };
   } else {
     payload = {

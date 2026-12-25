@@ -120,4 +120,7 @@ class HomeWidgetSync {
 
   /// Taps on the widget: "muslimleader://water" adds a glass, anything else just opens the app.
   static bool isAddWater(Uri? uri) => uri?.host == 'water';
+
+  /// "muslimleader://expense" opens the quick-expense sheet from the widget.
+  static bool isAddExpense(Uri? uri) => uri?.host == 'expense';
 }

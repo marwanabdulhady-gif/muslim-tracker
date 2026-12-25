@@ -821,7 +821,55 @@ class CoachButton extends ConsumerWidget {
       ),
     );
 
-    if (reduceMotion) return tappable;
+    // First-time discovery: the ⋮ quick actions are invisible until known.
+    // One small dismissible hint, shown once, never again after a tap or ✕.
+    final withHint = ValueListenableBuilder<Box>(
+      valueListenable: Hive.box('settings').listenable(keys: const ['coachHintSeen']),
+      builder: (context, box, _) {
+        if (box.get('coachHintSeen') == true) return tappable;
+        void seen() => box.put('coachHintSeen', true);
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Semantics(
+            button: true,
+            label: l10n.get('coachLongPressHint'),
+            child: InkWell(
+              key: const Key('coachHintChip'),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              onTap: () {
+                seen();
+                _quickActions(context, ref);
+              },
+              child: Container(
+                constraints: BoxConstraints(
+                    minHeight: 48, maxWidth: (MediaQuery.sizeOf(context).width - 32).clamp(120, 320)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: Text('⋮ ${l10n.get('coachLongPressHint')}',
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall?.copyWith(color: ink, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 6),
+                  InkWell(
+                    key: const Key('coachHintDismiss'),
+                    onTap: seen,
+                    child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(child: Text('✕', style: TextStyle(color: ink, fontSize: 16))),
+                      ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          tappable,
+        ]);
+      },
+    );
+    if (reduceMotion) return withHint;
     // Arrives once, then stays put for good. TweenAnimationBuilder is used
     // rather than a looping effect precisely because it animates from begin to
     // end a single time and is then completely inert — the flutter_animate
@@ -831,7 +879,7 @@ class CoachButton extends ConsumerWidget {
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 420),
       curve: Curves.easeOutCubic,
-      child: tappable,
+      child: withHint,
       builder: (context, t, child) => Opacity(
         opacity: t,
         child: Transform.translate(offset: Offset(0, (1 - t) * 14), child: child),

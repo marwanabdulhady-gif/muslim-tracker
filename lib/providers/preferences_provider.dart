@@ -108,6 +108,7 @@ class ReminderPrefs {
   final bool silat;
   final int silatDay; // DateTime.monday … DateTime.sunday
   final int silatAt; // minutes after midnight
+  final DateTime? pausedUntil; // reminders paused (from What's connected)
 
   const ReminderPrefs({
     this.prayers = false,
@@ -121,6 +122,7 @@ class ReminderPrefs {
     this.silat = false,
     this.silatDay = DateTime.friday,
     this.silatAt = 19 * 60,
+    this.pausedUntil,
   });
 
   bool get any => prayers || azkar || water || exercise || silat;
@@ -137,6 +139,8 @@ class ReminderPrefs {
     bool? silat,
     int? silatDay,
     int? silatAt,
+    DateTime? pausedUntil,
+    bool clearPaused = false,
   }) =>
       ReminderPrefs(
         prayers: prayers ?? this.prayers,
@@ -150,6 +154,7 @@ class ReminderPrefs {
         silat: silat ?? this.silat,
         silatDay: silatDay ?? this.silatDay,
         silatAt: silatAt ?? this.silatAt,
+        pausedUntil: clearPaused ? null : (pausedUntil ?? this.pausedUntil),
       );
 }
 
@@ -169,6 +174,10 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
           silat: _settings.get('remindSilat', defaultValue: false) as bool,
           silatDay: _settings.get('remindSilatDay', defaultValue: DateTime.friday) as int,
           silatAt: _settings.get('remindSilatAt', defaultValue: 19 * 60) as int,
+          pausedUntil: switch (_settings.get('remindPausedUntil')) {
+            final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+            _ => null,
+          },
         ));
 
   void set(ReminderPrefs prefs) {
@@ -185,6 +194,7 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
       'remindSilat': prefs.silat,
       'remindSilatDay': prefs.silatDay,
       'remindSilatAt': prefs.silatAt,
+      'remindPausedUntil': prefs.pausedUntil?.millisecondsSinceEpoch,
     });
   }
 }
