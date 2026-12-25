@@ -108,7 +108,16 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
       ),
     );
     if (!widget.react) return avatar;
-    return GestureDetector(onTap: _poke, child: avatar);
+    // The poke is a real tap target, so it is a real button node too; the
+    // drawing itself stays decorative (ExcludeSemantics).
+    return Semantics(
+      button: true,
+      label: AppLocalizations.of(context).get('coachTitle'),
+      onTap: _poke,
+      child: ExcludeSemantics(
+        child: GestureDetector(onTap: _poke, child: avatar),
+      ),
+    );
   }
 }
 

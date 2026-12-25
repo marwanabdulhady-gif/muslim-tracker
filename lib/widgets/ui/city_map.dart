@@ -4,6 +4,7 @@ import '../../theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/cities.dart';
+import '../../l10n/app_localizations.dart';
 import '../../logic/dialect_profile.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
@@ -103,10 +104,16 @@ class _Pin extends StatelessWidget {
     final color = selected ? p.pen : p.muted;
     return Tooltip(
       message: city.name(lang),
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: city.name(lang),
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: SizedBox(
           width: 28,
           height: 28,
           child: Stack(
@@ -123,6 +130,8 @@ class _Pin extends StatelessWidget {
                 ),
               Doodle(Icons.place, size: selected ? 22 : 16, color: color),
             ],
+            ),
+          ),
           ),
         ),
       ),
@@ -139,7 +148,10 @@ class _GpsButton extends ConsumerWidget {
     final p = context.palette;
     return Tooltip(
       message: lang == 'ar' ? 'استخدم موقعي' : 'Use my location',
-      child: Material(
+      child: Semantics(
+        button: true,
+        label: AppLocalizations.of(context).get('useMyLocation'),
+        child: Material(
         color: p.card,
         shape: CircleBorder(side: BorderSide(color: p.pen.withValues(alpha: 0.5))),
         child: InkWell(
@@ -163,6 +175,7 @@ class _GpsButton extends ConsumerWidget {
             dimension: AppSpace.touch,
             child: Center(child: Doodle(Icons.my_location, size: 20, color: p.pen)),
           ),
+        ),
         ),
       ),
     );

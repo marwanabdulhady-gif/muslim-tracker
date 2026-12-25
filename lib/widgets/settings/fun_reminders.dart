@@ -141,7 +141,7 @@ class _NudgeTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                _MoodToggle(on: on, color: kind.color, onTap: () => _toggle(context, ref)),
+                _MoodToggle(on: on, color: kind.color, label: l10n.get(kind.titleKey), onTap: () => _toggle(context, ref)),
               ],
             ),
             AnimatedSize(
@@ -260,8 +260,9 @@ class _NudgeTile extends ConsumerWidget {
 class _MoodToggle extends StatelessWidget {
   final bool on;
   final Color color;
+  final String label;
   final VoidCallback onTap;
-  const _MoodToggle({required this.on, required this.color, required this.onTap});
+  const _MoodToggle({required this.on, required this.color, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -269,8 +270,11 @@ class _MoodToggle extends StatelessWidget {
     return Semantics(
       toggled: on,
       button: true,
-      child: GestureDetector(
-        onTap: onTap,
+      label: label,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onTap,
         child: AnimatedContainer(
           duration: AppMotion.medium,
           curve: AppMotion.emphasized,
@@ -301,6 +305,7 @@ class _MoodToggle extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
         ),
       ),
@@ -427,12 +432,21 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
         position: Tween(begin: const Offset(0, -1.6), end: Offset.zero).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack)),
         child: Material(
           color: Colors.transparent,
-          child: GestureDetector(
+          child: Semantics(
+            button: true,
+            label: '${widget.title}. ${widget.body}',
+            hint: AppLocalizations.of(context).get('insDismiss'),
             onTap: () async {
               await _c.reverse();
               widget.onDone();
             },
-            child: Container(
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                onTap: () async {
+                  await _c.reverse();
+                  widget.onDone();
+                },
+                child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: p.card,
@@ -457,6 +471,8 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
                   ]),
                 ),
               ]),
+                ),
+              ),
             ),
           ),
         ),

@@ -161,21 +161,27 @@ class InkButton extends StatelessWidget {
       button: true,
       enabled: !loading && onPressed != null,
       label: label,
-      child: ExcludeSemantics(
-        child: GestureDetector(
       onTap: loading ? null : onPressed,
-      child: SketchBorder(
-        color: p.ink,
-        width: 2,
-        seed: 88,
-        fill: p.ink,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: loading
-              ? ButtonSpinner(color: p.paper, size: 22)
-              : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
-        ),
-      ),
+      child: ExcludeSemantics(
+        // 48dp floor in both states: the label measured 43dp tall at 1.0
+        // text and the spinner 46dp — under the app's touch standard.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: GestureDetector(
+            onTap: loading ? null : onPressed,
+            child: SketchBorder(
+              color: p.ink,
+              width: 2,
+              seed: 88,
+              fill: p.ink,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: loading
+                    ? ButtonSpinner(color: p.paper, size: 22)
+                    : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -94,10 +94,15 @@ class InkStamp extends StatelessWidget {
     this.angle = -0.18,
   });
 
-  bool get _curvable => ring == null || RegExp(r'^[\x00-\x7F]*$').hasMatch(ring!);
+  /// Compiled once, not per build (the getter used to build a fresh
+  /// RegExp on each of its two reads per build).
+  static final _asciiOnly = RegExp(r'^[\x00-\x7F]*$');
+
+  bool get _curvable => ring == null || _asciiOnly.hasMatch(ring!);
 
   @override
   Widget build(BuildContext context) {
+    final curvable = _curvable;
     return Transform.rotate(
       angle: angle,
       child: SizedBox(
@@ -106,7 +111,7 @@ class InkStamp extends StatelessWidget {
         child: CustomPaint(
           // Arabic letters must stay joined, so Arabic ring text is written
           // straight inside the stamp instead of around the edge.
-          painter: _StampPainter(color, _curvable ? (ring ?? '') : '', context.text.labelSmall!),
+          painter: _StampPainter(color, curvable ? (ring ?? '') : '', context.text.labelSmall!),
           child: Center(
             child: Padding(
               padding: EdgeInsets.all(size * 0.2),
@@ -114,7 +119,7 @@ class InkStamp extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!_curvable && ring != null)
+                    if (!curvable && ring != null)
                       Text(ring!, style: context.text.labelMedium?.copyWith(color: color, height: 1)),
                     Text(
                       center,

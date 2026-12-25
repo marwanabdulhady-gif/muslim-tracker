@@ -118,22 +118,20 @@ class RelativesPanel extends ConsumerWidget {
                   ref.read(relativesProvider.notifier).mark(day, r.id, TieWay.duaa);
                   if (!was) HapticFeedback.mediumImpact();
                 },
-                child: GestureDetector(
-                  onLongPress: () => showRelativeSheet(context, ref, existing: r),
-                  child: AnimatedContainer(
-                    duration: AppMotion.medium,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: reached[r.id] == TieWay.duaa.name ? const Color(0xFFEFF6F1) : p.card,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(color: reached[r.id] == TieWay.duaa.name ? CategoryColors.prayer : p.border),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                onLongPress: () => showRelativeSheet(context, ref, existing: r),
+                child: AnimatedContainer(
+                  duration: AppMotion.medium,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: reached[r.id] == TieWay.duaa.name ? const Color(0xFFEFF6F1) : p.card,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: reached[r.id] == TieWay.duaa.name ? CategoryColors.prayer : p.border),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(reached[r.id] == TieWay.duaa.name ? '🤲' : '🤍', style: const TextStyle(fontSize: 15)),
                       const SizedBox(width: 5),
                       Flexible(child: Text('${r.name} — ${l10n.get('rahimahullah')}', maxLines: 2, style: context.text.labelLarge?.copyWith(color: p.ink))),
                     ]),
-                  ),
                 ),
               ),
           ]),
@@ -159,6 +157,8 @@ class _PersonChip extends StatelessWidget {
       button: true,
       selected: selected,
       label: relativeLabel(l10n, person),
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: GestureDetector(
         onLongPress: onLongPress,
         child: TapScale(

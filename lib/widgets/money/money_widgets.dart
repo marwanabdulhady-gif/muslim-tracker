@@ -17,6 +17,9 @@ import '../ui/motion.dart';
 
 const moneyColor = CategoryColors.money;
 
+/// Compiled once, not on every rebuild of the add-expense sheet.
+final _amountInputFormatter = FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩.,٫٬]'));
+
 String catLabel(String id, AppLocalizations l10n) => l10n.get(expenseCategory(id).labelKey);
 
 /// Reads a typed amount: Arabic digits, commas, "١٢٫٥" → 12.5.
@@ -261,7 +264,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   controller: amount,
                   autofocus: edit == null,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩.,٫٬]'))],
+                  inputFormatters: [_amountInputFormatter],
                   style: context.text.headlineSmall?.copyWith(color: moneyColor),
                   decoration: InputDecoration(labelText: l10n.get('amount'), suffixText: cur, errorText: error),
                 ),
@@ -616,44 +619,48 @@ class _BankImportListState extends ConsumerState<BankImportList> {
                       ? const Center(child: CircularProgressIndicator())
                       : found.isEmpty
                           ? Center(child: Text(l10n.get('bankNothingNew'), textAlign: TextAlign.center))
-                          : ListView(
-                              children: [
-                                for (final t in found)
-                                  CheckboxListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    value: _picked.contains(t.ref),
-                                    activeColor: moneyColor,
-                                    onChanged: (v) => setState(() => v == true ? _picked.add(t.ref) : _picked.remove(t.ref)),
-                                    // Was a bare 26pt emoji: a 26dp target for the
-                                    // one control in this row that is not the
-                                    // checkbox. The emoji stays the same size —
-                                    // only the area that answers a thumb grew.
-                                    secondary: Semantics(
-                                      button: true,
-                                      label: l10n.get('changeCategory'),
-                                      child: InkWell(
-                                        onTap: () => _pickCategory(t),
-                                        borderRadius: BorderRadius.circular(AppRadius.md),
-                                        child: SizedBox.square(
-                                          dimension: AppSpace.touchCompact,
-                                          child: Center(
-                                            child: Text(expenseCategory(_catFor(t)).emoji,
-                                                style: const TextStyle(fontSize: 26)),
-                                          ),
+                          // Bank messages are unbounded (a busy month is
+                          // hundreds), so rows build lazily as they scroll
+                          // into view instead of all up front.
+                          : ListView.builder(
+                              itemCount: found.length,
+                              itemBuilder: (context, i) {
+                                final t = found[i];
+                                return CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: _picked.contains(t.ref),
+                                  activeColor: moneyColor,
+                                  onChanged: (v) => setState(() => v == true ? _picked.add(t.ref) : _picked.remove(t.ref)),
+                                  // Was a bare 26pt emoji: a 26dp target for the
+                                  // one control in this row that is not the
+                                  // checkbox. The emoji stays the same size —
+                                  // only the area that answers a thumb grew.
+                                  secondary: Semantics(
+                                    button: true,
+                                    label: l10n.get('changeCategory'),
+                                    child: InkWell(
+                                      onTap: () => _pickCategory(t),
+                                      borderRadius: BorderRadius.circular(AppRadius.md),
+                                      child: SizedBox.square(
+                                        dimension: AppSpace.touchCompact,
+                                        child: Center(
+                                          child: Text(expenseCategory(_catFor(t)).emoji,
+                                              style: const TextStyle(fontSize: 26)),
                                         ),
                                       ),
                                     ),
-                                    title: Text(
-                                      '${money(t.amount)} ${t.currency.isEmpty ? cur : l10n.get('cur_${t.currency}')}'
-                                      '${t.merchant.isEmpty ? '' : ' · ${t.merchant}'}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      '${l10n.get('txn_${t.kind.name}')} · ${catLabel(_catFor(t), l10n)}${_isLearned(t) ? ' · ${l10n.get('bankLearned')}' : ''} · ${t.date.day}/${t.date.month}',
-                                    ),
                                   ),
-                              ],
+                                  title: Text(
+                                    '${money(t.amount)} ${t.currency.isEmpty ? cur : l10n.get('cur_${t.currency}')}'
+                                    '${t.merchant.isEmpty ? '' : ' · ${t.merchant}'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    '${l10n.get('txn_${t.kind.name}')} · ${catLabel(_catFor(t), l10n)}${_isLearned(t) ? ' · ${l10n.get('bankLearned')}' : ''} · ${t.date.day}/${t.date.month}',
+                                  ),
+                                );
+                              },
                             ),
             ),
             if (found != null && found.isNotEmpty) ...[

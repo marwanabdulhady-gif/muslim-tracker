@@ -228,16 +228,24 @@ class HeroHeader extends ConsumerWidget {
                         const SizedBox(height: 6),
                         Tooltip(
                           message: l10n.get('streak66Note'),
-                          child: GestureDetector(
+                          child: Semantics(
+                            button: true,
+                            label: l10n.get('streakGraceNote'),
+                            hint: l10n.get('streak66Note'),
                             onTap: () => gamification.acknowledgeStreakGrace(),
-                            child: Text(
-                              l10n.get('streakGraceNote'),
-                              textAlign: TextAlign.center,
-                              style: context.text.labelSmall?.copyWith(
-                                color: p.accent,
-                                height: 1.2,
-                                decoration: TextDecoration.underline,
-                                decorationColor: p.accent.withValues(alpha: 0.4),
+                            child: ExcludeSemantics(
+                              child: GestureDetector(
+                                onTap: () => gamification.acknowledgeStreakGrace(),
+                                child: Text(
+                                  l10n.get('streakGraceNote'),
+                                  textAlign: TextAlign.center,
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: p.accent,
+                                    height: 1.2,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: p.accent.withValues(alpha: 0.4),
+                                  ),
+                                ),
                               ),
                             ),
                           ),

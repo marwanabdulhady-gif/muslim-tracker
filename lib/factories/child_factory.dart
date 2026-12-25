@@ -252,18 +252,20 @@ class ChildFactory implements SectionFactory {
                   icon: const Text('💡', style: TextStyle(fontSize: 22)),
                   onPressed: () => showModalBottomSheet(
                     context: context,
-                    builder: (context) => ListView(
+                    builder: (context) => ListView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      children: SuggestedTasks.childTasks
-                          .map((t) => ListTile(
-                                leading: const Text('⭐'),
-                                title: Text(t, style: context.text.titleMedium),
-                                onTap: () {
-                                  notifier.updateMainTask(t);
-                                  Navigator.pop(context);
-                                },
-                              ))
-                          .toList(),
+                      itemCount: SuggestedTasks.childTasks.length,
+                      itemBuilder: (context, i) {
+                        final t = SuggestedTasks.childTasks[i];
+                        return ListTile(
+                          leading: const Text('⭐'),
+                          title: Text(t, style: context.text.titleMedium),
+                          onTap: () {
+                            notifier.updateMainTask(t);
+                            Navigator.pop(context);
+                          },
+                        );
+                      },
                     ),
                   ),
                 ),

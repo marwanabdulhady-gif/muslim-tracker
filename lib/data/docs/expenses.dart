@@ -155,14 +155,19 @@ class ExpensesDoc {
       );
 }
 
+/// Compiled once: [money] runs per row inside build(), and a fresh
+/// RegExp per call recompiles the pattern every time.
+final _thousandsSep = RegExp(r'\B(?=(\d{3})+(?!\d))');
+final _trailingZero = RegExp(r'0$');
+
 /// Show money without trailing ".0" ("12", "12.5", "1,250").
 String money(double v) {
   final neg = v < 0;
   final a = v.abs();
   final whole = a.truncate();
   final cents = ((a - whole) * 100).round();
-  final w = whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  final s = cents == 0 ? w : '$w.${cents.toString().padLeft(2, '0').replaceFirst(RegExp(r'0$'), '')}';
+  final w = whole.toString().replaceAllMapped(_thousandsSep, (_) => ',');
+  final s = cents == 0 ? w : '$w.${cents.toString().padLeft(2, '0').replaceFirst(_trailingZero, '')}';
   return neg ? '-$s' : s;
 }
 

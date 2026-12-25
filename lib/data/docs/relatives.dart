@@ -85,7 +85,11 @@ class RelativesDoc {
     }
     final alive = living;
     if (alive.isEmpty) return null;
-    alive.sort((a, b) => (lastContact(a.id) ?? '').compareTo(lastContact(b.id) ?? ''));
+    // lastContact scans every recorded day, so resolve it once per
+    // relative instead of twice per sort comparison. Same keys, same
+    // order, same result.
+    final lastById = {for (final r in alive) r.id: lastContact(r.id) ?? ''};
+    alive.sort((a, b) => lastById[a.id]!.compareTo(lastById[b.id]!));
     return alive.first;
   }
 

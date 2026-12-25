@@ -1,3 +1,7 @@
+/// Compiled once: normalisation runs per settings section per build
+/// while searching.
+final _whitespaceRun = RegExp(r'\s+');
+
 /// Matching for the Settings search field.
 ///
 /// Settings grew past eighteen sections; finding "calculation method" meant
@@ -19,7 +23,7 @@ String normalizeSearchText(String s) {
       _ => rune,
     });
   }
-  return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  return b.toString().replaceAll(_whitespaceRun, ' ').trim();
 }
 
 /// True when every word of [query] appears in any of [haystacks].

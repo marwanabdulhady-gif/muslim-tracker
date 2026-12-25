@@ -200,6 +200,31 @@ function protectedResourceMetadata(req: Request) {
   };
 }
 
+// RFC 8414 authorization-server metadata, mirrored under this function so a
+// client probing the MCP URL can find Supabase Auth without hardcoding it.
+// Public URLs and scopes only — no keys or secrets. This advertises the
+// endpoints; it does not enable them: the OAuth 2.1 server, dynamic client
+// registration (RFC 7591) and a consent screen still have to be turned on in
+// the Supabase dashboard (Authentication > OAuth Server) before a client can
+// actually register and connect. Supabase also serves this natively at
+// /.well-known/oauth-authorization-server/auth/v1 on the project origin.
+function authorizationServerMetadata(req: Request) {
+  const base = (Deno.env.get("SUPABASE_URL") ?? new URL(req.url).origin).replace(/\/$/, "");
+  const issuer = `${base}/auth/v1`;
+  return {
+    issuer,
+    authorization_endpoint: `${issuer}/oauth/authorize`,
+    token_endpoint: `${issuer}/oauth/token`,
+    registration_endpoint: `${issuer}/oauth/clients/register`,
+    jwks_uri: `${issuer}/.well-known/jwks.json`,
+    scopes_supported: SCOPES,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none", "client_secret_basic"],
+  };
+}
+
 function unauthorized(req: Request, id: unknown) {
   const meta = `${resourceUrl(req)}/.well-known/oauth-protected-resource`;
   return new Response(
@@ -591,6 +616,14 @@ Deno.serve(async (req: Request) => {
     return new Response(null, { status: 204, headers: cors });
   }
 
+  // RFC 8414 metadata — no auth needed, that is the point of discovery.
+  if (req.method === "GET" && new URL(req.url).pathname.endsWith("/.well-known/oauth-authorization-server")) {
+    return new Response(JSON.stringify(authorizationServerMetadata(req)), {
+      status: 200,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+
   // RFC 9728 metadata — no auth needed, that is the point of discovery.
   if (req.method === "GET" && new URL(req.url).pathname.endsWith("/.well-known/oauth-protected-resource")) {
     return new Response(JSON.stringify(protectedResourceMetadata(req)), {
@@ -607,7 +640,11 @@ Deno.serve(async (req: Request) => {
         version: SERVER_INFO.version,
         transport: "streamable-http",
         protocol: PROTOCOL_VERSION,
-        endpoints: { rpc: "POST with JSON-RPC" },
+        endpoints: {
+          rpc: "POST with JSON-RPC",
+          oauth_protected_resource: "/.well-known/oauth-protected-resource",
+          oauth_authorization_server: "/.well-known/oauth-authorization-server",
+        },
       }),
       { status: 200, headers: { ...cors, "Content-Type": "application/json" } },
     );

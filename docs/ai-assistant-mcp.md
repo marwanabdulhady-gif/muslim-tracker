@@ -26,6 +26,34 @@
 | `propose_expense` | يقترح مصروفًا ويرجع رابط `muslimtracker://add-expense` — لا يكتب شيئًا، المستخدم يؤكد داخل التطبيق |
 | `ask_coach` | يرسل `action: chat` و`messages` إلى `ai-coach` ويعيد `data.reply` |
 
+## اكتشاف OAuth (RFC 9728 + RFC 8414)
+
+العميل يقدر يكتشف خادم التفويض من غير ما حد يلصق endpoints بإيده:
+
+```bash
+# RFC 9728 — المورد المحمي: مين خادم التفويض وإيه الـ scopes
+curl -s "$SUPABASE_URL/functions/v1/mcp/.well-known/oauth-protected-resource"
+# → {"resource":".../functions/v1/mcp","authorization_servers":["$SUPABASE_URL/auth/v1"],
+#    "scopes_supported":["today:read","expenses:read","expenses:propose",
+#    "tasks:propose","health:propose","coach:chat"],...}
+
+# RFC 8414 — خادم التفويض نفسه (Supabase Auth)
+curl -s "$SUPABASE_URL/functions/v1/mcp/.well-known/oauth-authorization-server"
+# → {"issuer":"$SUPABASE_URL/auth/v1",
+#    "authorization_endpoint":"$SUPABASE_URL/auth/v1/oauth/authorize",
+#    "token_endpoint":"$SUPABASE_URL/auth/v1/oauth/token",
+#    "registration_endpoint":"$SUPABASE_URL/auth/v1/oauth/clients/register",
+#    "jwks_uri":"$SUPABASE_URL/auth/v1/.well-known/jwks.json",
+#    "scopes_supported":[...], "response_types_supported":["code"],
+#    "grant_types_supported":["authorization_code","refresh_token"],
+#    "code_challenge_methods_supported":["S256"], ...}
+```
+
+- الاكتشافين GET من غير توكن، وبيانات عامة بس (URLs وscopes) — مفيش مفاتيح ولا أسرار.
+- Supabase بيقدّم نفس بيانات RFC 8414 أصلًا على أصل المشروع: `/.well-known/oauth-authorization-server/auth/v1`؛ النسخة اللي هنا مرآة تحت عنوان الـ MCP للعملاء اللي بيفحصوا عنوان الخادم نفسه.
+- **الإعلان مش تفعيل:** عشان عميل يسجّل نفسه (RFC 7591) ويتصل بضغطة واحدة، لازم من لوحة Supabase (**Authentication → OAuth Server**) تفعيل OAuth 2.1 server وdynamic client registration، وتجهيز شاشة موافقة (consent) على Site URL. ده لسه ما اتعملش ولا اتنشر — الـ metadata لوحدها مش بتفتح التسجيل.
+- الـ auth الحالي زي ما هو: كل `tools/call` بيتحقق من Supabase JWT داخل الدالة، والـ 401 بيرجع `WWW-Authenticate: Bearer resource_metadata="..."`.
+
 ## الربط في كل مساعد
 
 ### Claude Duet (جديد · GA خارج EEA/UK/CH)

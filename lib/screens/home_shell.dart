@@ -311,6 +311,7 @@ class _IndexTabs extends StatelessWidget {
                     selected: sel,
                     button: true,
                     label: t.label,
+                    onTap: () => onTap(i),
                     child: GestureDetector(
                       onTap: () => onTap(i),
                       child: AnimatedContainer(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/widgets/dashboard/prayer_anchor_card.dart';
+import 'package:muslim_leader/widgets/journal/cover.dart';
 import 'package:muslim_leader/widgets/ui/motion.dart';
 
 import 'helpers/test_helper.dart';
@@ -36,6 +38,7 @@ import 'helpers/test_helper.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    await loadAppFonts();
     HttpOverrides.global = TestHttpOverrides();
     SharedPreferences.setMockInitialValues({});
     await initializeDateFormatting();
@@ -64,13 +67,22 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
+  /// Pin a measured logical size at a real DPR: physicalSize is physical
+  /// pixels, so it is logical * dpr, and the view resets after the test so
+  /// a leaked size cannot poison the next one.
+  void useDevice(WidgetTester tester, Size logical, {double dpr = 3.0}) {
+    tester.view.devicePixelRatio = dpr;
+    tester.view.physicalSize = logical * dpr;
+    addTearDown(tester.view.reset);
+  }
+
   /// Arabic, RTL, and text at the app's 2.0 ceiling.
   ///
   /// The scaler is applied in MaterialApp.builder — the same place
   /// lib/main.dart applies composeTextScaler — because a MediaQuery wrapped
   /// *around* MaterialApp is replaced by the one WidgetsApp builds from the
   /// view, so the 2.0 would silently never reach the widgets under test.
-  Widget host(Widget home, {String lang = 'ar'}) => ProviderScope(
+  Widget host(Widget home, {String lang = 'ar', double scale = 2.0}) => ProviderScope(
         overrides: [
           userRoleProvider.overrideWith(
             (ref) => UserRoleNotifier()..setRole(UserRole.adultFemale),
@@ -88,7 +100,7 @@ void main() {
           supportedLocales: const [Locale('en'), Locale('ar')],
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(2.0),
+              textScaler: TextScaler.linear(scale),
             ),
             child: child!,
           ),
@@ -295,4 +307,141 @@ void main() {
     expectNoOverflow(tester, 'in English LTR at 2.0 text');
     expectTouchTargets(tester, find.byType(CoachButton), 'the coach note');
   });
+
+  // Overflow matrix (flutter_widget_golden_a11y_testing): pinned devices x
+  // text scale x language/direction, on real surfaces, with the real
+  // bundled fonts loaded above. One testWidgets per tuple — the loop wraps
+  // the call, never sits inside it, because a RenderFlex overflow reports
+  // only once per RenderObject and an in-test loop would under-report the
+  // later tuples. No pumpAndSettle, and overflow is asserted, never
+  // swallowed: expectNoOverflow fails the test if anything overflowed.
+  const devices = <(String, Size)>[
+    ('compact_360x640', Size(360, 640)),
+    ('medium_412x915', Size(412, 915)),
+  ];
+  for (final (deviceName, logical) in devices) {
+    for (final scale in const [1.0, 2.0]) {
+      for (final lang in const ['ar', 'en']) {
+        final dir = lang == 'ar' ? TextDirection.rtl : TextDirection.ltr;
+        final where = '$deviceName, ${scale}x text, $lang';
+
+        void expectMatrixConditions(WidgetTester tester, Finder surface) {
+          final context = tester.element(surface);
+          expect(MediaQuery.sizeOf(context), logical,
+              reason: 'surface must render on the pinned $deviceName');
+          expect(MediaQuery.textScalerOf(context).scale(10), 10 * scale,
+              reason: 'surface must render at ${scale}x text');
+          expect(Directionality.of(context), dir,
+              reason: '$lang must render ${dir.name}');
+          final rect = tester.getRect(surface);
+          expect(rect.left, greaterThanOrEqualTo(0), reason: where);
+          expect(rect.right, lessThanOrEqualTo(logical.width), reason: where);
+        }
+
+        testWidgets('matrix coach note: $where — no overflow, targets ≥48',
+            (tester) async {
+          useDevice(tester, logical);
+          await tester.pumpWidget(host(
+            const Scaffold(body: Center(child: CoachButton())),
+            lang: lang,
+            scale: scale,
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expectMatrixConditions(tester, find.byType(CoachButton));
+          expectNoOverflow(tester, 'on the coach note at $where');
+          expectTouchTargets(tester, find.byType(CoachButton), 'the coach note');
+          expectTouchTargets(
+            tester,
+            find.byKey(const Key('coachQuickActionsButton')),
+            'the quick-actions button',
+          );
+        });
+
+        testWidgets('matrix prayer anchor card: $where — no overflow, tiles ≥48',
+            (tester) async {
+          useDevice(tester, logical);
+          await tester.pumpWidget(host(
+            const Scaffold(
+              body: SingleChildScrollView(child: PrayerAnchorCard()),
+            ),
+            lang: lang,
+            scale: scale,
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expectMatrixConditions(tester, find.byType(PrayerAnchorCard));
+          expectNoOverflow(tester, 'on the prayer anchor card at $where');
+          expect(find.byType(ExpansionTile), findsNWidgets(5));
+          expectTouchTargets(
+              tester, find.byType(ExpansionTile), 'a prayer expansion tile');
+        });
+
+        testWidgets('matrix ink button: $where — no overflow, one tap action',
+            (tester) async {
+          useDevice(tester, logical);
+          final handle = tester.ensureSemantics();
+          final label = lang == 'ar' ? 'ابدأ اليوم' : 'Start today';
+          await tester.pumpWidget(host(
+            Scaffold(
+              // A Column, as on the journal cover: unbounded height, so the
+              // button is its natural height, not stretched to the screen.
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: InkButton(label: label, onPressed: () {}),
+                  ),
+                ],
+              ),
+            ),
+            lang: lang,
+            scale: scale,
+          ));
+          await tester.pump();
+          expectMatrixConditions(tester, find.byType(InkButton));
+          expectNoOverflow(tester, 'on the ink button at $where');
+          expectTouchTargets(tester, find.byType(InkButton), 'the ink button');
+          // One button node, activatable by a screen reader — the visible
+          // text is excluded so it is not read twice.
+          expect(
+            tester.getSemantics(find.bySemanticsLabel(label)),
+            matchesSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: label,
+            ),
+          );
+          handle.dispose();
+        });
+      }
+    }
+  }
+}
+
+/// Load the app's bundled handwriting fonts so layout is measured with real
+/// advance widths. Under the default Ahem test font every glyph is a fixed
+/// em-square, character-width differences vanish, and half the overflow
+/// matrix would pass while proving nothing.
+Future<void> loadAppFonts() async {
+  const families = <String, List<String>>{
+    'Caveat': ['assets/fonts/Caveat-Regular.ttf', 'assets/fonts/Caveat-Bold.ttf'],
+    'Kalam': ['assets/fonts/Kalam-Regular.ttf', 'assets/fonts/Kalam-Bold.ttf'],
+    'Marhey': ['assets/fonts/Marhey-Regular.ttf', 'assets/fonts/Marhey-Bold.ttf'],
+    'Patrick Hand': ['assets/fonts/PatrickHand-Regular.ttf'],
+    'Aref Ruqaa': [
+      'assets/fonts/ArefRuqaa-Regular.ttf',
+      'assets/fonts/ArefRuqaa-Bold.ttf',
+    ],
+  };
+  for (final entry in families.entries) {
+    final loader = FontLoader(entry.key);
+    for (final asset in entry.value) {
+      loader.addFont(rootBundle.load(asset));
+    }
+    await loader.load();
+  }
 }

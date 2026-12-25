@@ -69,6 +69,7 @@ class OverviewTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${def.title}: ${def.summary}',
+      onTap: () => _open(context),
       child: GestureDetector(
         onTap: () => _open(context),
         child: Transform.rotate(

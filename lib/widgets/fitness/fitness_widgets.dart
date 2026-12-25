@@ -119,14 +119,10 @@ class _SportChip extends ConsumerWidget {
       semanticHint: sport.custom ? l10n.get('holdToDelete') : null,
       semanticSelected: on,
       onTap: () => showLogMinutesSheet(context, ref, sport),
-      child: GestureDetector(
-        onLongPress: sport.custom
-            ? () {
-                HapticFeedback.mediumImpact();
-                ref.read(fitnessProvider.notifier).removeSport(sport.id);
-              }
-            : null,
-        child: SketchBorder(
+      onLongPress: sport.custom
+          ? () => ref.read(fitnessProvider.notifier).removeSport(sport.id)
+          : null,
+      child: SketchBorder(
           color: on ? color : p.border,
           width: on ? 2 : 1.2,
           seed: sport.id.hashCode % 50,
@@ -147,7 +143,6 @@ class _SportChip extends ConsumerWidget {
               ),
             ],
           ),
-        ),
       ),
     );
   }
