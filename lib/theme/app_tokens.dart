@@ -9,6 +9,31 @@ class AppSpace {
   static const double xl = 20;
   static const double xxl = 24;
   static const double page = 16; // horizontal page gutter
+
+  /// Where the red margin rule is drawn on ruled paper. See `PaperBackground`.
+  static const double marginRule = 34;
+
+  /// Where *written* content starts on a ruled page: just past the red margin,
+  /// the way you actually write in a notebook.
+  ///
+  /// Every page in the app was choosing this by hand, and choosing differently:
+  /// titles started at 46, sticky notes at 42, week strips and stat notes at 42,
+  /// cards' own headings at 32, and the three onboarding steps at 48, 56 and
+  /// 56 — so the whole of a first run shuffled sideways between steps, and no
+  /// two things on any page shared a left edge. Six numbers for one decision.
+  ///
+  /// [JournalNote] deliberately does *not* use this: a taped-on paper note
+  /// crosses the margin the way a photo taped into a real notebook does. That
+  /// is the one exception, and it is an exception on purpose rather than an
+  /// oversight, so it is written down here.
+  static const double gutter = 46; // page + 30
+
+  /// A slightly tighter gutter for things tucked under a heading rather than
+  /// sitting at the top of the page. Still one value, not five.
+  static const double gutterTight = 42; // page + 26
+
+  /// The trailing gutter, for the few rows that sit inset on both sides.
+  static const double gutterEnd = 26; // page + 10
 }
 
 /// Corner radii for every rounded surface in the app.

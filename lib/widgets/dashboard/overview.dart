@@ -20,7 +20,7 @@ class OverviewGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 0, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 0),
       child: LayoutBuilder(builder: (context, c) {
         const gap = 14.0;
         final half = (c.maxWidth - gap) / 2;

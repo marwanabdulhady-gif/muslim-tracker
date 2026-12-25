@@ -225,7 +225,7 @@ class NextPrayerCard extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 0, AppSpace.page + 10, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 0, AppSpace.gutterEnd, 0),
       child: AnimatedSwitcher(
         duration: AppMotion.slow,
         transitionBuilder: (child, a) => FadeTransition(

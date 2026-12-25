@@ -148,7 +148,7 @@ class _WelcomeStep extends ConsumerWidget {
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 28, 24, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 28, AppSpace.page, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -159,11 +159,7 @@ class _WelcomeStep extends ConsumerWidget {
                 .fadeIn(),
           ),
           const SizedBox(height: 22),
-          Text(l10n.get('welcomeTitle'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 140),
-          const SizedBox(height: 8),
-          Text(l10n.get('welcomeSub'), style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.6)),
-          const SizedBox(height: 10),
+          PageHeading(title: l10n.get('welcomeTitle'), subtitle: l10n.get('welcomeSub'), centered: true, bottomGap: 4),
           // Saying the length up front is the cheapest completion win there is:
           // the questions stay exactly the same, but nobody is walking into an
           // unknown. Three steps, about half a minute, and we hold to it.
@@ -220,19 +216,14 @@ class _HabitsStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final female = ref.watch(userRoleProvider) == UserRole.adultFemale;
     final metas = HabitMeta.forRole(female: female);
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(48, 24, 20, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 24, AppSpace.page, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.get('myHabits'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 110),
-          const SizedBox(height: 6),
-          Text(l10n.get('myHabitsSub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 18),
+          PageHeading(title: l10n.get('myHabits'), subtitle: l10n.get('myHabitsSub'), bottomGap: 2),
           HabitGrid(
             metas: metas,
             selected: selected,
@@ -329,17 +320,12 @@ class _CityStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 24, 20, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 24, AppSpace.page, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.get('myCity'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 100),
-          const SizedBox(height: 6),
-          Text(l10n.get('myCitySub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 16),
+          PageHeading(title: l10n.get('myCity'), subtitle: l10n.get('myCitySub'), bottomGap: 0),
           const CityMap(height: 220),
           const SizedBox(height: 14),
           const CityPicker(),

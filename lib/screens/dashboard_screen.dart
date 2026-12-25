@@ -170,7 +170,7 @@ class _ViewHeader extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 22, AppSpace.page, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 22, AppSpace.page, 16),
       child: Row(
         children: [
           Highlight(

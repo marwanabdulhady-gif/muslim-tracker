@@ -233,6 +233,47 @@ void main() {
         reason: 'Use AppRadius.xs/sm/md/lg/pill/xl:\n${offenders.join('\n')}');
   });
 
+  test('written content starts at one place, not six', () {
+    // The red margin rule is drawn at x = 34 on ruled paper, and everything
+    // written on a page is supposed to start just past it. The app was picking
+    // that offset by hand at every call site and picking differently: 36, 40,
+    // 42, 46, and 48 and 56 in the onboarding. Six numbers for one decision,
+    // so nothing on a page shared a left edge with anything else.
+    final offenders = <String>[];
+    final handRolled = RegExp(r'AppSpace\.page \+ (20|24|26|30|10)\b');
+    for (final f in dartFiles()) {
+      final lines = f.readAsStringSync().split('\n');
+      for (var n = 0; n < lines.length; n++) {
+        if (lines[n].trimLeft().startsWith('//')) continue;
+        if (handRolled.hasMatch(lines[n])) offenders.add('${f.path}:${n + 1} ${lines[n].trim()}');
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'Use AppSpace.gutter / gutterTight / gutterEnd:\n${offenders.join('\n')}');
+  });
+
+  test('one heading, one squiggle width', () {
+    // The squiggle under a page title was 140 wide on onboarding step one, 110
+    // on step two, 100 on step three, and 120 on the two tabs that have one.
+    //
+    // Scoped to the heading pattern specifically — a margin-coloured squiggle of
+    // heading width — because the squiggle is also used legitimately as a small
+    // coloured accent under an overview tile and on the printed A4 page, which
+    // has a typographic scale of its own.
+    final offenders = <String>[];
+    final headingSquiggle = RegExp(r'Squiggle\([^)]*p\.margin[^)]*width:\s*(1[0-9][0-9]|[89][0-9])');
+    for (final f in dartFiles()) {
+      if (f.path.endsWith('decor.dart')) continue; // where PageHeading draws it
+      final lines = f.readAsStringSync().split('\n');
+      for (var n = 0; n < lines.length; n++) {
+        if (lines[n].trimLeft().startsWith('//')) continue;
+        if (headingSquiggle.hasMatch(lines[n])) offenders.add('${f.path}:${n + 1} ${lines[n].trim()}');
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'Use PageHeading, which owns the title, the squiggle and the subtitle gap:\n${offenders.join('\n')}');
+  });
+
   test('the slur never appears in any shipped text', () {
     // Standing instruction: «مبنقولش نجسه خالص، دي كلمة عيب في العرف» — not
     // even to deny it. `l10n_keys_test.dart` already scans the whole

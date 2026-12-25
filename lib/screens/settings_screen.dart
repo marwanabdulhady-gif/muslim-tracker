@@ -361,14 +361,12 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 24, AppSpace.page, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 24, AppSpace.page, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: context.text.displaySmall?.copyWith(color: p.ink)),
-          Squiggle(color: p.margin, width: 120),
+          PageHeading(title: text, bottomGap: 0),
         ],
       ),
     );

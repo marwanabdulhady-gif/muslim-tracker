@@ -107,7 +107,7 @@ class CycleGentleNote extends ConsumerWidget {
     final line = l10n.get(cycleLineKeyFor(phase, today));
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 6, AppSpace.page + 10, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 6, AppSpace.gutterEnd, 0),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

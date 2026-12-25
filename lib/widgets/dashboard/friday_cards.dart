@@ -119,7 +119,7 @@ class FridayWeekCard extends ConsumerWidget {
                 : l10n.get('friDaysLeft').replaceAll('{n}', '$left');
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 0),
       child: StickyNote(
         color: paper,
         angle: 0.008,

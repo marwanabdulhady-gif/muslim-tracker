@@ -121,7 +121,7 @@ class _LocalModelsSettingsCardState extends ConsumerState<LocalModelsSettingsCar
     final stage = ref.watch(localCoachProvider.select((s) => s.stage));
     final onPhone = stage == LocalStage.idle || stage == LocalStage.ready || stage == LocalStage.loading;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 26),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 26),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(

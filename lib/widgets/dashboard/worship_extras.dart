@@ -569,7 +569,7 @@ class FridayCard extends ConsumerWidget {
     const items = [('friday_kahf', '📖'), ('friday_ghusl', '🫧'), ('friday_dua', '🤲')];
     final done = fridayDone(data.roleSpecificTasks);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 0, AppSpace.page + 10, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 0, AppSpace.gutterEnd, 0),
       child: StickyNote(
         color: const Color(0xFFFFD6E0),
         angle: 0.012,

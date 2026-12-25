@@ -70,15 +70,14 @@ class _Body extends ConsumerWidget {
     final week = List.generate(7, (i) => today.subtract(Duration(days: 6 - i)));
 
     final title = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 24, AppSpace.page, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 24, AppSpace.page, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.get('insights'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 120),
-          Text(
-            '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
-            style: context.text.titleMedium?.copyWith(color: p.muted),
+          PageHeading(
+            title: l10n.get('insights'),
+            subtitle: '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
+            bottomGap: 0,
           ),
         ],
       ),
@@ -107,7 +106,7 @@ class _Body extends ConsumerWidget {
       title,
       // Sticky-note stats
       Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 8, AppSpace.page, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 8, AppSpace.page, 10),
         child: Wrap(
           spacing: 14,
           runSpacing: 16,

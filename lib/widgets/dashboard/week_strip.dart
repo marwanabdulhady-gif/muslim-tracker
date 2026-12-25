@@ -38,7 +38,7 @@ class WeekStrip extends ConsumerWidget {
       builder: (context, _, __) {
         final history = HistoryRepo.forRole(role);
         return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 6),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 14, AppSpace.page, 6),
           child: Row(
             children: days.map((d) {
               final isSel = DateUtils.isSameDay(d, sel);

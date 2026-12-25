@@ -95,7 +95,7 @@ class HeroHeader extends ConsumerWidget {
               child: const _CoverStrip(),
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 14, AppSpace.gutter, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -157,7 +157,7 @@ class HeroHeader extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 10, AppSpace.page, 0),
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 10, AppSpace.page, 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

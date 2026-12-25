@@ -292,7 +292,7 @@ class _InsightsCardState extends ConsumerState<InsightsCard> {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 16, AppSpace.page, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 16, AppSpace.page, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -376,7 +376,7 @@ class _DailyNudgeCardState extends ConsumerState<DailyNudgeCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _schedule(day, offlineNudge(data)));
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 14, AppSpace.page, 0),
       child: Builder(builder: (context) {
         // The coach's daily note. Its paper is always cream, in both themes, so
         // its words must always be dark. They used to be `p.ink`, which is dark
@@ -449,7 +449,7 @@ class WeeklyReviewCard extends ConsumerWidget {
         );
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 18, AppSpace.page, 0),
       child: SketchBorder(
         color: coachColor,
         seed: 88,
@@ -1385,7 +1385,7 @@ class AiSettingsCard extends ConsumerWidget {
     final p = context.palette;
     final on = ref.watch(aiEnabledProvider);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 26),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 26),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(

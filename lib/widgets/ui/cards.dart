@@ -243,7 +243,7 @@ class GroupLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 14),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 18, AppSpace.page, 14),
       child: Row(
         children: [
           Highlight(

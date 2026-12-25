@@ -493,6 +493,59 @@ class _RibbonPainter extends CustomPainter {
 
 /// A loose paper note pinned to the page with washi tape.
 /// This is the main "card" of the journal.
+/// The heading at the top of a page: the title, the hand-drawn squiggle under
+/// it, and an optional quiet line beneath that.
+///
+/// Written after finding the same heading spelled out by hand in five places
+/// with four different squiggle widths — 140 and 110 and 100 across three
+/// consecutive onboarding steps, and 120 on the two tabs that have one — plus
+/// three different gaps between the squiggle and the line under it. The
+/// onboarding is the first thing anybody sees, and it could not keep its own
+/// heading the same from one step to the next.
+class PageHeading extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+
+  /// Extra breathing room under the whole heading.
+  final double bottomGap;
+
+  /// Whether the title is centred (the welcome step) or starts at the gutter.
+  final bool centered;
+
+  const PageHeading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.bottomGap = 16,
+    this.centered = false,
+  });
+
+  /// One width for the squiggle under every heading in the app. It used to be
+  /// four.
+  static const double squiggleWidth = 120;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Text(title,
+            textAlign: centered ? TextAlign.center : TextAlign.start,
+            style: context.text.displaySmall?.copyWith(color: p.ink)),
+        Squiggle(color: p.margin, width: squiggleWidth),
+        if (subtitle != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(subtitle!,
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.5)),
+        ],
+        SizedBox(height: bottomGap),
+      ],
+    );
+  }
+}
+
 class JournalNote extends StatelessWidget {
   final Widget child;
   final int index; // varies tilt / tape so notes don't look identical
