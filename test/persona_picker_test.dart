@@ -32,10 +32,13 @@ void main() {
   late AppLocalizations en;
 
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
     HttpOverrides.global = TestHttpOverrides();
     SharedPreferences.setMockInitialValues({});
     await initializeDateFormatting();
-    await Hive.initFlutter();
+    // No Hive.initFlutter(): openTestBoxes() opens every box in memory, and
+    // initFlutter() would reach for path_provider, which does not exist in a
+    // test runner and throws MissingPluginException.
     await openTestBoxes();
     await Supabase.initialize(url: 'https://example.supabase.co', anonKey: 'fake-anon-key', debug: false);
     ar = AppLocalizations(const Locale('ar'));
