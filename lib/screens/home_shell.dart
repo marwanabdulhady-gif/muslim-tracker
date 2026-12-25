@@ -68,6 +68,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       });
       return;
     }
+    if (HomeWidgetSync.isOpenTask(uri)) {
+      ref.read(currentDateProvider.notifier).state = DateTime.now();
+      return;
+    }
     if (!HomeWidgetSync.isAddWater(uri)) return;
     final now = DateTime.now();
     ref.read(currentDateProvider.notifier).state = now;

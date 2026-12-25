@@ -369,4 +369,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
+
+  test('verify reports missing items and writes nothing', () async {
+    await days.put(id('2026-12-01'), DailyEntry(id: id('2026-12-01')));
+    await days.put(id('2026-12-02'), DailyEntry(id: id('2026-12-02')));
+    await docs.put('${uid}_expenses', jsonEncode({'data': {}, 'updatedAt': '2026-12-02T10:00:00.000'}));
+    cloud.dayRows[id('2026-12-01')] = {};
+    final r = await CloudBackup(uid, cloud).verify();
+    expect(r.complete, isFalse);
+    expect(r.missingDays, 1);
+    expect(r.missingDocs, 1);
+    expect(cloud.dayWrites, 0);
+    expect(cloud.docWrites, 0);
+    cloud.dayRows[id('2026-12-02')] = {};
+    cloud.docRows['expenses'] = (content: {}, updatedAt: DateTime(2026));
+    expect((await CloudBackup(uid, cloud).verify()).complete, isTrue);
+  });
 }

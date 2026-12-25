@@ -179,6 +179,7 @@ class BackupCard extends ConsumerStatefulWidget {
 class _BackupCardState extends ConsumerState<BackupCard> {
   bool _busy = false;
   bool _failed = false;
+  String? _verifyText;
 
   Future<void> _save() async {
     setState(() => _busy = true);
@@ -223,6 +224,36 @@ class _BackupCardState extends ConsumerState<BackupCard> {
           ),
           const SizedBox(height: 12),
           InkButton(label: l10n.get('backupNow'), loading: _busy, onPressed: _save),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    try {
+                      final r = await ref
+                          .read(cloudBackupProvider(widget.uid))
+                          .verify()
+                          .timeout(const Duration(seconds: 40));
+                      if (mounted) {
+                        setState(() => _verifyText = r.complete
+                            ? l10n.fmt('backupVerifyOk',
+                                {'days': r.cloudDays, 'docs': r.cloudDocs})
+                            : l10n.fmt('backupVerifyMissing',
+                                {'n': r.missingDays + r.missingDocs}));
+                      }
+                    } catch (e) {
+                      debugPrint('backup verify: $e');
+                      if (mounted) setState(() => _verifyText = l10n.get('backupFailed'));
+                    }
+                    if (mounted) setState(() => _busy = false);
+                  },
+            child: Text(l10n.get('backupVerify')),
+          ),
+          if (_verifyText != null) ...[
+            const SizedBox(height: 8),
+            Text(_verifyText!, style: context.text.bodyMedium),
+          ],
         ],
       ),
     );

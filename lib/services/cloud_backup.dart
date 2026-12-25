@@ -119,6 +119,16 @@ class SupabaseBackupRemote implements BackupRemote {
       });
 }
 
+/// Read-only completeness check of the cloud copy against this phone.
+class BackupVerifyReport {
+  final int localDays, cloudDays, missingDays, localDocs, cloudDocs, missingDocs;
+  const BackupVerifyReport({
+    required this.localDays, required this.cloudDays, required this.missingDays,
+    required this.localDocs, required this.cloudDocs, required this.missingDocs,
+  });
+  bool get complete => missingDays == 0 && missingDocs == 0;
+}
+
 /// What the last complete backup covered.
 class BackupInfo {
   final DateTime at;
@@ -170,6 +180,27 @@ class CloudBackup {
   /// Until [sync] has combined the two, nothing may be sent to the cloud: this
   /// phone's nearly empty copy would replace what is saved there.
   static bool get restorePending => _settings.get(_skippedKey, defaultValue: false) == true;
+
+  /// Verifies the backup without writing anything: are all of this phone's
+  /// days and documents present in the cloud copy? A restore you have never
+  /// checked is a hope, not a backup.
+  Future<BackupVerifyReport> verify() async {
+    final cloudDayIds = await remote.dayIds();
+    final mine = _myDays.keys.toSet();
+    final cloudDocs = await remote.docs();
+    final prefix = '${uid}_';
+    final localDocKeys = _docs.keys.whereType<String>()
+        .where((k) => k.startsWith(prefix))
+        .map((k) => k.substring(prefix.length)).toSet();
+    return BackupVerifyReport(
+      localDays: mine.length,
+      cloudDays: cloudDayIds.length,
+      missingDays: mine.difference(cloudDayIds).length,
+      localDocs: localDocKeys.length,
+      cloudDocs: cloudDocs.length,
+      missingDocs: localDocKeys.difference(cloudDocs.keys.toSet()).length,
+    );
+  }
 
   Future<bool>? _running;
 

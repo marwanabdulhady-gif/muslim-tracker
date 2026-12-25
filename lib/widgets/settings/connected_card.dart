@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/expenses.dart';
+import '../../logic/calendar_ics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
@@ -142,6 +144,24 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
                     )),
         if (!SmsReader.supported && role != UserRole.child)
           row('🏦', l10n.get('connBankSms'), l10n.get('connIosShortcuts')),
+        row('🗓️', l10n.get('connCalendar'), l10n.get('connCalendarHint'),
+            action: TextButton(
+              onPressed: () async {
+                final ics = prayerCalendarIcs(
+                  city: city,
+                  lang: Localizations.localeOf(context).languageCode,
+                  from: DateTime.now(),
+                );
+                await Clipboard.setData(ClipboardData(text: ics));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.get('connCalendarDone'))));
+                }
+              },
+              child: Text(l10n.get('connCalendarCopy')),
+            )),
+        if (role != UserRole.child)
+          row('❤️', l10n.get('connHealth'), l10n.get('connHealthHint')),
         row('💬', l10n.get('connWhatsApp'), l10n.get('connWhatsAppHint')),
         row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
         row('🤖', l10n.get('connAssistant'),

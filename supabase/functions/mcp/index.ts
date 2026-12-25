@@ -123,6 +123,45 @@ const TOOLS = [
     },
   },
   {
+    name: "propose_task",
+    description:
+      "Propose today's main task for the user to confirm in the app. Returns a muslimtracker://add-task link; it NEVER writes anything.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Task title, max 120 characters" },
+        note: { type: "string", description: "Optional note, max 120 characters" },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "propose_health",
+    description:
+      "Propose today's health numbers (steps, sleep minutes, exercise minutes) for the user to confirm in the app. Returns a muslimtracker://add-health link; it NEVER writes anything and never reads HealthKit/Health Connect.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        steps: { type: "number", description: "Steps today, 0-200000" },
+        sleepMinutes: { type: "number", description: "Sleep minutes, 0-1440" },
+        exerciseMinutes: { type: "number", description: "Exercise minutes, 0-1440" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "get_access_log",
+    description:
+      "Read-only: the most recent MCP tool calls made for this user (tool name, ok, time). No arguments or content are ever logged.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "number", description: "How many rows, 1-50, default 20" },
+      },
+      required: [],
+    },
+  },
+  {
     name: "ask_coach",
     description:
       "Send a message to المرشد (the in-app coach) and get its reply. Uses the same free-typed chat as the app.",
@@ -143,7 +182,7 @@ const TOOLS = [
 // RFC 9728 protected-resource metadata: an MCP client that gets a 401 can
 // find the authorization server (Supabase Auth) and the scopes on offer
 // without anyone pasting endpoints by hand — "connect" becomes one tap.
-const SCOPES = ["today:read", "expenses:read", "expenses:propose", "coach:chat"];
+const SCOPES = ["today:read", "expenses:read", "expenses:propose", "tasks:propose", "health:propose", "coach:chat"];
 
 function resourceUrl(req: Request) {
   const base = (Deno.env.get("SUPABASE_URL") ?? new URL(req.url).origin).replace(/\/$/, "");
@@ -424,6 +463,53 @@ async function handleToolsCall(
         };
       }
 
+      case "propose_task": {
+        const title = String(args.title ?? "").trim().slice(0, 120);
+        if (!title) {
+          return { jsonrpc: "2.0", id: null, result: { content: [{ type: "text", text: "title is required" }], isError: true } };
+        }
+        const params = new URLSearchParams({ title });
+        const note = String(args.note ?? "").trim().slice(0, 120);
+        if (note) params.set("note", note);
+        return {
+          jsonrpc: "2.0", id: null,
+          result: { content: [{ type: "text", text: `Nothing was saved. Send the user this link; the task is set only if they open it and confirm in the app:\nmuslimtracker://add-task?${params.toString()}` }] },
+        };
+      }
+
+      case "propose_health": {
+        const params = new URLSearchParams();
+        const put = (key: string, v: unknown, max: number) => {
+          const n = Math.floor(Number(v));
+          if (Number.isFinite(n) && n >= 0 && n <= max) params.set(key, String(n));
+        };
+        if (args.steps !== undefined) put("steps", args.steps, 200000);
+        if (args.sleepMinutes !== undefined) put("sleep", args.sleepMinutes, 1440);
+        if (args.exerciseMinutes !== undefined) put("exercise", args.exerciseMinutes, 1440);
+        if (![...params.keys()].length) {
+          return { jsonrpc: "2.0", id: null, result: { content: [{ type: "text", text: "give at least one of steps, sleepMinutes, exerciseMinutes within range" }], isError: true } };
+        }
+        return {
+          jsonrpc: "2.0", id: null,
+          result: { content: [{ type: "text", text: `Nothing was saved. Send the user this link; the numbers are recorded only if they open it and confirm in the app:\nmuslimtracker://add-health?${params.toString()}` }] },
+        };
+      }
+
+      case "get_access_log": {
+        const limit = Math.max(1, Math.min(50, Math.floor(Number(args.limit ?? 20)) || 20));
+        const { data, error } = await db
+          .from("mcp_access_log")
+          .select("tool, ok, created_at")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(limit);
+        if (error) throw error;
+        return {
+          jsonrpc: "2.0", id: null,
+          result: { content: [{ type: "text", text: JSON.stringify({ calls: data ?? [] }, null, 2) }] },
+        };
+      }
+
       case "ask_coach": {
         // Delegate to the existing ai-coach edge function with the same JWT,
         // access check and daily limit. Its contract is action + messages, not
@@ -556,6 +642,14 @@ Deno.serve(async (req: Request) => {
     const user = await getUser(req);
     if (!user) return unauthorized(req, id);
     payload = { ...(await handleToolsCall(user, body?.params)), id };
+    // Access log (tool + outcome only, never arguments/content). Best-effort:
+    // a missing table before the migration lands must not break tool calls.
+    try {
+      const tool = String(body?.params?.name ?? "unknown").slice(0, 64);
+      const ok = !payload?.error && payload?.result?.isError !== true;
+      console.log(JSON.stringify({ mcp_access: { tool, ok, at: new Date().toISOString() } }));
+      await user.supabase.from("mcp_access_log").insert({ user_id: user.id, tool, ok });
+    } catch (_) { /* logging must never fail the call */ }
   } else {
     payload = {
       jsonrpc: "2.0",

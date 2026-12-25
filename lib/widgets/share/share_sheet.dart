@@ -9,6 +9,7 @@ import '../../logic/ai_deep_link.dart';
 import '../../logic/bank_sms.dart' show learnedCategoryFor;
 import '../../logic/shared_text.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/vitality_provider.dart';
 import '../../services/share_receiver.dart';
 
 /// Listens for text shared from other apps and offers ONE obvious action:
@@ -54,6 +55,20 @@ class _ShareReceiverHostState extends ConsumerState<ShareReceiverHost> {
           context: context,
           showDragHandle: true,
           builder: (_) => AssistantExpenseSheet(draft: draft),
+        );
+      } finally {
+        _showing = false;
+      }
+      return;
+    }
+    final health = AssistantDeepLink.parseHealth(Uri.tryParse(raw.trim()) ?? Uri());
+    if (health != null) {
+      _showing = true;
+      try {
+        await showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (_) => AssistantHealthSheet(draft: health),
         );
       } finally {
         _showing = false;
@@ -238,6 +253,62 @@ class AssistantExpenseSheet extends ConsumerWidget {
                 );
               },
               child: Text(l10n.get('share_bank_action')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.get('cancel')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Confirmation for health numbers proposed by an automation/assistant link.
+/// Merges with what is already saved today; the link itself writes nothing.
+class AssistantHealthSheet extends ConsumerWidget {
+  final AssistantHealthDraft draft;
+  const AssistantHealthSheet({super.key, required this.draft});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final parts = [
+      if (draft.steps != null) '${draft.steps} ${l10n.get('vitalitySteps')}',
+      if (draft.sleepMinutes != null) '${draft.sleepMinutes} ${l10n.get('vitalitySleep')}',
+      if (draft.exerciseMinutes != null) '${draft.exerciseMinutes} ${l10n.get('vitalityExercise')}',
+    ];
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.get('share_health_title'),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(parts.join(' · '), style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async {
+                final cur = ref.read(vitalityProvider);
+                await ref.read(vitalityProvider.notifier).saveManual(
+                      steps: draft.steps ?? cur.steps,
+                      sleepMinutes: draft.sleepMinutes ?? cur.sleepMinutes,
+                      exerciseMinutes: draft.exerciseMinutes ?? cur.exerciseMinutes,
+                      fasting: cur.fasting,
+                    );
+                if (context.mounted) {
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.get('share_saved'))),
+                  );
+                }
+              },
+              child: Text(l10n.get('share_health_action')),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

@@ -95,6 +95,40 @@ class AssistantDeepLink {
     return AssistantTaskDraft(title: title, note: note);
   }
 
+  /// Parses a health proposal: muslimtracker://add-health?steps=8000&sleep=420&exercise=20
+  /// Bridge until native Health Connect/HealthKit reading ships: an
+  /// automation or assistant that already has the numbers proposes them,
+  /// the user confirms in-app, nothing is read or written silently.
+  static AssistantHealthDraft? parseHealth(Uri uri) {
+    if (uri.scheme != scheme) return null;
+    final action = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
+    if (action != 'add-health') return null;
+    final q = uri.queryParameters;
+    int? value(String key, int max) {
+      final raw = q[key];
+      if (raw == null || raw.trim().isEmpty) return null;
+      final n = int.tryParse(raw.trim());
+      if (n == null || n < 0 || n > max) return -1;
+      return n;
+    }
+    final steps = value('steps', 200000);
+    final sleep = value('sleep', 1440);
+    final exercise = value('exercise', 1440);
+    if ([steps, sleep, exercise].any((v) => v == -1)) return null;
+    if (steps == null && sleep == null && exercise == null) return null;
+    return AssistantHealthDraft(steps: steps, sleepMinutes: sleep, exerciseMinutes: exercise);
+  }
+
+  static Uri buildHealthLink(AssistantHealthDraft d) => Uri(
+        scheme: scheme,
+        host: 'add-health',
+        queryParameters: {
+          if (d.steps != null) 'steps': '${d.steps}',
+          if (d.sleepMinutes != null) 'sleep': '${d.sleepMinutes}',
+          if (d.exerciseMinutes != null) 'exercise': '${d.exerciseMinutes}',
+        },
+      );
+
   static Uri buildTaskLink(AssistantTaskDraft d) => Uri(
         scheme: scheme,
         host: 'add-task',
@@ -154,4 +188,13 @@ class AssistantTaskDraft {
   const AssistantTaskDraft({required this.title, this.note = ''});
   bool get requiresConfirmation => true;
   String get displayText => note.isEmpty ? title : '$title\n$note';
+}
+
+/// Health numbers an assistant/automation proposes; confirmed by the user.
+class AssistantHealthDraft {
+  final int? steps;
+  final int? sleepMinutes;
+  final int? exerciseMinutes;
+  const AssistantHealthDraft({this.steps, this.sleepMinutes, this.exerciseMinutes});
+  bool get requiresConfirmation => true;
 }
