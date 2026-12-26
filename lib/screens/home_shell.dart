@@ -10,6 +10,7 @@ import 'dashboard_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/rukhsah_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
@@ -278,6 +279,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         page: isToday ? data : null,
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
+        resting: ref.read(restingProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
@@ -323,6 +325,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
+    ref.listen(restingProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();

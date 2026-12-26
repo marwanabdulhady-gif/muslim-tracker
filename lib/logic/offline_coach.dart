@@ -8,6 +8,7 @@ import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../services/ai_coach.dart';
 import 'day_score.dart';
+import 'dialect_profile.dart';
 import 'insights.dart';
 import 'period_summary.dart';
 
@@ -34,6 +35,9 @@ class CoachData {
   final RelativesDoc relatives;
   final AppLocalizations l10n;
 
+  /// Spoken register from the user's city (خريطة/مدينة → لهجة المرشد).
+  final DialectProfile? dialect;
+
   const CoachData({
     required this.history,
     required this.role,
@@ -42,6 +46,7 @@ class CoachData {
     this.habits,
     this.heart = const HeartDoc(),
     this.relatives = const RelativesDoc(),
+    this.dialect,
   });
 
   String t(String k, [Map<String, Object> a = const {}]) => a.isEmpty ? l10n.get(k) : l10n.fmt(k, a);

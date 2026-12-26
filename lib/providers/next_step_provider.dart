@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/heart.dart';
 import '../data/docs/relatives.dart';
+import '../logic/coach_tone.dart' show mayBeExcused;
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
 import '../logic/next_step.dart';
@@ -13,6 +14,7 @@ import '../models/user_role.dart';
 import 'app_providers.dart';
 import 'my_habits_provider.dart';
 import 'preferences_provider.dart';
+import 'rukhsah_provider.dart';
 
 /// Steps the user put off, and until when. Kept on this phone only.
 final stepSnoozeProvider = StateNotifierProvider<StepSnoozeNotifier, Map<String, DateTime>>((ref) => StepSnoozeNotifier());
@@ -80,9 +82,10 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     ),
   );
   final pinned = ref.watch(pinnedStepProvider);
+  final resting = ref.watch(restingProvider);
   final waiting = [
     for (final s in steps)
-      if (!(snoozed[s.id]?.isAfter(now) ?? false)) s,
+      if (!(snoozed[s.id]?.isAfter(now) ?? false) && !(resting && mayBeExcused(s.id))) s,
   ];
   return [...waiting.where((s) => s.id == pinned), ...waiting.where((s) => s.id != pinned)];
 });

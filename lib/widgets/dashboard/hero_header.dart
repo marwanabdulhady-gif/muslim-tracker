@@ -13,6 +13,10 @@ import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/gamification_provider.dart';
+import '../../providers/reward_term_provider.dart';
+import '../../providers/seasonal_provider.dart';
+import '../../logic/deed_metaphor.dart';
+import '../../logic/seasonal_resolver.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
@@ -21,6 +25,7 @@ import '../journal/sketch.dart';
 import '../sky/sky_strip.dart';
 import '../ui/motion.dart';
 import '../ui/paper_motion.dart';
+import '../ui/seasonal_ornament.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../illustrations/flipbook.dart';
@@ -61,8 +66,26 @@ class HeroHeader extends ConsumerWidget {
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
     final stats = ref.watch(gamificationProvider);
+    final gamification = ref.read(gamificationProvider.notifier);
+    final streakGrace = gamification.streakGrace;
+    final seasonal = ref.watch(seasonalProvider);
+    final rewardTerm = ref.watch(rewardTermProvider);
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
+    final seasonText = (!kid && !seasonal.isNone)
+        ? (seasonal.phase.hasDate
+            ? seasonalGreeting(seasonal, lang)
+            : l10n.get(switch (seasonal.event) {
+                SeasonalEvent.ramadan => 'seasonRamadan',
+                SeasonalEvent.lastTenNights => 'seasonLastTen',
+                SeasonalEvent.eidFitr => 'seasonEidFitr',
+                SeasonalEvent.dhulHijjah => 'seasonDhulHijjah',
+                SeasonalEvent.eidAdha => 'seasonEidAdha',
+                SeasonalEvent.muharram => 'seasonMuharram',
+                SeasonalEvent.israMiraj => 'seasonIsraMiraj',
+                SeasonalEvent.none => 'seasonAuto',
+              }))
+        : '';
 
     return Stack(
       clipBehavior: Clip.none,
@@ -70,7 +93,7 @@ class HeroHeader extends ConsumerWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CoverStrip(),
+            SeasonalOrnamentLayer(progress: score.progress, child: const CoverStrip()),
             const SkyStrip(),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
@@ -101,6 +124,36 @@ class HeroHeader extends ConsumerWidget {
                     '☾ ${formatHijri(date, lang)}',
                     style: context.text.titleMedium?.copyWith(color: p.pen),
                   ),
+                  if (seasonText.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: p.cardAlt,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: p.accent.withValues(alpha: 0.7)),
+                          ),
+                          child: Text(
+                            seasonText,
+                            style: context.text.labelMedium?.copyWith(
+                              color: p.pen,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (seasonal.event == SeasonalEvent.lastTenNights)
+                          TenNightsStars(
+                            currentNight: seasonal.phase.lastTenNight,
+                            accent: p.pen,
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -109,7 +162,11 @@ class HeroHeader extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _ScoreRing(score: score, kid: kid, label: kid ? l10n.get('stars') : l10n.get('goodDeeds')),
+                  _ScoreRing(
+                    score: score,
+                    kid: kid,
+                    label: kid ? l10n.get('stars') : l10n.get(rewardTerm.l10nKey),
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -125,6 +182,14 @@ class HeroHeader extends ConsumerWidget {
                         ),
                         const SizedBox(height: 10),
                         _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel),
+                        // Growth metaphor under the XP bar (texts-based gamification).
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            stageCaption(stageForLevel(stats.level), lang),
+                            style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.3),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -151,6 +216,27 @@ class HeroHeader extends ConsumerWidget {
                             '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
                             textAlign: TextAlign.center,
                             style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
+                          ),
+                        ),
+                      ],
+                      // Never Miss Twice: one miss keeps the streak — soft
+                      // self-compassion note instead of a broken-chain screen.
+                      if (streakGrace && stats.currentStreak > 0) ...[
+                        const SizedBox(height: 6),
+                        Tooltip(
+                          message: l10n.get('streak66Note'),
+                          child: GestureDetector(
+                            onTap: () => gamification.acknowledgeStreakGrace(),
+                            child: Text(
+                              l10n.get('streakGraceNote'),
+                              textAlign: TextAlign.center,
+                              style: context.text.labelSmall?.copyWith(
+                                color: p.accent,
+                                height: 1.2,
+                                decoration: TextDecoration.underline,
+                                decorationColor: p.accent.withValues(alpha: 0.4),
+                              ),
+                            ),
                           ),
                         ),
                       ],

@@ -59,6 +59,7 @@ class NotificationService {
       );
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) opened.value = _about(launch!.notificationResponse);
+      await _createChannels();
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
@@ -66,6 +67,39 @@ class NotificationService {
   }
 
   static String? _about(NotificationResponse? r) => r?.actionId == less ? less : r?.payload;
+  /// Android channels — sound lives on the channel (cannot change after
+  /// creation). The lightest adhan setup: one short raw file per voice.
+  ///
+  /// To add a real adhan: drop `assets/audio/adhan_short.mp3` (first ~30s,
+  /// mono 64 kbps ≈ 150 KB) into `android/app/src/main/res/raw/adhan_short.mp3`
+  /// and set `sound: RawResourceAndroidNotificationSound('adhan_short')`.
+  /// iOS needs a ≤30s .caf/.wav in Runner + DarwinNotificationDetails(sound:).
+  /// Until then the channel is silent and only vibrates — zero size cost.
+  static Future<void> _createChannels() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    const adhan = AndroidNotificationChannel(
+      'adhan_channel',
+      'الأذان',
+      description: 'Adhan at prayer time',
+      importance: Importance.max,
+      playSound: false, // flip to true once a raw sound is bundled
+      enableVibration: true,
+    );
+    const azkar = AndroidNotificationChannel(
+      'azkar_reminders',
+      'الأذكار',
+      importance: Importance.defaultImportance,
+    );
+    const coach = AndroidNotificationChannel(
+      'coach_nudges',
+      'المرشد',
+      importance: Importance.defaultImportance,
+    );
+    await android.createNotificationChannel(adhan);
+    await android.createNotificationChannel(azkar);
+    await android.createNotificationChannel(coach);
+  }
 
   /// Asks the OS for permission; returns true when granted (or not needed).
   static Future<bool> requestPermission() async {
@@ -98,6 +132,7 @@ class NotificationService {
     DailyEntry? page,
     List<DailyEntry> history = const [],
     bool gentle = false,
+    bool resting = false,
     Set<Visit> metToday = const {},
     Set<String> azkarToday = const {},
     List<DateTime> meetings = const [],
@@ -107,7 +142,7 @@ class NotificationService {
     if (!supported) return;
     await init();
     if (!_ready) return;
-    final prayers = prefs.prayers, azkar = prefs.azkar, her = role == UserRole.adultFemale;
+    final prayers = prefs.prayers && !resting, azkar = prefs.azkar, her = role == UserRole.adultFemale;
     try {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
@@ -251,7 +286,7 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water) 'water'},
+            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water) 'water', if (resting) 'quran'},
             name: name,
             toneOf: toneOf,
             gentle: kind,

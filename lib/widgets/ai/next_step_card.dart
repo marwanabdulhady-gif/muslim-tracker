@@ -12,6 +12,7 @@ import '../../logic/offline_coach.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
+import '../../providers/woop_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
@@ -131,6 +132,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
       if (id != null) scrollHere(context);
     });
     final step = steps.firstOrNull;
+    final plan = ref.watch(woopProvider);
     const ink = Color(0xFF2E2614);
     const soft = Color(0xFF6B5C33);
 
@@ -195,6 +197,10 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                               step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}',
                               style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
                             ),
+                            if (plan.isReady) ...[
+                              const SizedBox(height: 6),
+                              Text(plan.ifThen(l10n.locale.languageCode), style: context.text.titleSmall?.copyWith(color: soft, height: 1.35)),
+                            ],
                             if (step != null) ...[
                               const SizedBox(height: 10),
                               Wrap(
