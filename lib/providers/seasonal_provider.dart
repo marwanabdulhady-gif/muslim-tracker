@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/seasonal_resolver.dart';
 import 'preferences_provider.dart';
+import '../logic/prayer_settings.dart';
 
 /// How the seasonal look is chosen.
 /// Off > Pinned > Automatic — same precedence as production Islamic apps.
@@ -83,7 +84,7 @@ final seasonalProvider = Provider<SeasonalResolution>((ref) {
   final offset = ref.watch(hijriOffsetProvider);
   final now = ref.watch(nowProvider).value ?? DateTime.now();
   final city = ref.watch(cityProvider);
-  final maghrib = PrayerSchedule.of(city, now).maghrib;
+  final maghrib = PrayerSchedule.of(city, now, rules: ref.watch(prayerRulesProvider)).maghrib;
   return SeasonalResolver.resolve(now: now, maghrib: maghrib, offsetDays: offset);
 });
 

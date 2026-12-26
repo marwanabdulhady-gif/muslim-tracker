@@ -47,6 +47,7 @@ import '../logic/habit_reminders.dart';
 import '../data/docs/meetings.dart';
 import '../data/docs/relatives.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../logic/prayer_settings.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -324,6 +325,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(prayerRulesProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
     ref.listen(restingProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());

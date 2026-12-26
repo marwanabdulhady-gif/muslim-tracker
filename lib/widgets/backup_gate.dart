@@ -30,6 +30,7 @@ import 'journal/ink_text.dart';
 import 'companion/coach_moment.dart';
 import 'illustrations/coach_scenes.dart';
 import 'illustrations/figures.dart';
+import '../logic/prayer_settings.dart';
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -47,6 +48,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(habitsProvider);
   ref.invalidate(habitPrefsProvider);
   ref.invalidate(cityProvider);
+  ref.invalidate(prayerRulesProvider);
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);
   ref.invalidate(khatmaPlanProvider);
