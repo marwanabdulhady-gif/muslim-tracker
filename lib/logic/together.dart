@@ -23,7 +23,10 @@ enum Deed {
   reading('knowledge', CoachMood.read),
 
   /// Done in a moment: recorded right away, and drunk together.
-  water('water', CoachMood.water);
+  water('water', CoachMood.water),
+
+  /// The same at Maghrib in Ramadan: a date and a glass of water.
+  iftar('water', CoachMood.iftar);
 
   final String page; // the section it belongs to
   final CoachMood move;
@@ -32,12 +35,13 @@ enum Deed {
 
 /// What's left to do together on a section's page; null when there's nothing,
 /// or it isn't the time.
-Deed? deedOn(String page, DailyEntry day, {String? currentFard, bool resting = false, bool fasting = false}) => switch (page) {
+Deed? deedOn(String page, DailyEntry day, {String? currentFard, bool resting = false, bool fasting = false, bool breaking = false}) => switch (page) {
       'prayer' when !resting && currentFard != null && day.prayerStatus[currentFard]?.fard != true => Deed.prayer,
       'quran' when !resting && !day.quranRead => Deed.quran,
       'tasks' when day.mainTask.trim().isNotEmpty && !day.mainTaskCompleted => Deed.task,
       'fitness' => Deed.sport,
       'knowledge' when !day.knowledgeCompleted => Deed.reading,
+      'water' when breaking => Deed.iftar,
       'water' when !fasting && day.waterIntake < 8 => Deed.water,
       _ => null,
     };
@@ -47,7 +51,7 @@ final deedProvider = Provider.family<Deed?, String>((ref, page) {
   final now = ref.watch(timeProvider), open = ref.watch(currentDateProvider);
   if (open.year != now.year || open.month != now.month || open.day != now.day) return null;
   final around = ref.watch(ambienceProvider);
-  return deedOn(page, ref.watch(dailyEntryProvider), currentFard: PrayerSchedule.of(ref.watch(cityProvider), now).currentFard(now), resting: around.resting, fasting: around.fasting);
+  return deedOn(page, ref.watch(dailyEntryProvider), currentFard: PrayerSchedule.of(ref.watch(cityProvider), now).currentFard(now), resting: around.resting, fasting: around.fasting, breaking: around.breaking);
 });
 
 typedef Act = ({CoachMood move, List<Say> says});
@@ -55,12 +59,12 @@ typedef Act = ({CoachMood move, List<Say> says});
 /// What the coach does along with something just recorded: [after] against
 /// [before], the same day's page. [habits] are the moves of the user's small
 /// habits. Null when it's nothing with a move of its own.
-Act? actFor(DailyEntry before, DailyEntry after, {Map<String, CoachMood> habits = const {}, bool resting = false, bool fasting = false}) {
+Act? actFor(DailyEntry before, DailyEntry after, {Map<String, CoachMood> habits = const {}, bool resting = false, bool fasting = false, bool breaking = false}) {
   Act act(CoachMood move, String lines) => (move: move, says: withYouLines[lines]!);
   if (fardPrayers.any((k) => after.prayerStatus[k]?.fard == true && before.prayerStatus[k]?.fard != true)) return act(CoachMood.dua, 'prayer');
   if (after.azkar.entries.any((e) => e.value && before.azkar[e.key] != true)) return act(CoachMood.happy, 'prayer');
   if ((after.quranRead && !before.quranRead) || after.quranPages > before.quranPages) return act(CoachMood.read, 'quran');
-  if (after.waterIntake > before.waterIntake) return fasting ? null : act(CoachMood.water, 'water');
+  if (after.waterIntake > before.waterIntake) return fasting ? null : (breaking ? act(CoachMood.iftar, 'iftar') : act(CoachMood.water, 'water'));
   if (after.fitnessDuration > before.fitnessDuration) return act(resting ? CoachMood.stretch : CoachMood.run, 'fitness');
   if (after.silatRahim && !before.silatRahim) return act(CoachMood.call, 'parents');
   if (after.knowledgeCompleted && !before.knowledgeCompleted) return act(CoachMood.read, 'knowledge');
@@ -85,5 +89,5 @@ Act? actFor(DailyEntry before, DailyEntry after, {Map<String, CoachMood> habits 
 Act? actNow(WidgetRef ref, DailyEntry before, DailyEntry after) {
   final around = ref.read(ambienceProvider);
   return actFor(before, after,
-      habits: ref.read(userRoleProvider) == UserRole.child ? const {} : {for (final h in ref.read(myHabitsProvider)) h.id: h.move}, resting: around.resting, fasting: around.fasting);
+      habits: ref.read(userRoleProvider) == UserRole.child ? const {} : {for (final h in ref.read(myHabitsProvider)) h.id: h.move}, resting: around.resting, fasting: around.fasting, breaking: around.breaking);
 }

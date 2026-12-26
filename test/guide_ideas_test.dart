@@ -12,6 +12,7 @@ import 'package:muslim_leader/logic/held_back.dart';
 import 'package:muslim_leader/logic/light_day.dart';
 import 'package:muslim_leader/logic/night_catch_up.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
+import 'package:muslim_leader/logic/rest_days.dart';
 import 'package:muslim_leader/logic/swap.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -100,6 +101,9 @@ void main() {
       expect(steps(container(at(8), role: UserRole.adultFemale)), contains('night'));
       expect(steps(container(at(8), role: UserRole.adultFemale, rest: true)), isNot(contains('night')));
       expect(steps(container(at(8), role: UserRole.child)), isNot(contains('night')));
+      // last night was one of her days of rest: nothing of it was left
+      Hive.box('settings').put(RestDays.key, const RestDays().begin(at(12, 3)).end(at(7)).encode());
+      expect(steps(container(at(8), role: UserRole.adultFemale)), isNot(contains('night')));
       final c = container(at(8));
       c.read(nightDoneProvider.notifier)
         ..set(NightThing.quran, true)
@@ -110,7 +114,7 @@ void main() {
   });
 
   group('heavy days', () {
-    bool heavy({Map<int, int> percents = const {}, HeartDoc heart = const HeartDoc(), List<HeldEntry> held = const [], bool byScore = true}) => heavyLately(
+    bool heavy({Map<int, int> percents = const {}, HeartDoc heart = const HeartDoc(), List<HeldEntry> held = const []}) => heavyLately(
           at(10),
           pageOf: (d) {
             for (final i in percents.keys) {
@@ -121,7 +125,6 @@ void main() {
           percentOf: (p) => p.waterIntake,
           heart: heart,
           held: held,
-          byScore: byScore,
         );
 
     test('three in a row, by the mood, the reasons, or half of the usual', () {
@@ -133,7 +136,6 @@ void main() {
       expect(heavy(held: [for (var i = 1; i <= 3; i++) (at: at(12, i), why: HeldBack.phone)]), isFalse);
       final usual = {for (var i = 4; i < 12; i++) i: 60};
       expect(heavy(percents: {...usual, 1: 20, 2: 30, 3: 10}), isTrue);
-      expect(heavy(percents: {...usual, 1: 20, 2: 30, 3: 10}, byScore: false), isFalse);
       expect(heavy(percents: {...usual, 1: 20, 2: 45, 3: 10}), isFalse);
       expect(heavy(percents: {...usual, 1: 20, 3: 10}), isFalse, reason: 'a closed journal says nothing');
       expect(heavy(percents: {1: 5, 2: 5, 3: 5}), isFalse, reason: 'nothing to compare with yet');

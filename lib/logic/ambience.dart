@@ -72,6 +72,14 @@ class Ambience {
 
   bool get eid => season == SeasonalEvent.eidFitr || season == SeasonalEvent.eidAdha;
 
+  bool get ramadan => season == SeasonalEvent.ramadan || season == SeasonalEvent.lastTenNights;
+
+  /// The time to break the fast, for whoever is fasting.
+  bool get breaking => ramadan && !resting && light.part == DayPart.maghrib;
+
+  /// The little sheep is about, growing until the feast.
+  bool get sheep => feast.sheep != null;
+
   Drift get drift {
     if (resting) return Drift.petals;
     if (season == SeasonalEvent.eidFitr) return Drift.confetti;

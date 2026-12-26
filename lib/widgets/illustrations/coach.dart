@@ -43,6 +43,9 @@ enum CoachMood {
   /// Resting with a glass of tea.
   tea(poseTea),
 
+  /// Sitting quietly, breathing.
+  breathe(poseBreathe),
+
   /// Nodding off.
   sleepy(poseSleepy),
 
@@ -136,6 +139,30 @@ enum CoachMood {
   /// "Oh no."
   oops(poseOops),
 
+  /// Before dawn in Ramadan: beating a small drum to wake the street.
+  drum(poseDrum),
+
+  /// Breaking the fast with a date.
+  iftar(poseIftar),
+
+  /// Sugar on the Eid biscuits.
+  kahk(poseKahk),
+
+  /// Eid money in an envelope, for you.
+  eidi(poseEidi),
+
+  /// Feeding the little sheep.
+  clover(poseClover),
+
+  /// Holding on to balloons.
+  balloons(poseBalloons),
+
+  /// A hand up, waiting for yours.
+  highFive(poseHighFive),
+
+  /// The cat in its arms.
+  cat(poseCat),
+
   /// Praying on its rug, seen from the side when the whole coach is drawn.
   pray(posePray);
 
@@ -219,7 +246,7 @@ IlloPainterFn coachPainter(
 /// A small sign beside the coach, where the body alone doesn't say it.
 void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
   switch (mood) {
-    case CoachMood.cheer || CoachMood.clap || CoachMood.proud || CoachMood.jump || CoachMood.strong || CoachMood.thumb:
+    case CoachMood.cheer || CoachMood.clap || CoachMood.proud || CoachMood.jump || CoachMood.strong || CoachMood.thumb || CoachMood.balloons:
       final on = (1 - (t - 0.4).abs() * 2.6).clamp(0.0, 1.0);
       for (var i = 0; i < 5; i++) {
         if (i == 2) continue; // not over the head
@@ -227,7 +254,7 @@ void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
         sparkle(canvas, Offset(10.0 + i * 20, 22 + (i.isEven ? 6 : -8) - p * 12), 3.6 * math.sin(p * math.pi) * on,
             [c.accent, const Color(0xFFE8B04B), const Color(0xFFD9797F)][i % 3]);
       }
-    case CoachMood.hug || CoachMood.care || CoachMood.happy || CoachMood.gift || CoachMood.flower:
+    case CoachMood.hug || CoachMood.care || CoachMood.happy || CoachMood.gift || CoachMood.flower || CoachMood.eidi || CoachMood.cat:
       // a heart or two let go
       for (var i = 0; i < 2; i++) {
         final p = ((t - 0.36 - i * 0.16) * 2.6).clamp(0.0, 1.0);

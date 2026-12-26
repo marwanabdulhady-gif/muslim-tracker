@@ -45,7 +45,7 @@ class LightDays {
   static bool secondDone(DailyEntry d) => d.waterIntake > 0 || d.azkar['sleep'] == true;
 
   /// The only suggestions the coach still makes, by id.
-  static bool keeps(String step) => step.startsWith('prayer_') || step.startsWith('azkar_') || step == 'water';
+  static bool keeps(String step) => step.startsWith('prayer_') || step.startsWith('azkar_') || step == 'rest_back' || step == 'water';
 }
 
 class LightDaysNotifier extends StateNotifier<Set<String>> {

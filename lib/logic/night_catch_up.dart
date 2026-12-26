@@ -69,6 +69,7 @@ class NightDoneNotifier extends StateNotifier<Set<NightThing>> {
 final nightLeftProvider = Provider<List<NightThing>>((ref) {
   final role = ref.watch(userRoleProvider), now = ref.watch(timeProvider);
   if (role == UserRole.child || ref.watch(restingProvider)) return const [];
+  if (role == UserRole.adultFemale && ref.watch(restDaysProvider).touches(DateTime(now.year, now.month, now.day - 1))) return const [];
   final s = PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider));
   if (now.isBefore(s.fajr) || !now.isBefore(s.dhuhr)) return const [];
   final open = ref.watch(currentDateProvider), page = ref.watch(dailyEntryProvider), history = HistoryRepo.forRole(role);

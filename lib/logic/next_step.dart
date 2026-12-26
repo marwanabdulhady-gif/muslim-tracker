@@ -16,6 +16,8 @@ class StepAction {
   static const night = 'night'; // last night's, made up in the morning
   static const lightDay = 'light_day'; // asks for how long
   static const swapDone = 'swap_done';
+  static const restStart = 'rest_start';
+  static const restEnd = 'rest_end';
   static const readAzkar = 'read_azkar'; // value: morning, evening or sleep
 }
 

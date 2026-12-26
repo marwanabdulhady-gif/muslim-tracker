@@ -147,6 +147,8 @@ class SeasonalResolver {
     return event == SeasonalEvent.ramadan || event == SeasonalEvent.lastTenNights;
   }
 
+  static bool inRamadan(DateTime day, [int offsetDays = 0]) => HijriCalendar.fromDate(DateTime(day.year, day.month, day.day + offsetDays, 12)).hMonth == 9;
+
   /// The Hijri date at [now], shifted by the moon-sighting offset, and how many
   /// days its month has.
   static ({int year, int month, int day, int monthDays}) hijri(DateTime now, {DateTime? maghrib, int offsetDays = 0}) {

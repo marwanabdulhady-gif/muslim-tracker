@@ -10,6 +10,10 @@ const withYouLines = <String, List<Say>>{
     Say('وأنا كمان كنت عطشان.', 'I was thirsty too.', 'وأنا كمان كنت عطشانة.'),
     Say('كوباية ليك وكوباية ليّا.', 'One for you, one for me.', 'كوباية ليكِ وكوباية ليّا.'),
   ],
+  'iftar': [
+    Say('بالهنا والشفا{n}. فطرت معاك.', 'Enjoy it{n}. I broke my fast with you.', 'بالهنا والشفا{n}. فطرت معاكِ.'),
+    Say('وأنا كمان بدأت بتمرة.', 'I started with a date too.'),
+  ],
   'fitness': [
     Say('يلا{n}، بتحرك معاك!', 'Come on{n}, I am moving with you!', 'يلا{n}، بتحرك معاكِ!'),
     Say('استنّاني، جاي معاك!', 'Wait for me, I am coming!', 'استنّيني، جاية معاكِ!'),
@@ -76,6 +80,12 @@ const deedWords = <Deed, DeedWords>{
     call: Say('نقرا صفحة سوا{n}؟', 'Shall we read a page{n}?'),
     title: Say('افتح كتابك{n}، وأنا بقرا جنبك.', 'Open your book{n}. I am reading beside you.', 'افتحي كتابك{n}، وأنا بقرا جنبك.'),
     line: Say('ولما نخلّص، احكيلي قريت إيه.', 'Tell me about it after.', 'ولما نخلّص، احكيلي قريتِ إيه.'),
+  ),
+  Deed.iftar: DeedWords(
+    ask: Say('نفطر سوا', 'Break the fast with me'),
+    call: Say('تمرة ومية سوا{n}؟', 'A date and water together{n}?'),
+    title: Say('بالهنا والشفا{n}!', 'Enjoy it{n}!'),
+    line: Say('على مهلك.', 'Slowly.'),
   ),
   Deed.water: DeedWords(
     ask: Say('نشرب سوا', 'Drink with me'),

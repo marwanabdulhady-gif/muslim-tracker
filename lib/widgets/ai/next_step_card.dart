@@ -24,6 +24,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../dashboard/light_day_view.dart' show showLightDaySheet;
+import '../rest/rest_corner.dart';
 import '../ui/paper_button.dart';
 import '../ui/undo.dart';
 import '../companion/companion_card.dart' show openToday, scrollHere;
@@ -104,6 +105,10 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       offerUndo(messenger, l10n, l10n.get('nsRecorded'), () {
         if (swap.mounted) swap.mark(today, false);
       });
+    case StepAction.restStart:
+      startRest(context, ref);
+    case StepAction.restEnd:
+      endRest(context, ref);
     case StepAction.doHabit:
       record((day, done) => day.updateRoleTask(action.value, done));
     case StepAction.finishTask:

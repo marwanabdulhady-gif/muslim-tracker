@@ -75,7 +75,7 @@ class _CalmScreenState extends ConsumerState<CalmScreen> {
           QuoteCard(angerWord, color: _anger, lang: lang),
         ],
       1 => [
-          const CoachPicture(CoachScene.rest, size: 230, doing: CoachMood.calm),
+          const CoachPicture(CoachScene.rest, size: 230),
           const SizedBox(height: 14),
           Text(say('calmSit'), textAlign: TextAlign.center, style: bigTitle(context)),
           const SizedBox(height: 6),
@@ -208,7 +208,7 @@ class _BreathRingState extends ConsumerState<BreathRing> {
               color: _calm.withValues(alpha: 0.16),
               border: Border.all(color: _calm, width: 3),
             ),
-            child: const CoachPicture(CoachScene.rest, size: 170, doing: CoachMood.calm),
+            child: const CoachPicture(CoachScene.hello, size: 170, doing: CoachMood.breathe),
           ),
         ),
       ),

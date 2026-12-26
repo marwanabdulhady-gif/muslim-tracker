@@ -1,6 +1,7 @@
 import '../models/daily_entry.dart';
 import 'companion.dart' show Say;
 import 'day_score.dart' show fardPrayers;
+import 'rest_days.dart';
 
 /// How the coach says something. It starts gently and grows firmer only when
 /// the same thing has been left again and again.
@@ -60,7 +61,8 @@ int missesBefore(String id, DateTime day, DailyEntry? Function(DateTime day) pag
   const most = 7;
   var n = 0;
   while (n < most) {
-    final page = pageOf(DateTime(day.year, day.month, day.day - n - 1));
+    final d = DateTime(day.year, day.month, day.day - n - 1), page = pageOf(d);
+    if (mayBeExcused(id) && RestDays.saved().touches(d)) break; // nothing was missed
     if (page == null || !wroteOn(page) || _left(id, page) != true) break;
     n++;
   }

@@ -12,7 +12,7 @@ const _heavy = {HeldBack.tired, HeldBack.busy, HeldBack.worried, HeldBack.sad, H
 ///
 /// A day with nothing on it says nothing, so it breaks the run. It leads to an
 /// offer of a light day and nothing else; the app never starts one itself.
-bool heavyLately(DateTime now, {required DailyEntry? Function(DateTime day) pageOf, required int Function(DailyEntry page) percentOf, required HeartDoc heart, List<HeldEntry> held = const [], bool byScore = true}) {
+bool heavyLately(DateTime now, {required DailyEntry? Function(DateTime day) pageOf, required int Function(DailyEntry page) percentOf, required HeartDoc heart, List<HeldEntry> held = const []}) {
   DateTime back(int days) => DateTime(now.year, now.month, now.day - days);
   int? percent(int days) {
     final page = pageOf(back(days));
@@ -27,7 +27,7 @@ bool heavyLately(DateTime now, {required DailyEntry? Function(DateTime day) page
     if (heart.moodsOn(key).values.any((m) => moodScore(m) == 1)) return true;
     if (held.any((e) => dayKey(e.at) == key && _heavy.contains(e.why))) return true;
     final p = percent(days);
-    return byScore && usual >= 30 && p != null && p <= usual / 2;
+    return usual >= 30 && p != null && p <= usual / 2;
   }
 
   return [1, 2, 3].every(heavy);

@@ -10,6 +10,7 @@ import '../../data/together_lines.dart';
 import '../../logic/ambience.dart';
 import '../../logic/companion.dart' show Say, finishedNow;
 import '../../logic/day_score.dart';
+import '../../logic/season_life.dart';
 import '../../logic/together.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
@@ -19,6 +20,7 @@ import '../../providers/preferences_provider.dart';
 import '../../screens/together_screen.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/coach.dart';
+import '../illustrations/sheep_pet.dart';
 import 'page_scene.dart';
 import 'sky_strip.dart' show SkySpeech, coachFigure;
 
@@ -135,6 +137,9 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   Offset _besideTitle(RenderBox box, Rect room) =>
       Offset(Directionality.of(context) == TextDirection.rtl ? 66 : box.size.width - 66, box.globalToLocal(room.bottomLeft).dy + 232);
 
+  /// Up in the room, for something that isn't recorded on the day.
+  void comfort(CoachMood mood, List<Say> lines) => _room?.act(mood, lines);
+
   bool get _worship => widget.page == 'prayer' || widget.page == 'quran' || widget.page == 'niyyah';
 
   /// Something was added to the day, or taken back, on this page.
@@ -150,7 +155,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       return;
     }
     final act = actNow(ref, before, after);
-    final mood = act?.move ?? (worship ? CoachMood.happy : const [CoachMood.clap, CoachMood.thumb, CoachMood.jump, CoachMood.proud][_turn % 4]);
+    final mood = act?.move ?? (worship ? CoachMood.happy : _glad());
     final lines = act?.says ?? (worship ? acceptedLines : recordedLines);
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
@@ -162,6 +167,11 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines); // touched up in the room
     // beside what was touched, on the side with more room
     visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines);
+  }
+
+  CoachMood _glad() {
+    final all = gladMoods(ref.read(ambienceProvider));
+    return all[_turn % all.length];
   }
 
   static bool _worshipChanged(DailyEntry a, DailyEntry b) =>
@@ -187,7 +197,8 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       return;
     }
     final size = box.size;
-    final to = Offset(feet.dx.clamp(58.0, size.width - 58), feet.dy.clamp(_size + 20, size.height - (widget.circle ? 104 : 16)));
+    final edge = !widget.circle && ref.read(ambienceProvider).sheep ? 100.0 : 58.0; // room for the sheep
+    final to = Offset(feet.dx.clamp(edge, size.width - edge), feet.dy.clamp(_size + 20, size.height - (widget.circle ? 104 : 16)));
     setState(() {
       _mood = mood;
       _offer = offer;
@@ -291,6 +302,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     final at = Offset.lerp(home, _feet, v)! - Offset(0, math.sin(v * math.pi) * 70);
     // squashes a little as it lands
     final press = _jump.value > 0.9 && !landed ? 1 - 0.1 * math.sin((_jump.value - 0.9) * 10 * math.pi) : 1.0;
+    final around = ref.watch(ambienceProvider);
     final box = MediaQuery.sizeOf(context), left = _feet.dx < box.width / 2, says = _says, offer = _offer;
     return Stack(clipBehavior: Clip.none, children: [
       if (v > 0.5)
@@ -310,6 +322,13 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
           child: Transform.scale(scaleY: press, alignment: Alignment.bottomCenter, child: SizedBox.square(dimension: size, child: FittedBox(child: coach))),
         ),
       ),
+      // the sheep comes along, on the coach's outer side
+      if (!widget.circle && around.sheep)
+        Positioned(
+          left: at.dx + (left ? -46 : 46) * v - SheepPet.box.width * 0.45,
+          top: at.dy - SheepPet.box.height * 0.88 + 5,
+          child: SheepPet(around: around, hops: !landed, flipped: left, scale: 0.88),
+        ),
       if (says != null)
         Positioned(
           left: left ? _feet.dx + 30 : 10,
