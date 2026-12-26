@@ -8,6 +8,9 @@ class Quote {
   String source(String lang) => lang == 'ar' ? from : fromEn;
 }
 
+/// For her care corner.
+const bodyRight = Quote('فَإِنَّ لِجَسَدِكَ عَلَيْكَ حَقًّا', 'Your body has a right over you.', 'رواه البخاري 1975', 'al-Bukhari 1975');
+
 const hijabWords = [
   Quote('وَلِبَاسُ ٱلتَّقۡوَىٰ ذَٰلِكَ خَيۡرٞ', 'The clothing of mindfulness of God, that is best.', 'الأعراف 26', 'Quran 7:26', quran: true),
   Quote('الْحَيَاءُ لاَ يَأْتِي إِلاَّ بِخَيْرٍ', 'Modesty brings nothing but good.', 'رواه البخاري 6117', 'al-Bukhari 6117'),

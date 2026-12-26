@@ -325,6 +325,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    // an undo belongs to the page it was offered on
+    ref.listen(currentDateProvider, (a, b) {
+      if (a != null && !DateUtils.isSameDay(a, b)) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    });
     ref.listen(prayerRulesProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
     ref.listen(restingProvider, (_, __) => _scheduleReminders());

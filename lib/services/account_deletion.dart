@@ -36,4 +36,4 @@ Future<void> wipePhoneData(String uid) async {
 }
 
 bool _keeps(Object? key, String uid) =>
-    key == 'locale' || key == 'themeMode' || (key is String && (key.startsWith('backup') || key.startsWith('usCorner')) && key.contains('_') && !key.endsWith('_$uid'));
+    key == 'locale' || key == 'themeMode' || (key is String && (key.startsWith('backup') || key.startsWith('usCorner') || key.startsWith('careCorner')) && key.contains('_') && !key.endsWith('_$uid'));
