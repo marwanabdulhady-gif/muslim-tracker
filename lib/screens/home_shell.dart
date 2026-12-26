@@ -20,6 +20,8 @@ import '../providers/my_habits_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../providers/us_provider.dart';
 import '../services/paper_sounds.dart';
+import '../services/shared_text.dart';
+import '../widgets/money/shared_message.dart';
 import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
@@ -122,6 +124,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
+      SharedText.listen(_onSharedText);
       _back = backAfterAWhile(DateTime.now()) && ref.read(userRoleProvider) != UserRole.child;
       NotificationService.opened.addListener(_onNotification);
       if (NotificationService.opened.value != null) {
@@ -137,6 +140,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         _widgetTaps = HomeWidget.widgetClicked.listen(_onWidgetTap);
       }
     });
+  }
+
+  /// A message shared into the app: offer it as an expense.
+  void _onSharedText(String text) {
+    if (mounted && ref.read(onboardedProvider)) showSharedMessage(context, ref, text);
   }
 
   /// The first time the app is open after Fajr, the coach says good morning;
@@ -235,6 +243,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   @override
   void dispose() {
     paperRoutes.unsubscribe(this);
+    SharedText.stop();
     NotificationService.opened.removeListener(_onNotification);
     _hushTimer?.cancel();
     _debounce?.cancel();
