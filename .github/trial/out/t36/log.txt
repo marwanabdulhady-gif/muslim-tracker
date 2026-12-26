@@ -1,0 +1,32 @@
+api 36
+12-26 20:13:14.316  2531  2531 I flutter : TRIAL planned 1798315994289
+12-26 20:13:14.321  2531  2531 I flutter : TRIAL opened null, sounding null, onTime false
+
+before permission ['tag=*walarm*:korrasti.adhan.RING']
+after permission ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING', 'type=RTC_WAKEUP tag=*walarm*:korrasti.adhan.RING']
+['Next alarm clock information: \n    user:0 pendingSend:false time:1798316084289 = 2026-12-26 20:14:44.289 = +1m23s360ms\n  \n  32 pending alarms: \n    ELAPSED_WAKEUP #1: Alarm{77bd068 type 2 origWhen 88772 whenElapsed 88772 com.google.android.networkstack}\n      tag=*walarm*:DhcpClient.wlan0.TIMEOUT\n      type=ELAPSED_WAKEUP orig']
+closed, pid: '2531'
+doze Unable to go deep idle; stopped at INACTIVE
+A just before | playing 0 | service False | notes [] | pid 2531
+A asleep phone, sounding? | playing 1 | service True | notes ['دخل وقت الفجر'] | pid 2531
+['AudioPlaybackConfiguration piid:183 deviceIds:[2] type:android.media.MediaPlayer u/pid:10216/2531 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null sessionId:185 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x1, sampleRate=8000}']
+tapped stop True
+A after stop | playing 0 | service False | notes [] | pid 2531
+B sounding? | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 2531
+B after volume button | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 2531
+C sounding? | playing 1 | service True | notes ['دخل وقت العصر'] | pid 2531
+C after its end | playing 0 | service False | notes ['دخل وقت العصر'] | pid 2531
+dnd 
+closed, pid: ''
+D do not disturb: a note only | playing 0 | service False | notes ['دخل وقت المغرب'] | pid 5637
+
+reinstall Performing Streamed Install
+Success
+after update ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING', 'type=RTC_WAKEUP tag=*walarm*:korrasti.adhan.RING']
+E after an update, app never opened | playing 1 | service True | notes ['دخل وقت العشاء'] | pid 5739
+tapped note True
+12-26 20:19:25.343  5739  5739 I flutter : TRIAL opened adhan:isha, sounding isha, onTime true
+
+E opened from the note | playing 1 | service True | notes ['دخل وقت العشاء'] | pid 5739
+crashes 
+
