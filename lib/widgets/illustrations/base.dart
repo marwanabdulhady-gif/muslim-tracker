@@ -126,7 +126,7 @@ class _IlloPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IlloPainter old) => old.frame != frame || old.done != done || old.c.accent != c.accent || old.c.ink != c.ink;
+  bool shouldRepaint(_IlloPainter old) => old.frame != frame || old.fn != fn || old.done != done || old.c.accent != c.accent || old.c.ink != c.ink;
 }
 
 // ------------------------------------------------------------------ helpers

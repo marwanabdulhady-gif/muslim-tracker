@@ -13,7 +13,6 @@ import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
-import '../providers/gamification_provider.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/theme_mode_provider.dart';
@@ -55,7 +54,6 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);
-  ref.invalidate(gamificationProvider);
   ref.invalidate(libraryProvider);
   ref.invalidate(fitnessProvider);
   ref.invalidate(relativesProvider);

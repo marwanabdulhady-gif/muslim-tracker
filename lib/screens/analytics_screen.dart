@@ -9,8 +9,8 @@ import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/garden_provider.dart';
 import '../providers/preferences_provider.dart';
-import '../providers/gamification_provider.dart';
 import '../providers/companion_provider.dart';
 import '../theme/app_palette.dart';
 import '../widgets/companion/coach_moment.dart';
@@ -67,7 +67,6 @@ class _Body extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
-    final stats = ref.watch(gamificationProvider);
     final habits = ref.watch(habitsProvider);
     final today = DateUtils.dateOnly(DateTime.now());
     final week = List.generate(7, (i) => today.subtract(Duration(days: 6 - i)));
@@ -113,7 +112,7 @@ class _Body extends ConsumerWidget {
             _StatNote(value: '$avg%', label: l10n.get('avgScore'), color: const Color(0xFFFFE98A), angle: -0.03),
             _StatNote(value: '$fardWeek/35', label: l10n.get('fardThisWeek'), color: const Color(0xFFBFE8D6), angle: 0.025),
             _StatNote(value: '$pages', label: l10n.get('totalPages'), color: const Color(0xFFFFCFD8), angle: 0.02),
-            _StatNote(value: '🔥 ${stats.longestStreak}', label: l10n.get('bestStreak'), color: const Color(0xFFCFDcff), angle: -0.025),
+            _StatNote(value: '${ref.watch(gardenProvider).where((g) => g.grown).length}', label: l10n.get('gardenStat'), color: const Color(0xFFCFDcff), angle: -0.025),
           ],
         ),
       ),

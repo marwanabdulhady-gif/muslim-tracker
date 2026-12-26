@@ -11,7 +11,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
-import 'package:muslim_leader/providers/gamification_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
@@ -261,14 +260,6 @@ void main() {
         'goal': 3,
       },
     );
-  });
-
-  test('points earned before the saved ones were read are added to them', () {
-    final saved = GamificationStats(totalXP: 425, longestStreak: 6, badges: {'a': true});
-    final sum = addToSavedStats(saved, GamificationStats(totalXP: 10, longestStreak: 1), startXP: 0);
-    expect([sum.totalXP, sum.longestStreak, sum.hasBadge('a')], [435, 6, true]);
-    // This phone was already up to date.
-    expect(addToSavedStats(saved, GamificationStats(totalXP: 435), startXP: 425).totalXP, 435);
   });
 
   test('a second sync with no changes writes nothing', () async {

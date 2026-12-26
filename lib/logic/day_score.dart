@@ -30,6 +30,8 @@ bool isCustomTodoKey(String key) =>
 class DayScore {
   final int completed;
   final int total;
+  /// Only tells whether the day grew or shrank. Never shown: reward is God's
+  /// to count.
   final int hasanat;
   final int fardDone;
   final int stars; // kids

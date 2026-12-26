@@ -11,7 +11,6 @@ import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_backup.dart';
-import 'gamification_provider.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<AuthService>((ref) {
@@ -90,7 +89,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   final DateTime date;
   final UserRole role; // Add role dependency
   final String userId; 
-  final Ref ref; // Add ref for gamification
+  final Ref ref;
   late Box<DailyEntry> _box;
   Timer? _debounce;
   final _client = Supabase.instance.client;
@@ -312,29 +311,16 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateQuranRead(bool value) {
-    if (value && !state.quranRead) {
-      ref.read(gamificationProvider.notifier).awardQuranComplete();
-    }
     state = state.copyWith(quranRead: value);
     _save();
   }
 
   void updateQuranPages(int pages) {
-    if (pages > state.quranPages) {
-      final diff = pages - state.quranPages;
-      for (int i = 0; i < diff; i++) {
-        ref.read(gamificationProvider.notifier).awardQuranPage();
-      }
-    }
     state = state.copyWith(quranPages: pages);
     _save();
   }
 
   void updatePrayer(String prayer, PrayerDetails details) {
-    // Award XP when Fard is completed
-    if (details.fard && !(state.prayerStatus[prayer]?.fard ?? false)) {
-      ref.read(gamificationProvider.notifier).awardPrayer();
-    }
     final newStatus = Map<String, PrayerDetails>.from(state.prayerStatus);
     newStatus[prayer] = details;
     state = state.copyWith(prayerStatus: newStatus);
@@ -342,10 +328,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateAzkar(String type, bool value) {
-    // Award XP when Azkar completed
-    if (value && !(state.azkar[type] ?? false)) {
-      ref.read(gamificationProvider.notifier).awardAzkar();
-    }
     final newAzkar = Map<String, bool>.from(state.azkar);
     newAzkar[type] = value;
     state = state.copyWith(azkar: newAzkar);
@@ -358,10 +340,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateKnowledgeCompleted(bool value) {
-    // Award XP when knowledge is completed
-    if (value && !state.knowledgeCompleted) {
-      ref.read(gamificationProvider.notifier).awardKnowledge();
-    }
     state = state.copyWith(knowledgeCompleted: value);
     _save();
   }
@@ -382,10 +360,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateMainTaskCompleted(bool value) {
-    // Award XP when main task is completed
-    if (value && !state.mainTaskCompleted) {
-      ref.read(gamificationProvider.notifier).awardMainTask();
-    }
     state = state.copyWith(mainTaskCompleted: value);
     _save();
   }

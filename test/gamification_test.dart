@@ -46,6 +46,7 @@ import 'package:adhan/adhan.dart' show CalculationMethod;
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/dashboard/hero_header.dart';
+import 'package:muslim_leader/widgets/garden/garden_card.dart';
 import 'package:muslim_leader/widgets/journal/sketch.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -305,11 +306,12 @@ void main() {
         ),
       );
 
-  testWidgets('Journal header shows the good-deeds ring', (tester) async {
+  testWidgets('the header shows the plant of the day and no counters', (tester) async {
     await tester.pumpWidget(host(UserRole.adultMale, (c, ref) => const SingleChildScrollView(child: HeroHeader())));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.byType(SketchRing), findsOneWidget);
-    expect(find.text('Good Deeds'), findsOneWidget);
+    expect(find.byType(DayPlant), findsOneWidget);
+    expect(find.byType(StepStrip), findsOneWidget);
+    expect(find.byType(SketchRing), findsNothing);
     await _drain(tester);
   });
 

@@ -657,7 +657,6 @@ class WeekPrintPage extends StatelessWidget {
               _sticky(context, d.blank ? ' ' : '${sum.quranPages}', d.t('totalPages'), 1),
             if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.fitnessMinutes}', d.t('fitnessMinutes'), 2),
             if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.tasksDone}/${sum.tasksSet}', d.t('tasksDone'), 3),
-            _sticky(context, d.blank ? ' ' : '${sum.hasanat}', d.t('hasanat'), 4),
           ]),
           const SizedBox(height: 12),
           _Note(
@@ -863,7 +862,7 @@ class MonthPrintPage extends StatelessWidget {
           Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
             _sticky(context, d.blank ? ' ' : '${sum.goodDays}', d.t('goodDays'), 0),
             _sticky(context, d.blank ? ' ' : '${sum.fardDone}/${sum.fardPossible}', d.t('fardThisWeek'), 1),
-            _sticky(context, d.blank ? ' ' : '🔥 ${sum.fullPrayerStreak}', d.t('prayerStreakMonth'), 2),
+            _sticky(context, d.blank ? ' ' : '${sum.fullPrayerDays}', d.t('fullPrayerDays'), 2),
             if (d.kid)
               _sticky(context, d.blank ? ' ' : '⭐ ${sum.stars}', d.t('stars'), 3)
             else

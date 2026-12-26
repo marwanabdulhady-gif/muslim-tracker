@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, Post
 import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
-import '../providers/gamification_provider.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/care_provider.dart';
@@ -89,7 +88,6 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(remindersProvider);
     container.invalidate(onboardedProvider);
     container.invalidate(khatmaPlanProvider);
-    container.invalidate(gamificationProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);
   }
