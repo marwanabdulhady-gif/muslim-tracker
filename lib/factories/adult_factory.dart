@@ -56,6 +56,7 @@ import '../widgets/family/relatives_widgets.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../providers/companion_provider.dart';
 import '../widgets/journal/ink_text.dart';
 
 
@@ -241,8 +242,8 @@ class AdultFactory implements SectionFactory {
         emoji: heart.lastMood(day) ?? '🙂',
         progress: moods.length / moodSlots.length,
         summary: moods.isEmpty
-            ? DialectProfile.fromCity(ref.watch(cityProvider))
-                .moodAsk(ref.watch(localeProvider).languageCode, short: true)
+            ? DialectProfile.of(ref.watch(coachDialectProvider))
+                .moodAsk(ref.watch(localeProvider).languageCode, short: true, her: ref.watch(speaksToHerProvider))
             : [for (final s in moodSlots) moods[s.id] ?? '·'].join(' '),
         build: (c) => const MoodCard(index: 0),
       ),

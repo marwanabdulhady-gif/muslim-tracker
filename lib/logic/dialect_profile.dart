@@ -1,8 +1,8 @@
 import '../data/cities.dart';
 
-/// Spoken Arabic register derived from the user's city / GPS position.
-/// The coach (المرشد) should sound like someone from their own place —
-/// not always Egyptian, regardless of where the user lives.
+/// How the coach (المرشد) speaks Arabic. The user picks it in Settings;
+/// Egyptian until they do. Where someone lives doesn't tell how they talk, so
+/// the city only decides which one is offered first after it.
 enum Dialect {
   egyptian, // مصر — عامية مصرية
   hijazi, // الحجاز — لهجة حجازية/سعودية
@@ -25,6 +25,11 @@ class DialectProfile {
     required this.cityLabelAr,
     required this.cityLabelEn,
   });
+
+  /// The dialect the user picked, wherever they are.
+  const DialectProfile.of(this.dialect)
+      : cityLabelAr = '',
+        cityLabelEn = '';
 
   /// Map a picked city (or GPS custom city) to a dialect.
   factory DialectProfile.fromCity(City city) {
@@ -117,35 +122,19 @@ class DialectProfile {
 
   /// Sentence the local coach appends to its system prompt (Arabic path).
   /// English users get a neutral warm English voice.
-  String coachVoiceAr() {
-    switch (dialect) {
-      case Dialect.egyptian:
-        return 'رد بالعامية المصرية، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
-      case Dialect.hijazi:
-        return 'رد باللهجة الحجازية/السعودية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
-      case Dialect.gulf:
-        return 'رد باللهجة الخليجية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
-      case Dialect.levantine:
-        return 'رد باللهجة الشامية/اللبنانية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr.';
-      case Dialect.algerian:
-        return 'رد بالدارجة الجزائرية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو، كاين.';
-      case Dialect.moroccan:
-        return 'رد بالدارجة المغربية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو، صحة.';
-      case Dialect.tunisian:
-        return 'رد باللهجة التونسية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، برشا، توّا، شنوة، فمّة.';
-      case Dialect.libyan:
-        return 'رد باللهجة الليبية اللطيفة، بأسلوب أخ كبير طيب، قريب من $cityLabelAr. كلمات بسيطة مثل: لاباس، توّا، شنو، هكي.';
-      case Dialect.formal:
-        return 'رد بالعربية الفصحى المبسطة الدافئة، بأسلوب أخ كبير طيب.';
-    }
-  }
-
-  /// Prompt fragment for the cloud coach edge function.
-  String coachVoicePrompt({required bool arabic}) {
-    if (!arabic) {
-      return 'Voice: warm, plain English (user is in $cityLabelEn).';
-    }
-    return coachVoiceAr();
+  String coachVoiceAr({bool her = false}) {
+    final who = her ? 'بأسلوب أخت كبيرة طيبة، وكلّمها بصيغة المؤنث' : 'بأسلوب أخ كبير طيب، وكلّمه بصيغة المذكر';
+    return switch (dialect) {
+      Dialect.egyptian => 'رد بالعامية المصرية، $who.',
+      Dialect.hijazi => 'رد باللهجة الحجازية اللطيفة، $who.',
+      Dialect.gulf => 'رد باللهجة الخليجية اللطيفة، $who.',
+      Dialect.levantine => 'رد باللهجة الشامية اللطيفة، $who.',
+      Dialect.algerian => 'رد بالدارجة الجزائرية اللطيفة، $who. كلمات بسيطة مثل: لاباس، بزاف، واش، كاين.',
+      Dialect.moroccan => 'رد بالدارجة المغربية اللطيفة، $who. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو.',
+      Dialect.tunisian => 'رد باللهجة التونسية اللطيفة، $who. كلمات بسيطة مثل: لاباس، برشا، توّا، شنوة، فمّة.',
+      Dialect.libyan => 'رد باللهجة الليبية اللطيفة، $who. كلمات بسيطة مثل: لاباس، توّا، شنو، هكي.',
+      Dialect.formal => 'رد بالعربية الفصحى المبسطة الدافئة، $who.',
+    };
   }
 
   String get code => dialect.name;
@@ -215,7 +204,13 @@ class DialectProfile {
   }
 
   /// Mood question in the local register (grandmother-plain, one line).
-  String moodAsk(String lang, {bool short = false}) {
+  String moodAsk(String lang, {bool short = false, bool her = false}) {
+    final said = _moodAsk(lang, short: short);
+    if (!her || lang != 'ar') return said;
+    return said.replaceFirst('عامل ', 'عاملة ').replaceFirst(RegExp('اختا?ر '), 'اختاري ');
+  }
+
+  String _moodAsk(String lang, {required bool short}) {
     if (lang != 'ar') {
       return short ? 'How are you feeling?' : 'How are you feeling? Tap one for each part of the day.';
     }

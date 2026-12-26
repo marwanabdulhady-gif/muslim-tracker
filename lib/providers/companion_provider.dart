@@ -12,6 +12,7 @@ import '../logic/prayer_schedule.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
 import 'preferences_provider.dart';
+import '../logic/dialect_profile.dart';
 import '../logic/prayer_settings.dart';
 
 /// How the coach keeps the user company.
@@ -161,6 +162,18 @@ class CoachLookNotifier extends StateNotifier<CoachLook> {
 }
 
 final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier());
+
+/// How the coach speaks Arabic: Egyptian until the user picks another.
+class CoachDialectNotifier extends StateNotifier<Dialect> {
+  CoachDialectNotifier() : super(Dialect.values.asNameMap()[Hive.box('settings').get('coachDialect')] ?? Dialect.egyptian);
+
+  void set(Dialect dialect) {
+    state = dialect;
+    Hive.box('settings').put('coachDialect', dialect.name);
+  }
+}
+
+final coachDialectProvider = StateNotifierProvider<CoachDialectNotifier, Dialect>((ref) => CoachDialectNotifier());
 
 /// Notes that the journal was opened now, and tells whether the user was away
 /// long enough to be welcomed back. Kept on this phone.

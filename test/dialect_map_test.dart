@@ -96,11 +96,18 @@ void main() {
       expect(DialectProfile.fromCity(c).dialect, Dialect.formal);
     });
 
-    test('coach voice mentions city for egyptian', () {
+    test('coach voice speaks to a woman as a sister, and never names the city', () {
       final d = DialectProfile.fromCity(cityById('cairo'));
       final v = d.coachVoiceAr();
       expect(v, contains('المصرية'));
-      expect(v, contains('القاهرة'));
+      expect(v, isNot(contains('القاهرة')));
+      for (final dialect in Dialect.values) {
+        final p = DialectProfile.of(dialect);
+        expect(p.coachVoiceAr(her: true), allOf(contains('أخت كبيرة'), contains('المؤنث')));
+        expect(p.coachVoiceAr(), allOf(contains('أخ كبير'), contains('المذكر')));
+        expect(p.moodAsk('ar', her: true), contains('اختاري '), reason: dialect.name);
+      }
+      expect(const DialectProfile.of(Dialect.egyptian).moodAsk('ar', short: true, her: true), 'عاملة إيه النهارده؟');
       expect(d.code, 'egyptian');
     });
 

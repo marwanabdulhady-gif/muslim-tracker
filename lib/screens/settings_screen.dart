@@ -29,6 +29,8 @@ import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
+import '../providers/companion_provider.dart';
+import '../widgets/settings/coach_dialect_picker.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/prayer_rules_picker.dart';
 import '../widgets/settings/rukhsah_card.dart';
@@ -197,6 +199,17 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (lang == 'ar') ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 12,
+          title: l10n.get('coachDialect'),
+          subtitle: l10n.get('coachDialectSub', her: ref.watch(speaksToHerProvider)),
+          emoji: '💬',
+          color: p.pen,
+          child: const CoachDialectPicker(),
+        ),
+      ],
       const SizedBox(height: 26),
       SectionCard(
         index: 2,

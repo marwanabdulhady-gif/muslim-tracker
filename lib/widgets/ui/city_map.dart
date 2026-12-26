@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/cities.dart';
-import '../../logic/dialect_profile.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/location_service.dart';
@@ -21,7 +20,6 @@ class CityMap extends ConsumerWidget {
     final p = context.palette;
     final current = ref.watch(cityProvider);
     final lang = ref.watch(localeProvider).languageCode;
-    final dialect = DialectProfile.fromCity(current);
 
     // MENA + Maghreb bounding box so Casablanca/Algiers/Tunis pins sit on the board.
     const latMin = 15.0, latMax = 40.0, lngMin = -13.5, lngMax = 62.0;
@@ -67,9 +65,7 @@ class CityMap extends ConsumerWidget {
                       border: Border.all(color: p.pen.withValues(alpha: 0.4)),
                     ),
                     child: Text(
-                      lang == 'ar'
-                          ? '${current.name('ar')} · لهجة ${dialect.label('ar')}'
-                          : '${current.name('en')} · ${dialect.label('en')} dialect',
+                      current.name(lang),
                       style: context.text.labelMedium?.copyWith(color: p.ink),
                     ),
                   ),
