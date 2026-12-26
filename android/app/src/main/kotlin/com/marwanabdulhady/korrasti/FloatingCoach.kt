@@ -551,7 +551,8 @@ class FloatingCoachService : Service() {
             maxOf(spot[0] + note.width, hand.x.toInt()) + air - left,
             maxOf(spot[1] + note.height, hand.y.toInt()) + air - top,
             overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            // Android makes a window that lets touches through see-through as well; this one is gone in half a second.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
@@ -1193,7 +1194,7 @@ class FloatingCoachService : Service() {
     private fun home() = inside((FloatingCoach.prefs(this).getFloat("height", 0.35f) * resources.displayMetrics.heightPixels).roundToInt())
 
     private fun inside(y: Int): Int {
-        val floor = if (keysTop > 0) keysTop - dp(64) else resources.displayMetrics.heightPixels
+        val floor = if (keysTop > 0) keysTop - dp(84) else resources.displayMetrics.heightPixels
         return y.coerceIn(dp(40), (floor - orbHigh - dp(24)).coerceAtLeast(dp(40)))
     }
 
