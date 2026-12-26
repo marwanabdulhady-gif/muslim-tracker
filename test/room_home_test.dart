@@ -153,6 +153,7 @@ void main() {
         await wait(tester);
         expect(find.byType(GardenScreen), findsNothing);
         expect(find.byType(RoomHome), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.get('gardenOpen')), findsOneWidget, reason: 'the tags are back');
         await close(tester);
       });
     }

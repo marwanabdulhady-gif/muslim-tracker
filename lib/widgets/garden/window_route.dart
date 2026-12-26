@@ -12,11 +12,10 @@ import 'garden_scene.dart';
 /// there's only the garden behind it. Going back is the same way in.
 ///
 /// From the room that is the app's [home], the way back says so.
-void openGardenThrough(BuildContext room, List<Offset> glass, {bool home = false}) {
+Future<void> openGardenThrough(BuildContext room, List<Offset> glass, {bool home = false}) {
   final box = room.findRenderObject(), screen = MediaQuery.sizeOf(room);
   if (box is! RenderBox || (MediaQuery.maybeDisableAnimationsOf(room) ?? false)) {
-    GardenScreen.open(room, fromRoom: home);
-    return;
+    return GardenScreen.open(room, fromRoom: home);
   }
   // the page as it is now, so it can come closer without being drawn again
   RenderRepaintBoundary? page;
@@ -24,10 +23,9 @@ void openGardenThrough(BuildContext room, List<Offset> glass, {bool home = false
     if (o is RenderRepaintBoundary && o.size == screen) page = o;
   }
   if (page == null) {
-    GardenScreen.open(room, fromRoom: home);
-    return;
+    return GardenScreen.open(room, fromRoom: home);
   }
-  Navigator.of(room).push(_ThroughWindow(
+  return Navigator.of(room).push(_ThroughWindow(
     page.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(room)),
     [for (final p in glass) MatrixUtils.transformPoint(box.getTransformTo(page), p)],
     home,
