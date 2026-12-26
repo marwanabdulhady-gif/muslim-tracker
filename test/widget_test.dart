@@ -15,7 +15,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'helpers/test_helper.dart'; // Import helper
 
@@ -36,7 +35,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     
     // Config Google Fonts to ALLOW fetching (it will use our mock HTTP)
-    GoogleFonts.config.allowRuntimeFetching = true;
     
     // Init Intl
     await initializeDateFormatting();

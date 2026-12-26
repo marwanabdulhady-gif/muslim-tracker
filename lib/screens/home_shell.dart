@@ -224,7 +224,8 @@ class _IndexTabs extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: AppMotion.medium,
                         curve: AppMotion.emphasized,
-                        height: sel ? 56 : 44,
+                        // Grandmother test: every tab ≥48dp tall, selected taller.
+                        height: sel ? 60 : 48,
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
                           color: Color.alphaBlend(t.color, p.card),
