@@ -125,14 +125,15 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       final worship = _worship, box = context.findRenderObject() as RenderBox?, room = _room?.coachRect;
       if (box == null || room == null || (worship && ref.read(ambienceProvider).resting)) return;
       _invited.add(widget.page);
-      final rtl = Directionality.of(context) == TextDirection.rtl;
-      // the empty side of the title
-      final top = box.globalToLocal(room.bottomLeft).dy;
       final deed = ref.read(deedProvider(widget.page));
-      visit(Offset(rtl ? 66 : box.size.width - 66, top + 232), worship ? CoachMood.care : CoachMood.come,
+      visit(_besideTitle(box, room), worship ? CoachMood.care : CoachMood.come,
           deed == null ? pageLines[widget.page] ?? anyPageLines : [deedWords[deed]!.call], offer: deed);
     });
   }
+
+  /// The empty side of the page's title, under the [room].
+  Offset _besideTitle(RenderBox box, Rect room) =>
+      Offset(Directionality.of(context) == TextDirection.rtl ? 66 : box.size.width - 66, box.globalToLocal(room.bottomLeft).dy + 232);
 
   bool get _worship => widget.page == 'prayer' || widget.page == 'quran' || widget.page == 'niyyah';
 
@@ -157,6 +158,8 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       return;
     }
     final size = box.size, tap = _tap != null && DateTime.now().difference(_tappedAt).inSeconds < 3 ? box.globalToLocal(_tap!) : size.center(Offset.zero);
+    final room = _room?.coachRect;
+    if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines); // touched up in the room
     // beside what was touched, on the side with more room
     visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines);
   }
@@ -202,7 +205,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   }
 
   void _begin(Deed deed) {
-    goBack();
+    dismiss();
     TogetherScreen.open(context, ref, deed);
   }
 
@@ -214,6 +217,12 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     _jump.reverse().then((_) {
       if (mounted && _jump.isDismissed) _gone();
     });
+  }
+
+  /// Off the page at once: it's needed elsewhere.
+  void dismiss() {
+    _jump.stop();
+    if (out.value) setState(_gone);
   }
 
   void _gone() {
