@@ -73,7 +73,7 @@ void setFard(BuildContext context, WidgetRef ref, String key, bool value, {bool?
         key,
         status.copyWith(fard: value, onTime: value ? (onTime ?? (auto || status.onTime)) : false),
       );
-  if (value) PaperSounds.play(PaperSound.check);
+  PaperSounds.silently();
   if (value && fardPrayers.contains(key) && before == fardPrayers.length - 1) {
     Celebration.burst(context);
   }
@@ -107,7 +107,7 @@ void logPending(BuildContext context, WidgetRef ref) {
     notifier.updatePrayer(k, previous[k]!.copyWith(fard: true));
   }
   HapticFeedback.mediumImpact();
-  PaperSounds.play(PaperSound.check);
+  PaperSounds.silently();
   if (before + keys.length == fardPrayers.length) Celebration.burst(context);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

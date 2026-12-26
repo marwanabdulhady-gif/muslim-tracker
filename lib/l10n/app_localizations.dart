@@ -1069,9 +1069,9 @@ class AppLocalizations {
       'nsTaskDone': '“{t}”: finished?',
       'nsWater': '{n} of 8 glasses so far. One more?',
       'nsReflection': 'Before you sleep: one line about your day.',
-      'paperSounds': 'Paper sounds',
-      'paperSoundsOn': 'A light rustle as you write and turn pages',
-      'paperSoundsSub': 'Quiet whenever the phone is on silent',
+      'paperSounds': 'Light sounds',
+      'paperSoundsOn': 'Paper, pencil, and what the coach does',
+      'paperSoundsSub': 'Quiet on silent, and always for prayer, Quran and adhkar',
     },
     'ar': {
       'appTitle': 'كُرّاستي',
@@ -2201,9 +2201,9 @@ class AppLocalizations {
       'nsWater_her': 'شربتِ {n} من 8 كوبايات لحد دلوقتي. كوباية كمان؟',
       'nsReflection': 'قبل ما تنام: سطر واحد عن يومك.',
       'nsReflection_her': 'قبل ما تنامي: سطر واحد عن يومك.',
-      'paperSounds': 'صوت الورق',
-      'paperSoundsOn': 'خرفشة خفيفة مع الكتابة وقلب الصفحات',
-      'paperSoundsSub': 'بيسكت لوحده لو الموبايل على الصامت',
+      'paperSounds': 'أصوات خفيفة',
+      'paperSoundsOn': 'صوت الورق والقلم وحركات المرشد',
+      'paperSoundsSub': 'بتسكت لو الموبايل على الصامت، ودايمًا مع الصلاة والقرآن والأذكار',
     },
   };
 

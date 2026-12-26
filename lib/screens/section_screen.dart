@@ -81,7 +81,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
     final cur = defs[index];
     _revealTab(cur.id);
 
-    return Scaffold(
+    return QuietPlace(on: const {'prayer', 'quran', 'niyyah'}.contains(cur.id), child: Scaffold(
       backgroundColor: p.paper,
       body: Airy(child: CoachStage(
         page: cur.id,
@@ -162,7 +162,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
           ],
         ),
       ))),
-    );
+    ));
   }
 }
 
