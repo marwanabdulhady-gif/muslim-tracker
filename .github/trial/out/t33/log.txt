@@ -1,0 +1,32 @@
+api 33
+12-26 20:13:19.720  3378  3378 I flutter : TRIAL planned 1798315999146
+12-26 20:13:19.725  3378  3378 I flutter : TRIAL opened null, sounding null, onTime true
+
+before permission ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING']
+after permission ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING']
+['Next alarm clock information: \n    user:0 pendingSend:false time:1798316089146 = 2026-12-26 20:14:49.146 = +1m22s238ms\n  \n  45 pending alarms: \n    ELAPSED_WAKEUP #1: Alarm{8286c31 type 2 origWhen 66669 whenElapsed 66669 android}\n      tag=*walarm*:WifiHealthMonitor Schedule Post-Boot Detection Timer\n      type=ELAPSED_WAKEUP ']
+closed, pid: ''
+doze Unable to go deep idle; stopped at INACTIVE
+A just before | playing 0 | service False | notes [] | pid 
+A asleep phone, sounding? | playing 0 | service False | notes [] | pid 
+[]
+tapped stop False
+A after stop | playing 0 | service False | notes [] | pid 
+B sounding? | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 7292
+B after volume button | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 7292
+C sounding? | playing 1 | service True | notes ['دخل وقت العصر'] | pid 7292
+C after its end | playing 0 | service False | notes ['دخل وقت العصر'] | pid 7292
+dnd 
+closed, pid: ''
+D do not disturb: a note only | playing 0 | service False | notes ['دخل وقت المغرب'] | pid 7688
+
+reinstall Performing Streamed Install
+Success
+after update ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING', '[tag=*walarm*:korrasti.adhan.RING reason=alarm_cancelled elapsed=-4m23s162ms rtc=2026-12-26 20:13:35.246]']
+E after an update, app never opened | playing 1 | service True | notes ['دخل وقت العشاء'] | pid 7756
+tapped note True
+12-26 20:19:30.090  7756  7756 I flutter : TRIAL opened adhan:isha, sounding isha, onTime true
+
+E opened from the note | playing 1 | service True | notes ['دخل وقت العشاء'] | pid 7756
+crashes 
+
