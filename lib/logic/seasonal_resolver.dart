@@ -140,6 +140,13 @@ class SeasonalResolver {
     return DateTime(now.year, now.month, now.day + (after ? 1 : 0));
   }
 
+  /// Whether [t] is between Fajr and Maghrib of a day in Ramadan.
+  static bool isFastingTime(DateTime t, {required DateTime fajr, required DateTime maghrib, int offsetDays = 0}) {
+    if (t.isBefore(fajr) || !t.isBefore(maghrib)) return false;
+    final event = resolve(now: t, maghrib: maghrib, offsetDays: offsetDays).event;
+    return event == SeasonalEvent.ramadan || event == SeasonalEvent.lastTenNights;
+  }
+
   static SeasonalResolution resolve({
     required DateTime now,
     DateTime? maghrib,

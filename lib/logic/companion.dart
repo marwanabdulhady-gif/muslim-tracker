@@ -63,8 +63,8 @@ class Activity {
 
 const activities = [
   Activity('work', '💼', Say('شغل', 'Working'), [
-    Say('ربنا يقويك ويبارك في رزقك. خد نفس كل شوية وكوباية مياه.', 'May Allah give you strength and bless your provision. Breathe, and have some water.',
-        'ربنا يقويكِ ويبارك في رزقك. خدي نفس كل شوية وكوباية مياه.'),
+    Say('ربنا يقويك ويبارك في رزقك. خد نفس كل شوية ومدّ جسمك.', 'May Allah give you strength and bless your provision. Breathe, and stretch now and then.',
+        'ربنا يقويكِ ويبارك في رزقك. خدي نفس كل شوية ومدّي جسمك.'),
     Say('كل دقيقة بنية حلوة ليها أجر. شدّ حيلك.', 'Every minute with a good intention is rewarded. Keep going.',
         'كل دقيقة بنية حلوة ليها أجر. شدّي حيلك.'),
   ]),

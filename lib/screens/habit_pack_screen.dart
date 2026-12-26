@@ -18,6 +18,7 @@ import '../widgets/illustrations/figures.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_button.dart';
 
@@ -56,7 +57,7 @@ class HabitPackScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         child: SafeArea(
           child: Column(children: [
             Row(children: [
@@ -133,7 +134,7 @@ class HabitPackScreen extends ConsumerWidget {
             ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

@@ -12,6 +12,7 @@ import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
+import '../logic/seasonal_resolver.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/preferences_provider.dart';
@@ -138,11 +139,19 @@ class NotificationService {
     List<DateTime> meetings = const [],
     List<HabitCall> mine = const [],
     int? beforeHome,
+    int hijriOffset = 0,
   }) async {
     if (!supported) return;
     await init();
     if (!_ready) return;
     final prayers = prefs.prayers && !resting, azkar = prefs.azkar, her = role == UserRole.adultFemale;
+    // Nobody is told to drink while they're fasting.
+    bool isFast(DateTime t) {
+      if (role == UserRole.child || resting) return false;
+      final s = PrayerSchedule.of(city, t);
+      return SeasonalResolver.isFastingTime(t, fajr: s.fajr, maghrib: s.maghrib, offsetDays: hijriOffset);
+    }
+
     try {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
@@ -286,7 +295,7 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water) 'water', if (resting) 'quran'},
+            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water || isFast(s.dhuhr)) 'water', if (resting) 'quran'},
             name: name,
             toneOf: toneOf,
             gentle: kind,
@@ -300,6 +309,7 @@ class NotificationService {
         }
       }
       for (final n in planHabitNudges(prefs, now, today)) {
+        if (n.kind == Nudge.water && isFast(n.when)) continue;
         await _plugin.zonedSchedule(
           id: n.id,
           title: n.text.title(lang, her: her),
