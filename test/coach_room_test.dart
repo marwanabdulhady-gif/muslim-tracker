@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/models/user_role.dart';
+import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/screens/dashboard_screen.dart';
+import 'package:muslim_leader/screens/section_screen.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/dashboard/coach_room.dart';
+import 'package:muslim_leader/widgets/illustrations/base.dart';
+import 'package:muslim_leader/widgets/illustrations/room.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'helpers/test_helper.dart';
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await initializeDateFormatting();
+    await openTestBoxes();
+    await Supabase.initialize(url: 'http://localhost:1', anonKey: 'x', debug: false);
+  });
+
+  Future<ProviderContainer> open(WidgetTester t, {UserRole role = UserRole.adultMale, double width = 390, String lang = 'ar', bool still = false}) async {
+    Hive.box('settings').putAll({'userRole': role.index, 'locale': lang, 'overviewMode': 'room'});
+    t.view
+      ..physicalSize = Size(width, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final now = DateTime.now();
+    await t.pumpWidget(ProviderScope(
+      overrides: clockAt(DateTime(now.year, now.month, now.day, 12)),
+      child: MaterialApp(
+        theme: AppThemes.getTheme(role, lang: lang),
+        locale: Locale(lang),
+        localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: still), child: child!),
+        home: const Scaffold(body: DashboardScreen()),
+      ),
+    ));
+    await t.pump(const Duration(seconds: 1));
+    return ProviderScope.containerOf(t.element(find.byType(DashboardScreen)));
+  }
+
+  Future<void> close(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 12));
+  }
+
+  // the coach is the only drawing inside the room's picture
+  Finder coach() => find.descendant(of: find.byWidgetPredicate((w) => w is SizedBox && w.width == roomSize.width && w.height == roomSize.height), matching: find.byType(Illustration));
+
+  testWidgets('the coach walks to the corner that is tapped, and its page opens', (t) async {
+    final c = await open(t);
+    expect(find.text('افتح'), findsNothing);
+    final start = t.getCenter(coach());
+    // the prayer rug itself
+    final room = t.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == roomSize.width && w.height == roomSize.height));
+    await t.tapAt(room.topLeft + RoomCorner.prayer.spot * (room.width / roomSize.width));
+    await t.pump();
+    expect(c.read(roomCornerProvider), RoomCorner.prayer);
+    await t.pump(const Duration(milliseconds: 400));
+    final halfway = t.getCenter(coach());
+    await t.pump(const Duration(seconds: 3));
+    final there = t.getCenter(coach());
+    expect(halfway.dx, lessThan(start.dx));
+    expect(there.dx, lessThan(halfway.dx));
+
+    await t.tap(find.text('افتح'));
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(t.widget<SectionScreen>(find.byType(SectionScreen)).initialId, 'prayer');
+    await close(t);
+  });
+
+  testWidgets('with animations off the coach is simply there', (t) async {
+    final c = await open(t, still: true);
+    c.read(roomCornerProvider.notifier).state = RoomCorner.fitness;
+    await t.pump();
+    final at = t.getCenter(coach());
+    await t.pump(const Duration(seconds: 3));
+    expect(t.getCenter(coach()), at);
+    await close(t);
+  });
+
+  testWidgets('a habit that is put away has no corner', (t) async {
+    final c = await open(t);
+    c.read(roomCornerProvider.notifier).state = RoomCorner.water;
+    await t.pump(const Duration(seconds: 3));
+    expect(find.text('افتح'), findsOneWidget);
+    c.read(habitsProvider.notifier).toggle(Habit.water);
+    await t.pump(const Duration(seconds: 3));
+    expect(find.text('افتح'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^شرب الماء')), findsNothing);
+    c.read(habitsProvider.notifier).toggle(Habit.water);
+    await close(t);
+  });
+
+  testWidgets('speaks to women as women, and children keep their cards', (t) async {
+    await open(t, role: UserRole.adultFemale);
+    expect(find.textContaining('دوسي على أي ركن'), findsOneWidget);
+    await close(t);
+    await open(t, role: UserRole.child);
+    expect(find.byType(CoachRoom), findsNothing);
+    await close(t);
+  });
+
+  for (final lang in const ['ar', 'en']) {
+    testWidgets('fits a narrow phone ($lang)', (t) async {
+      final c = await open(t, width: 320, lang: lang);
+      for (final corner in RoomCorner.values) {
+        c.read(roomCornerProvider.notifier).state = corner;
+        await t.pump(const Duration(seconds: 3));
+        expect(t.takeException(), isNull);
+      }
+      await close(t);
+    });
+  }
+}

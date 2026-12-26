@@ -10,6 +10,7 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/dashboard/coach_room.dart';
 import '../widgets/dashboard/day_line_view.dart';
 import '../widgets/dashboard/hero_header.dart';
 import '../widgets/dashboard/overview.dart';
@@ -29,7 +30,7 @@ import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/doodle_icons.dart';
 
 /// "line" = the day on one line (default), "cards" = one-page overview,
-/// "full" = every section expanded.
+/// "full" = every section expanded, "room" = the coach's room.
 final overviewModeProvider = StateProvider<String>(
   (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'line') as String,
 );
@@ -46,13 +47,14 @@ class DashboardScreen extends ConsumerWidget {
     final date = ref.watch(currentDateProvider);
     final adult = role != UserRole.child;
     final chosen = ref.watch(overviewModeProvider);
-    final mode = !adult && chosen == 'line' ? 'cards' : chosen; // children keep their cards
+    final mode = !adult && (chosen == 'line' || chosen == 'room') ? 'cards' : chosen; // children keep their cards
+    final own = mode == 'line' || mode == 'room'; // the view comes first, and the notes after it
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
     final period = ref.watch(periodProvider);
 
     final top = <Widget>[
-      if (adult && mode != 'line') const NextPrayerCard(),
+      if (adult && !own) const NextPrayerCard(),
       if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
     ];
 
@@ -90,16 +92,24 @@ class DashboardScreen extends ConsumerWidget {
                           for (var i = 0; i < top.length; i++)
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
-                            if (mode != 'line') const CompanionCard(),
-                            if (mode != 'line') PaperIn(index: top.length, child: const NextStepCard()),
+                            if (!own) const CompanionCard(),
+                            if (!own) PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
-                          _ViewHeader(title: l10n.get(mode == 'line' ? 'lineTitle' : 'dayAtGlance'), mode: mode, line: adult),
+                          _ViewHeader(title: l10n.get(switch (mode) { 'line' => 'lineTitle', 'room' => 'roomTitle', _ => 'dayAtGlance' }), mode: mode, line: adult),
                           if (mode == 'line') ...[
                             const DayLineView(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const IdeaDoor(),
                             SectionDoors(sections: defs),
+                          ] else if (mode == 'room') ...[
+                            CoachRoom(sections: defs),
+                            if (DateUtils.isSameDay(date, DateTime.now())) ...[
+                              const SizedBox(height: 24),
+                              const NextPrayerCard(),
+                              const CompanionCard(),
+                              const NextStepCard(),
+                            ],
                           ] else if (mode == 'cards')
                             OverviewGrid(sections: defs)
                           else
@@ -124,7 +134,7 @@ class DashboardScreen extends ConsumerWidget {
 /// Group heading with a small cards / full-page switch.
 class _ViewHeader extends ConsumerWidget {
   final String title, mode;
-  final bool line; // offers the day's line
+  final bool line; // offers the day's line and the room
   const _ViewHeader({required this.title, required this.mode, required this.line});
 
   @override
@@ -180,6 +190,7 @@ class _ViewHeader extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           if (line) opt('line', Icons.timeline_rounded, l10n.get('viewLine')),
+          if (line) opt('room', Icons.chair_rounded, l10n.get('viewRoom')),
           opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
           opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
         ],

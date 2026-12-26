@@ -1,0 +1,554 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../logic/day_light.dart';
+import 'base.dart';
+import 'crayon_canvas.dart';
+
+/// The coach's room, seen from above one corner with the two near walls taken
+/// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
+const roomSize = Size(360, 338);
+
+/// A place on the floor, [z] steps above it. The right wall runs along x, the
+/// left one along y, and they meet at the back.
+Offset roomAt(double x, double y, [double z = 0]) => Offset(180 + (x - y) * 17, 150 + (x + y) * 8.7 - z * 17);
+
+const _wallHeight = 8.0;
+const _wood = Color(0xFFB9824F), _dark = Color(0xFF8A5B38), _gold = Color(0xFFE2AC48), _green = Color(0xFF4F8472);
+const _red = Color(0xFFB8564B), _cream = Color(0xFFFFF6E3), _leaf = Color(0xFF6E9A5E), _clay = Color(0xFFC9704F), _blue = Color(0xFF6F93B0);
+
+Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+Color _shade(Color c, [double by = 0.22]) => _mix(c, const Color(0xFF3A2A3E), by);
+Color _tint(Color c, [double by = 0.3]) => _mix(c, const Color(0xFFFFFBEF), by);
+
+Path _poly(List<Offset> p) => Path()..addPolygon(p, true);
+
+/// A flat piece lying at height [z].
+Path _flat(double x0, double y0, double x1, double y1, [double z = 0]) => _poly([roomAt(x0, y0, z), roomAt(x1, y0, z), roomAt(x1, y1, z), roomAt(x0, y1, z)]);
+
+/// A piece standing along x, at [y]; and one along y, at [x].
+Path _alongX(double y, double x0, double z0, double x1, double z1) => _poly([roomAt(x0, y, z0), roomAt(x1, y, z0), roomAt(x1, y, z1), roomAt(x0, y, z1)]);
+Path _alongY(double x, double y0, double z0, double y1, double z1) => _poly([roomAt(x, y0, z0), roomAt(x, y1, z0), roomAt(x, y1, z1), roomAt(x, y0, z1)]);
+
+void _box(Canvas c, double x0, double y0, double z0, double x1, double y1, double z1, Color color, {Color? top}) => c
+  ..drawPath(_alongX(y1, x0, z0, x1, z1), fillP(color))
+  ..drawPath(_alongY(x1, y0, z0, y1, z1), fillP(_shade(color, 0.16)))
+  ..drawPath(_flat(x0, y0, x1, y1, z1), fillP(top ?? _tint(color)));
+
+/// A circle of radius [r] steps on the floor or a table.
+Rect _disc(Offset at, double r) => Rect.fromCenter(center: at, width: r * 48, height: r * 24.6);
+
+/// Five lanterns hang on the left wall, one for each prayer.
+Offset roomLantern(int i) => roomAt(0, 1.0 + i * 1.95, 7.1 - math.sin((i + 0.5) / 5 * math.pi) * 0.3);
+
+/// The still room: walls, floor and furniture.
+class RoomPainter extends CustomPainter {
+  final DayLight light;
+  final int hour, minute;
+  final int water; // glasses today
+  final double work, reading; // 0 to 1
+  const RoomPainter({required this.light, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / roomSize.width);
+    final c = CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0);
+    _walls(c, canvas);
+    _mihrab(c);
+    _lampRope(c);
+    _window(c, canvas);
+    _floorThings(c);
+    _bookcase(c);
+    _desk(c);
+    _counter(c);
+    _seat(c);
+    _corner(c);
+    _dusk(canvas);
+    canvas.restore();
+  }
+
+  // ------------------------------------------------------------ the shell
+
+  void _walls(Canvas c, Canvas plain) {
+    plain.drawPath(
+      _poly([roomAt(0, 10.6), roomAt(10.6, 10.6), roomAt(10.6, 0)]).shift(const Offset(0, 11)),
+      Paint()
+        ..color = const Color(0x33352A40)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    const sage = Color(0xFFCBD9BD), sand = Color(0xFFF4DBB9), boards = Color(0xFFE6BD8C);
+    for (final (wall, colour) in [(_alongY(0, 0, 0, 10, _wallHeight), sage), (_alongX(0, 0, 0, 10, _wallHeight), sand), (_flat(0, 0, 10, 10), boards)]) {
+      c.drawPath(wall, fillP(colour));
+      plain.drawPath(wall, Paint()..color = colour.withValues(alpha: 0.6)); // so the big sheets stay calm
+    }
+    for (var i = 1; i < 10; i++) {
+      c.drawLine(roomAt(0, i.toDouble()), roomAt(10, i.toDouble()), strokeP(const Color(0x66946038), 0.9));
+      final x = (i * 3.7) % 9 + 0.5;
+      c.drawLine(roomAt(x, i - 1), roomAt(x, i.toDouble()), strokeP(const Color(0x66946038), 0.9));
+    }
+    // skirting boards, and the cut edge of the walls and the floor
+    c
+      ..drawPath(_alongY(0, 0, 0, 10, 0.4), fillP(_cream))
+      ..drawPath(_alongX(0, 0, 0, 10, 0.4), fillP(_cream))
+      ..drawPath(_poly([roomAt(0, 0, _wallHeight), roomAt(0, 10, _wallHeight), roomAt(-0.4, 10, _wallHeight), roomAt(-0.4, -0.4, _wallHeight), roomAt(10, -0.4, _wallHeight), roomAt(10, 0, _wallHeight)]), fillP(_cream))
+      ..drawPath(_poly([roomAt(0, 10), roomAt(10, 10), roomAt(10, 10, -0.6), roomAt(0, 10, -0.6)]), fillP(_wood))
+      ..drawPath(_poly([roomAt(10, 0), roomAt(10, 10), roomAt(10, 10, -0.6), roomAt(10, 0, -0.6)]), fillP(_dark));
+  }
+
+  // ----------------------------------------------------------- left wall
+
+  /// A niche in the wall, so the rug knows where to face.
+  void _mihrab(Canvas c) {
+    Path arch(double inset) {
+      final a = 5.6 + inset, b = 8.8 - inset, low = 0.4, high = 4.9 - inset * 1.3;
+      Offset p(double y, double z) => roomAt(0, y, z);
+      final l = p(b, high - 1.9), r = p(a, high - 1.9), top = p((a + b) / 2, high), lb = p(b, low), rb = p(a, low);
+      final lc = p(b, high - 0.7), rc = p(a, high - 0.7);
+      return Path()
+        ..moveTo(lb.dx, lb.dy)
+        ..lineTo(l.dx, l.dy)
+        ..quadraticBezierTo(lc.dx, lc.dy, top.dx, top.dy)
+        ..quadraticBezierTo(rc.dx, rc.dy, r.dx, r.dy)
+        ..lineTo(rb.dx, rb.dy)
+        ..close();
+    }
+
+    c
+      ..drawPath(arch(0), fillP(_gold))
+      ..drawPath(arch(0.28), fillP(_cream))
+      ..drawPath(arch(0.5), fillP(_shade(_green, 0.3)));
+    // the back of the niche, seen past its near side
+    c.save();
+    c.clipPath(arch(0.5));
+    c.drawPath(arch(0.5).shift(const Offset(6, -4)), fillP(const Color(0xFFA9CDB6)));
+    for (final (y, z) in const [(6.3, 1.2), (7.0, 1.2), (7.7, 1.2), (6.3, 2.1), (7.7, 2.1), (6.3, 3.0), (7.7, 3.0)]) {
+      sparkle(c, roomAt(0, y - 0.15, z), 4, const Color(0xFF5E9A82));
+    }
+    final lamp = roomAt(0, 7.0, 2.35);
+    c
+      ..drawLine(roomAt(0, 7.0, 4.4), lamp, strokeP(_dark, 1))
+      ..drawPath(_poly([lamp + const Offset(-4, 0), lamp + const Offset(4, 0), lamp + const Offset(3, 5), lamp + const Offset(6, 10), lamp + const Offset(2.5, 16), lamp + const Offset(-2.5, 16), lamp + const Offset(-6, 10), lamp + const Offset(-3, 5)]), fillP(_gold));
+    c.restore();
+  }
+
+  void _lampRope(Canvas c) {
+    final from = roomAt(0, 0.1, 7.7), to = roomAt(0, 9.9, 7.7);
+    final rope = Path()..moveTo(from.dx, from.dy);
+    for (var i = 0; i < 5; i++) {
+      final at = roomLantern(i);
+      rope.quadraticBezierTo(at.dx + 9, at.dy - 2, at.dx, at.dy);
+    }
+    rope.lineTo(to.dx, to.dy);
+    c.drawPath(rope, strokeP(_dark, 1.2));
+  }
+
+  void _bookcase(Canvas c) {
+    const x = 1.25, y0 = 1.5, y1 = 4.5, high = 4.9;
+    _box(c, 0, y0, 0, x, y1, high, _wood);
+    const covers = [_red, _green, _gold, _blue, Color(0xFF8C6A9C), _clay, Color(0xFF9DB58A)];
+    for (var row = 0; row < 3; row++) {
+      final z = 0.3 + row * 1.52;
+      c.drawPath(_alongY(x, y0 + 0.22, z, y1 - 0.22, z + 1.32), fillP(const Color(0xFF6B4630)));
+      var y = y0 + 0.32;
+      for (var i = 0; y < y1 - 0.6; i++) {
+        final k = (i * 5 + row * 3) % 7, wide = 0.24 + (k % 3) * 0.06;
+        if (row == 1 && i == 4) {
+          // a gap with a little pot
+          final at = roomAt(x, y + 0.35, z);
+          c
+            ..drawPath(_poly([at + const Offset(-5, -8), at + const Offset(5, -8), at + const Offset(4, 0), at + const Offset(-4, 0)]), fillP(_clay))
+            ..drawCircle(at + const Offset(0, -12), 5.4, fillP(_leaf));
+          y += 0.85;
+          continue;
+        }
+        c.drawPath(_alongY(x, y, z, y + wide, z + 0.86 + (k % 4) * 0.12), fillP(covers[k]));
+        y += wide + 0.03;
+      }
+    }
+    leaves(c, roomAt(0.6, 2.3, high), 0);
+    _box(c, 0.3, 3.3, high, 1.0, 4.1, high + 0.25, _red);
+    _box(c, 0.35, 3.35, high + 0.25, 0.95, 4.05, high + 0.48, _blue);
+  }
+
+  // ---------------------------------------------------------- right wall
+
+  void _window(Canvas c, Canvas plain) {
+    const x0 = 1.1, x1 = 4.1, z0 = 3.7, z1 = 7.0;
+    c.drawPath(_alongX(0, x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25), fillP(_dark));
+    final glass = _alongX(0, x0, z0, x1, z1);
+    plain
+      ..save()
+      ..clipPath(glass)
+      ..drawRect(glass.getBounds(), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light.skyTop, light.skyLow]).createShader(glass.getBounds()));
+    if (light.stars > 0.1) {
+      for (final (x, z) in const [(1.5, 6.5), (2.3, 5.8), (3.7, 6.6), (3.4, 5.2), (1.7, 5.1)]) {
+        sparkle(plain, roomAt(x, 0, z), 3, const Color(0xFFFFEFC2).withValues(alpha: light.stars));
+      }
+    }
+    final u = light.sun ?? light.moon ?? 0.5;
+    final orb = roomAt(x0 + 0.5 + u * 2, 0, 5.2 + math.sin(u * math.pi) * 1.1);
+    plain.drawCircle(orb, 8, Paint()..color = light.sun == null ? const Color(0xFFFFF1CC) : const Color(0xFFFFD562));
+    if (light.sun == null) plain.drawCircle(orb + const Offset(4, -2.5), 7, Paint()..color = _mix(light.skyTop, light.skyLow, 0.4));
+    // the city outside
+    final far = _mix(light.skyLow, const Color(0xFF35507A), 0.5);
+    for (final (x, z, w) in const [(1.3, 4.6, 0.5), (2.0, 4.3, 0.6), (3.2, 4.5, 0.7), (3.9, 4.9, 0.3)]) {
+      plain.drawPath(_alongX(0, x - w / 2, z0, x + w / 2, z), Paint()..color = far);
+    }
+    plain
+      ..drawCircle(roomAt(2.6, 0, 4.25), 7, Paint()..color = far)
+      ..drawPath(_alongX(0, 2.95, z0, 3.08, 5.4), Paint()..color = far)
+      ..restore();
+    final bar = strokeP(_cream, 2.6);
+    c
+      ..drawLine(roomAt((x0 + x1) / 2, 0, z0), roomAt((x0 + x1) / 2, 0, z1), bar)
+      ..drawLine(roomAt(x0, 0, 5.4), roomAt(x1, 0, 5.4), bar)
+      ..drawPath(glass, strokeP(_cream, 2.2));
+    // curtains, tied back
+    for (final (a, side) in const [(x0 - 0.45, 1.0), (x1 + 0.45, -1.0)]) {
+      final top0 = roomAt(a, 0, z1 + 0.5), top1 = roomAt(a + side * 1.25, 0, z1 + 0.5), tie = roomAt(a + side * 0.35, 0, 5), low0 = roomAt(a, 0, z0 - 0.7), low1 = roomAt(a + side * 0.7, 0, z0 - 0.7);
+      final mid = roomAt(a + side * 1.1, 0, 5.6);
+      c.drawPath(
+          Path()
+            ..moveTo(top0.dx, top0.dy)
+            ..lineTo(top1.dx, top1.dy)
+            ..quadraticBezierTo(mid.dx, mid.dy, tie.dx, tie.dy)
+            ..lineTo(low1.dx, low1.dy)
+            ..lineTo(low0.dx, low0.dy)
+            ..close(),
+          fillP(const Color(0xFFD98A6A)));
+      c.drawLine(roomAt(a, 0, 5), tie, strokeP(_gold, 2.4));
+    }
+    c.drawLine(roomAt(x0 - 0.8, 0, z1 + 0.55), roomAt(x1 + 0.8, 0, z1 + 0.55), strokeP(_dark, 2.6));
+  }
+
+  void _desk(Canvas c) {
+    // the far leg, the drawers and the top
+    _box(c, 3.95, 0.2, 0, 4.15, 1.6, 2.3, _wood);
+    _box(c, 0.75, 0.2, 0, 1.95, 1.6, 2.3, _wood);
+    for (var i = 0; i < 3; i++) {
+      c
+        ..drawPath(_alongX(1.6, 0.87, 0.15 + i * 0.72, 1.83, 0.75 + i * 0.72), strokeP(_dark, 1))
+        ..drawCircle(roomAt(1.35, 1.6, 0.45 + i * 0.72), 1.5, fillP(_gold));
+    }
+    _box(c, 0.65, 0.1, 2.3, 4.25, 1.75, 2.55, _wood);
+    const z = 2.55;
+    // the computer, with the day's work on its screen
+    c
+      ..drawPath(_flat(2.55, 0.75, 3.95, 1.45, z), fillP(const Color(0xFFB9C2C8)))
+      ..drawPath(_alongX(0.7, 2.5, z, 4.0, z + 1.35), fillP(const Color(0xFF4A5866)))
+      ..drawPath(_alongX(0.7, 2.62, z + 0.14, 3.88, z + 1.23), fillP(const Color(0xFFD8ECE4)));
+    for (var i = 0; i < 3; i++) {
+      final on = work * 3 > i + 0.01;
+      c.drawLine(roomAt(2.78, 0.7, z + 1.0 - i * 0.32), roomAt(3.5 - (i % 2) * 0.2, 0.7, z + 1.0 - i * 0.32), strokeP(on ? _green : const Color(0xFFA9B9BC), 2));
+      if (on) c.drawCircle(roomAt(3.7, 0.7, z + 1.0 - i * 0.32), 1.5, fillP(_gold));
+    }
+    // pencils and a lamp
+    for (final (i, col) in const [_red, _gold, _blue].indexed) {
+      c.drawLine(roomAt(2.15, 0.6, z + 0.4), roomAt(2.15, 0.6, z + 0.4) + Offset(-4.0 + i * 4, -11), strokeP(col, 1.8));
+    }
+    _box(c, 2.0, 0.45, z, 2.3, 0.75, z + 0.5, _green);
+    final foot = roomAt(1.15, 0.8, z), knee = foot + const Offset(-6, -17), head = foot + const Offset(7, -29);
+    c
+      ..drawOval(_disc(foot, 0.24), fillP(_red))
+      ..drawLine(foot, knee, strokeP(_dark, 2))
+      ..drawLine(knee, head, strokeP(_dark, 2))
+      ..drawPath(_poly([head + const Offset(-5, -4), head + const Offset(4, -5), head + const Offset(12, 5), head + const Offset(-4, 8)]), fillP(_red));
+    c.drawPath(_flat(1.5, 1.0, 2.3, 1.6, z), fillP(Colors.white));
+  }
+
+  void _counter(Canvas c) {
+    const x0 = 4.95, x1 = 7.35, y1 = 1.6;
+    // a shelf of cups above
+    _box(c, 5.1, 0, 5.1, 7.2, 0.6, 5.3, _wood);
+    for (final (i, col) in const [_clay, _cream, _green, _gold].indexed) {
+      _cup(c, roomAt(5.4 + i * 0.5, 0.3, 5.3), col, 0.8);
+    }
+    _box(c, x0, 0, 0, x1, y1, 2.5, const Color(0xFF8FB0A0));
+    for (var i = 0; i < 2; i++) {
+      final a = x0 + 0.15 + i * 1.1;
+      c
+        ..drawPath(_alongX(y1, a, 0.3, a + 1.0, 2.25), strokeP(const Color(0xFF4E7364), 1.1))
+        ..drawCircle(roomAt(a + (i == 0 ? 0.85 : 0.15), y1, 1.4), 1.6, fillP(_gold));
+    }
+    _box(c, x0 - 0.1, 0, 2.5, x1 + 0.1, y1 + 0.12, 2.75, const Color(0xFFF2E6D0));
+    const z = 2.75;
+    // the kettle on its ring
+    final k = roomAt(5.55, 0.65, z);
+    c
+      ..drawOval(_disc(k, 0.36), fillP(const Color(0xFF5B5560)))
+      ..drawPath(
+          Path()
+            ..moveTo(k.dx - 9, k.dy)
+            ..quadraticBezierTo(k.dx - 11, k.dy - 13, k.dx, k.dy - 15)
+            ..quadraticBezierTo(k.dx + 11, k.dy - 13, k.dx + 9, k.dy)
+            ..close(),
+          fillP(_red))
+      ..drawLine(k + const Offset(-8, -6), k + const Offset(-15, -12), strokeP(_red, 3.4))
+      ..drawArc(Rect.fromCenter(center: k + const Offset(0, -14), width: 14, height: 14), math.pi, math.pi, false, strokeP(_dark, 2))
+      ..drawCircle(k + const Offset(0, -16), 1.8, fillP(_gold));
+    // the jug empties into the person: it fills with the glasses drunk
+    final j = roomAt(6.55, 0.7, z);
+    Path jug(double top) => Path()
+      ..moveTo(j.dx - 7, j.dy)
+      ..lineTo(j.dx - 7 - top * 1.6, j.dy - 21 * top)
+      ..lineTo(j.dx + 7 + top * 1.6, j.dy - 21 * top)
+      ..lineTo(j.dx + 7, j.dy)
+      ..close();
+    c.drawPath(jug(1), fillP(const Color(0xFFEAF5F5)));
+    if (water > 0) c.drawPath(jug(0.9 * (water / 8).clamp(0.0, 1.0)), fillP(const Color(0xFF7FC1DA)));
+    c
+      ..drawPath(jug(1), strokeP(const Color(0xFF4F7F96), 1.5))
+      ..drawArc(Rect.fromCenter(center: j + const Offset(9, -11), width: 11, height: 13), -math.pi / 2, math.pi, false, strokeP(const Color(0xFF4F7F96), 2));
+    _cup(c, roomAt(5.9, 1.3, z), _gold, 1);
+    _cup(c, roomAt(6.9, 1.35, z), _clay, 1);
+  }
+
+  void _cup(Canvas c, Offset at, Color color, double k) => c
+    ..drawArc(Rect.fromCenter(center: at + Offset(4.6 * k, -4 * k), width: 6 * k, height: 6 * k), -math.pi / 2, math.pi, false, strokeP(_shade(color), 1.4))
+    ..drawPath(_poly([at + Offset(-4.6 * k, -8.6 * k), at + Offset(4.6 * k, -8.6 * k), at + Offset(3.4 * k, 0), at + Offset(-3.4 * k, 0)]), fillP(color));
+
+  /// A low seat to have tea on.
+  void _seat(Canvas c) {
+    _clock(c);
+    for (var i = 0; i < 2; i++) {
+      _box(c, 7.75 + i * 1.08, 0.08, 0.9, 8.75 + i * 1.08, 0.6, 2.7, i == 0 ? _gold : _green);
+    }
+    _box(c, 7.7, 0.1, 0, 9.95, 2.3, 0.9, _red, top: const Color(0xFFCF7768));
+    for (var i = 0; i < 6; i++) {
+      final a = 7.85 + i * 0.35;
+      c.drawPath(_poly([roomAt(a, 2.3, 0.45), roomAt(a + 0.14, 2.3, 0.68), roomAt(a + 0.28, 2.3, 0.45), roomAt(a + 0.14, 2.3, 0.22)]), fillP(i.isEven ? _gold : _cream));
+    }
+    c.drawPath(_flat(7.9, 0.75, 9.75, 2.1, 0.9), strokeP(_cream, 1.4));
+  }
+
+  void _clock(Canvas c) {
+    // a round clock leans with its wall
+    final at = roomAt(8.85, 0, 5.2);
+    Offset on(double a, double r) => at + Offset(math.sin(a) * r * 0.9, -math.cos(a) * r + math.sin(a) * r * 0.46);
+    Path ring(double r) => _poly([for (var i = 0; i < 28; i++) on(i * math.pi / 14, r)]);
+    c
+      ..drawPath(ring(17), fillP(_dark))
+      ..drawPath(ring(13.5), fillP(_cream));
+    for (var i = 0; i < 12; i += 3) {
+      c.drawLine(on(i * math.pi / 6, 10.5), on(i * math.pi / 6, 12), strokeP(_dark, 1.4));
+    }
+    c
+      ..drawLine(at, on((hour % 12 + minute / 60) * math.pi / 6, 6.5), strokeP(const Color(0xFF3B2A22), 2.2))
+      ..drawLine(at, on(minute * math.pi / 30, 10), strokeP(_red, 1.6));
+  }
+
+  // -------------------------------------------------------------- floor
+
+  void _floorThings(Canvas c) {
+    // the round carpet in the middle
+    final mid = roomAt(5.1, 4.7);
+    c
+      ..drawOval(_disc(mid, 1.75), fillP(_clay))
+      ..drawOval(_disc(mid, 1.4), fillP(_cream))
+      ..drawOval(_disc(mid, 1.05), fillP(_tint(_gold)));
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4;
+      c.drawCircle(mid + Offset(math.cos(a) * 29.5, math.sin(a) * 15), 1.8, fillP(_green));
+    }
+    // the prayer rug, facing the niche
+    c
+      ..drawPath(_flat(0.7, 6.1, 4.3, 8.3), fillP(_green))
+      ..drawPath(_flat(0.95, 6.35, 4.05, 8.05), strokeP(_gold, 1.6))
+      ..drawPath(
+          Path()
+            ..moveTo(roomAt(3.8, 6.6).dx, roomAt(3.8, 6.6).dy)
+            ..lineTo(roomAt(2.2, 6.6).dx, roomAt(2.2, 6.6).dy)
+            ..quadraticBezierTo(roomAt(1.5, 6.7).dx, roomAt(1.5, 6.7).dy, roomAt(1.2, 7.2).dx, roomAt(1.2, 7.2).dy)
+            ..quadraticBezierTo(roomAt(1.5, 7.7).dx, roomAt(1.5, 7.7).dy, roomAt(2.2, 7.8).dx, roomAt(2.2, 7.8).dy)
+            ..lineTo(roomAt(3.8, 7.8).dx, roomAt(3.8, 7.8).dy)
+            ..close(),
+          fillP(const Color(0xFF7FAE94)));
+    for (var y = 6.2; y < 8.3; y += 0.24) {
+      c.drawLine(roomAt(4.3, y), roomAt(4.55, y), strokeP(_cream, 1.5));
+      c.drawLine(roomAt(0.7, y), roomAt(0.45, y), strokeP(_cream, 1.5));
+    }
+    // the exercise mat, weights and a ball
+    c
+      ..drawPath(_flat(5.7, 6.5, 9.2, 8.5), fillP(const Color(0xFF7E8FC4)))
+      ..drawPath(_flat(5.95, 6.75, 8.95, 8.25), strokeP(const Color(0xFFDCE2F5), 1.3));
+    _box(c, 9.2, 6.5, 0, 9.5, 8.5, 0.3, const Color(0xFF6474AE));
+    for (final (x, y) in const [(6.3, 9.15), (7.7, 9.3)]) {
+      final a = roomAt(x, y, 0.3), b = roomAt(x + 0.9, y, 0.3);
+      c.drawLine(a, b, strokeP(const Color(0xFF8D8A96), 3));
+      for (final at in [a, b]) {
+        c.drawOval(Rect.fromCenter(center: at, width: 8, height: 12), fillP(const Color(0xFF3F4457)));
+      }
+    }
+    // a cushion to read on, and the mushaf on its stand
+    final seat = roomAt(2.45, 4.45);
+    c
+      ..drawOval(_disc(seat + const Offset(0, 3), 1.05), fillP(_shade(_blue)))
+      ..drawOval(_disc(seat, 1.05), fillP(_blue))
+      ..drawOval(_disc(seat, 0.75), strokeP(_cream, 1.2));
+    final s = roomAt(1.55, 5.55);
+    c
+      ..drawLine(s + const Offset(-9, 1), s + const Offset(8, -11), strokeP(_dark, 3))
+      ..drawLine(s + const Offset(9, 1), s + const Offset(-8, -11), strokeP(_dark, 3));
+    for (final side in const [-1.0, 1.0]) {
+      Path leaf(double by) => Path()
+        ..moveTo(s.dx, s.dy - 9 - by)
+        ..quadraticBezierTo(s.dx + side * 7, s.dy - 16 - by, s.dx + side * 14, s.dy - 14 - by)
+        ..lineTo(s.dx + side * 13, s.dy - 5 - by)
+        ..quadraticBezierTo(s.dx + side * 7, s.dy - 7 - by, s.dx, s.dy - 1 - by)
+        ..close();
+      c
+        ..drawPath(leaf(-1.6), fillP(_green))
+        ..drawPath(leaf(0), fillP(_cream))
+        ..drawLine(s + Offset(side * 4, -9), s + Offset(side * 10.5, -11.4), strokeP(reading > 0 ? _gold : _dark, 0.9));
+    }
+  }
+
+  /// A tall plant where the walls end.
+  void _corner(Canvas c) {
+    final at = roomAt(0.75, 9.3);
+    leaves(c, at + const Offset(0, -13), 0, 1.5);
+    c.drawPath(_poly([at + const Offset(-10, -16), at + const Offset(10, -16), at + const Offset(7, 2), at + const Offset(-7, 2)]), fillP(_clay));
+    c.drawLine(at + const Offset(-9, -11), at + const Offset(9, -11), strokeP(_cream, 1.4));
+    // the cat's cushion
+    final cat = roomAt(9.0, 4.4);
+    c
+      ..drawOval(_disc(cat + const Offset(0, 3), 0.95), fillP(_shade(_gold)))
+      ..drawOval(_disc(cat, 0.95), fillP(_tint(_gold, 0.15)));
+  }
+
+  /// The light of the hour over everything: sun through the window by day,
+  /// evening blue and warm lamps after it.
+  void _dusk(Canvas plain) {
+    final all = _poly([roomAt(0, 10, -0.6), roomAt(0, 10, _wallHeight), roomAt(0, 0, _wallHeight), roomAt(10, 0, _wallHeight), roomAt(10, 0, -0.6), roomAt(10, 10, -0.6)]);
+    if (light.sun case final double u) {
+      final lean = (0.5 - u) * 3;
+      for (var i = 0; i < 2; i++) {
+        final x = 1.6 + i * 1.4;
+        plain.drawPath(
+            _poly([roomAt(x, 2.2), roomAt(x + 1.2, 2.2), roomAt(x + 1.2 + lean, 5.8), roomAt(x + lean, 5.8)]),
+            Paint()
+              ..color = const Color(0x4DFFF0A8)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
+      }
+    }
+    if (light.stars < 0.02) return;
+    plain.drawPath(
+        all,
+        Paint()
+          ..blendMode = BlendMode.multiply
+          ..color = _mix(Colors.white, const Color(0xFFB4B2D6), light.stars));
+    final lamp = roomAt(1.15, 0.8, 2.55) + const Offset(10, -22);
+    plain
+      ..save()
+      ..clipPath(all);
+    glow(plain, lamp, 84, const Color(0xFFFFC65A), 1.9 * light.stars);
+    glow(plain, roomAt(8.8, 1.2, 1.5), 78, const Color(0xFFFFB45A), 1.0 * light.stars);
+    plain.restore();
+  }
+
+  @override
+  bool shouldRepaint(RoomPainter old) =>
+      old.light != light || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading;
+}
+
+/// A bush of broad leaves from one point, [sway] radians to the side.
+void leaves(Canvas c, Offset at, double sway, [double k = 1]) {
+  for (final i in const [-3, 3, -2, 2, -1, 1, 0]) {
+    final a = i * 0.4 + sway, long = (24 - i.abs() * 2.2) * k;
+    final tip = at + Offset(math.sin(a) * long, -math.cos(a) * long), side = Offset(math.cos(a), math.sin(a)) * 5.2 * k, half = Offset.lerp(at, tip, 0.55)!;
+    c
+      ..drawPath(
+          Path()
+            ..moveTo(at.dx, at.dy)
+            ..quadraticBezierTo((half + side).dx, (half + side).dy, tip.dx, tip.dy)
+            ..quadraticBezierTo((half - side).dx, (half - side).dy, at.dx, at.dy)
+            ..close(),
+          fillP(i.isEven ? _leaf : const Color(0xFF8DB171)))
+      ..drawLine(at, Offset.lerp(at, tip, 0.8)!, strokeP(const Color(0xFF45683F), 0.7));
+  }
+}
+
+/// What moves in the room by itself: the lanterns, the kettle's steam and the
+/// cat.
+class RoomLifePainter extends CustomPainter {
+  final List<bool> lanterns; // Fajr first
+  final double night; // 0 to 1
+  final int frame;
+  const RoomLifePainter({required this.lanterns, required this.night, required this.frame});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / roomSize.width);
+    final c = CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: (frame ~/ 2) % 3);
+    final t = frame / 10;
+    for (var i = 0; i < lanterns.length; i++) {
+      // Fajr hangs nearest the reader's right, where Arabic starts
+      _lantern(canvas, c, roomLantern(i), lanterns[i], t + i);
+    }
+    final k = roomAt(5.55, 0.65, 2.75) + const Offset(-15, -14);
+    for (var i = 0; i < 2; i++) {
+      final p = (t / 2.4 + i / 2) % 1;
+      final at = k + Offset(math.sin(p * 6 + i) * 2, -p * 17);
+      canvas.drawPath(
+          Path()
+            ..moveTo(at.dx, at.dy)
+            ..quadraticBezierTo(at.dx + 3.5, at.dy - 3, at.dx, at.dy - 6),
+          strokeP(const Color(0xFFFFFFFF).withValues(alpha: 0.85 * math.sin(p * math.pi)), 1.8));
+    }
+    _cat(c, roomAt(9.0, 4.4), t);
+    canvas.restore();
+  }
+
+  void _lantern(Canvas plain, Canvas c, Offset at, bool on, double t) {
+    plain
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(math.sin(t * 1.2) * 0.06);
+    const heart = Offset(0, 14);
+    if (on) glow(plain, heart, 22, const Color(0xFFFFC24A), 1.2 + night * 0.9 + math.sin(t * 5) * 0.1);
+    c
+      ..drawLine(Offset.zero, const Offset(0, 5), strokeP(_dark, 1.3))
+      ..drawPath(_poly(const [Offset(-2.5, 5), Offset(2.5, 5), Offset(7, 10), Offset(5, 22), Offset(-5, 22), Offset(-7, 10)]), fillP(_gold))
+      ..drawPath(_poly(const [Offset(-1.6, 8), Offset(1.6, 8), Offset(4, 11), Offset(3, 19), Offset(-3, 19), Offset(-4, 11)]), fillP(on ? const Color(0xFFFFEE9E) : const Color(0xFF8D8A96)))
+      ..drawLine(const Offset(-6, 23), const Offset(6, 23), strokeP(_dark, 2));
+    plain.restore();
+  }
+
+  /// Curled up asleep, breathing.
+  void _cat(Canvas c, Offset at, double t) {
+    const fur = Color(0xFFE0934F), stripe = Color(0xFFA85F2E);
+    final up = math.sin(t * 1.5) * 0.9, tail = math.sin(t * 0.9) * 2;
+    c
+      ..drawPath(
+          Path()
+            ..moveTo(at.dx - 17, at.dy)
+            ..cubicTo(at.dx - 18, at.dy - 14 - up, at.dx + 2, at.dy - 18 - up, at.dx + 13, at.dy - 9 - up * 0.5)
+            ..cubicTo(at.dx + 21, at.dy - 2, at.dx + 13, at.dy + 5, at.dx, at.dy + 5)
+            ..cubicTo(at.dx - 10, at.dy + 5, at.dx - 17, at.dy + 4, at.dx - 17, at.dy)
+            ..close(),
+          fillP(fur));
+    for (var i = 0; i < 3; i++) {
+      c.drawLine(at + Offset(-1.0 + i * 5, -14 + i * 1.4 - up), at + Offset(1.0 + i * 5, -8.5 + i * 1.4 - up), strokeP(stripe, 1.8));
+    }
+    c.drawPath(
+        Path()
+          ..moveTo(at.dx + 15, at.dy + 1)
+          ..quadraticBezierTo(at.dx + 10, at.dy + 9, at.dx - 3, at.dy + 5 + tail * 0.5),
+        strokeP(stripe, 4.4));
+    final h = at + Offset(-12, -5 - up * 0.4);
+    c
+      ..drawPath(_poly([h + const Offset(-8, -3), h + const Offset(-7, -11), h + const Offset(-1.5, -7)]), fillP(fur))
+      ..drawPath(_poly([h + const Offset(8, -3), h + const Offset(6.5, -11), h + const Offset(1.5, -7)]), fillP(fur))
+      ..drawOval(Rect.fromCenter(center: h, width: 18, height: 15), fillP(_tint(fur, 0.12)));
+    for (final side in const [-1.0, 1.0]) {
+      c.drawArc(Rect.fromCenter(center: h + Offset(side * 3.8, -0.5), width: 4.4, height: 3.6), 0.2, math.pi - 0.4, false, strokeP(const Color(0xFF4A2E1E), 1.1));
+    }
+    c.drawCircle(h + const Offset(0, 2.4), 1.1, fillP(const Color(0xFFC05B5B)));
+  }
+
+  @override
+  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.night != night || old.lanterns != lanterns;
+}
