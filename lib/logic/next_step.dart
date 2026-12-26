@@ -1,3 +1,4 @@
+import '../data/docs/plans.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import 'insights.dart';
@@ -53,6 +54,7 @@ List<NextStep> findNextSteps({
   required DateTime now,
   Set<String>? habits,
   List<Insight> insights = const [],
+  Plan? plan,
   List<HabitTime> mine = const [],
   bool fasting = false,
 }) {
@@ -101,6 +103,13 @@ List<NextStep> findNextSteps({
       out.add(NextStep('task_done', '🎯', 'nsTaskDone',
           args: {'t': task}, action: const CoachAction(StepAction.finishTask, 'nsFinished', ''), weight: 78));
     }
+  }
+
+  // One step of the plan the user is on, unless it is on today's list already.
+  final step = plan?.next;
+  if (!kid && step != null && !today.roleSpecificTasks.containsKey(step.text) && !now.isBefore(schedule.fajr) && now.isBefore(schedule.maghrib)) {
+    out.add(NextStep('plan_${step.id}', '🗺️', 'nsPlan',
+        args: {'p': plan!.title, 't': step.text}, action: CoachAction('plan_today', 'plToday', '${plan.id}/${step.id}'), weight: 70));
   }
 
   if (on('water') && !fasting && waterPace(now) - today.waterIntake >= 2) {

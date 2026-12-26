@@ -503,6 +503,12 @@ final Map<String, _Glyph> _things = {
     p.line(const [Offset(12, 12), Offset(12, 21.4)]);
     p.line(const [Offset(7.4, 6), Offset(16.4, 10)]);
   }),
+  '🗺': _Glyph(_wSand, (p, w) {
+    _ink(p, w,
+        _poly(const [Offset(2.5, 6), Offset(9, 3.6), Offset(15, 6), Offset(21.5, 3.6), Offset(21.5, 18), Offset(15, 20.4), Offset(9, 18), Offset(2.5, 20.4)]));
+    p.line(const [Offset(9, 3.6), Offset(9, 18)]);
+    p.line(const [Offset(15, 6), Offset(15, 20.4)]);
+  }),
   '🧾': _Glyph(_wSand, (p, w) {
     _ink(
         p,
