@@ -23,6 +23,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -307,6 +308,7 @@ class FloatingCoachService : Service() {
 
     private var question: Swipe? = null // the open note
     private var said: LinearLayout? = null // what is written on it
+    private val flying = mutableSetOf<View>() // paper between it and the coach
     private var untold = false // answered, but it can still be taken back
     private val ask = Runnable { askNow() }
     private val onTime = Runnable { askNow() }
@@ -386,8 +388,9 @@ class FloatingCoachService : Service() {
         unregisterReceiver(screen)
         main.removeCallbacks(ask)
         main.removeCallbacks(onTime)
-        closeQuestion()
+        closeQuestion(quickly = true)
         closeCard()
+        flying.toList().forEach(::land)
         removeOrb()
         removeTarget()
         super.onDestroy()
@@ -396,7 +399,7 @@ class FloatingCoachService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         closeCard()
-        closeQuestion()
+        closeQuestion(quickly = true)
         val at = orbAt ?: return
         orb?.let { place(at) }
         orb?.let { windows.updateViewLayout(it, at) }
@@ -410,7 +413,7 @@ class FloatingCoachService : Service() {
         }
         if (appInFront) {
             main.removeCallbacks(ask)
-            closeQuestion()
+            closeQuestion(quickly = true)
             closeCard()
             removeOrb()
         } else {
@@ -517,8 +520,71 @@ class FloatingCoachService : Service() {
         said = note
         main.removeCallbacks(live)
         comeOut()
-        unfold(box, if (atLeft) dp(50).toFloat() else pageWidth - dp(26).toFloat(), if (below) 0f else note.measuredHeight.toFloat())
+        box.alpha = 0f
+        box.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                box.viewTreeObserver.removeOnPreDrawListener(this)
+                if (!FloatingPaper.can(this@FloatingCoachService) || !fly(note, true) { box.alpha = 1f }) {
+                    unfold(box, if (atLeft) dp(50).toFloat() else pageWidth - dp(26).toFloat(), if (below) 0f else note.height.toFloat())
+                }
+                return true
+            }
+        })
         return true
+    }
+
+    /**
+     * The paper of [note] opens out of the coach's hand, or is crumpled back into it, in a window of its own
+     * that is there only meanwhile. [then] comes with the paper open, or gone. False if it can't be shown.
+     */
+    private fun fly(note: View, opening: Boolean, then: () -> Unit): Boolean {
+        val picture = FloatingPaper.pictureOf(note) ?: return false
+        val hand = handOnScreen(opening) ?: return false
+        val spot = IntArray(2)
+        note.getLocationOnScreen(spot)
+        val middle = PointF(spot[0] + note.width / 2f, spot[1] + note.height / 2f)
+        val paper = FloatingPaper(this, picture, FloatingPaper.isHoly(note), middle, hand)
+        val air = dp(34)
+        val left = minOf(spot[0], hand.x.toInt()) - air
+        val top = minOf(spot[1], hand.y.toInt()) - air
+        val at = WindowManager.LayoutParams(
+            maxOf(spot[0] + note.width, hand.x.toInt()) + air - left,
+            maxOf(spot[1] + note.height, hand.y.toInt()) + air - top,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = left
+            y = top
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+        if (!add(paper, at)) return false
+        flying += paper
+        paper.play(opening) {
+            then()
+            // The note itself is there first, so nothing blinks.
+            main.postDelayed({ land(paper) }, if (opening) 50 else 0)
+        }
+        return true
+    }
+
+    private fun land(paper: View) {
+        if (flying.remove(paper)) windows.removeView(paper)
+    }
+
+    /** Where its hand is, or will be once it has come [out] from behind the edge. */
+    private fun handOnScreen(out: Boolean): PointF? {
+        val body = orb ?: return null
+        val spot = IntArray(2)
+        body.getLocationOnScreen(spot)
+        val x = if (out) edge(atLeft, false) else spot[0]
+        return PointF(x + orbWide * if (atLeft) 0.62f else 0.38f, spot[1] + orbHigh * 0.6f)
     }
 
     /** Holds a note that can be swept away to either side. */
@@ -603,18 +669,28 @@ class FloatingCoachService : Service() {
         }
     }
 
-    private fun closeQuestion() {
+    /** The paper goes back to the coach's hand; [quickly] when it has somewhere else to be. */
+    private fun closeQuestion(quickly: Boolean = false) {
         main.removeCallbacks(hush)
         val open = question ?: return
+        val paper = said
         question = null
         said = null
         tellNow()
-        // Unless it was swept away.
+        lookForQuestion(4 * 60_000) // something else may be waiting its turn
+        // Not when it was swept away, or is still on its way out.
+        val still = open.note.translationX == 0f && open.note.alpha == 1f
+        if (still && !quickly && paper != null && FloatingPaper.can(this) &&
+            fly(paper, false) { if (question == null && card == null) rested() }
+        ) {
+            main.postDelayed({ windows.removeView(open) }, 50)
+            return
+        }
+        flying.toList().forEach(::land)
         if (open.note.translationX == 0f) {
             open.note.animate().scaleX(0.4f).scaleY(0.4f).alpha(0f).setDuration(FOLD).setInterpolator(AccelerateInterpolator()).start()
         }
         main.postDelayed({ windows.removeView(open) }, slow(FOLD) + 20)
-        lookForQuestion(4 * 60_000) // something else may be waiting its turn
         rested()
     }
 
@@ -780,6 +856,7 @@ class FloatingCoachService : Service() {
                 setImageBitmap(picture)
                 adjustViewBounds = true
                 contentDescription = words
+                if (name.startsWith("verse_")) tag = FloatingPaper.VERSE
             },
             wide(),
         )
@@ -966,7 +1043,7 @@ class FloatingCoachService : Service() {
     /** Behind the edge while something has the whole screen, above the keyboard while there is one. */
     private fun stepAside() {
         val body = orb ?: return
-        if (full || keysTop > 0) closeQuestion()
+        if (full || keysTop > 0) closeQuestion(quickly = true)
         main.removeCallbacks(tuck)
         main.removeCallbacks(live)
         if (full) {
@@ -996,7 +1073,7 @@ class FloatingCoachService : Service() {
     /** Held down: for how long should it leave the user alone? */
     private fun offerQuiet() {
         if (card != null) return
-        closeQuestion()
+        closeQuestion(quickly = true)
         val note = sheet()
         val sleeping = FloatingAsks.isQuiet(this)
         fun choose(until: Long) {
@@ -1387,7 +1464,7 @@ class FloatingCoachService : Service() {
 
     private fun openCard() {
         if (card != null) return
-        closeQuestion()
+        closeQuestion(quickly = true)
         val (picture, words) = FloatingCoach.page(this)
         if (picture == null) return openApp()
 
@@ -1521,7 +1598,8 @@ class FloatingCoachService : Service() {
             alpha = 0f
             animate().alpha(1f).setDuration(220).start()
         }
-        column.stagger()
+        val opens = FloatingPaper.can(this)
+        if (!opens) column.stagger()
         screen.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 screen.viewTreeObserver.removeOnPreDrawListener(this)
@@ -1534,11 +1612,28 @@ class FloatingCoachService : Service() {
                 actor.scaleY = size
                 actor.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
                 ObjectAnimator.ofFloat(actor, View.TRANSLATION_Y, y, 0f).setDuration(380).apply { interpolator = OvershootInterpolator(1.6f) }.start()
-                unfold(column, column.width / 2f, 0f)
+                if (!opens || !paperIn(screen, column, true) { column.alpha = 1f }) unfold(column, column.width / 2f, 0f)
                 return true
             }
         })
         actor.play(if (waiting == null) "wave" else "come") { actor.play("calm", 1000) }
+    }
+
+    /** The page's paper, behind the coach: it opens under its feet, or is crumpled and goes home with it. */
+    private fun paperIn(screen: FrameLayout, column: View, opening: Boolean, then: () -> Unit): Boolean {
+        val picture = FloatingPaper.pictureOf(column) ?: return false
+        val spot = IntArray(2)
+        column.getLocationOnScreen(spot)
+        val middle = PointF(spot[0] + column.width / 2f, spot[1] + column.height / 2f)
+        val from = if (opening) PointF(middle.x, spot[1].toFloat()) else handOnScreen(false) ?: return false
+        val paper = FloatingPaper(this, picture, FloatingPaper.isHoly(column), middle, from)
+        column.alpha = 0f
+        screen.addView(paper, 1, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        paper.play(opening, if (opening) 140 else 0) {
+            then()
+            if (opening) main.post { screen.removeView(paper) }
+        }
+        return true
     }
 
     /** The next prayer, and how long there is until it. */
@@ -1684,23 +1779,31 @@ class FloatingCoachService : Service() {
     private fun closeCard() {
         val open = card ?: return
         card = null
-        val actor = hero
+        val actor = hero ?: return
         hero = null
         tellNow()
         lookForQuestion(4 * 60_000)
-        // The page folds up and the coach jumps back to its edge.
+        // The page is crumpled up and the coach jumps back to its edge with it.
         open.isEnabled = false
-        val stage = (open as ViewGroup).getChildAt(1) as ViewGroup
-        open.getChildAt(0).animate().alpha(0f).setDuration(FOLD).start()
-        stage.getChildAt(1).animate().scaleX(0.3f).scaleY(0.2f).alpha(0f).setStartDelay(0).setDuration(FOLD).setInterpolator(AccelerateInterpolator()).start()
-        if (actor != null) {
-            val (x, y, size) = fromOrb(actor)
-            actor.animate().translationX(x).translationY(y).scaleX(size).scaleY(size).setStartDelay(0).setDuration(FOLD).setInterpolator(DecelerateInterpolator()).start()
+        val stage = actor.parent as ViewGroup
+        val page = stage.getChildAt(1)
+        (open.getChildAt(1) as? FloatingPaper)?.let(open::removeView) // closed before it was open
+        var gone = false
+        val away = {
+            if (!gone) {
+                gone = true
+                orb?.visibility = View.VISIBLE
+                windows.removeView(open)
+            }
         }
-        main.postDelayed({
-            orb?.visibility = View.VISIBLE
-            windows.removeView(open)
-        }, slow(FOLD) + 20)
+        open.getChildAt(0).animate().alpha(0f).setDuration(FOLD).start()
+        val crumples = !full && page.alpha == 1f && FloatingPaper.can(this) && paperIn(open, page, false, away)
+        if (!crumples) page.animate().scaleX(0.3f).scaleY(0.2f).alpha(0f).setStartDelay(0).setDuration(FOLD).setInterpolator(AccelerateInterpolator()).start()
+        val (x, y, size) = fromOrb(actor)
+        actor.animate().translationX(x).translationY(y).scaleX(size).scaleY(size).setStartDelay(0)
+            .setDuration(if (crumples) FloatingPaper.CLOSING - 80 else FOLD).setInterpolator(DecelerateInterpolator()).start()
+        // The paper calls it itself; this is for when it can't.
+        main.postDelayed(away, if (crumples) slow(2 * FloatingPaper.CLOSING) else slow(FOLD) + 20)
         if (full) return stepAside()
         comeOut()
         rested()
