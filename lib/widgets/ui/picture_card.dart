@@ -54,6 +54,7 @@ class PictureCard extends StatelessWidget {
             Illustration(painter: painter, color: color, size: size, done: on, still: 0.3),
             const SizedBox(height: 8),
             Text(label, textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.25)),
+            if (line != null) const SizedBox(height: 4),
             if (line != null) Text(line!, textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.35)),
             if (button != null) ...[const SizedBox(height: 8), ExcludeSemantics(child: PaperButton(label: button!, color: Color.lerp(color, const Color(0xFF1F2A44), 0.3), filled: due, onTap: onTap ?? () {}))],
           ]),

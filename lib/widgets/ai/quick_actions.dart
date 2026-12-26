@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
+import '../../screens/calm_screen.dart';
+import '../../screens/swap_screen.dart';
 import '../../theme/app_palette.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
@@ -13,7 +16,7 @@ import 'ai_widgets.dart';
 import 'held_back_sheet.dart';
 
 /// What a long press on the coach's circle offers: talk, write what I did,
-/// a glass of water, or ninety seconds until an urge passes.
+/// a glass of water, or help with a hard moment.
 Future<void> showQuickActions(BuildContext context, WidgetRef ref) {
   final l10n = AppLocalizations.of(context);
   HapticFeedback.mediumImpact();
@@ -30,7 +33,9 @@ Future<void> showQuickActions(BuildContext context, WidgetRef ref) {
       }
     ),
     if (ref.read(userRoleProvider) != UserRole.child) ('🧩', l10n.get('heldTitle'), () => showHeldBack(context, ref)),
-    ('🌿', l10n.get('urgeTitle'), () => _sheet(context, (_) => const UrgeTimer())),
+    ('☁️', l10n.get('calmQuick'), () => CalmScreen.open(context)),
+    ('🌿', l10n.get('urgeTitle'), () => showUrgeTimer(context)),
+    if (ref.read(userRoleProvider) != UserRole.child) ('🤝', l10n.get('swTitle', her: ref.read(speaksToHerProvider)), () => SwapScreen.open(context)),
   ];
   return _sheet(
     context,
@@ -50,6 +55,9 @@ Future<void> showQuickActions(BuildContext context, WidgetRef ref) {
     ),
   );
 }
+
+/// Ninety seconds until an urge passes.
+Future<void> showUrgeTimer(BuildContext context) => _sheet(context, (_) => const UrgeTimer());
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<void>(
       context: context,

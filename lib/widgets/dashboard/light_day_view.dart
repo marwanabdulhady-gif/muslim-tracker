@@ -27,43 +27,23 @@ import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import '../ui/undo.dart';
+import 'door_pill.dart';
 import 'prayer_widgets.dart' show setFard;
 
 const _calm = Color(0xFF4F7F95);
 
 /// The way into a light day, on the day's own page: whoever needs it has no
 /// strength to look for it in the settings.
-class LightDayDoor extends ConsumerWidget {
+class LightDayDoor extends StatelessWidget {
   const LightDayDoor({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 8, AppSpace.page, 0),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Semantics(
-          button: true,
-          child: TapScale(
-            onTap: () => showLightDaySheet(context),
-            child: SketchBorder(
-              color: _calm.withValues(alpha: 0.6),
-              seed: 23,
-              fill: Color.alphaBlend(_calm.withValues(alpha: 0.08), p.card),
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 16, 5),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Illustration(painter: blanketPainter, color: _calm, size: 42, period: Duration(seconds: 5)),
-                const SizedBox(width: 10),
-                Flexible(child: Text(l10n.get('lightDoor'), style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.25))),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DoorPill(
+        painter: blanketPainter,
+        color: _calm,
+        label: AppLocalizations.of(context).get('lightDoor'),
+        onTap: () => showLightDaySheet(context),
+      );
 }
 
 /// Says what a light day is, and asks only for how long. Never why.

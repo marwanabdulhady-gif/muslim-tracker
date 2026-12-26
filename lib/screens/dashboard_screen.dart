@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
+import 'calm_screen.dart';
 import 'ideas_screen.dart';
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
@@ -94,7 +95,11 @@ class DashboardScreen extends ConsumerWidget {
                         key: ValueKey('$dayKey$mode'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (adult && today) const LightDayDoor(),
+                          if (adult && today)
+                            const Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 8, AppSpace.page, 0),
+                              child: Wrap(spacing: 10, runSpacing: 8, children: [LightDayDoor(), CalmDoor()]),
+                            ),
                           for (var i = 0; i < top.length; i++)
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
