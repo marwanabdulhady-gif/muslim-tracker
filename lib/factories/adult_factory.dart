@@ -27,6 +27,9 @@ import '../providers/preferences_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
+import '../widgets/rest/rest_corner.dart';
+import '../logic/prayer_schedule.dart';
+import '../providers/rukhsah_provider.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
@@ -76,6 +79,7 @@ class AdultFactory implements SectionFactory {
     final azkarDone = [data.azkar['morning'] == true, data.azkar['evening'] == true].where((e) => e).length;
     final quranDone = (data.quranRead ? 1 : 0) + azkarDone;
     final fard = fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length;
+    final rests = female && _rests(ref);
     final todos = data.roleSpecificTasks.entries.where((e) => isCustomTodoKey(e.key)).toList();
     final taskDone = (data.mainTaskCompleted ? 1 : 0) + todos.where((e) => e.value).length;
     final houseDone = householdKeys.where((k) => data.roleSpecificTasks[k] == true).length;
@@ -116,8 +120,8 @@ class AdultFactory implements SectionFactory {
         title: l10n.get('prayerZone'),
         color: pen,
         painter: prayingPainter(her: female),
-        progress: fard / 5,
-        summary: '$fard / 5 ${l10n.get('fard')}',
+        progress: rests ? null : fard / 5,
+        summary: rests ? l10n.get('rukhsahTitle') : '$fard / 5 ${l10n.get('fard')}',
         build: (c) => _prayers(c, ref, data, 1),
       ),
       if (on(Habit.tasks))
@@ -424,9 +428,16 @@ class AdultFactory implements SectionFactory {
 
   // -------------------------------------------------------------- Prayers
 
+  /// Whether the page that's open is of a day of rest from prayer.
+  static bool _rests(WidgetRef ref) {
+    final day = ref.watch(currentDateProvider), now = ref.watch(timeProvider);
+    return ref.watch(restDaysProvider).at(isSameDay(day, now) ? now : DateTime(day.year, day.month, day.day, 23, 59)) || (ref.watch(restingProvider) && isSameDay(day, now));
+  }
+
   Widget _prayers(BuildContext context, WidgetRef ref, DailyEntry data, int i) {
     final l10n = AppLocalizations.of(context);
     final c = context.palette.pen;
+    if (female && _rests(ref)) return RestCorner(index: i);
     return SectionCard(
       index: i,
       title: l10n.get('prayerZone'),
@@ -440,7 +451,7 @@ class AdultFactory implements SectionFactory {
       color: c,
       progress: fardProgress(data),
       subtitle: '${fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length} / 5 ${l10n.get('fard')}',
-      child: PrayerTimeline(color: c),
+      child: female ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [PrayerTimeline(color: c), const RestDoor()]) : PrayerTimeline(color: c),
     );
   }
 

@@ -20,6 +20,7 @@ import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
+import '../rest/rest_corner.dart';
 import '../ui/paper_button.dart';
 import '../companion/companion_card.dart' show openToday, scrollHere;
 import '../companion/coach_moment.dart';
@@ -87,6 +88,10 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
     case StepAction.together:
       openToday(ref);
       await TogetherScreen.open(context, ref, Deed.values.byName(action.value));
+    case StepAction.restStart:
+      startRest(context, ref);
+    case StepAction.restEnd:
+      endRest(context, ref);
     case StepAction.doHabit:
       record((day, done) => day.updateRoleTask(action.value, done));
     case StepAction.finishTask:

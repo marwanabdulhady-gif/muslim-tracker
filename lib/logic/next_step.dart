@@ -13,6 +13,8 @@ class StepAction {
   static const doHabit = 'do_habit'; // value: the habit's id
   static const finishTask = 'finish_task';
   static const together = 'together'; // value: the name of a Deed
+  static const restStart = 'rest_start';
+  static const restEnd = 'rest_end';
   static const readAzkar = 'read_azkar'; // value: morning, evening or sleep
 }
 

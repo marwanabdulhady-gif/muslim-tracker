@@ -13,6 +13,8 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/rukhsah_provider.dart';
+import '../../models/user_role.dart';
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
 import '../../screens/agreed_screen.dart';
@@ -58,6 +60,7 @@ class _DayLineViewState extends ConsumerState<DayLineView> {
       habits: ref.watch(habitsProvider),
       moments: ref.watch(momentsProvider).on(dayKey(day)),
       meetings: ref.watch(meetingsProvider),
+      resting: ref.watch(userRoleProvider) == UserRole.adultFemale ? ref.watch(restDaysProvider).at : null,
     );
     ref.listen(pinnedStepProvider, (_, id) {
       if (id != null) scrollHere(context);
@@ -204,6 +207,12 @@ class _PrayNow extends ConsumerWidget {
           const SizedBox(height: 10),
           Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             PaperButton(label: '✓ ${l10n.get('prayedIt')}', color: const Color(0xFF3F6350), filled: true, onTap: () => setFard(context, ref, prayer, true)),
+            if (ref.watch(deedProvider('water')) == Deed.iftar)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
+                onPressed: () => TogetherScreen.open(context, ref, Deed.iftar),
+                child: Text(l10n.get('tgIftar')),
+              ),
             if (ref.watch(deedProvider('prayer')) == Deed.prayer)
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
