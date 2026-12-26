@@ -733,7 +733,7 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final next = this.next, done = held.every((s) => (s.progress ?? 0) >= 1);
+    final next = this.next, counted = held.map((s) => s.progress).nonNulls, done = counted.isNotEmpty && counted.every((v) => v >= 1);
     final icon = resting && nook == RoomNook.rug ? '🌸' : nook.icon;
     return Semantics(
       button: true,
