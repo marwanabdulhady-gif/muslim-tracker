@@ -14,6 +14,7 @@ import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/sky/page_air.dart';
+import '../widgets/sky/coach_stage.dart';
 import '../widgets/sky/page_scene.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
@@ -55,6 +56,16 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
     super.dispose();
   }
 
+  bool _reading = false; // far enough down that the room makes way
+
+  bool _scrolled(ScrollUpdateNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.depth != 1) return false;
+    // only on pages long enough to stay scrolled once the room is lower
+    final reading = n.metrics.pixels > 60 && (_reading || n.metrics.maxScrollExtent > 220);
+    if (reading != _reading) setState(() => _reading = reading);
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -72,13 +83,16 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
 
     return Scaffold(
       backgroundColor: p.paper,
-      body: Airy(child: PaperBackground(
+      body: Airy(child: CoachStage(
+        page: cur.id,
+        unfinished: (cur.progress ?? 1) < 1,
+        child: PaperBackground(
         kind: PaperKind.ruled,
         child: Column(
           children: [
             const CoverStrip(),
             // the coach at what the page is about, and the way back
-            PageScene(page: cur.id, corner: const _BackToToday()),
+            PageScene(page: cur.id, small: _reading, corner: const _BackToToday()),
             // ---- section tabs
             SizedBox(
               height: 62,
@@ -125,11 +139,16 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
             Container(height: 3, color: cur.color.withValues(alpha: 0.35)),
             // ---- the sections themselves (swipe between them)
             Expanded(
+              child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: _scrolled,
               child: PageView.builder(
                 controller: _pages,
                 itemCount: defs.length,
                 onPageChanged: (i) {
-                  setState(() => _current = defs[i].id);
+                  setState(() {
+                    _current = defs[i].id;
+                    _reading = false;
+                  });
                   HapticFeedback.selectionClick();
                   PaperSounds.play(PaperSound.page);
                 },
@@ -138,10 +157,11 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                   child: PaperIn(child: defs[i].build(context)),
                 ),
               ),
+              ),
             ),
           ],
         ),
-      )),
+      ))),
     );
   }
 }
