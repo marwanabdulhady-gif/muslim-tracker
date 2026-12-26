@@ -25,7 +25,6 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_themes.dart';
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
-import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import 'companion_card.dart' show momentText;
 import 'floating_acts.dart';
@@ -63,6 +62,7 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final blank = FloatingPage(title: _title(l10n, true, name), date: '', lines: const []);
   final habits = ref.read(habitsProvider);
   final dry = jsonEncode(ref.read(restingProvider) ? const <int>[] : fastingHours(ref.read(cityProvider), today, offsetDays: ref.read(hijriOffsetProvider)));
+  final colors = AppThemes.getTheme(role, lang: lang).extension<AppPalette>()!;
   final key = [dry, if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
@@ -89,6 +89,7 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'quick_azkar': l10n.get('quickAzkar'),
         'quick_talk': l10n.get('quickTalk'),
         'dry': dry,
+        'paper': [colors.paper, colors.ruled, colors.border].map((c) => c.toARGB32().toSigned(32)).join(','),
       },
     };
   });
@@ -123,7 +124,7 @@ Widget _themed(Widget child, UserRole role, String lang) => Theme(
 
 /// The page that opens from the button: what was done today.
 class FloatingPage extends StatelessWidget {
-  static const width = 330.0;
+  static const width = 306.0; // inside the sheet the phone draws
   final String title, date;
   final List<({String emoji, String text})> lines;
   const FloatingPage({super.key, required this.title, required this.date, required this.lines});
@@ -136,36 +137,26 @@ class FloatingPage extends StatelessWidget {
     final p = context.palette;
     return SizedBox(
       width: width,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: PaperBackground(
-          margin: false,
-          spacing: 34,
-          child: SketchBorder(
-            color: p.border,
-            width: 1.6,
-            seed: 52,
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // The coach stands on the page itself (see FloatingCoach.kt).
-                Text(title, textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.pen, height: 1.3)),
-                if (date.isNotEmpty) Text(date, textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
-                if (lines.isNotEmpty) const SizedBox(height: 10),
-                for (final l in lines)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      EmojiGlyph(l.emoji, size: 24, color: p.ink),
-                      const SizedBox(width: 10),
-                      Expanded(child: InkText(l.text, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.35))),
-                    ]),
-                  ),
-              ],
-            ),
-          ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The coach stands on the page itself (see FloatingCoach.kt).
+            Text(title, textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.pen, height: 1.3)),
+            if (date.isNotEmpty) Text(date, textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
+            if (lines.isNotEmpty) const SizedBox(height: 10),
+            for (final l in lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  EmojiGlyph(l.emoji, size: 24, color: p.ink),
+                  const SizedBox(width: 10),
+                  Expanded(child: InkText(l.text, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.35))),
+                ]),
+              ),
+          ],
         ),
       ),
     );

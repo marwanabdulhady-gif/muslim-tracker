@@ -19,7 +19,9 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -283,6 +285,7 @@ class FloatingCoachService : Service() {
         private const val HIDE = "hide"
         private const val CHANNEL = "floating_coach"
         private const val NOTE_ID = 7301
+        private const val SHEET = 14f
         private const val FOLD = 200L // how long something takes to close
         private const val LIFE = 25_000L // between the small things the coach does by itself
     }
@@ -448,25 +451,28 @@ class FloatingCoachService : Service() {
         val now = FloatingAsks.due(this) ?: return
         val verse = if (FloatingAsks.rounds(this, now) > 0) FloatingAsks.nextVerse(this, now, FloatingAsks.tone(this, now)) else null
         val tone = FloatingAsks.tone(this, now)
-        val note = column()
+        val note = sheet()
         fill(note, now, verse)
         // The note hangs from the coach, or stands on its head near the bottom of the screen.
         val orbY = orbAt?.y ?: 0
         note.measure(View.MeasureSpec.makeMeasureSpec(pageWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val below = orbY + orbHigh + note.measuredHeight + dp(50) <= resources.displayMetrics.heightPixels
+        val air = dp(12) // for its shadow
         val box = column().apply {
+            clipToPadding = false
+            setPadding(air, if (below) 0 else air, air, if (below) air else 0)
             if (below) addTail(false)
-            addView(note)
+            addView(note, LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
             if (!below) addTail(true)
         }
         val at = WindowManager.LayoutParams(
-            pageWidth, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            pageWidth + 2 * air, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = if (below) orbY + orbHigh - dp(6) else (orbY - note.measuredHeight - dp(16)).coerceAtLeast(dp(30))
+            y = if (below) orbY + orbHigh - dp(6) else (orbY - note.measuredHeight - dp(24)).coerceAtLeast(dp(30))
         }
         if (!below) {
             // The answer is shorter than the question: it still stands on the coach.
@@ -485,7 +491,7 @@ class FloatingCoachService : Service() {
         orb?.actor?.play(if (tone >= 3) "watch" else if (tone == 2) "come" else "wave", 2)
         FloatingAsks.asked(this, now)
         FloatingAsks.removeNotice(this)
-        unfold(box, if (atLeft) dp(40).toFloat() else pageWidth - dp(40).toFloat(), if (below) 0f else note.measuredHeight.toFloat())
+        unfold(box, if (atLeft) dp(50).toFloat() else pageWidth - dp(26).toFloat(), if (below) 0f else note.measuredHeight.toFloat())
         buzz()
         hushIn(60_000)
     }
@@ -497,11 +503,11 @@ class FloatingCoachService : Service() {
             ImageView(context).apply {
                 setImageBitmap(picture)
                 scaleY = if (down) -1f else 1f
-                elevation = 1f
+                elevation = SHEET + 1
             },
             LinearLayout.LayoutParams(dp(26), dp(14)).apply {
                 gravity = if (atLeft) Gravity.LEFT else Gravity.RIGHT
-                setMargins(dp(26), if (down) -dp(3) else 0, dp(26), if (down) 0 else -dp(9))
+                setMargins(dp(26), if (down) -dp(2) else 0, dp(26), if (down) 0 else -dp(2))
             },
         )
     }
@@ -524,7 +530,7 @@ class FloatingCoachService : Service() {
         val open = question ?: return
         question = null
         open.animate().scaleX(0.4f).scaleY(0.4f).alpha(0f).setDuration(FOLD).setInterpolator(AccelerateInterpolator()).start()
-        main.postDelayed({ windows.removeView(open) }, FOLD + 20)
+        main.postDelayed({ windows.removeView(open) }, slow(FOLD) + 20)
         lookForQuestion(4 * 60_000) // something else may be waiting its turn
         rested()
     }
@@ -620,7 +626,39 @@ class FloatingCoachService : Service() {
 
     private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER }
 
-    private fun wide() = LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
+    /** A sheet of the notebook, for everything the coach says at once. */
+    private fun sheet() = column().apply {
+        val (paper, line, edge) = FloatingCoach.word(context, "paper").split(',').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 }
+            ?: listOf(Color.rgb(253, 250, 240), Color.rgb(205, 220, 232), Color.rgb(200, 190, 170))
+        background = Sheet(paper, line, edge, density)
+        elevation = SHEET
+        clipToPadding = false
+        setPadding(dp(12), dp(8), dp(12), dp(14))
+    }
+
+    private class Sheet(paper: Int, line: Int, edge: Int, private val density: Float) : GradientDrawable() {
+        private val ruled = Paint().apply {
+            color = line
+            strokeWidth = density
+        }
+
+        init {
+            setColor(paper)
+            setStroke((1.6f * density).roundToInt(), edge)
+            cornerRadius = 16 * density
+        }
+
+        override fun draw(canvas: Canvas) {
+            super.draw(canvas)
+            var y = bounds.top + 40 * density
+            while (y < bounds.bottom - 12 * density) {
+                canvas.drawLine(bounds.left + 3 * density, y, bounds.right - 3 * density, y, ruled)
+                y += 34 * density
+            }
+        }
+    }
+
+    private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
 
     private fun LinearLayout.addPicture(name: String, words: String?) {
         val picture = FloatingCoach.picture(context, name)
@@ -682,6 +720,9 @@ class FloatingCoachService : Service() {
         }
         false
     }
+
+    /** The user may have slowed animations down. */
+    private fun slow(ms: Long) = (ms * FloatingActs.slow(this)).toLong()
 
     private fun View.tick() = performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
 
@@ -825,7 +866,7 @@ class FloatingCoachService : Service() {
     /** Left alone from now on. */
     private fun rested() {
         main.removeCallbacks(tuck)
-        main.postDelayed(tuck, 3500)
+        main.postDelayed(tuck, slow(3500))
         liveIn(LIFE)
     }
 
@@ -880,6 +921,7 @@ class FloatingCoachService : Service() {
         var startX = 0
         var startY = 0
         var moving = false
+        val off = IntArray(2) // from the window's own place to the screen's
         var speed: VelocityTracker? = null
         view.setOnTouchListener { v, e ->
             // The window moves with the finger, so only the screen's own coordinates tell the speed.
@@ -891,6 +933,9 @@ class FloatingCoachService : Service() {
                     speed = VelocityTracker.obtain().apply { addMovement(seen) }
                     fromX = e.rawX
                     fromY = e.rawY
+                    v.getLocationOnScreen(off)
+                    off[0] -= at.x
+                    off[1] -= at.y
                     startX = at.x
                     startY = at.y
                     moving = false
@@ -920,13 +965,13 @@ class FloatingCoachService : Service() {
                             caught = over
                             v.tick()
                             target?.animate()?.scaleX(if (over) 1.2f else 1f)?.scaleY(if (over) 1.2f else 1f)?.setDuration(140)?.start()
-                            view.actor.animate().scaleX(if (over) 0.7f else 1f).scaleY(if (over) 0.7f else 1f).setDuration(140).start()
+                            v.animate().scaleX(if (over) 0.65f else 1f).scaleY(if (over) 0.65f else 1f).setDuration(140).start()
                         }
                         val spot = targetSpot()
                         // From behind the edge it comes under the finger, not beside it.
                         val pulled = minOf(1f, hypot(dx, dy) / dp(60))
-                        at.x = if (over && spot != null) spot[0] - orbWide / 2 else (startX + dx + (fromX - orbWide / 2 - startX) * pulled).roundToInt()
-                        at.y = if (over && spot != null) spot[1] - orbHigh / 2 else startY + dy.roundToInt()
+                        at.x = if (over && spot != null) spot[0] - off[0] - orbWide / 2 else (startX + dx + (fromX - off[0] - orbWide / 2 - startX) * pulled).roundToInt()
+                        at.y = if (over && spot != null) spot[1] - off[1] - orbHigh / 2 else startY + dy.roundToInt()
                         windows.updateViewLayout(v, at)
                         speed?.computeCurrentVelocity(1000)
                         val swing = ((speed?.xVelocity ?: 0f) / density / 60).coerceIn(-16f, 16f)
@@ -934,7 +979,7 @@ class FloatingCoachService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(OvershootInterpolator(3f)).start()
+                    if (!caught) v.animate().scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(OvershootInterpolator(3f)).start()
                     speed?.computeCurrentVelocity(1000)
                     val vx = speed?.xVelocity ?: 0f
                     val vy = speed?.yVelocity ?: 0f
@@ -976,11 +1021,11 @@ class FloatingCoachService : Service() {
     }
 
     private fun goAway(view: Body) {
-        view.actor.animate().scaleX(0f).scaleY(0f).rotation(40f).setDuration(220).start()
+        view.animate().scaleX(0f).scaleY(0f).rotation(40f).setDuration(220).setInterpolator(AccelerateInterpolator()).start()
         main.postDelayed({
             removeTarget()
             hideForGood()
-        }, 230)
+        }, slow(230))
     }
 
     private fun showTarget() {
@@ -1029,7 +1074,7 @@ class FloatingCoachService : Service() {
         val gone = target ?: return
         target = null
         gone.animate().alpha(0f).setDuration(140).start()
-        main.postDelayed({ windows.removeView(gone) }, 160)
+        main.postDelayed({ windows.removeView(gone) }, slow(160))
     }
 
     // --------------------------------------------------------------- the page
@@ -1041,7 +1086,6 @@ class FloatingCoachService : Service() {
         if (picture == null) return openApp()
 
         val metrics = resources.displayMetrics
-        val width = pageWidth
         val page = ImageView(this).apply {
             setImageBitmap(picture)
             adjustViewBounds = true
@@ -1049,7 +1093,7 @@ class FloatingCoachService : Service() {
             isFocusable = true
         }
         val sheets = column().apply {
-            addView(page, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(page, wide())
             // Answered here and not on the drawn page yet.
             for (name in FloatingAsks.notOnPage(context, FloatingCoach.today())) addPicture(name, null)
         }
@@ -1059,7 +1103,7 @@ class FloatingCoachService : Service() {
                 super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((metrics.heightPixels * if (waiting == null) 0.42f else 0.24f).toInt(), View.MeasureSpec.AT_MOST))
         }.apply {
             isVerticalScrollBarEnabled = false
-            addView(sheets, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT))
+            addView(sheets, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
         val buttons = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -1073,17 +1117,16 @@ class FloatingCoachService : Service() {
                 play(listOf("jump", "wave", "thumb", "stretch").random()) { play("calm", 1000) }
             }
         }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+        val column = sheet().apply {
             isClickable = true // a tap on the paper itself doesn't close it
             if (waiting != null) {
                 val top = column()
                 fill(top, waiting, null)
                 addView(top, wide())
             }
-            addView(paper, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addQuick(actor)
+            addView(paper, wide())
+            // One thing at a time.
+            if (waiting == null) addQuick(actor)
             if (FloatingAsks.isResting(context)) {
                 addView(
                     row().apply {
@@ -1096,7 +1139,7 @@ class FloatingCoachService : Service() {
                     wide(),
                 )
             }
-            addView(buttons, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            addView(buttons, wide())
         }
         val screen = object : FrameLayout(this) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -1121,16 +1164,18 @@ class FloatingCoachService : Service() {
             val stage = this@FloatingCoachService.column().apply {
                 clipChildren = false
                 clipToPadding = false
-                addView(column)
-                addView(actor, 0, LinearLayout.LayoutParams(dp(84), dp(127)).apply { bottomMargin = -dp(9) })
-                actor.elevation = 1f
+                addView(column, LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(actor, 0, LinearLayout.LayoutParams(dp(84), dp(127)).apply { bottomMargin = -dp(13) })
+                actor.elevation = SHEET + 1
             }
             clipChildren = false
             addView(stage, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
         val at = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT,
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
         )
         if (!add(screen, at)) return
         card = screen
@@ -1165,12 +1210,14 @@ class FloatingCoachService : Service() {
 
     /** How far and how big the coach at the edge is, seen from the one on the page. */
     private fun fromOrb(actor: View): Triple<Float, Float, Float> {
-        val at = orbAt ?: return Triple(0f, 0f, 1f)
+        val body = orb ?: return Triple(0f, 0f, 1f)
+        val from = IntArray(2)
+        body.getLocationOnScreen(from)
         val spot = IntArray(2)
         (actor.parent as View).getLocationOnScreen(spot)
         return Triple(
-            at.x + orbWide / 2f - (spot[0] + actor.left + actor.width / 2f),
-            at.y + orbHigh / 2f - (spot[1] + actor.top + actor.height / 2f),
+            from[0] + orbWide / 2f - (spot[0] + actor.left + actor.width / 2f),
+            from[1] + orbHigh / 2f - (spot[1] + actor.top + actor.height / 2f),
             dp(94).toFloat() / actor.height,
         )
     }
@@ -1223,7 +1270,7 @@ class FloatingCoachService : Service() {
                 count.animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(OvershootInterpolator(4f)).start()
                 actor.play("water") { actor.play("calm", 1000) }
             }
-            row.addView(cell, LinearLayout.LayoutParams(dp(92), dp(86)).apply { setMargins(dp(6), 0, dp(6), 0) })
+            row.addView(cell, LinearLayout.LayoutParams(dp(92), dp(86)).apply { setMargins(dp(4), 0, dp(4), 0) })
         }
         addView(row, wide())
     }
@@ -1270,7 +1317,7 @@ class FloatingCoachService : Service() {
         main.postDelayed({
             orb?.visibility = View.VISIBLE
             windows.removeView(open)
-        }, FOLD + 20)
+        }, slow(FOLD) + 20)
         comeOut()
         rested()
     }

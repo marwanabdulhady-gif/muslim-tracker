@@ -255,7 +255,7 @@ class FloatingTail extends StatelessWidget {
   const FloatingTail({super.key});
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: size, painter: _TailPainter(context.palette.card, context.palette.border));
+  Widget build(BuildContext context) => CustomPaint(size: size, painter: _TailPainter(context.palette.paper, context.palette.border));
 }
 
 class _TailPainter extends CustomPainter {

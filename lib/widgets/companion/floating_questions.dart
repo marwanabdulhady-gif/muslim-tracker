@@ -234,8 +234,9 @@ class FloatingQuestion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return _Note(
-      seed: 31,
+    return Container(
+      width: FloatingPage.width,
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
       child: Text(
         words,
         textAlign: TextAlign.center,

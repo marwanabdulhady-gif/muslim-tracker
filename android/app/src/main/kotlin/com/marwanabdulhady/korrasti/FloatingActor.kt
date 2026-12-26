@@ -1,15 +1,14 @@
 package com.marwanabdulhady.korrasti
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -47,10 +46,12 @@ object FloatingActs {
         else -> 85
     }
 
+    /** How slow the user set animations to be: 1 as made, 0 for none. */
+    fun slow(context: Context) = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
     /** Not when the user turned animations off, or the phone is saving its battery. */
     fun mayMove(context: Context): Boolean =
-        (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()) &&
-            !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+        slow(context) > 0 && !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
 }
 
 /** The coach: stands still, and turns the frames of one act like a flip book when it has something to do. */
@@ -88,9 +89,11 @@ class Actor(context: Context) : View(context) {
             this.then = then
             invalidate()
             removeCallbacks(turn)
-            postDelayed(turn, FloatingActs.hold(act))
+            postDelayed(turn, hold(act))
         }
     }
+
+    private fun hold(act: String) = (FloatingActs.hold(act) * FloatingActs.slow(context)).toLong()
 
     private fun next() {
         val now = act ?: return
@@ -106,7 +109,7 @@ class Actor(context: Context) : View(context) {
             frame = 0
         }
         invalidate()
-        postDelayed(turn, FloatingActs.hold(now))
+        postDelayed(turn, hold(now))
     }
 
     fun rest() {
