@@ -17,6 +17,7 @@ import 'my_habits_provider.dart';
 import 'seasonal_provider.dart';
 import 'preferences_provider.dart';
 import 'rukhsah_provider.dart';
+import '../logic/prayer_settings.dart';
 
 /// Steps the user put off, and until when. Kept on this phone only.
 final stepSnoozeProvider = StateNotifierProvider<StepSnoozeNotifier, Map<String, DateTime>>((ref) => StepSnoozeNotifier());
@@ -70,7 +71,7 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
   final steps = findNextSteps(
     today: today,
     role: role,
-    schedule: PrayerSchedule.of(ref.watch(cityProvider), now),
+    schedule: PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider)),
     now: now,
     fasting: ref.watch(fastingProvider),
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),

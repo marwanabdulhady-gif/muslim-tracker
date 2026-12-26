@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/preferences_provider.dart';
 import 'prayer_schedule.dart';
+import 'prayer_settings.dart';
 
 /// The parts of the day, as the prayers divide it.
 enum DayPart { night, fajr, duha, dhuhr, asr, maghrib, isha }
@@ -140,7 +141,7 @@ const _dusk = _Key(Color(0xFF3F4678), Color(0xFFB07A96), Color(0xFF55616A), Colo
 final dayLightProvider = Provider<DayLight>((ref) {
   final now = ref.watch(timeProvider);
   final step = DateTime(now.year, now.month, now.day, now.hour, now.minute - now.minute % 5);
-  final schedule = PrayerSchedule.of(ref.watch(cityProvider), now);
+  final schedule = PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider));
   // A prayer can come in between two steps; the page shouldn't lag behind it.
   final passed = [schedule.fajr, schedule.isha].where((t) => t.isAfter(step) && !t.isAfter(now));
   return DayLight.at(schedule, passed.isEmpty ? step : passed.last);

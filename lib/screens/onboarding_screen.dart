@@ -32,6 +32,7 @@ import '../services/location_service.dart';
 import '../services/paper_sounds.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
+import '../logic/prayer_settings.dart';
 
 /// One question on each page.
 enum _Ask { who, name, cares, city, talk }
@@ -500,7 +501,7 @@ class PrayerTimesPreview extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final lang = ref.watch(localeProvider).languageCode;
     final city = ref.watch(cityProvider);
-    final s = PrayerSchedule.of(city, DateTime.now());
+    final s = PrayerSchedule.of(city, DateTime.now(), rules: ref.watch(prayerRulesProvider));
     final rows = [
       ('fajr', s.fajr),
       ('dhuhr', s.dhuhr),

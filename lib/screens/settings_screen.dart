@@ -31,8 +31,10 @@ import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
 import '../widgets/settings/fun_reminders.dart';
+import '../widgets/settings/prayer_rules_picker.dart';
 import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
+import '../widgets/settings/worship_tools.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/coach_api_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
@@ -115,9 +117,12 @@ class SettingsScreen extends ConsumerWidget {
             CityPicker(),
             SizedBox(height: 16),
             PrayerTimesPreview(),
+            SizedBox(height: 16),
+            PrayerRulesPicker(),
           ],
         ),
       ),
+      if (role != UserRole.child) ...[const SizedBox(height: 26), const WorshipToolsCard(index: 10)],
       const SizedBox(height: 26),
       SectionCard(
         index: 6,

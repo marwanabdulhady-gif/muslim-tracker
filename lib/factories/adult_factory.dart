@@ -5,6 +5,8 @@ import '../providers/my_habits_provider.dart';
 import '../providers/us_provider.dart';
 import '../widgets/habits/my_habits_card.dart';
 import '../widgets/heart/gentle_words_view.dart';
+import '../widgets/heart/care_card.dart';
+import '../widgets/ui/undo.dart';
 import '../widgets/heart/us_card.dart';
 import '../widgets/illustrations/habit_icons.dart';
 import '../widgets/illustrations/pack_icons.dart';
@@ -185,6 +187,15 @@ class AdultFactory implements SectionFactory {
           progress: data.selfCareProgress / 100,
           summary: '${'★' * stars}${'☆' * (5 - stars)}',
           build: (c) => _selfCare(c, ref, data, 2),
+        ),
+      if (female && on(Habit.care))
+        SectionDef(
+          id: 'care',
+          title: l10n.get('careTitle'),
+          color: careColor,
+          painter: creamPainter,
+          summary: l10n.get('careShort'),
+          build: (c) => const CareCard(index: 2),
         ),
       if (on(Habit.water))
         SectionDef(
@@ -463,9 +474,10 @@ class AdultFactory implements SectionFactory {
         yesterday.mainTask.trim().isNotEmpty &&
         yesterday.mainTask.trim() == data.mainTask.trim();
     bool todoCarried(String k) => yesterday?.roleSpecificTasks[k] == false;
-    void moved() => ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: InkText('↪ ${l10n.get('movedToTomorrow')}')));
+    void moved(VoidCallback back) {
+      if (context.mounted) offerUndo(ScaffoldMessenger.of(context), l10n, '↪ ${l10n.get('movedToTomorrow')}', back);
+    }
+
     final done = (data.mainTaskCompleted ? 1 : 0) + custom.where((e) => e.value).length;
     final total = 1 + custom.length;
 
@@ -537,10 +549,7 @@ class AdultFactory implements SectionFactory {
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
-                      onPressed: () async {
-                        await notifier.moveMainTaskToTomorrow();
-                        moved();
-                      },
+                      onPressed: () async => moved(await notifier.moveMainTaskToTomorrow()),
                       icon: const InkText('↪'),
                       label: Text(l10n.get('moveToTomorrow'),
                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF7A6A3A))),
@@ -565,13 +574,10 @@ class AdultFactory implements SectionFactory {
                   color: c,
                   carried: todoCarried(e.key),
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
-                  onDelete: () => notifier.removeRoleTask(e.key),
+                  onDelete: () => _removed(context, l10n, notifier.removeRoleTask(e.key)),
                   onMove: e.value
                       ? null
-                      : () async {
-                          await notifier.moveTodoToTomorrow(e.key);
-                          moved();
-                        },
+                      : () async => moved(await notifier.moveTodoToTomorrow(e.key)),
                 )),
           const SizedBox(height: 6),
           AddItemField(
@@ -588,6 +594,9 @@ class AdultFactory implements SectionFactory {
       ),
     );
   }
+
+  void _removed(BuildContext context, AppLocalizations l10n, VoidCallback back) =>
+      offerUndo(ScaffoldMessenger.of(context), l10n, l10n.get('removedOne'), back);
 
   void _suggestions(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -777,7 +786,7 @@ class AdultFactory implements SectionFactory {
                   done: e.value,
                   color: c,
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
-                  onDelete: () => notifier.removeRoleTask(e.key),
+                  onDelete: () => _removed(context, l10n, notifier.removeRoleTask(e.key)),
                 )),
           ],
         ],
@@ -819,7 +828,7 @@ class AdultFactory implements SectionFactory {
                   done: e.value,
                   color: c,
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
-                  onDelete: () => notifier.removeRoleTask(e.key),
+                  onDelete: () => _removed(context, l10n, notifier.removeRoleTask(e.key)),
                 )),
           ],
         ],

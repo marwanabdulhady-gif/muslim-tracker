@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../logic/prayer_schedule.dart';
+import '../logic/prayer_settings.dart';
 import '../logic/seasonal_resolver.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart' show userRoleProvider;
@@ -86,7 +87,7 @@ final seasonalProvider = Provider<SeasonalResolution>((ref) {
   final offset = ref.watch(hijriOffsetProvider);
   final now = ref.watch(nowProvider).value ?? DateTime.now();
   final city = ref.watch(cityProvider);
-  final maghrib = PrayerSchedule.of(city, now).maghrib;
+  final maghrib = PrayerSchedule.of(city, now, rules: ref.watch(prayerRulesProvider)).maghrib;
   return SeasonalResolver.resolve(now: now, maghrib: maghrib, offsetDays: offset);
 });
 
@@ -95,7 +96,7 @@ final seasonalProvider = Provider<SeasonalResolution>((ref) {
 final fastingProvider = Provider<bool>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child || ref.watch(restingProvider)) return false;
   final now = ref.watch(timeProvider);
-  final s = PrayerSchedule.of(ref.watch(cityProvider), now);
+  final s = PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider));
   return SeasonalResolver.isFastingTime(now, fajr: s.fajr, maghrib: s.maghrib, offsetDays: ref.watch(hijriOffsetProvider));
 });
 

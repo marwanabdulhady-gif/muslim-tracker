@@ -15,10 +15,11 @@ class Habit {
   static const knowledge = 'knowledge';
   static const fitness = 'fitness';
   static const selfCare = 'selfCare';
+  static const care = 'care'; // women only: time for herself
   static const water = 'water';
   static const money = 'money'; // adults: expense tracker
 
-  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money];
+  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, care, water, money];
 }
 
 /// What a new user may care about most, in their words; each opens a few
@@ -32,7 +33,7 @@ Set<String> habitsFor(Set<Care> cares, {required bool her}) => {
         ...switch (c) {
           Care.faith => const {Habit.quran},
           Care.money => const {Habit.money},
-          Care.body => const {Habit.fitness, Habit.water, Habit.selfCare},
+          Care.body => {Habit.fitness, Habit.water, Habit.selfCare, if (her) Habit.care},
           Care.family => {Habit.parents, if (her) Habit.household},
           Care.work => const {Habit.tasks, Habit.knowledge},
         },
@@ -57,6 +58,11 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
         _settings.put('habitsSeenMoney', true);
         _settings.put('habits', set.toList());
       }
+      if (_settings.get('habitsSeenCare') != true) {
+        set.add(Habit.care);
+        _settings.put('habitsSeenCare', true);
+        _settings.put('habits', set.toList());
+      }
       return set;
     }
     return Habit.all.toSet();
@@ -73,6 +79,7 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
     state = {...habits, Habit.prayer};
     _settings.put('habits', state.toList());
     _settings.put('habitsSeenMoney', true);
+    _settings.put('habitsSeenCare', true);
   }
 }
 

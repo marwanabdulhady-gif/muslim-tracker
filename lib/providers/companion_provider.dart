@@ -12,6 +12,7 @@ import '../logic/prayer_schedule.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
 import 'preferences_provider.dart';
+import '../logic/prayer_settings.dart';
 
 /// How the coach keeps the user company.
 class CompanionPrefs {
@@ -106,7 +107,7 @@ final visitProvider = Provider<Visit?>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child) return null;
   final now = ref.watch(timeProvider);
   ref.watch(visitsProvider);
-  final visit = visitAt(PrayerSchedule.of(ref.watch(cityProvider), now), now);
+  final visit = visitAt(PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider)), now);
   return visit == null || ref.read(visitsProvider.notifier).met(visit, now) ? null : visit;
 });
 
