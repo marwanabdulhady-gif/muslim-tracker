@@ -93,8 +93,9 @@ hooks:
       llamadart_native_backends:
         platforms:
           android-arm64:
+            # Every CPU build, not `compact`: that keeps only the oldest one, and
+            # newer phones would answer without their fast maths instructions.
             backends: [cpu]
-            cpu_profile: compact
           android-x64:
             backends: [cpu]
             cpu_profile: compact
