@@ -102,7 +102,7 @@ Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, i
         ..clipRect(Rect.fromLTWH(-w / 2, -h.toDouble(), w.toDouble(), h - 3.0 * ratio))
         ..scale(h / 105)
         ..translate(-50, -102.5);
-      if (pose == _poseHeld) canvas.clipRect(const Rect.fromLTRB(-50, -50, 150, 94)); // no ground, so no shadow on it
+      if (pose == _poseHeld) canvas.clipRect(const Rect.fromLTRB(-50, -50, 150, 89.5)); // no ground, so no shadow on it
       paintCoach(canvas, pose(t), look, her: her, full: true);
       canvas.restore();
     }

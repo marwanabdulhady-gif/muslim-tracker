@@ -296,7 +296,8 @@ class FloatingCoachService : Service() {
     private var orbAt: WindowManager.LayoutParams? = null
     private var card: FrameLayout? = null
     private var hero: Actor? = null // the coach on the open page
-    private var target: View? = null
+    private var door: FrameLayout? = null
+    private var target: View? = null // the door, while it's open
     private var caught = false // held over the ✕
     private var gliding: ValueAnimator? = null
 
@@ -780,6 +781,7 @@ class FloatingCoachService : Service() {
         place(at)
         at.x = if (atLeft) -orbWide else resources.displayMetrics.widthPixels
         drag(view, at)
+        addDoor()
         if (!add(view, at)) return
         orb = view
         orbAt = at
@@ -905,6 +907,9 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(live)
         gliding?.cancel()
         orb?.let { windows.removeView(it) }
+        door?.let { windows.removeView(it) }
+        door = null
+        target = null
         orb = null
         orbAt = null
     }
@@ -1028,10 +1033,11 @@ class FloatingCoachService : Service() {
         }, slow(230))
     }
 
-    private fun showTarget() {
-        if (target != null) return
-        caught = false
+    /** The way out. It's there before the coach is, so the coach stays in front of it. */
+    private fun addDoor() {
+        if (door != null) return
         val view = FrameLayout(this).apply {
+            visibility = View.GONE
             addView(
                 ImageView(context).apply {
                     setImageResource(R.drawable.floating_away)
@@ -1049,8 +1055,19 @@ class FloatingCoachService : Service() {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = dp(36)
         }
-        if (!add(view, at)) return
+        if (add(view, at)) door = view
+    }
+
+    private fun showTarget() {
+        val view = door ?: return
+        if (target != null) return
+        caught = false
         target = view
+        view.animate().cancel()
+        view.alpha = 1f
+        view.scaleX = 1f
+        view.scaleY = 1f
+        view.visibility = View.VISIBLE
         view.getChildAt(0).apply {
             translationY = dp(80).toFloat()
             animate().translationY(0f).setDuration(260).setInterpolator(OvershootInterpolator(1.4f)).start()
@@ -1074,7 +1091,7 @@ class FloatingCoachService : Service() {
         val gone = target ?: return
         target = null
         gone.animate().alpha(0f).setDuration(140).start()
-        main.postDelayed({ windows.removeView(gone) }, slow(160))
+        main.postDelayed({ if (target == null) gone.visibility = View.GONE }, slow(160))
     }
 
     // --------------------------------------------------------------- the page
@@ -1176,7 +1193,13 @@ class FloatingCoachService : Service() {
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
-        )
+        ).apply {
+            // Behind the bars at the top and bottom too.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
         if (!add(screen, at)) return
         card = screen
         hero = actor
