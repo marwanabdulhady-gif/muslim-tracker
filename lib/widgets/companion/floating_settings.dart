@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/companion_provider.dart';
@@ -20,8 +21,12 @@ class FloatingCoachRow extends ConsumerStatefulWidget {
 
 class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with WidgetsBindingObserver {
   bool _on = false;
-  bool _asked = false; // sent to the phone's settings, not back yet
   bool _refused = false; // came back without it being allowed
+
+  /// Sent to the phone's settings and not allowed yet. Kept, as the phone may
+  /// close the app while the user is there.
+  static bool get _asked => Hive.box('settings').get('floatingAsked') == true;
+  static set _asked(bool v) => v ? Hive.box('settings').put('floatingAsked', true) : Hive.box('settings').delete('floatingAsked');
 
   @override
   void initState() {
@@ -44,7 +49,6 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
   /// It can be hidden from outside the app, so ask the phone each time.
   Future<void> _look() async {
     if (_asked) {
-      _asked = false;
       if (await FloatingCoach.allowed()) return _turnOn();
       if (mounted) setState(() => _refused = true);
     }
@@ -53,6 +57,7 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
   }
 
   Future<void> _turnOn() async {
+    _asked = false;
     await updateFloatingCoach(ref, force: true);
     final on = await FloatingCoach.turnOn();
     if (!mounted) return;
@@ -87,8 +92,12 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
       ),
     );
     if (go != true) return;
+    await _askPhone();
+  }
+
+  Future<void> _askPhone() {
     _asked = true;
-    await FloatingCoach.askPermission();
+    return FloatingCoach.askPermission();
   }
 
   @override
@@ -126,14 +135,18 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
             padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l10n.get('floatBlocked'), style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
+              for (var i = 1; i <= 4; i++)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('$i. ${l10n.get('floatStep$i')}', style: context.text.bodyMedium?.copyWith(height: 1.5)),
+                ),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                PaperButton(label: l10n.get('floatAppInfo'), filled: true, onTap: FloatingCoach.openAppInfo),
+                PaperButton(label: l10n.get('floatRetry'), onTap: _askPhone),
+              ]),
               const SizedBox(height: 8),
-              PaperButton(
-                label: l10n.get('floatAppInfo'),
-                onTap: () {
-                  _asked = true;
-                  FloatingCoach.openAppInfo();
-                },
-              ),
+              Text(l10n.get('floatNoMenu'), style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),
             ]),
           ),
       ],

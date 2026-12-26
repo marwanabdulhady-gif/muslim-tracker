@@ -339,6 +339,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(calls.last, 'appInfo');
       expect(calls, isNot(contains('turnOn')));
+      await tester.tap(find.text(en.get('floatRetry')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(calls.last, 'askPermission');
+
+      // The phone closed the app meanwhile: the steps are still there.
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining(en.get('floatStep3')), findsOneWidget);
+      phone['allowed'] = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await drawn(tester, () => calls.contains('turnOn'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining(en.get('floatStep3')), findsNothing);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
