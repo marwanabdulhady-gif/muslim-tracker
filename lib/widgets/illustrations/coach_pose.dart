@@ -58,6 +58,7 @@ class CoachPose {
   Hand leftShape = Hand.rest, rightShape = Hand.rest;
   bool rightOver = true;
   Held held = Held.nothing;
+  double full = 1; // the glass
   double act = 0; // what the held thing does: tipping, or how far the pen got
 
   // Only seen when the whole coach is drawn.
@@ -560,10 +561,25 @@ CoachPose posePhone(double t) {
     ..nod = p.nod * (1 - up) + up * 1.7;
 }
 
-/// A glass of water, and lighter for it.
-CoachPose poseWater(double t) => poseTea(t)
-  ..sits = false
-  ..held = Held.water;
+/// Raises a glass of water to the user first, then drinks it down.
+CoachPose poseWater(double t) {
+  final p = _alive(t);
+  final cheers = _hold(t, 0.06, 0.18, 0.3, 0.42), drink = _hold(t, 0.3, 0.42, 0.72, 0.86), sip = _hold(t, 0.42, 0.5, 0.68, 0.74);
+  final up = math.max(cheers, drink), after = _hold(t, 0.72, 0.8, 0.88, 0.97);
+  const low = Offset(66, 80), out = Offset(84, 57), mouth = Offset(62.5, 53.5);
+  return p
+    ..held = Held.water
+    ..full = 1 - _ease(t, 0.46, 0.7) * 0.85 + _ease(t, 0.93, 1) * 0.85
+    ..act = sip * 1.5
+    ..rightElbow = _mix(const Offset(79, 84.5), _mix(const Offset(82, 78), const Offset(79, 75), drink), up)
+    ..right = low + (out - low) * cheers + (mouth - low) * drink
+    ..rightHand = _lerp(math.pi + 0.3, _lerp(3 * math.pi / 2 - 0.2, math.pi + 0.9, drink), up)
+    ..rightShape = Hand.grip
+    ..left = const Offset(43, 89)
+    ..nod = p.nod * (1 - up) - cheers * 0.6 - sip * 2.4 + after
+    ..turn = _lerp(p.turn, 0.35, up)
+    ..tilt = p.tilt * (1 - up) + cheers * 0.08 + after * 0.07;
+}
 
 /// Out in the night with a lantern, lighting one side and the other.
 CoachPose poseLantern(double t) {
@@ -925,20 +941,25 @@ void paintHeld(Canvas canvas, CoachPose p) {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.rotate(-p.act * 0.55);
+      if (water) canvas.scale(1.55); // clear water is easily missed
       final glass = Path()
         ..moveTo(-3.2, -6)
         ..quadraticBezierTo(-2, -1, -2.8, 4.8)
         ..quadraticBezierTo(0, 5.8, 2.8, 4.8)
         ..quadraticBezierTo(2, -1, 3.2, -6)
         ..close();
-      canvas.drawPath(glass, _fill(const Color(0xCCFDF6EA)));
+      canvas.drawPath(glass, _fill(water ? const Color(0xE6F1FAFF) : const Color(0xCCFDF6EA)));
       canvas.save();
       canvas.clipPath(glass);
-      canvas.drawRect(const Rect.fromLTRB(-5, -3.2, 5, 7), _fill(water ? const Color(0xFFA9D8EC) : const Color(0xFFC9682F)));
-      canvas.drawRect(const Rect.fromLTRB(0.8, -3.2, 5, 7), _fill(water ? const Color(0xFF83C0DC) : const Color(0xFFA64E22)));
+      if (water) {
+        canvas.rotate(p.act * 0.4); // stays level as the glass tips
+        canvas.translate(0, (1 - p.full) * 8.4);
+      }
+      canvas.drawRect(const Rect.fromLTRB(-9, -3.2, 9, 12), _fill(water ? const Color(0xFF6FC0E6) : const Color(0xFFC9682F)));
+      canvas.drawRect(const Rect.fromLTRB(0.8, -3.2, 9, 12), _fill(water ? const Color(0xFF45A3D3) : const Color(0xFFA64E22)));
       canvas.drawLine(const Offset(-1.6, -4.8), const Offset(-1.3, 3), _pen(const Color(0x99FFFFFF), 0.7));
       canvas.restore();
-      canvas.drawPath(glass, _pen(const Color(0xFF6A5548), 0.5));
+      canvas.drawPath(glass, _pen(water ? const Color(0xFF2F6E93) : const Color(0xFF6A5548), 0.5));
       canvas.restore();
     case Held.gift:
       final m = (p.left + p.right) / 2 + const Offset(0, -6);

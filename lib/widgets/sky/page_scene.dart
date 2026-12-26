@@ -340,7 +340,10 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                 label: deedWords[deed]!.ask.of(ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider)),
                 color: const Color(0xFF3F6350),
                 filled: true,
-                onTap: () => TogetherScreen.open(context, ref, deed),
+                onTap: () {
+                  _stage?.dismiss();
+                  TogetherScreen.open(context, ref, deed);
+                },
               ),
             ),
           _speech(size, zoom),

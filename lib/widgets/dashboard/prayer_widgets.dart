@@ -196,6 +196,8 @@ class NextPrayerCard extends ConsumerWidget {
       }
       key = '$label$title';
 
+      // On a narrow phone the button goes under the words instead of squeezing them.
+      final narrow = MediaQuery.sizeOf(context).width < 350;
       content = StickyNote(
         angle: -0.015,
         child: Column(
@@ -218,9 +220,10 @@ class NextPrayerCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (action != null) action,
+                if (action != null && !narrow) action,
               ],
             ),
+            if (action != null && narrow) ...[const SizedBox(height: 6), Align(alignment: AlignmentDirectional.centerStart, child: action)],
             if (pending.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(height: 1, color: const Color(0x333B3320)),
