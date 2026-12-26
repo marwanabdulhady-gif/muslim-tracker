@@ -52,9 +52,8 @@ no seconds promised.
   `vitality_test.dart` finder moved from position to the Increase label.
 
 ## Ranked reductions (next)
-1. Manual expense category defaults to last-used merchant category
-   (merchant learning already exists for bank import) — saves 1 tap +
-   1 decision on repeat merchants. Traced saving: 4→3 taps.
+1. ~~Manual expense category defaults to last-used merchant category~~
+   — done 2026-12-26 via note inference (below).
 2. Amount keypad first-focus already; keep. Do not add confirmation
    dialogs where undo exists (expense delete already undoable).
 3. Unhappy paths checked: empty amount blocked, double-submit guarded
@@ -62,3 +61,58 @@ no seconds promised.
    manual-city / manual-entry exits — but the vitality manual exit was
    ±1-only (thousands of taps) until the quick-adds above; re-check any
    future manual exit by tap count, not by existence.
+
+## Round 2026-12-26 — five journeys re-traced, two most expensive reduced
+
+Counting convention: from the Today overview, adult role; opening a
+section tile counts 1 tap; typing characters are not taps (fields and
+decisions counted separately). No visual/layout/colour change in this
+round — input behaviour only.
+
+| Journey | Traced path | Taps | Fields | Decisions |
+|---|---|---|---|---|
+| Prayer (current) | Today stamp "✓ prayed" (auto on-time) | 1 | 0 | 0 |
+| Prayer (pending bulk) | Today "log them all" + undo snackbar | 1 | 0 | 0 |
+| Manual expense (new, no note) | section → Add → amount (autofocus, category = last-used) → keyboard Done | 3 | 1 | 1 |
+| Manual expense (repeat last) | section → labelled repeat row (+ undo) | 2 | 0 | 0 |
+| Task (add todo) | section → tap field → type → Done (field stays focused: next todo = type + Done) | 3, then 1 each | 1 | 1 |
+| Task (main/focus) | section → tap field → type (autosaves per keystroke) → Done dismisses keyboard | 3 | 1 | 1 |
+| Task (complete) | section → tap row | 2 | 0 | 0 |
+| Water | section → tap glass dot (direct-set) | 2 | 0 | 0 |
+| Quran wird (khatma plan) | section → "✓ today's portion" chip (also ticks wird) | 2 | 0 | 0 |
+| Quran wird (no plan, 20 pages) | section → 2× +10 → wird check | 4 | 0 | 0 |
+
+### Most expensive, before → after
+
+1. **Manual vitality exact values (permission-denied exit) — was the
+   dead end.** Quick-add chips cannot land on an exact value:
+   8,432 steps = 8×+1000, +500, 68×−1 = 77 taps (+ open sheet + save
+   = **79**); 443 sleep minutes = 7×+60 + 23×+1 = 30 (+2 = **32**);
+   all three metrics exact (8,432 / 443 / 47) = **118 taps**.
+   Fix: the stepper value is now typeable in place (`editable:` opt-in
+   on vitality ×3, Quran pages, fitness minutes — same number, same
+   spot, no new surface). Tap value (selects all) → type → Done.
+   After: steps **79 → 5 taps + 1 field**; all three **118 → 11 taps
+   + 3 fields**. Eastern-Arabic digits accepted; commit clamps to
+   min–max, happens on Done *and* on tap-outside (tapping Save does
+   not unfocus by itself — a typed number must not be eaten), and an
+   empty/invalid entry reverts instead of zeroing. Live-commit while
+   typing was rejected: intermediate values (2 → 23 pages) would
+   inflate Quran XP, which awards by diff.
+2. **Quran pages exact, no plan:** 23 pages + wird check =
+   section + 2×+10 + 3×+1 + check = **7 taps → 5** (section, tap
+   value, type, Done, check) via the same editable stepper. Round
+   numbers stay cheaper on chips (20 pages = 4) — both paths kept.
+3. **Manual expense, known note, category ≠ last-used:** section →
+   Add → note field → type → category chip → Done = **5 taps + 2
+   fields → 4 taps**. The category now follows a known note as it is
+   typed (`categoryForNote`: learned merchant mapping first, then the
+   most recent expense with the same normalised note) until the user
+   picks a category by hand — a manual pick is never overridden, and
+   editing an existing expense never re-infers. Unknown notes keep
+   the last-used default, unchanged.
+
+Prayer, water, task-complete and plan-portion were already at budget
+(1–2 taps, 0 decisions) and were left alone. Pinned in
+`test/flow_cost_uxflow_test.dart` (typing, Arabic digits, clamp,
+empty-revert, tap-outside commit, note inference + manual override).

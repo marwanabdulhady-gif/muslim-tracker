@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/bank_sms.dart' show normalizeDigits;
 import 'package:flutter/services.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -341,6 +342,14 @@ class PickerField extends StatelessWidget {
 /// pattern): a ±1-only stepper makes logging 21 Quran pages cost 21 taps
 /// and 8,000 manual steps cost 8,000. Chips clamp at [max] and disable
 /// there, so a double-tap can never overshoot the cap.
+///
+/// [editable] makes the value itself typeable in place (same text, same
+/// spot — no new surface): quick-adds still cannot reach an exact value
+/// like 8,432 steps or 443 sleep minutes without dozens of ±1 taps
+/// (flow-cost audit 2026-12-26: 77 taps → tap value, type, Done).
+/// Typing commits on Done or on focus loss (tapping Save directly must
+/// not eat the typed number), clamps to [min]–[max], accepts
+/// Eastern-Arabic digits, and an empty/invalid entry reverts.
 class NumberStepper extends StatelessWidget {
   final int value;
   final int min;
@@ -349,6 +358,7 @@ class NumberStepper extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final String? unit;
   final List<int> quickAdds;
+  final bool editable;
 
   const NumberStepper({
     super.key,
@@ -359,6 +369,7 @@ class NumberStepper extends StatelessWidget {
     this.max = 999,
     this.unit,
     this.quickAdds = const [],
+    this.editable = false,
   });
 
   @override
@@ -390,6 +401,16 @@ class NumberStepper extends StatelessWidget {
           width: 58,
           child: Column(
             children: [
+              if (editable)
+                _StepperValueField(
+                  value: value,
+                  min: min,
+                  max: max,
+                  color: color,
+                  unit: unit,
+                  onChanged: onChanged,
+                )
+              else
               Semantics(
                 label: unit == null ? '$value' : '$value $unit',
                 liveRegion: true,
@@ -446,6 +467,128 @@ class NumberStepper extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The typeable value inside an editable [NumberStepper]: the same number
+/// in the same place, but tapping it opens the numeric keyboard with the
+/// value selected, so typing replaces it. Commit is clamped and happens
+/// on Done *and* on focus loss — tapping the sheet's Save with a typed
+/// number still focused must save that number, not the old one. Empty or
+/// invalid text reverts to the current value instead of zeroing it.
+class _StepperValueField extends StatefulWidget {
+  final int value;
+  final int min;
+  final int max;
+  final Color color;
+  final String? unit;
+  final ValueChanged<int> onChanged;
+
+  const _StepperValueField({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.color,
+    required this.unit,
+    required this.onChanged,
+  });
+
+  @override
+  State<_StepperValueField> createState() => _StepperValueFieldState();
+}
+
+class _StepperValueFieldState extends State<_StepperValueField> {
+  late final TextEditingController _controller =
+      TextEditingController(text: '${widget.value}');
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    if (_focus.hasFocus) {
+      // Select all: the next keystroke replaces the value instead of
+      // appending to it (8432 typed over 8000 must not become 80008432).
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    } else {
+      _commit();
+    }
+  }
+
+  void _commit() {
+    final raw = normalizeDigits(_controller.text)
+        .replaceAll(',', '')
+        .replaceAll('٬', '')
+        .replaceAll(' ', '')
+        .trim();
+    final parsed = int.tryParse(raw);
+    if (parsed == null) {
+      _controller.text = '${widget.value}';
+      return;
+    }
+    final clamped = parsed.clamp(widget.min, widget.max);
+    _controller.text = '$clamped';
+    if (clamped != widget.value) widget.onChanged(clamped);
+  }
+
+  @override
+  void didUpdateWidget(_StepperValueField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // +/- and quick-add taps move the value from outside; mirror it unless
+    // the user is mid-typing in this field.
+    if (!_focus.hasFocus && _controller.text != '${widget.value}') {
+      _controller.text = '${widget.value}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocusChange);
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      textField: true,
+      label: widget.unit == null ? '${widget.value}' : '${widget.value} ${widget.unit}',
+      child: TextField(
+        key: const ValueKey('stepper-value-input'),
+        controller: _controller,
+        focusNode: _focus,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹,٬ ]')),
+        ],
+        style: context.text.headlineMedium?.copyWith(color: widget.color, height: 1),
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.zero,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+        ),
+        onSubmitted: (_) => _focus.unfocus(),
+        // Tapping Save (or anywhere else) does not unfocus by itself, so
+        // commit explicitly on tap-outside — before the Save handler
+        // reads the sheet's local values.
+        onTapOutside: (_) {
+          _commit();
+          _focus.unfocus();
+        },
+      ),
     );
   }
 }

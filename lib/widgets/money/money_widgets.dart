@@ -6,6 +6,7 @@ import '../../data/docs/expenses.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/bank_sms.dart';
+import '../../logic/connectivity_flow.dart';
 import '../../providers/app_providers.dart';
 import '../../services/sms_reader.dart';
 import '../../theme/app_palette.dart';
@@ -296,6 +297,11 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
   final amount = TextEditingController(text: edit == null ? '' : money(edit.amount).replaceAll(',', ''));
   final note = TextEditingController(text: edit?.note ?? '');
   var cat = edit?.category ?? lastUsedCategory(ref.read(expensesProvider).items);
+  // A category the user picks by hand is final; until then, a known note
+  // ("قهوة" again) moves the default to its own category as they type,
+  // saving the category tap (flow-cost audit 2026-12-26). Editing an
+  // existing expense never re-infers over its saved category.
+  var catTouched = edit != null;
   String? error;
   await showModalBottomSheet(
     context: context,
@@ -347,12 +353,26 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   key: const ValueKey('expense-note'),
                   controller: note,
                   textInputAction: TextInputAction.done,
+                  onChanged: (text) {
+                    if (catTouched) return;
+                    final doc = ref.read(expensesProvider);
+                    final inferred = categoryForNote(doc.items, doc.merchantCats, text);
+                    if (inferred != null && inferred != cat) {
+                      setState(() => cat = inferred);
+                    }
+                  },
                   onSubmitted: (_) => save(),
                   style: context.text.titleMedium,
                   decoration: InputDecoration(labelText: '✎ ${l10n.get('spentOn')}'),
                 ),
                 const SizedBox(height: 12),
-                CategoryPicker(value: cat, onChanged: (c) => setState(() => cat = c)),
+                CategoryPicker(
+                    value: cat,
+                    onChanged: (c) => setState(() {
+                      cat = c;
+                      catTouched = true;
+                    }),
+                  ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -432,9 +452,15 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
                     subtitle: Text(l10n.get('bankSmsPrivacy')),
                     value: d.smsOn,
                     onChanged: (v) async {
-                      // Explain first, then the OS prompt — never cold.
-                      if (v && !await _confirmBankPriming(context)) return;
-                      if (v && !await SmsReader.requestPermission()) return;
+                      // The switch's own subtitle already explained what
+                      // reading does, so this tap is informed: go straight
+                      // to the OS prompt instead of a second explanation
+                      // dialog (one less tap to first value). Denial is not
+                      // a dead end either — say the one next step.
+                      if (v && !await SmsReader.requestPermission()) {
+                        if (context.mounted) _bankDeniedNextStep(context);
+                        return;
+                      }
                       ref.read(expensesProvider.notifier).setSms(v, since: v ? DateTime(DateTime.now().year, DateTime.now().month) : null);
                     },
                   ),
@@ -482,10 +508,10 @@ class AutoBankImportHost extends ConsumerStatefulWidget {
 
   const AutoBankImportHost({super.key, required this.child, this.readMessages, this.hasPermission, this.now});
 
-  static DateTime? _lastCheck;
+  static final _gate = AutoImportGate();
 
   /// Test seam: forget the throttle between widget tests.
-  static void resetThrottleForTest() => _lastCheck = null;
+  static void resetThrottleForTest() => _gate.reset();
 
   @override
   ConsumerState<AutoBankImportHost> createState() => _AutoBankImportHostState();
@@ -515,33 +541,53 @@ class _AutoBankImportHostState extends ConsumerState<AutoBankImportHost> with Wi
   }
 
   Future<void> _check() async {
-    final last = AutoBankImportHost._lastCheck;
-    if (last != null && _now.difference(last) < const Duration(minutes: 30)) return;
-    AutoBankImportHost._lastCheck = _now;
+    // Single-flight + throttle that only a real read consumes: turning
+    // reading on in Settings and coming back reads immediately instead
+    // of waiting out a throttle burned by an ineligible launch check.
+    final gate = AutoBankImportHost._gate;
+    if (!gate.tryBegin(_now)) return;
     try {
-      if (!SmsReader.supported && widget.readMessages == null) return;
+      if (!SmsReader.supported && widget.readMessages == null) {
+        gate.abandoned();
+        return;
+      }
       final doc = ref.read(expensesProvider);
-      if (!doc.smsOn) return;
+      if (!doc.smsOn) {
+        gate.abandoned();
+        return;
+      }
       final snooze = DateTime.tryParse(doc.smsSnoozeUntil);
-      if (snooze != null && _now.isBefore(snooze)) return;
+      if (snooze != null && _now.isBefore(snooze)) {
+        gate.abandoned();
+        return;
+      }
       final allowed = await (widget.hasPermission ?? SmsReader.hasPermission)();
-      if (!allowed || !mounted) return;
+      if (!allowed || !mounted) {
+        gate.abandoned();
+        return;
+      }
       final since = DateTime.tryParse(doc.smsSince) ??
           DateTime(DateTime.now().year, DateTime.now().month);
       final msgs = await (widget.readMessages ?? SmsReader.read)(since);
       final found = findSpendings(msgs, seen: doc.smsSeen.toSet());
+      gate.succeeded(_now);
       if (found.isEmpty || !mounted) return;
       await showModalBottomSheet(
         context: context,
         isScrollControlled: true,
+        // Hand the sheet the already-parsed result: it used to re-run
+        // findSpendings over the same inbox a second time.
         builder: (_) => FractionallySizedBox(
           heightFactor: 0.85,
-          child: BankImportList(messages: msgs),
+          child: BankImportList(messages: msgs, prefound: found),
         ),
       );
-    } catch (_) {
+    } catch (e, st) {
       // Automatic reading must never break launch; the manual bank button
-      // remains as the fallback.
+      // remains as the fallback. Not silent, though: log it and back off
+      // briefly so a transient failure recovers on a later resume.
+      debugPrint('AutoBankImportHost check failed: $e\n$st');
+      gate.failed(_now);
     }
   }
 
@@ -566,12 +612,34 @@ Future<bool> _confirmBankPriming(BuildContext context) async {
   return ok == true;
 }
 
+/// Denial is a state with one next step, never a silent dead end:
+/// the OS will not prompt forever, so point at the one place that
+/// can still grant it (and at the manual share fallback).
+void _bankDeniedNextStep(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(l10n.get('connBankDeniedNext'))),
+  );
+}
+
 /// Finds new spendings in bank messages and lets the user confirm each.
-Future<void> showBankSheet(BuildContext context, WidgetRef ref) async {
+///
+/// [explained] is true when the entry point already told the person
+/// what reading does (the Connected card row, the money-settings
+/// switch subtitle): their tap was informed, so skip the priming
+/// dialog and go straight to the OS prompt — one less tap to the
+/// first confirmed expense. Entry points with no explanation keep
+/// the priming dialog; the OS prompt is never cold.
+Future<void> showBankSheet(BuildContext context, WidgetRef ref, {bool explained = false}) async {
   final doc = ref.read(expensesProvider);
   if (!doc.smsOn || !await SmsReader.hasPermission()) {
     if (!context.mounted) return;
-    if (!await _confirmBankPriming(context) || !await SmsReader.requestPermission()) return;
+    if (!explained && !await _confirmBankPriming(context)) return;
+    if (!context.mounted) return;
+    if (!await SmsReader.requestPermission()) {
+      if (context.mounted) _bankDeniedNextStep(context);
+      return;
+    }
     final now = DateTime.now();
     ref.read(expensesProvider.notifier).setSms(true, since: DateTime(now.year, now.month));
   }
@@ -586,7 +654,11 @@ Future<void> showBankSheet(BuildContext context, WidgetRef ref) async {
 class BankImportList extends ConsumerStatefulWidget {
   /// Messages to use instead of the inbox (tests).
   final List<SmsMessage>? messages;
-  const BankImportList({super.key, this.messages});
+
+  /// Spendings the automatic check already parsed from [messages];
+  /// passing them avoids parsing the same inbox twice per launch.
+  final List<BankTxn>? prefound;
+  const BankImportList({super.key, this.messages, this.prefound});
 
   @override
   ConsumerState<BankImportList> createState() => _BankImportListState();
@@ -594,6 +666,11 @@ class BankImportList extends ConsumerStatefulWidget {
 
 class _BankImportListState extends ConsumerState<BankImportList> {
   List<BankTxn>? _found;
+
+  /// Refs that look already recorded by hand: shown, explained in the
+  /// row's existing subtitle, but not pre-ticked (no duplicate by
+  /// default; one tap re-includes).
+  final _alreadyRecorded = <String>{};
   final _picked = <String>{};
   final _cats = <String, String>{};
   String? _error;
@@ -605,16 +682,28 @@ class _BankImportListState extends ConsumerState<BankImportList> {
   }
 
   Future<void> _load() async {
+    if (_error != null && mounted) {
+      setState(() {
+        _error = null;
+        _found = null;
+      });
+    }
     try {
       final doc = ref.read(expensesProvider);
       final since = DateTime.tryParse(doc.smsSince) ?? DateTime(DateTime.now().year, DateTime.now().month);
       final msgs = widget.messages ?? await SmsReader.read(since);
       final seen = doc.smsSeen.toSet();
-      final found = findSpendings(msgs, seen: seen);
+      final found = widget.prefound ?? findSpendings(msgs, seen: seen);
       if (!mounted) return;
       setState(() {
         _found = found;
-        _picked.addAll(found.map((f) => f.ref));
+        for (final f in found) {
+          if (likelyAlreadyRecorded(f, doc.items)) {
+            _alreadyRecorded.add(f.ref);
+          } else {
+            _picked.add(f.ref);
+          }
+        }
       });
       // The model takes a while: what it finds is added to the list when ready.
       final extra = extraSmsReader;
@@ -622,11 +711,25 @@ class _BankImportListState extends ConsumerState<BankImportList> {
       final got = {for (final f in found) f.ref};
       final unread = msgs.where((m) => !smsRefMatches(m, seen) && !got.contains(smsRef(m)) && looksLikeBank(m)).toList();
       if (unread.isEmpty) return;
-      final more = await extra(ref, unread);
+      // The model is a bonus pass: its failure must not replace the
+      // spendings already found with an error screen.
+      final List<BankTxn> more;
+      try {
+        more = await extra(ref, unread);
+      } catch (e) {
+        debugPrint('bank extra reader failed: $e');
+        return;
+      }
       if (!mounted || more.isEmpty) return;
       setState(() {
         _found = [...found, ...more]..sort((a, b) => b.date.compareTo(a.date));
-        _picked.addAll(more.map((f) => f.ref));
+        for (final f in more) {
+          if (likelyAlreadyRecorded(f, doc.items)) {
+            _alreadyRecorded.add(f.ref);
+          } else {
+            _picked.add(f.ref);
+          }
+        }
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -677,7 +780,14 @@ class _BankImportListState extends ConsumerState<BankImportList> {
             const SizedBox(height: 8),
             Expanded(
               child: _error != null
-                  ? Center(child: Text(l10n.get('bankReadFailed')))
+                  ? Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(l10n.get('bankReadFailed'), textAlign: TextAlign.center),
+                        // Not a dead end: after fixing the permission the
+                        // sheet itself can try again.
+                        TextButton(onPressed: _load, child: Text(l10n.get('backupRetry'))),
+                      ]),
+                    )
                   : found == null
                       ? const Center(child: CircularProgressIndicator())
                       : found.isEmpty
@@ -720,7 +830,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   subtitle: Text(
-                                    '${l10n.get('txn_${t.kind.name}')} · ${catLabel(_catFor(t), l10n)}${_isLearned(t) ? ' · ${l10n.get('bankLearned')}' : ''} · ${t.date.day}/${t.date.month}',
+                                    '${l10n.get('txn_${t.kind.name}')} · ${catLabel(_catFor(t), l10n)}${_isLearned(t) ? ' · ${l10n.get('bankLearned')}' : ''}${_alreadyRecorded.contains(t.ref) ? ' · ${l10n.get('bankAlreadyRecorded')}' : ''} · ${t.date.day}/${t.date.month}',
                                   ),
                                 );
                               },

@@ -271,7 +271,7 @@ class AssistantExpenseSheet extends ConsumerWidget {
 /// add-health link, or from a native health reading the user just asked for.
 /// Merges with what is already saved today; the proposal itself writes
 /// nothing, and [source] records where the confirmed numbers came from.
-class AssistantHealthSheet extends ConsumerWidget {
+class AssistantHealthSheet extends ConsumerStatefulWidget {
   final AssistantHealthDraft draft;
   final VitalityInputSource source;
   const AssistantHealthSheet({
@@ -281,8 +281,16 @@ class AssistantHealthSheet extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AssistantHealthSheet> createState() => _AssistantHealthSheetState();
+}
+
+class _AssistantHealthSheetState extends ConsumerState<AssistantHealthSheet> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final draft = widget.draft;
     final parts = [
       if (draft.steps != null) '${draft.steps} ${l10n.get('vitalitySteps')}',
       if (draft.sleepMinutes != null) '${draft.sleepMinutes} ${l10n.get('vitalitySleep')}',
@@ -301,24 +309,39 @@ class AssistantHealthSheet extends ConsumerWidget {
             Text(parts.join(' · '), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () async {
-                await ref.read(vitalityProvider.notifier).saveConfirmed(
-                      steps: draft.steps,
-                      sleepMinutes: draft.sleepMinutes,
-                      exerciseMinutes: draft.exerciseMinutes,
-                      source: source,
-                    );
-                if (context.mounted) {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.get('share_saved'))),
-                  );
-                }
-              },
+              // Disabled while saving: a second tap during the await used
+              // to save again and pop a second time — closing the page
+              // under the sheet. A failed save stays open to retry.
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() => _busy = true);
+                      try {
+                        await ref.read(vitalityProvider.notifier).saveConfirmed(
+                              steps: draft.steps,
+                              sleepMinutes: draft.sleepMinutes,
+                              exerciseMinutes: draft.exerciseMinutes,
+                              source: widget.source,
+                            );
+                      } catch (_) {
+                        if (mounted) {
+                          setState(() => _busy = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.get('unexpectedError'))),
+                          );
+                        }
+                        return;
+                      }
+                      if (!mounted) return;
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.get('share_saved'))),
+                      );
+                    },
               child: Text(l10n.get('share_health_action')),
             ),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
               child: Text(l10n.get('cancel')),
             ),
           ],

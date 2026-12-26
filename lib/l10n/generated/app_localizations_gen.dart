@@ -3107,6 +3107,36 @@ abstract class AppLocalizationsGen {
   /// **'On — reads by itself when you open the app and asks you to confirm'**
   String get connBankAuto;
 
+  /// No description provided for @connBankOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off — turn on and bank purchases are read on your phone only and shown for you to confirm; codes are skipped'**
+  String get connBankOffHint;
+
+  /// No description provided for @connBankNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'On in the app, but the phone permission is off — tap Enable to allow it again'**
+  String get connBankNeedsPermission;
+
+  /// No description provided for @connBankDeniedNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was read. To allow it later: phone Settings > Apps > Korrasti > Permissions > SMS. Or share a bank message to the app manually.'**
+  String get connBankDeniedNext;
+
+  /// No description provided for @connNotifDeniedNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications stayed off. To allow them later: phone Settings > Apps > Korrasti > Notifications.'**
+  String get connNotifDeniedNext;
+
+  /// No description provided for @bankAlreadyRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'looks already recorded by you'**
+  String get bankAlreadyRecorded;
+
   /// No description provided for @connWhatsApp.
   ///
   /// In en, this message translates to:

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/expenses.dart';
 import '../../logic/calendar_ics.dart';
+import '../../logic/connectivity_flow.dart';
 import '../../logic/health_source.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/user_role.dart';
@@ -178,8 +179,14 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
           action: _notif == false
               ? TextButton(
                   onPressed: () async {
-                    await NotificationService.requestPermission();
+                    final granted = await NotificationService.requestPermission();
                     await _load();
+                    // Denial must not be a silent dead end: one next step.
+                    if (!granted && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.get('connNotifDeniedNext'))),
+                      );
+                    }
                   },
                   child: Text(l10n.get('connEnable')),
                 )
@@ -200,12 +207,19 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
             city.isCustom ? l10n.get('connLocationMine') : l10n.get('connLocationManual'),
             on: city.isCustom),
         if (SmsReader.supported && role != UserRole.child)
+          // Honest state, one next step: "on in the app but the phone
+          // permission is off" is its own state (not "Off"), and the
+          // off state explains the benefit here so the Enable tap is
+          // informed and can go straight to the OS prompt.
           row('🏦', l10n.get('connBankSms'),
-              smsOn && (_sms ?? false)
-                  ? l10n.get('connBankAuto')
-                  : l10n.get('connOff'),
-              on: smsOn && (_sms ?? false),
-              action: smsOn && (_sms ?? false)
+              switch (bankLinkState(smsOn: smsOn, permission: _sms)) {
+                BankLinkState.unknown => '…',
+                BankLinkState.on => l10n.get('connBankAuto'),
+                BankLinkState.needsPermission => l10n.get('connBankNeedsPermission'),
+                BankLinkState.off => l10n.get('connBankOffHint'),
+              },
+              on: bankLinkState(smsOn: smsOn, permission: _sms) == BankLinkState.on,
+              action: bankLinkState(smsOn: smsOn, permission: _sms) == BankLinkState.on
                   ? TextButton(
                       onPressed: () {
                         ref.read(expensesProvider.notifier).setSms(false);
@@ -214,7 +228,7 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
                     )
                   : TextButton(
                       onPressed: () async {
-                        await showBankSheet(context, ref);
+                        await showBankSheet(context, ref, explained: true);
                         await _load();
                       },
                       child: Text(l10n.get('connEnable')),

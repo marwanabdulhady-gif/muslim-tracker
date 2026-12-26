@@ -204,6 +204,30 @@ void main() {
   });
 
 
+  testWidgets('import does not pre-tick what was already recorded by hand', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final today = DateTime.now();
+    await tester.pumpWidget(host(const SizedBox()));
+    await tester.pump(const Duration(milliseconds: 300));
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold)));
+    // Typed in by hand at noon; the bank text arrives at night.
+    container.read(expensesProvider.notifier).add(dayKey(today), 40, category: 'transport', note: 'Uber');
+    await tester.pumpWidget(host(BankImportList(messages: [
+      sms('AlRajhiBank', 'شراء\nمبلغ: SAR 40\nلدى: Uber', today),
+      sms('AlRajhiBank', 'شراء\nمبلغ: SAR 15\nلدى: Starbucks', today),
+    ])));
+    await tester.pump(const Duration(milliseconds: 500));
+    // Both shown and explained, but only the new one pre-ticked: no
+    // duplicate by default, one tap re-includes the Uber row.
+    expect(find.textContaining('looks already recorded by you'), findsOneWidget);
+    expect(find.text('Add 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+
   testWidgets('later snoozes the automatic prompt, total and select-all work', (tester) async {
     AutoBankImportHost.resetThrottleForTest();
     tester.view.physicalSize = const Size(1080, 2400);

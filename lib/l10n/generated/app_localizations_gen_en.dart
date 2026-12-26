@@ -1619,6 +1619,25 @@ class AppLocalizationsGenEn extends AppLocalizationsGen {
       'On — reads by itself when you open the app and asks you to confirm';
 
   @override
+  String get connBankOffHint =>
+      'Off — turn on and bank purchases are read on your phone only and shown for you to confirm; codes are skipped';
+
+  @override
+  String get connBankNeedsPermission =>
+      'On in the app, but the phone permission is off — tap Enable to allow it again';
+
+  @override
+  String get connBankDeniedNext =>
+      'Nothing was read. To allow it later: phone Settings > Apps > Korrasti > Permissions > SMS. Or share a bank message to the app manually.';
+
+  @override
+  String get connNotifDeniedNext =>
+      'Notifications stayed off. To allow them later: phone Settings > Apps > Korrasti > Notifications.';
+
+  @override
+  String get bankAlreadyRecorded => 'looks already recorded by you';
+
+  @override
   String get connWhatsApp => 'WhatsApp';
 
   @override

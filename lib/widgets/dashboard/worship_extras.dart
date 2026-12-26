@@ -148,6 +148,7 @@ class KhatmaBlock extends ConsumerWidget {
               color: color,
               unit: l10n.get('pages'),
               quickAdds: const [5, 10],
+              editable: true,
               onChanged: setPages,
             ),
           ],

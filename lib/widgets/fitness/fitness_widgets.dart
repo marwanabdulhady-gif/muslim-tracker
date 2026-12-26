@@ -175,7 +175,7 @@ Future<void> showLogMinutesSheet(BuildContext context, WidgetRef ref, Sport spor
                 ],
               ),
               const SizedBox(height: 12),
-              Center(child: NumberStepper(value: minutes, max: 600, color: c, unit: l10n.get('minutes'), onChanged: (v) => setState(() => minutes = v))),
+              Center(child: NumberStepper(value: minutes, max: 600, color: c, editable: true, unit: l10n.get('minutes'), onChanged: (v) => setState(() => minutes = v))),
               const SizedBox(height: 10),
               Wrap(
                 alignment: WrapAlignment.center,

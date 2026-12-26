@@ -1587,6 +1587,25 @@ class AppLocalizationsGenAr extends AppLocalizationsGen {
       'شغالة — بتقرا لوحدها لما تفتح التطبيق وتعرض عليك تأكد';
 
   @override
+  String get connBankOffHint =>
+      'مقفولة — شغّلها وعمليات البنك هتتقرا على موبايلك بس وتتعرض عليك تأكدها، والأكواد بتتجاهل';
+
+  @override
+  String get connBankNeedsPermission =>
+      'شغالة في التطبيق بس إذن الموبايل مقفول — دوس تفعيل عشان تسمح بيه تاني';
+
+  @override
+  String get connBankDeniedNext =>
+      'مفيش حاجة اتقرت. عشان تسمح بعدين: إعدادات الموبايل > التطبيقات > كراستي > الأذونات > الرسائل. أو شارك رسالة البنك للتطبيق يدويًا.';
+
+  @override
+  String get connNotifDeniedNext =>
+      'الإشعارات فضلت مقفولة. عشان تسمح بيها بعدين: إعدادات الموبايل > التطبيقات > كراستي > الإشعارات.';
+
+  @override
+  String get bankAlreadyRecorded => 'شكلها متسجلة منك قبل كده';
+
+  @override
   String get connWhatsApp => 'واتساب';
 
   @override

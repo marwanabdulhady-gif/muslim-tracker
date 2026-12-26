@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../logic/bank_sms.dart' show normalizeMerchantKey;
+import '../../logic/bank_sms.dart' show learnedCategoryFor, normalizeMerchantKey;
 import 'synced_doc.dart';
 
 /// A spending category: emoji + l10n key.
@@ -33,6 +33,28 @@ ExpenseCategory expenseCategory(String id) =>
 /// and decision on repeat spending). Falls back to 'food'.
 String lastUsedCategory(List<Expense> items) =>
     items.isEmpty ? 'food' : items.last.category;
+
+/// Category for a note the user has spent on before (flow-cost audit
+/// 2026-12-26): typing "قهوة" again used to still cost a category tap
+/// whenever the last expense was something else. The user's own learned
+/// merchant mapping wins; otherwise the most recent expense with the
+/// same normalised note. Null when the note is new — the caller keeps
+/// the last-used default and the user picks as before. Only ever a
+/// default: a manual category tap afterwards always overrides it.
+String? categoryForNote(
+  List<Expense> items,
+  Map<String, String> merchantCats,
+  String note,
+) {
+  final key = normalizeMerchantKey(note);
+  if (key.isEmpty) return null;
+  final learned = learnedCategoryFor(note, merchantCats);
+  if (learned != null) return learned;
+  for (final e in items.reversed) {
+    if (normalizeMerchantKey(e.note) == key) return e.category;
+  }
+  return null;
+}
 
 /// Currencies offered in the picker (the user's choice is saved in the doc).
 const expenseCurrencies = ['SAR', 'EGP', 'AED', 'KWD', 'QAR', 'USD', 'EUR'];
