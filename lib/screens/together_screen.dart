@@ -62,7 +62,7 @@ class TogetherScreen extends ConsumerStatefulWidget {
       case Deed.water || Deed.iftar:
         break;
     }
-    PaperSounds.play(PaperSound.check);
+    if (deed != Deed.quran) PaperSounds.play(PaperSound.check);
   }
 
   @override
@@ -91,7 +91,7 @@ class _TogetherScreenState extends ConsumerState<TogetherScreen> {
     String say(Say s) => s.named(name).of(lang, her: her);
     final task = deed == Deed.task ? ref.watch(dailyEntryProvider).mainTask.trim() : '';
     final gentle = deed == Deed.sport && ref.watch(ambienceProvider).resting;
-    return Scaffold(
+    return QuietPlace(on: deed == Deed.prayer || deed == Deed.quran, child: Scaffold(
       backgroundColor: p.paper,
       body: Airy(
         child: PaperBackground(
@@ -136,6 +136,6 @@ class _TogetherScreenState extends ConsumerState<TogetherScreen> {
           ]),
         ),
       ),
-    );
+    ));
   }
 }

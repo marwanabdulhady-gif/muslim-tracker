@@ -18,6 +18,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../data/together_lines.dart';
 import '../../screens/together_screen.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart' show coachColor;
 import '../illustrations/base.dart';
@@ -205,7 +206,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       if (_walk.isAnimating || (_stage?.out.value ?? false)) return;
       HapticFeedback.lightImpact();
       final around = ref.read(ambienceProvider), about = pageLines[widget.page] ?? anyPageLines, season = seasonSays(around);
-      if (_now == CoachMood.highFive) return act(CoachMood.jump, highFiveLines); // you met its hand
+      if (_now == CoachMood.highFive) {
+        // you met its hand
+        PaperSounds.play(PaperSound.land);
+        return act(CoachMood.jump, highFiveLines);
+      }
       final n = _taps++;
       // about the page and about the season in turn
       final lines = season.isNotEmpty && n.isOdd ? [season[n ~/ 2 % season.length]] : [about[(season.isEmpty ? n : n ~/ 2) % about.length]];
