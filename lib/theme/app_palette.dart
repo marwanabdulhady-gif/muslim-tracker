@@ -1,5 +1,19 @@
 import 'package:flutter/material.dart';
 
+/// Coloured light falling on the paper: which colour and how much of it.
+@immutable
+class PaperTint {
+  final Color color;
+  final double amount;
+  const PaperTint(this.color, this.amount);
+
+  @override
+  bool operator ==(Object other) => other is PaperTint && other.color == color && other.amount == amount;
+
+  @override
+  int get hashCode => Object.hash(color, amount);
+}
+
 /// Journal design colors. Read with `context.palette`.
 ///
 /// The app is drawn like a real notebook: cream [paper] with [ruled] lines
@@ -44,6 +58,31 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.heroGradient,
     this.isKid = false,
   });
+
+  /// This paper in the light of [t]. Only the paper changes, never the ink, so
+  /// everything stays as easy to read.
+  AppPalette under(PaperTint t) {
+    Color l(Color c, double a) => Color.lerp(c, t.color, t.amount * a)!;
+    return AppPalette(
+      paper: l(paper, 0.85),
+      ruled: Color.lerp(ruled, Color.lerp(t.color, ink, 0.18), t.amount * 0.35)!,
+      margin: margin,
+      ink: ink,
+      muted: Color.lerp(muted, ink, 0.14)!,
+      pen: pen,
+      highlighter: highlighter,
+      card: l(card, 0.42),
+      cardAlt: l(cardAlt, 0.5),
+      border: Color.lerp(border, ink, 0.06)!,
+      kraft: kraft,
+      accent: accent,
+      success: success,
+      shadow: shadow,
+      tapes: tapes,
+      heroGradient: heroGradient,
+      isKid: isKid,
+    );
+  }
 
   @override
   AppPalette copyWith({

@@ -1,0 +1,123 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/feast_provider.dart';
+import '../providers/rukhsah_provider.dart';
+import '../providers/seasonal_provider.dart';
+import 'day_light.dart';
+import 'feast.dart';
+import 'prayer_schedule.dart';
+import 'seasonal_resolver.dart';
+
+/// What floats across the pages.
+enum Drift {
+  /// Specks of dust in the window's light.
+  motes,
+
+  /// Fireflies, after dark.
+  fireflies,
+
+  /// Small gold stars, in Ramadan and on the nights of the Hijri year.
+  stars,
+
+  /// Leaves, on autumn days.
+  leaves,
+
+  /// Bits of coloured paper, on Eid al-Fitr.
+  confetti,
+
+  /// Slow petals, on days of rest.
+  petals,
+}
+
+/// The time of year outside, by the month.
+enum Weather {
+  winter,
+  spring,
+  summer,
+  autumn;
+
+  static Weather of(int month) => switch (month) {
+        12 || 1 || 2 => winter,
+        <= 5 => spring,
+        <= 9 => summer,
+        _ => autumn,
+      };
+}
+
+/// What the whole app goes by when it moves and changes: the hour, the season,
+/// Friday, and days of rest. Every page asks here, so they all agree.
+///
+/// A day of rest comes first for how things move and what the coach does; the
+/// season's decorations stay. Nothing on the screen ever says why it's calm.
+class Ambience {
+  final DayLight light;
+  final SeasonalEvent season;
+  final Weather weather;
+  final bool friday, resting;
+
+  /// The coach neither eats nor drinks.
+  final bool fasting;
+
+  /// How far along the season is: the sheep, Ramadan's lanterns, the moon.
+  final Feast feast;
+  const Ambience({
+    required this.light,
+    this.season = SeasonalEvent.none,
+    this.weather = Weather.spring,
+    this.friday = false,
+    this.resting = false,
+    this.fasting = false,
+    this.feast = const Feast(),
+  });
+
+  bool get eid => season == SeasonalEvent.eidFitr || season == SeasonalEvent.eidAdha;
+
+  bool get ramadan => season == SeasonalEvent.ramadan || season == SeasonalEvent.lastTenNights;
+
+  /// The time to break the fast, for whoever is fasting.
+  bool get breaking => ramadan && !resting && light.part == DayPart.maghrib;
+
+  /// The little sheep is about, growing until the feast.
+  bool get sheep => feast.sheep != null;
+
+  Drift get drift {
+    if (resting) return Drift.petals;
+    if (season == SeasonalEvent.eidFitr) return Drift.confetti;
+    if (season != SeasonalEvent.none && (season != SeasonalEvent.dhulHijjah || light.isNight)) return Drift.stars;
+    if (light.sun == null) return Drift.fireflies;
+    return weather == Weather.autumn ? Drift.leaves : Drift.motes;
+  }
+
+  /// How many of them there are, of what a page can hold.
+  double get plenty => resting ? 0.6 : (eid || friday || season == SeasonalEvent.lastTenNights ? 1 : 0.7);
+
+  /// How fast things move: 1 on an ordinary day.
+  double get pace {
+    if (resting) return 0.6;
+    if (eid) return 1.4;
+    return light.isNight ? 0.6 : 1;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Ambience && other.light == light && other.season == season && other.weather == weather && other.friday == friday && other.resting == resting &&
+      other.fasting == fasting && other.feast == feast;
+
+  @override
+  int get hashCode => Object.hash(light, season, weather, friday, resting, fasting, feast);
+}
+
+final ambienceProvider = Provider<Ambience>((ref) {
+  final light = ref.watch(dayLightProvider), season = ref.watch(seasonalProvider).event, resting = ref.watch(restingProvider);
+  final ramadan = season == SeasonalEvent.ramadan || season == SeasonalEvent.lastTenNights;
+  return Ambience(
+    light: light,
+    season: season,
+    weather: ref.watch(timeProvider.select((t) => Weather.of(t.month))),
+    friday: ref.watch(timeProvider.select((t) => t.weekday == DateTime.friday)),
+    resting: resting,
+    feast: ref.watch(feastProvider),
+    // also when the look of Ramadan was picked by hand
+    fasting: ref.watch(fastingProvider) || (ramadan && !resting && (light.part == DayPart.fajr || light.sun != null)),
+  );
+});

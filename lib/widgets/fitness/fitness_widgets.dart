@@ -18,6 +18,7 @@ import '../journal/sketch.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 String sportName(Sport s, AppLocalizations l10n) => s.custom ? (s.name ?? '') : l10n.get(s.nameKey!);
 
@@ -54,7 +55,7 @@ class FitnessPanel extends ConsumerWidget {
         const SizedBox(height: 16),
         Row(
           children: [
-            Expanded(child: Text('🏅 ${l10n.get('mySports')}', style: context.text.headlineSmall)),
+            Expanded(child: InkText('🏅 ${l10n.get('mySports')}', style: context.text.headlineSmall)),
             SketchRing(
               progress: (todayMin / 30).clamp(0.0, 1.0),
               size: 48,
@@ -235,7 +236,7 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                   controller: name,
                   autofocus: true,
                   style: context.text.titleMedium,
-                  decoration: InputDecoration(labelText: '✎ ${l10n.get('sportName')}'),
+                  decoration: InputDecoration(label: InkText('✎ ${l10n.get('sportName')}')),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -298,7 +299,7 @@ class PlanCard extends ConsumerWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              const Text('📋', style: TextStyle(fontSize: 26)),
+              const InkText('📋', style: TextStyle(fontSize: 26)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -374,7 +375,7 @@ class PlanCard extends ConsumerWidget {
             Row(children: [
               InkStamp(center: '✓', color: p.accent, size: 56),
               const SizedBox(width: 10),
-              Expanded(child: Text(l10n.get('planComplete'), style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614)))),
+              Expanded(child: InkText(l10n.get('planComplete'), style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614)))),
             ])
           else ...[
             Text('${l10n.get('todaySession')}: ${s.title} · ${s.minutes} ${l10n.get('minShort')}',
@@ -411,7 +412,7 @@ class PlanCard extends ConsumerWidget {
                     seed: 99,
                     fill: plan.color.withValues(alpha: 0.15),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    child: Text('✓ ${l10n.get('sessionDone')}',
+                    child: InkText('✓ ${l10n.get('sessionDone')}',
                         style: context.text.titleMedium?.copyWith(color: plan.color)),
                   ),
                 ),
@@ -441,7 +442,7 @@ Future<void> showPlanPicker(BuildContext context, WidgetRef ref) async {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             children: [
-              Text('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
+              InkText('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
               const SizedBox(height: 10),
               for (var i = 0; i < trainingPlans.length; i++)
                 Padding(
@@ -513,6 +514,6 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: context.text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
+        child: InkText(text, style: context.text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
       );
 }

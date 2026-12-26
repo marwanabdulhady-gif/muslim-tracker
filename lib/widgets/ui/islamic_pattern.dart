@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../illustrations/flipbook.dart';
 
 /// A faint tiled eight-point star (Khatam) pattern used behind hero areas.
 /// With [animate] the tiles drift very slowly to give the header some life.
@@ -21,36 +22,20 @@ class IslamicPattern extends StatefulWidget {
   State<IslamicPattern> createState() => _IslamicPatternState();
 }
 
-class _IslamicPatternState extends State<IslamicPattern> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 40),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.animate) _c.repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
+class _IslamicPatternState extends State<IslamicPattern> with FlipbookState {
+  static const _pages = 400; // one tile across
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return IgnorePointer(
       child: RepaintBoundary(
         child: AnimatedBuilder(
-          animation: _c,
+          animation: page,
           builder: (context, _) => CustomPaint(
             painter: _StarPainter(
               color: widget.color.withValues(alpha: widget.opacity),
               tile: widget.tile,
-              shift: reduceMotion ? 0 : _c.value,
+              shift: reduceMotion || !widget.animate ? 0 : page.value % _pages / _pages,
             ),
             size: Size.infinite,
           ),

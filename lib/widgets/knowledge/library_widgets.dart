@@ -10,13 +10,16 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
+import '../illustrations/figures.dart';
 import '../illustrations/scenes.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 /// Ink colors to tell library items apart.
 const libColors = [
@@ -50,7 +53,7 @@ class LibraryShelf extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('📚 ${l10n.get('myLibrary')}', style: context.text.headlineSmall)),
+            Expanded(child: InkText('📚 ${l10n.get('myLibrary')}', style: context.text.headlineSmall)),
             TapScale(
               onTap: () => showAddLibrarySheet(context, ref),
               child: SketchBorder(
@@ -69,8 +72,15 @@ class LibraryShelf extends ConsumerWidget {
         if (items.isEmpty)
           StickyNote(
             angle: -0.01,
-            child: Text(l10n.get('libraryEmpty'),
-                style: context.text.titleMedium?.copyWith(color: const Color(0xFF3B3320))),
+            child: Row(
+              children: [
+                const CoachAvatar(size: 64, mood: CoachMood.read),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: InkText(l10n.get('libraryEmpty'), style: context.text.titleMedium?.copyWith(color: const Color(0xFF3B3320))),
+                ),
+              ],
+            ),
           ),
         for (var i = 0; i < active.length; i++) ...[
           LibraryCard(item: active[i], index: i)
@@ -81,7 +91,7 @@ class LibraryShelf extends ConsumerWidget {
         ],
         if (finished.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text('🏅 ${l10n.get('finishedItems')} (${finished.length})',
+          InkText('🏅 ${l10n.get('finishedItems')} (${finished.length})',
               style: context.text.titleMedium?.copyWith(color: p.muted)),
           const SizedBox(height: 8),
           Wrap(
@@ -138,7 +148,7 @@ class LibraryCard extends ConsumerWidget {
                           style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w800)),
                       Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleLarge),
                       if (item.author.isNotEmpty)
-                        Text('✍ ${item.author}', style: context.text.labelMedium?.copyWith(color: p.muted)),
+                        InkText('✍ ${item.author}', style: context.text.labelMedium?.copyWith(color: p.muted)),
                       if (cleanLink(item.url) case final link?) ...[
                         const SizedBox(height: 4),
                         LinkChip(link: link, color: color),
@@ -158,9 +168,9 @@ class LibraryCard extends ConsumerWidget {
                     if (v == 'link') _editLink(context, ref, item);
                   },
                   itemBuilder: (_) => [
-                    PopupMenuItem(value: 'link', child: Text('🔗 ${l10n.get(item.url.isEmpty ? 'libAddLink' : 'libEditLink')}')),
-                    PopupMenuItem(value: 'finish', child: Text('🏅 ${l10n.get('markFinished')}')),
-                    PopupMenuItem(value: 'delete', child: Text('🗑 ${l10n.get('delete')}')),
+                    PopupMenuItem(value: 'link', child: InkText('🔗 ${l10n.get(item.url.isEmpty ? 'libAddLink' : 'libEditLink')}')),
+                    PopupMenuItem(value: 'finish', child: InkText('🏅 ${l10n.get('markFinished')}')),
+                    PopupMenuItem(value: 'delete', child: InkText('🗑 ${l10n.get('delete')}')),
                   ],
                 ),
               ],
@@ -307,7 +317,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('📚 ${l10n.get('addToLibrary')}', style: context.text.headlineSmall),
+                  InkText('📚 ${l10n.get('addToLibrary')}', style: context.text.headlineSmall),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -339,12 +349,12 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                   TextField(
                     controller: title,
                     style: context.text.titleMedium,
-                    decoration: InputDecoration(labelText: '✎ ${l10n.get('libTitle')}'),
+                    decoration: InputDecoration(label: InkText('✎ ${l10n.get('libTitle')}')),
                   ),
                   TextField(
                     controller: author,
                     style: context.text.titleMedium,
-                    decoration: InputDecoration(labelText: '✍ ${l10n.get(type == LibType.book ? 'libAuthor' : 'libBy')}'),
+                    decoration: InputDecoration(label: InkText('✍ ${l10n.get(type == LibType.book ? 'libAuthor' : 'libBy')}')),
                   ),
                   TextField(
                     controller: total,
@@ -360,7 +370,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                     autocorrect: false,
                     textDirection: TextDirection.ltr,
                     style: context.text.titleMedium,
-                    decoration: InputDecoration(labelText: '🔗 ${l10n.get('libLink')}', hintText: 'youtube.com/…'),
+                    decoration: InputDecoration(label: InkText('🔗 ${l10n.get('libLink')}'), hint: InkText('youtube.com/…')),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -448,7 +458,7 @@ class LinkChip extends StatelessWidget {
             border: Border.all(color: color.withValues(alpha: 0.5)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Text('🔗', style: TextStyle(fontSize: 12)),
+            const InkText('🔗', style: TextStyle(fontSize: 12)),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -472,7 +482,7 @@ Future<void> _editLink(BuildContext context, WidgetRef ref, LibItem item) async 
   final saved = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text('🔗 ${l10n.get('libLink')}'),
+      title: InkText('🔗 ${l10n.get('libLink')}'),
       content: TextField(
         controller: c,
         autofocus: true,

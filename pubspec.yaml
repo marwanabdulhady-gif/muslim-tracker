@@ -29,6 +29,11 @@ dependencies:
   # The offline coach: runs a GGUF model on the phone (llama.cpp).
   llamadart: 0.26.2
   path_provider: ^2.1.6
+  # Speech to text (android/app/src/main/cpp).
+  ffi: ^2.1.4
+  # Photos of receipts and of the day, through the phone's own camera app: no permission.
+  image_picker: ^1.2.4
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -73,6 +78,13 @@ flutter:
           weight: 400
         - asset: assets/fonts/ArefRuqaa-Bold.ttf
           weight: 700
+    # Verses, hadith and adhkar: the whole fonts, so no mark is ever missing.
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+    - family: Amiri Quran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
 
 hooks:
   user_defines:
@@ -81,8 +93,9 @@ hooks:
       llamadart_native_backends:
         platforms:
           android-arm64:
+            # Every CPU build, not `compact`: that keeps only the oldest one, and
+            # newer phones would answer without their fast maths instructions.
             backends: [cpu]
-            cpu_profile: compact
           android-x64:
             backends: [cpu]
             cpu_profile: compact
