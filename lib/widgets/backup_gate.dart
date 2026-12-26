@@ -11,6 +11,7 @@ import '../data/docs/heart.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/gamification_provider.dart';
@@ -52,6 +53,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);
   ref.invalidate(khatmaPlanProvider);
+  ref.invalidate(hifzProvider);
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);

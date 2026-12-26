@@ -11,6 +11,7 @@ import '../logic/held_back.dart';
 import '../logic/insights.dart';
 import '../logic/light_day.dart';
 import '../logic/next_step.dart';
+import '../logic/hifz.dart' show hifzDueProvider;
 import '../logic/night_catch_up.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/swap.dart';
@@ -118,6 +119,7 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     now: now,
     fasting: ref.watch(fastingProvider),
     night: ref.watch(nightOfferProvider),
+    hifz: ref.watch(hifzDueProvider),
     offerLight: ref.watch(lightOfferProvider),
     swap: ref.watch(swapDueProvider)?.to.label.of(ref.watch(localeProvider).languageCode),
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),

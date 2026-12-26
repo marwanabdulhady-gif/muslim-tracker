@@ -307,7 +307,7 @@ class CloudBackup {
   // ---------------------------------------------------------------- settings
 
   static const _settingKeys = {
-    'khatma', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
+    'khatma', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
     'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'coachDialect', 'myHabits', 'asrMadhab', 'calculationMethod',
   };
 

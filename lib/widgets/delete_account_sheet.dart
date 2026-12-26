@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
 import '../l10n/app_localizations.dart';
+import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/gamification_provider.dart';
@@ -89,6 +90,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(remindersProvider);
     container.invalidate(onboardedProvider);
     container.invalidate(khatmaPlanProvider);
+    container.invalidate(hifzProvider);
     container.invalidate(gamificationProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);
