@@ -127,6 +127,21 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('memorising is on the bookshelf, whole behind one tap', (tester) async {
+      await open(tester);
+      final l10n = AppLocalizations(const Locale('en'));
+      await to(tester, l10n.get('quranZone'));
+      await tester.ensureVisible(find.text(l10n.get('hzTitle')));
+      await wait(tester, 1);
+      await tester.tap(find.text(l10n.get('hzTitle')));
+      await wait(tester);
+      expect(tester.widget<NookCard>(find.byType(NookCard)).open.id, 'hifz');
+      await tester.tap(find.text(l10n.get('roomMore')));
+      await wait(tester);
+      expect(find.text(l10n.get('hzStart')), findsOneWidget);
+      await close(tester);
+    });
+
     testWidgets('leaving it for later records nothing', (tester) async {
       final c = await open(tester);
       await to(tester, AppLocalizations(const Locale('en')).get('prayerZone'));

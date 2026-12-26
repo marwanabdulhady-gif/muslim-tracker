@@ -36,7 +36,7 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 /// What the coach does on a section's page.
 CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) => switch (id) {
       'prayer' => resting ? CoachMood.tea : CoachMood.dua,
-      'quran' => resting ? CoachMood.care : CoachMood.read,
+      'quran' || 'hifz' => resting ? CoachMood.care : CoachMood.read,
       'tasks' || 'reflection' => CoachMood.write,
       'household' => CoachMood.sweep,
       'parents' => CoachMood.call,
@@ -47,6 +47,7 @@ CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) =
       'habits' => CoachMood.brush,
       'us' || 'care' => CoachMood.flower,
       'mood' || 'voice' => CoachMood.listen,
+      'ease' => CoachMood.tea,
       'niyyah' || 'selfCare' => CoachMood.care,
       'family' => CoachMood.hug,
       'treasure' => CoachMood.gift,
@@ -75,11 +76,11 @@ class RoomPlace {
 
   static RoomPlace of(String page) => switch (page) {
         'prayer' || 'niyyah' => _rug,
-        'quran' || 'knowledge' => _books,
+        'quran' || 'hifz' || 'knowledge' => _books,
         'tasks' || 'money' || 'stats' || 'reflection' || 'learnPlay' => _desk,
         'water' || 'household' => _counter,
         'fitness' || 'activities' => _mat,
-        'mood' || 'parents' || 'voice' || 'coach' => _sofa,
+        'mood' || 'parents' || 'voice' || 'ease' || 'coach' => _sofa,
         _ => _middle,
       };
 }

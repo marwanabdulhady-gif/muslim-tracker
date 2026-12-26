@@ -10,10 +10,10 @@ import 'together.dart';
 /// the first one that's tracked leading.
 enum RoomNook {
   rug('🕌', ['prayer', 'niyyah'], 2.6, 7.2, Offset(104, 238), Offset(120, 184), Rect.fromLTRB(40, 185, 150, 290)),
-  shelves('📖', ['quran', 'knowledge'], 2.45, 4.45, Offset(116, 126), Offset(150, 166), Rect.fromLTRB(88, 60, 165, 185)),
+  shelves('📖', ['quran', 'hifz', 'knowledge'], 2.45, 4.45, Offset(116, 126), Offset(150, 166), Rect.fromLTRB(88, 60, 165, 185)),
   desk('🎯', ['tasks', 'reflection', 'money'], 3.0, 2.9, Offset(212, 110), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), stands: true),
   counter('💧', ['water', 'household'], 6.0, 2.9, Offset(272, 140), Offset(238, 180), Rect.fromLTRB(240, 100, 310, 225), stands: true),
-  seat('🙂', ['mood', 'parents', 'family', 'us', 'voice'], 8.7, 1.5, Offset(326, 196), Offset(278, 186), Rect.fromLTRB(300, 165, 356, 275), up: 0.9),
+  seat('🙂', ['mood', 'parents', 'family', 'us', 'voice', 'ease'], 8.7, 1.5, Offset(326, 196), Offset(278, 186), Rect.fromLTRB(300, 165, 356, 275), up: 0.9),
   mat('🏃', ['fitness'], 7.5, 7.5, Offset(176, 306), Offset(180, 226), Rect.fromLTRB(110, 272, 250, 330), stands: true),
   middle('🌱', ['habits', 'selfCare', 'moments'], 5.1, 4.9, Offset(214, 250), Offset(183, 200), Rect.fromLTRB(150, 210, 240, 262), stands: true);
 
