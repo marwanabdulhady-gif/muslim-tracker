@@ -137,12 +137,8 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   Offset _besideTitle(RenderBox box, Rect room) =>
       Offset(Directionality.of(context) == TextDirection.rtl ? 66 : box.size.width - 66, box.globalToLocal(room.bottomLeft).dy + 232);
 
-  /// Comes down beside the title for something that isn't recorded on the day.
-  void comfort(CoachMood mood, List<Say> lines) {
-    final box = context.findRenderObject() as RenderBox?, room = _room?.coachRect;
-    if (box == null || room == null || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) return _room?.act(mood, lines);
-    visit(_besideTitle(box, room), mood, lines);
-  }
+  /// Up in the room, for something that isn't recorded on the day.
+  void comfort(CoachMood mood, List<Say> lines) => _room?.act(mood, lines);
 
   bool get _worship => widget.page == 'prayer' || widget.page == 'quran' || widget.page == 'niyyah';
 
