@@ -36,6 +36,7 @@ import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/sky/coach_stage.dart';
 import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
@@ -362,7 +363,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
 
     return Scaffold(
       extendBody: true,
-      body: Stack(
+      body: CoachStage(
+        circle: true,
+        page: 'today',
+        child: Stack(
         children: [
           Positioned.fill(
             child: NotificationListener<ScrollNotification>(
@@ -382,7 +386,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
               child: CoachBubble(key: ValueKey(said.id), step: said, onClose: _hush),
             ),
         ],
-      ),
+      )),
       bottomNavigationBar: _BottomBar(
         tabs: tabs,
         index: _index,
