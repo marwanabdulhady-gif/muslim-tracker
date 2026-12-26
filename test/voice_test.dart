@@ -11,7 +11,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:llamadart/llamadart.dart' show ModelCacheEntry;
 import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
 import 'package:muslim_leader/l10n/app_localizations.dart';
-import 'package:muslim_leader/logic/day_log.dart';
 import 'package:muslim_leader/logic/insights.dart' show CoachAction;
 import 'package:muslim_leader/logic/voice_audio.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -270,10 +269,9 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('a note is logged through the coach, after a yes', (tester) async {
+  testWidgets('a note is logged from its own words, after a yes and with no model', (tester) async {
     await show(tester, card);
     speech.there();
-    coach.ready();
     final context = tester.element(find.byType(VoiceNotesCard));
     final container = ProviderScope.containerOf(context);
     final before = container.read(dailyEntryProvider).quranPages;
@@ -281,11 +279,11 @@ void main() {
     talk(30);
     await container.read(voiceProvider.notifier).finishNote();
     await tester.pumpAndSettle();
+    coach.absent();
     await tester.tap(find.textContaining('Log it in my day')); // written out by itself
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
-    expect(coach.logged, 'قريت صفحتين');
     expect(container.read(dailyEntryProvider).quranPages, before);
     await tester.tap(find.textContaining('Save to today'));
     await tester.pump(const Duration(seconds: 1));
@@ -308,7 +306,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.text('قريت صفحتين'), findsOneWidget);
-    expect(device.calls.last, 'speak Well done!');
+    expect(device.calls.last, allOf(startsWith('speak '), contains('2 pages of Quran')));
     expect(files.notes, isEmpty); // only the words are kept
     await tester.tap(find.text('■ Stop reading'));
     await tester.pump();
@@ -403,7 +401,7 @@ class _Speech extends SpeechNotifier {
 }
 
 class _Coach extends LocalCoachNotifier {
-  String? logged;
+  void absent() => state = const LocalCoachState(LocalStage.absent);
   void ready() => state = const LocalCoachState(LocalStage.ready);
   @override
   Future<void> open() async {}
@@ -412,15 +410,9 @@ class _Coach extends LocalCoachNotifier {
   @override
   Future<void> release() async {}
   @override
-  Future<DayLog?> extractLog(String text) async {
-    logged = text;
-    return const DayLog(quranPages: 2);
-  }
-
-  @override
   Future<CoachAction?> pickAction(String question, String reply, AppLocalizations l10n) async => null;
   @override
-  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat}) async* {
+  Stream<String> ask({required String system, required List<Map<String, dynamic>> chat, int maxTokens = 260}) async* {
     yield 'Well done!';
   }
 }
