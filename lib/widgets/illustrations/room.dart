@@ -11,7 +11,7 @@ import 'habit_icons.dart' show heartMark;
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
-const roomSize = Size(360, 338);
+const roomSize = Size(360, 352);
 
 /// A place on the floor, [z] steps above it. The right wall runs along x, the
 /// left one along y, and they meet at the back.

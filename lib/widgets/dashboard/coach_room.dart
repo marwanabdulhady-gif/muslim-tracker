@@ -26,6 +26,7 @@ import '../illustrations/room.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
+import '../sky/page_scene.dart' show RoomStill;
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import 'day_line_view.dart';
@@ -108,7 +109,7 @@ class CoachRoom extends ConsumerWidget {
             idle: around.eid && !resting ? CoachMood.gift : moodForToday(ref),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 0, AppSpace.page, 0),
           child: Column(
@@ -331,7 +332,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
     final walking = _walk.isAnimating;
     final mood = walking ? CoachMood.walk : _greeted ? (widget.around.resting ? CoachMood.flower : CoachMood.wave) : widget.corner?.moodIn(widget.around) ?? widget.idle;
     return ExcludeSemantics(
-      child: FittedBox(
+      child: LayoutBuilder(builder: (context, box) => FittedBox(
         child: SizedBox.fromSize(
           size: roomSize,
           child: GestureDetector(
@@ -339,16 +340,16 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
             onTapUp: (d) => _tapped(d.localPosition),
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: RoomPainter(
-                      around: widget.around,
-                      hour: widget.now.hour,
-                      minute: widget.now.minute,
-                      water: widget.water,
-                      work: widget.work,
-                      reading: widget.reading,
-                    ),
+                child: RoomStill(
+                  // as sharp as the screen, whatever the room is scaled to
+                  scale: (box.maxWidth / roomSize.width).clamp(0.5, 1.5) * MediaQuery.devicePixelRatioOf(context),
+                  painter: RoomPainter(
+                    around: widget.around,
+                    hour: widget.now.hour,
+                    minute: widget.now.minute,
+                    water: widget.water,
+                    work: widget.work,
+                    reading: widget.reading,
                   ),
                 ),
               ),
@@ -381,7 +382,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
             ]),
           ),
         ),
-      ),
+      )),
     );
   }
 }
