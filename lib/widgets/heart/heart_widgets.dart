@@ -18,6 +18,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 const moodColor = Color(0xFFEC4899);
 const niyyahColor = Color(0xFF0E7A62);
@@ -354,7 +355,7 @@ class NiyyahCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('🤍 ${l10n.get('niyyahAdd')}', style: ctx.text.headlineSmall),
+                  InkText('🤍 ${l10n.get('niyyahAdd')}', style: ctx.text.headlineSmall),
                   const SizedBox(height: 10),
                   Wrap(spacing: 6, children: [
                     for (final e in emojis)

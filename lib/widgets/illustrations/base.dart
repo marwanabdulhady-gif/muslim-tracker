@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../theme/app_palette.dart';
+import 'crayon_canvas.dart';
+import 'flipbook.dart';
 
 /// Colors handed to every illustration painter.
 class IlloColors {
@@ -37,6 +39,12 @@ class Illustration extends StatefulWidget {
   final Duration period;
   final bool done;
 
+  /// Moves at every beat of the flip book, for people.
+  final bool smooth;
+
+  /// The moment of the loop shown when animations are off.
+  final double still;
+
   const Illustration({
     super.key,
     required this.painter,
@@ -44,14 +52,15 @@ class Illustration extends StatefulWidget {
     this.size = 84,
     this.period = const Duration(seconds: 4),
     this.done = false,
+    this.smooth = false,
+    this.still = 0,
   });
 
   @override
   State<Illustration> createState() => _IllustrationState();
 }
 
-class _IllustrationState extends State<Illustration> with TickerProviderStateMixin {
-  late final AnimationController _loop = AnimationController(vsync: this, duration: widget.period);
+class _IllustrationState extends State<Illustration> with SingleTickerProviderStateMixin, FlipbookState {
   late final AnimationController _done = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -59,23 +68,21 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
   );
 
   @override
-  void initState() {
-    super.initState();
-    _loop.repeat();
-  }
-
-  @override
   void didUpdateWidget(covariant Illustration old) {
     super.didUpdateWidget(old);
-    if (old.period != widget.period) _loop.duration = widget.period;
     if (widget.done != old.done) {
       widget.done ? _done.forward(from: 0) : _done.reverse();
     }
   }
 
   @override
+  bool get smooth => widget.smooth;
+
+  /// Drawn like a flip book: about ten pictures a second.
+  int get _frames => math.max(1, (widget.period.inMicroseconds / (smooth ? Flipbook.beat : Flipbook.page).inMicroseconds).round());
+
+  @override
   void dispose() {
-    _loop.dispose();
     _done.dispose();
     super.dispose();
   }
@@ -86,12 +93,14 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
     final colors = IlloColors.of(context, widget.color);
     return RepaintBoundary(
       child: AnimatedBuilder(
-        animation: Listenable.merge([_loop, _done]),
+        animation: Listenable.merge([page, _done]),
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
           painter: _IlloPainter(
             widget.painter,
-            reduce ? 0.0 : _loop.value,
+            reduce ? (widget.still * _frames).floor() : page.value % _frames,
+            _frames,
+            smooth ? 6 : 2,
             Curves.easeOutBack.transform(_done.value).clamp(0.0, 1.2),
             colors,
           ),
@@ -103,20 +112,21 @@ class _IllustrationState extends State<Illustration> with TickerProviderStateMix
 
 class _IlloPainter extends CustomPainter {
   final IlloPainterFn fn;
-  final double t, done;
+  final int frame, frames, hold; // frames until the hand changes
+  final double done;
   final IlloColors c;
-  _IlloPainter(this.fn, this.t, this.done, this.c);
+  _IlloPainter(this.fn, this.frame, this.frames, this.hold, this.done, this.c);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 100, size.height / 100);
-    fn(canvas, const Size(100, 100), t, done, c);
+    fn(CrayonCanvas(canvas, paper: c.paper, ink: c.ink, hand: (frame ~/ hold) % 3), const Size(100, 100), frame / frames, done, c);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_IlloPainter old) => old.t != t || old.done != done || old.c.accent != c.accent || old.c.ink != c.ink;
+  bool shouldRepaint(_IlloPainter old) => old.frame != frame || old.done != done || old.c.accent != c.accent || old.c.ink != c.ink;
 }
 
 // ------------------------------------------------------------------ helpers

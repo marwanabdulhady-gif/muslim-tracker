@@ -14,6 +14,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 const familyColor = Color(0xFFEA580C);
 const familyAvatars = ['🧔', '👩', '👨', '🧕', '👦', '👧', '👴', '👵', '🧒', '🙂'];
@@ -139,7 +140,7 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(join ? '🔑 ${l10n.get('familyJoin')}' : '🏡 ${l10n.get('familyCreate')}', style: ctx.text.headlineSmall),
+                InkText(join ? '🔑 ${l10n.get('familyJoin')}' : '🏡 ${l10n.get('familyCreate')}', style: ctx.text.headlineSmall),
                 const SizedBox(height: 8),
                 TextField(
                   controller: first,
@@ -213,7 +214,7 @@ class _FamilyBody extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('🏡 ${fam.name}', style: context.text.titleLarge?.copyWith(color: p.ink))),
+            Expanded(child: InkText('🏡 ${fam.name}', style: context.text.titleLarge?.copyWith(color: p.ink))),
             TapScale(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: fam.code));
@@ -252,7 +253,7 @@ class _FamilyBody extends ConsumerWidget {
           Row(children: [
             Highlight(
               color: p.highlighter,
-              child: Text('💌 ${l10n.get('cheersForYou')}', style: context.text.titleMedium?.copyWith(color: p.ink)),
+              child: InkText('💌 ${l10n.get('cheersForYou')}', style: context.text.titleMedium?.copyWith(color: p.ink)),
             ),
             if (state.unseen > 0) ...[
               const SizedBox(width: 6),
@@ -335,7 +336,7 @@ class _MemberTile extends ConsumerWidget {
                       child: Container(
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(color: p.card, shape: BoxShape.circle, border: Border.all(color: familyColor)),
-                        child: const Text('👏', style: TextStyle(fontSize: 12)),
+                        child: const InkText('👏', style: TextStyle(fontSize: 12)),
                       ),
                     ),
                 ],
@@ -343,7 +344,7 @@ class _MemberTile extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(isMe ? '${member.name} (${l10n.get('you')})' : member.name,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: p.ink)),
-              Text(day == null ? l10n.get('familyNoLogYet') : '$pct% · 🕌 ${day!.fard}/5',
+              InkText(day == null ? l10n.get('familyNoLogYet') : '$pct% · 🕌 ${day!.fard}/5',
                   style: context.text.labelSmall?.copyWith(color: p.muted)),
             ],
           ),
@@ -425,7 +426,7 @@ Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) a
                     if (!context.mounted) return;
                     if (err == null) {
                       Celebration.burst(context, count: 50);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.fmt('cheerSent', {'name': to.name}))));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: InkText(l10n.fmt('cheerSent', {'name': to.name}))));
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('familyOffline'))));
                     }

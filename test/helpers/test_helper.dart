@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -23,6 +25,14 @@ Future<void> openTestBoxes() async {
   await Hive.openBox<DailyEntry>('daily_entries', bytes: Uint8List(0));
   await Hive.openBox<GamificationStats>('gamification_stats', bytes: Uint8List(0));
 }
+
+/// The app's clock standing at [at] from the very first frame. The stream alone
+/// comes a moment later, and until then the app would go by the real hour: a
+/// test run at dawn would meet the good-morning page.
+List<Override> clockAt(DateTime at) => [
+      timeProvider.overrideWithValue(at),
+      nowProvider.overrideWith((ref) => Stream.value(at)),
+    ];
 
 class TestHttpOverrides extends HttpOverrides {
   @override

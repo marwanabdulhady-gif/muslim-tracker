@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/habit_reminders.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_palette.dart';
@@ -17,6 +18,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 class _Kind {
   final Nudge nudge;
@@ -61,7 +63,7 @@ class FunRemindersCard extends ConsumerWidget {
                   .fadeIn(duration: 350.ms)
                   .slideX(begin: i.isEven ? -0.08 : 0.08, curve: Curves.easeOutBack),
             ),
-          Text(l10n.get('funRemindersNote'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
+          InkText(l10n.get('funRemindersNote'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
         ],
       ),
     );
@@ -107,6 +109,7 @@ class _NudgeTile extends ConsumerWidget {
     final r = ref.watch(remindersProvider);
     final on = _on(r);
     final lang = ref.watch(localeProvider).languageCode;
+    final her = ref.watch(speaksToHerProvider);
     final sample = pickNudge(kind.nudge, DateTime.now(), salt: index);
 
     return AnimatedContainer(
@@ -170,9 +173,9 @@ class _NudgeTile extends ConsumerWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(sample.title(lang),
+                                      Text(sample.title(lang, her: her),
                                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
-                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
+                                      Text(sample.body(lang, her: her), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
                                     ],
                                   ),
                                 ),
@@ -181,14 +184,14 @@ class _NudgeTile extends ConsumerWidget {
                                   onTap: () {
                                     final t = pickNudge(kind.nudge, DateTime.now(), salt: DateTime.now().second);
                                     showNudgeBubble(context, kind.emoji, t.title(lang), t.body(lang), kind.color);
-                                    NotificationService.showNow(kind.nudge, t, lang);
+                                    NotificationService.showNow(kind.nudge, t, lang, her: ref.read(speaksToHerProvider));
                                   },
                                   child: SketchBorder(
                                     color: kind.color,
                                     seed: index + 70,
                                     fill: kind.color.withValues(alpha: 0.12),
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    child: Text('👀 ${l10n.get('tryIt')}',
+                                    child: InkText('👀 ${l10n.get('tryIt')}',
                                         style: context.text.labelLarge?.copyWith(color: kind.color, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
@@ -297,7 +300,7 @@ class _MoodToggle extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: AppMotion.fast,
                   transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                  child: Text(on ? '😄' : '😴', key: ValueKey(on), style: const TextStyle(fontSize: 17)),
+                  child: InkText(on ? '😄' : '😴', key: ValueKey(on), style: const TextStyle(fontSize: 17)),
                 ),
               ),
             ),
@@ -327,7 +330,7 @@ class _Pill extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: color.withValues(alpha: selected ? 1 : 0.4)),
         ),
-        child: Text(label,
+        child: InkText(label,
             style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : const Color(0xFF2B2B2B), fontWeight: FontWeight.w700)),
       ),
     );

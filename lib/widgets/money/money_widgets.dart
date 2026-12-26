@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/expenses.dart';
@@ -8,11 +9,15 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/bank_sms.dart';
 import '../../providers/app_providers.dart';
 import '../../services/sms_reader.dart';
+import '../../services/photos/photo_store.dart';
 import '../../theme/app_palette.dart';
+import '../companion/photos.dart';
+import '../journal/decor.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../journal/ink_text.dart';
 
 const moneyColor = CategoryColors.money;
 
@@ -103,7 +108,7 @@ class ExpensePanel extends ConsumerWidget {
                     seed: 72,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Text('🏦', style: TextStyle(fontSize: 18)),
+                      const InkText('🏦', style: TextStyle(fontSize: 18)),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(l10n.get('fromBank'),
@@ -173,7 +178,7 @@ class ExpenseTile extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            Text(cat.emoji, style: const TextStyle(fontSize: 22)),
+            EmojiGlyph(cat.emoji, size: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -181,7 +186,7 @@ class ExpenseTile extends ConsumerWidget {
                 children: [
                   Text(expense.note.isEmpty ? catLabel(cat.id, l10n) : expense.note,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
-                  Text(
+                  InkText(
                     '${catLabel(cat.id, l10n)}${expense.source == 'sms' ? ' · 🏦' : expense.source == 'coach' ? ' · 🎙️' : ''}',
                     style: context.text.labelSmall?.copyWith(color: p.muted),
                   ),
@@ -237,6 +242,8 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
   final note = TextEditingController(text: edit?.note ?? '');
   var cat = edit?.category ?? 'food';
   String? error;
+  XFile? receipt;
+  Uint8List? shown;
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -251,7 +258,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(edit == null ? '💸 ${l10n.get('addExpense')}' : '💸 ${l10n.get('editExpense')}',
+                InkText(edit == null ? '💸 ${l10n.get('addExpense')}' : '💸 ${l10n.get('editExpense')}',
                     style: context.text.headlineSmall),
                 const SizedBox(height: 8),
                 TextField(
@@ -267,8 +274,35 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   key: const ValueKey('expense-note'),
                   controller: note,
                   style: context.text.titleMedium,
-                  decoration: InputDecoration(labelText: '✎ ${l10n.get('spentOn')}'),
+                  decoration: InputDecoration(label: InkText('✎ ${l10n.get('spentOn')}')),
                 ),
+                if (edit != null && receipt == null)
+                  Align(alignment: AlignmentDirectional.centerStart, child: KeptPhoto(name: receiptName(edit.id), width: 120, quiet: true)),
+                if (shown != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Polaroid(child: Image.memory(shown!, width: 120, height: 94, fit: BoxFit.cover)),
+                    ),
+                  ),
+                if (ref.read(photosSupportedProvider))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      icon: const Doodle(Icons.photo_camera_rounded, size: 22, color: moneyColor),
+                      label: Text(l10n.get('receiptPhoto'), style: const TextStyle(color: moneyColor)),
+                      onPressed: () async {
+                        final photo = await choosePhoto(context, ref);
+                        final bytes = await photo?.readAsBytes();
+                        if (photo == null || !context.mounted) return;
+                        setState(() {
+                          receipt = photo;
+                          shown = bytes;
+                        });
+                      },
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 CategoryPicker(value: cat, onChanged: (c) => setState(() => cat = c)),
                 const SizedBox(height: 16),
@@ -278,6 +312,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                       TextButton.icon(
                         onPressed: () {
                           ref.read(expensesProvider.notifier).remove(edit.id);
+                          ref.read(photoStoreProvider).delete(photoOwner(ref), receiptName(edit.id));
                           Navigator.pop(context);
                         },
                         icon: const Doodle(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
@@ -293,11 +328,13 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                           return;
                         }
                         final n = ref.read(expensesProvider.notifier);
+                        var id = edit?.id;
                         if (edit == null) {
-                          n.add(day, v, category: cat, note: note.text);
+                          id = n.add(day, v, category: cat, note: note.text).id;
                         } else {
                           n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim()));
                         }
+                        if (receipt != null) keepReceipt(ref, id!, receipt!);
                         HapticFeedback.lightImpact();
                         Navigator.pop(context);
                       },
@@ -356,7 +393,7 @@ Future<void> showMoneySettings(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 10),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('🏦 ${l10n.get('bankSms')}'),
+                    title: InkText('🏦 ${l10n.get('bankSms')}'),
                     subtitle: Text(l10n.get('bankSmsPrivacy')),
                     value: d.smsOn,
                     onChanged: (v) async {
@@ -399,7 +436,7 @@ Future<void> showBankSheet(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('🏦 ${l10n.get('bankSms')}'),
+        title: InkText('🏦 ${l10n.get('bankSms')}'),
         content: Text(l10n.get('bankSmsAsk')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
@@ -493,7 +530,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('🏦 ${l10n.get('bankFound')}', style: context.text.headlineSmall),
+            InkText('🏦 ${l10n.get('bankFound')}', style: context.text.headlineSmall),
             Text(l10n.get('bankSmsPrivacy'), style: context.text.labelMedium?.copyWith(color: p.muted)),
             const SizedBox(height: 8),
             Expanded(
@@ -574,7 +611,7 @@ class SpendingSummary extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          Expanded(child: Text('💸 ${l10n.get('whereMoneyWent')}', style: context.text.titleLarge)),
+          Expanded(child: InkText('💸 ${l10n.get('whereMoneyWent')}', style: context.text.titleLarge)),
           Text('${money(total)} $cur', style: context.text.titleMedium?.copyWith(color: moneyColor, fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 8),
@@ -604,7 +641,7 @@ class SpendingSummary extends ConsumerWidget {
         if (charity > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(l10n.fmt('charityShare', {'n': money(charity), 'c': cur, 'p': (charity / total * 100).round()}),
+            child: InkText(l10n.fmt('charityShare', {'n': money(charity), 'c': cur, 'p': (charity / total * 100).round()}),
                 style: context.text.bodyMedium?.copyWith(color: CategoryColors.prayer)),
           ),
       ],

@@ -6,7 +6,9 @@ import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/gamification_provider.dart';
+import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/us_provider.dart';
 import '../services/ai_coach.dart';
 import '../services/home_widget_sync.dart';
 import '../services/notification_service.dart';
@@ -77,6 +79,8 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     // Forget what is still in memory, so the next account starts empty.
     container.invalidate(userRoleProvider);
     container.invalidate(habitsProvider);
+    container.invalidate(habitPrefsProvider);
+    container.invalidate(usProvider);
     container.invalidate(cityProvider);
     container.invalidate(remindersProvider);
     container.invalidate(onboardedProvider);

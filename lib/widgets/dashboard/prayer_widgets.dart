@@ -1,20 +1,29 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../logic/together.dart';
+import '../../screens/together_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../models/daily_entry.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import '../../logic/prayer_schedule.dart';
 import '../../providers/app_providers.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../ui/paper_button.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
+import '../illustrations/animated_emoji.dart';
+import '../illustrations/flipbook.dart';
 
 /// Static info for each prayer row.
 class PrayerSpec {
@@ -64,6 +73,7 @@ void setFard(BuildContext context, WidgetRef ref, String key, bool value, {bool?
         key,
         status.copyWith(fard: value, onTime: value ? (onTime ?? (auto || status.onTime)) : false),
       );
+  if (value) PaperSounds.play(PaperSound.check);
   if (value && fardPrayers.contains(key) && before == fardPrayers.length - 1) {
     Celebration.burst(context);
   }
@@ -97,6 +107,7 @@ void logPending(BuildContext context, WidgetRef ref) {
     notifier.updatePrayer(k, previous[k]!.copyWith(fard: true));
   }
   HapticFeedback.mediumImpact();
+  PaperSounds.play(PaperSound.check);
   if (before + keys.length == fardPrayers.length) Celebration.burst(context);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -104,6 +115,7 @@ void logPending(BuildContext context, WidgetRef ref) {
       // Grandmother test: undo stays on screen long enough to read and tap.
       duration: const Duration(seconds: 6),
       content: Text(l10n.fmt('loggedN', {'n': keys.length})),
+      persist: false,
       action: SnackBarAction(
         label: l10n.get('undo'),
         textColor: context.palette.highlighter,
@@ -156,11 +168,20 @@ class NextPrayerCard extends ConsumerWidget {
         label = l10n.get('timeNow');
         title = l10n.get(current);
         sub = '${l10n.get('timeLeft')} ${fmtLeft(end.difference(now), l10n)}';
-        action = _StampButton(
-          label: '✓ ${l10n.get('prayedIt')}',
-          color: p.pen,
-          onTap: () => setFard(context, ref, current, true),
-        );
+        action = Column(mainAxisSize: MainAxisSize.min, children: [
+          PaperButton(
+            label: '✓ ${l10n.get('prayedIt')}',
+            color: const Color(0xFF3F6350),
+            filled: true,
+            onTap: () => setFard(context, ref, current, true),
+          ),
+          if (ref.watch(deedProvider('prayer')) == Deed.prayer)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350), visualDensity: VisualDensity.compact),
+              onPressed: () => TogetherScreen.open(context, ref, Deed.prayer),
+              child: Text(l10n.get('tgPrayer')),
+            ),
+        ]);
       } else if (next != null) {
         doodle = prayerDoodle(next);
         label = l10n.get('nextPrayer');
@@ -175,6 +196,8 @@ class NextPrayerCard extends ConsumerWidget {
       }
       key = '$label$title';
 
+      // On a narrow phone the button goes under the words instead of squeezing them.
+      final narrow = MediaQuery.sizeOf(context).width < 350;
       content = StickyNote(
         angle: -0.015,
         child: Column(
@@ -182,23 +205,25 @@ class NextPrayerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(doodle, style: const TextStyle(fontSize: 34))
-                    .animate(onPlay: (c) => c.repeat(reverse: true))
-                    .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
+                Flip(
+                  builder: (context, page, child) => Transform.translate(offset: Offset(0, 1.5 * math.cos(page / 13 * math.pi) - 1.5), child: child),
+                  child: AnimatedEmoji(doodle, motion: EmojiMotion.still, size: 32, active: true, color: const Color(0xFF2E2614)),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: context.text.labelLarge?.copyWith(color: soft)),
+                      InkText(label, style: context.text.labelLarge?.copyWith(color: soft)),
                       Text(title, style: context.text.headlineMedium?.copyWith(color: ink, height: 1.1)),
                       if (sub != null) Text(sub, style: context.text.labelMedium?.copyWith(color: soft)),
                     ],
                   ),
                 ),
-                if (action != null) action,
+                if (action != null && !narrow) action,
               ],
             ),
+            if (action != null && narrow) ...[const SizedBox(height: 6), Align(alignment: AlignmentDirectional.centerStart, child: action)],
             if (pending.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(height: 1, color: const Color(0x333B3320)),
@@ -211,7 +236,7 @@ class NextPrayerCard extends ConsumerWidget {
                       style: context.text.titleSmall?.copyWith(color: const Color(0xFF9A3B3B)),
                     ),
                   ),
-                  _StampButton(
+                  PaperButton(
                     label: l10n.get('logPending'),
                     color: const Color(0xFF9A3B3B),
                     onTap: () => logPending(context, ref),
@@ -238,31 +263,6 @@ class NextPrayerCard extends ConsumerWidget {
   }
 }
 
-class _StampButton extends StatelessWidget {
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _StampButton({required this.label, required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return TapScale(
-      onTap: onTap,
-      child: Transform.rotate(
-        angle: -0.05,
-        child: SketchBorder(
-          color: color,
-          width: 2.2,
-          seed: label.length + 60,
-          fill: color.withValues(alpha: 0.12),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(label, style: context.text.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800)),
-        ),
-      ),
-    );
-  }
-}
-
 class _AllDone extends StatelessWidget {
   final Color gold;
   const _AllDone({required this.gold});
@@ -283,7 +283,7 @@ class _AllDone extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.get('allPrayersDone'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
-              Text(l10n.get('allPrayersDoneSub'), style: context.text.titleMedium?.copyWith(color: p.pen)),
+              InkText(l10n.get('allPrayersDoneSub'), style: context.text.titleMedium?.copyWith(color: p.pen)),
             ],
           ),
         ),
@@ -313,7 +313,7 @@ class PrayerTimeline extends ConsumerWidget {
           child: Row(
             children: [
               const Expanded(child: SizedBox()),
-              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
+              SizedBox(width: 40, child: InkText('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahBefore'), style: head, textAlign: TextAlign.center)),
               _col(Text(l10n.get('fard'), style: head?.copyWith(color: color, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahAfter'), style: head, textAlign: TextAlign.center)),
@@ -366,7 +366,7 @@ class _PrayerRow extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Text(spec.doodle, style: const TextStyle(fontSize: 18)),
+          EmojiGlyph(spec.doodle, size: 22),
           const SizedBox(width: 8),
           Expanded(
             child: Align(
