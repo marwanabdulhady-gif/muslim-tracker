@@ -249,7 +249,7 @@ class SettingsScreen extends ConsumerWidget {
             index: 11,
             title: l10n.get('rukhsahTitle'),
             subtitle: l10n.get('rukhsahSub'),
-            emoji: '🌙',
+            emoji: '🌸',
             color: p.accent,
             child: const RukhsahCard(),
           ),

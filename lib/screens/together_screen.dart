@@ -35,7 +35,7 @@ class TogetherScreen extends ConsumerStatefulWidget {
   /// Water is a matter of a moment, so it's recorded where the user is.
   static Future<void> open(BuildContext context, WidgetRef ref, Deed deed) async {
     final day = ref.read(dailyEntryProvider.notifier), data = ref.read(dailyEntryProvider);
-    if (deed == Deed.water) {
+    if (deed == Deed.water || deed == Deed.iftar) {
       HapticFeedback.lightImpact();
       return day.updateWaterIntake(data.waterIntake + 1);
     }
@@ -59,7 +59,7 @@ class TogetherScreen extends ConsumerStatefulWidget {
         final key = dayKey(ref.read(currentDateProvider)), done = ref.read(fitnessProvider).on(key);
         ref.read(fitnessProvider.notifier).setMinutes(key, 'home', (done['home'] ?? 0) + (took.inSeconds / 60).ceil());
         syncDayFitness(ref, key);
-      case Deed.water:
+      case Deed.water || Deed.iftar:
         break;
     }
     PaperSounds.play(PaperSound.check);

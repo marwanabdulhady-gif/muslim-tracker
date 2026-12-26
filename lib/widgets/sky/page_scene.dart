@@ -12,6 +12,7 @@ import '../../logic/coach_look.dart';
 import '../../logic/companion.dart' show Say;
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/season_life.dart';
 import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
@@ -25,6 +26,7 @@ import '../illustrations/coach_pose.dart' show coachLoop;
 import '../illustrations/figures.dart';
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
+import '../illustrations/sheep_pet.dart';
 import '../ui/paper_button.dart';
 import 'coach_stage.dart';
 import 'sky_strip.dart' show SkySpeech, coachFigure;
@@ -114,7 +116,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   String? _says;
   CoachMood? _now; // for a moment, instead of what the page is about
   Timer? _hush;
-  int _turn = 0;
+  int _turn = 0, _taps = 0;
   int? _petted;
 
   late RoomPlace _place = RoomPlace.of(widget.page);
@@ -202,8 +204,17 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     if (Rect.fromLTWH(_at.dx - 26, _at.dy - 100, 52, 100).contains(at)) {
       if (_walk.isAnimating || (_stage?.out.value ?? false)) return;
       HapticFeedback.lightImpact();
-      final resting = ref.read(ambienceProvider).resting;
-      act(resting ? CoachMood.flower : const [CoachMood.wave, CoachMood.happy, CoachMood.come][_turn % 3], pageLines[widget.page] ?? anyPageLines);
+      final around = ref.read(ambienceProvider), about = pageLines[widget.page] ?? anyPageLines, season = seasonSays(around);
+      if (_now == CoachMood.highFive) return act(CoachMood.jump, highFiveLines); // you met its hand
+      final n = _taps++;
+      // about the page and about the season in turn
+      final lines = season.isNotEmpty && n.isOdd ? [season[n ~/ 2 % season.length]] : [about[(season.isEmpty ? n : n ~/ 2) % about.length]];
+      final busy = seasonMoodOn(widget.page, around) ?? seasonMood(around);
+      if (season.isNotEmpty && n.isOdd && busy != null) return act(busy, lines);
+      if (around.resting) return act(const [CoachMood.flower, CoachMood.cat, CoachMood.hug][n % 3], lines);
+      const answers = [CoachMood.wave, CoachMood.highFive, CoachMood.happy, CoachMood.come, CoachMood.cat];
+      final mood = answers[(season.isEmpty ? n : n ~/ 2) % answers.length];
+      act(mood, mood == CoachMood.highFive ? highFiveAsks : lines);
       return;
     }
     // the open floor
@@ -235,6 +246,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     return Offset(x - w / 2, c.dy + 76 - h);
   }
 
+  /// The sheep keeps to the coach's side: the right, or the left where the
+  /// page's corner of the room ends.
+  bool _sheepLeft(Size box, double zoom) => _place.spot.dx + 88 > _origin(box, zoom).dx + box.width / zoom;
+  Offset _sheepAt(Size box, double zoom) => _at + Offset(_sheepLeft(box, zoom) ? -52 : 50, 7);
+
   /// Where the coach is on the screen, and how big.
   Rect? get coachRect {
     final box = context.findRenderObject() as RenderBox?;
@@ -252,7 +268,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     final prayers = data.prayerStatus;
     final fards = [for (final k in fardPrayers) prayers[k]?.fard == true];
     final walking = _walk.isAnimating;
-    final mood = walking ? CoachMood.walk : _now ?? (_wandered ? CoachMood.calm : widget.mood ?? moodForPage(widget.page, resting: around.resting, fasting: around.fasting));
+    final mood = walking ? CoachMood.walk : _now ?? (_wandered ? CoachMood.calm : widget.mood ?? seasonMoodOn(widget.page, around) ?? moodForPage(widget.page, resting: around.resting, fasting: around.fasting));
     final deed = widget.together ? null : ref.watch(deedProvider(widget.page));
     final stands = _wandered || _now == CoachMood.jump || _place.stands;
     final figure = coachFigure(ref), look = ref.watch(coachLookProvider);
@@ -311,7 +327,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             animation: page,
                             builder: (context, _) {
                               final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return CustomPaint(painter: RoomLifePainter(petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
+                              return CustomPaint(painter: RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
                             },
                           ),
                         ),
@@ -325,6 +341,19 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                           child: IgnorePointer(child: CoachWhole(style: figure, look: look, mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true)),
                         ),
                       ),
+                      if (around.sheep)
+                        ValueListenableBuilder(
+                          valueListenable: _stage?.out ?? _here,
+                          builder: (context, out, sheep) => out ? const SizedBox.shrink() : sheep!,
+                          child: AnimatedBuilder(
+                            animation: Listenable.merge([_walk, _pan]),
+                            builder: (context, child) {
+                              final at = _sheepAt(size, zoom);
+                              return Positioned(left: at.dx - SheepPet.box.width * 0.45, top: at.dy - SheepPet.box.height * 0.88, child: child!);
+                            },
+                            child: SheepPet(around: around, hops: walking, flipped: _sheepLeft(size, zoom), scale: 0.88),
+                          ),
+                        ),
                     ]),
                   ),
                 ),
