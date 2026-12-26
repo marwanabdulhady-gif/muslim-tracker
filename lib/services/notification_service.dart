@@ -8,6 +8,7 @@ import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../logic/nudge_governor.dart';
+import '../logic/return_and_review.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
 import '../providers/preferences_provider.dart';
@@ -192,9 +193,16 @@ class NotificationService {
         if (azkar) {
           final morning = s.fajr.add(const Duration(minutes: 40));
           final evening = s.asr.add(const Duration(minutes: 30));
-          reserved..add(morning)..add(evening);
-          await at(morning, l10n.get('notifMorning'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
-          await at(evening, l10n.get('notifEvening'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
+          // Remind only about what is still missing: azkar already done
+          // today gets no ping (prayer reminders already worked this way).
+          if (azkarReminderNeeded(isToday: offset == 0, doneToday: today.morningAzkarDone)) {
+            reserved.add(morning);
+            await at(morning, l10n.get('notifMorning'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
+          }
+          if (azkarReminderNeeded(isToday: offset == 0, doneToday: today.eveningAzkarDone)) {
+            reserved.add(evening);
+            await at(evening, l10n.get('notifEvening'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
+          }
         }
       }
       // Quiet hours and prioritisation, applied here rather than inside each

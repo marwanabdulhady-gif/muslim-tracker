@@ -27,6 +27,9 @@ import '../widgets/knowledge/library_widgets.dart' show libColors, libPainter;
 import '../widgets/fitness/fitness_widgets.dart' show sportName;
 import '../widgets/illustrations/base.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../logic/period_summary.dart';
+import '../providers/weekly_engine_provider.dart';
+import '../widgets/weekly/weekly_review_prompt.dart';
 
 /// "Review" pages of the journal.
 class AnalyticsScreen extends ConsumerWidget {
@@ -108,8 +111,23 @@ class _Body extends ConsumerWidget {
     final fardWeek = weekScores.map((s) => s?.fardDone ?? 0).fold<int>(0, (a, b) => a + b);
     final pages = history.fold<int>(0, (a, e) => a + e.quranPages);
 
+    // Logged days this week and last, one pass over history already loaded,
+    // so the calm weekly-review prompt costs no extra scan.
+    final thisWeekStart = weekStart(today, start: ref.watch(weekStartDayProvider));
+    var loggedThisWeek = 0, loggedLastWeek = 0;
+    for (final e in history) {
+      final d = HistoryRepo.dateOf(e);
+      if (d == null) continue;
+      if (!d.isBefore(thisWeekStart)) {
+        loggedThisWeek++;
+      } else if (!d.isBefore(thisWeekStart.subtract(const Duration(days: 7)))) {
+        loggedLastWeek++;
+      }
+    }
+
     final sections = <Widget>[
       title,
+      WeeklyReviewPrompt(loggedThisWeek: loggedThisWeek, loggedLastWeek: loggedLastWeek),
       // Sticky-note stats
       Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 8, AppSpace.page, 10),
@@ -554,7 +572,8 @@ class _LibraryInsights extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
+                      // No ellipsis: a long book title wraps instead of vanishing.
+                      Text(e.title, style: context.text.titleSmall),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(3),
                         child: LinearProgressIndicator(
@@ -609,11 +628,14 @@ class _SportsInsights extends ConsumerWidget {
             child: Row(
               children: [
                 SizedBox(width: 28, child: Text(doc.sport(e.key).emoji, style: const TextStyle(fontSize: 20))),
-                SizedBox(
-                  width: 80,
-                  child: Text(sportName(doc.sport(e.key), l10n), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
+                // Flexible, wrapping name: a custom sport name is never
+                // ellipsised into unreadability at large text scale.
+                Expanded(
+                  flex: 2,
+                  child: Text(sportName(doc.sport(e.key), l10n), style: context.text.titleSmall),
                 ),
                 Expanded(
+                  flex: 3,
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: e.value / maxV),
                     duration: const Duration(milliseconds: 700),

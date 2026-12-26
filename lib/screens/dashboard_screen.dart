@@ -18,10 +18,12 @@ import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/fatigue_card.dart';
 import '../widgets/dashboard/hero_header.dart';
+import '../widgets/dashboard/day_room.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_anchor_card.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/saved_days_note.dart';
+import '../widgets/dashboard/return_card.dart';
 import '../widgets/dashboard/vitality_card.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
@@ -34,9 +36,10 @@ import '../widgets/journal/sketch.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/journal/doodle_icons.dart';
 
-/// "cards" = one-page overview (default), "full" = every section expanded.
+/// "room" = isometric day room (default), "cards" = one-page overview,
+/// "full" = every section expanded.
 final overviewModeProvider = StateProvider<String>(
-  (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'cards') as String,
+  (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'room') as String,
 );
 
 /// Today's journal page: the whole day at a glance; tap a note to zoom in.
@@ -130,11 +133,16 @@ class DashboardScreen extends ConsumerWidget {
                     children: [
                       const WeekStrip(),
                       if (DateUtils.isSameDay(date, DateTime.now())) const SavedDaysNote(),
+                      if (DateUtils.isSameDay(date, DateTime.now())) const ReturnCard(),
                       const SizedBox(height: 18),
                       Column(
                         key: ValueKey('$dayKey$mode'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (mode == 'room') ...[
+                            _ViewHeader(title: l10n.get('dayAtGlance')),
+                            DayRoom(sections: defs),
+                          ] else ...[
                           for (var i = 0; i < top.length; i++)
                             AppMotion.reduced(context)
                                 ? top[i]
@@ -157,6 +165,7 @@ class DashboardScreen extends ConsumerWidget {
                                     .fadeIn(duration: 380.ms)
                                     .slideY(begin: 0.06, end: 0, duration: 420.ms, curve: Curves.easeOutCubic),
                             ],
+                          ],
                         ],
                       ),
                     ],
@@ -229,9 +238,9 @@ class _ViewHeader extends ConsumerWidget {
                 color: p.highlighter,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
+                  // No ellipsis: at 2.0 text the heading wraps instead of
+                  // truncating the words that name the view.
                   child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: context.text.headlineSmall?.copyWith(color: p.ink)),
                 ),
               ),
@@ -245,6 +254,7 @@ class _ViewHeader extends ConsumerWidget {
               border: Border.all(color: p.border.withValues(alpha: 0.6)),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
+              opt('room', Icons.home_outlined, l10n.get('viewRoom')),
               opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
               opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
             ]),

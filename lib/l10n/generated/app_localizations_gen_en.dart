@@ -1899,6 +1899,32 @@ class AppLocalizationsGenEn extends AppLocalizationsGen {
   String get savedDaysOpen => 'See my days';
 
   @override
+  String get returnTitle => 'We missed you — start gently?';
+
+  @override
+  String get returnBody =>
+      'Nothing you missed needs making up. One small step today is enough.';
+
+  @override
+  String get returnTinyWin => 'Drink a glass of water';
+
+  @override
+  String get returnNotNow => 'Not now';
+
+  @override
+  String get returnDone => 'Done — we started gently ✓';
+
+  @override
+  String get weeklyPromptTitle => 'Your weekly review is ready';
+
+  @override
+  String get weeklyPromptBody =>
+      'A calm look at the week, with no scores and no blame.';
+
+  @override
+  String get weeklyPromptSnooze => 'Not today';
+
+  @override
   String get changePassword => 'Change password';
 
   @override
@@ -2814,6 +2840,9 @@ class AppLocalizationsGenEn extends AppLocalizationsGen {
 
   @override
   String get backToOverview => 'Today\'s page';
+
+  @override
+  String get viewRoom => 'Room';
 
   @override
   String get viewCards => 'Cards';

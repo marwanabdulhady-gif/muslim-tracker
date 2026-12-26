@@ -1858,6 +1858,32 @@ class AppLocalizationsGenAr extends AppLocalizationsGen {
   String get savedDaysOpen => 'شوف أيامي';
 
   @override
+  String get returnTitle => 'وحشتنا — نبدأ على الهادي؟';
+
+  @override
+  String get returnBody =>
+      'مفيش حاجة فاتتك محتاجة تعويض. خطوة صغيرة النهاردة تكفي.';
+
+  @override
+  String get returnTinyWin => 'اشرب كوباية مياه';
+
+  @override
+  String get returnNotNow => 'مش دلوقتي';
+
+  @override
+  String get returnDone => 'تمام، بدأنا على الهادي ✓';
+
+  @override
+  String get weeklyPromptTitle => 'مراجعة أسبوعك جاهزة';
+
+  @override
+  String get weeklyPromptBody =>
+      'بصّة هادية على الأسبوع، من غير درجات ولا لوم.';
+
+  @override
+  String get weeklyPromptSnooze => 'مش النهاردة';
+
+  @override
   String get changePassword => 'غيّر الباسورد';
 
   @override
@@ -2764,6 +2790,9 @@ class AppLocalizationsGenAr extends AppLocalizationsGen {
 
   @override
   String get backToOverview => 'الصفحة الشاملة';
+
+  @override
+  String get viewRoom => 'غرفة';
 
   @override
   String get viewCards => 'بطاقات';

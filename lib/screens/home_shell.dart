@@ -123,6 +123,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           waterCups: isToday ? data.waterIntake : 0,
           fitnessMinutes: isToday ? data.fitnessDuration : 0,
           silatDone: isToday && data.silatRahim,
+          morningAzkarDone: isToday && (data.azkar['morning'] ?? false),
+          eveningAzkarDone: isToday && (data.azkar['evening'] ?? false),
           silatName: ref.read(relativesProvider).whoToNudge(dayKey(today))?.name,
         ),
       );
@@ -318,7 +320,7 @@ class _IndexTabs extends StatelessWidget {
                         duration: AppMotion.perhaps(context, AppMotion.medium),
                         curve: AppMotion.emphasized,
                         // Grandmother test: every tab ≥48dp tall, selected taller.
-                        height: sel ? 60 : 48,
+                        constraints: BoxConstraints(minHeight: sel ? 60 : 48),
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
                           color: surface,
@@ -341,10 +343,11 @@ class _IndexTabs extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Flexible(
+                              // No ellipsis on the three words that navigate
+                              // the whole app: the tab grows, the label wraps.
                               child: Text(
                                 t.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
                                 style: context.text.titleSmall?.copyWith(
                                   color: tabInk,
                                   fontWeight: sel ? FontWeight.w800 : FontWeight.w500,

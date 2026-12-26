@@ -61,8 +61,9 @@ void main() {
     // Let entrance animations settle to their final frame.
     for (var i = 0; i < 25; i++) { await tester.pump(const Duration(milliseconds: 200)); }
     final shot = Platform.environment['SHOT'] ?? 'today';
-    if (shot.contains('grid')) {
-      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -3400));
+    if (shot.contains('grid') || shot.contains('room')) {
+      await tester.drag(find.byType(SingleChildScrollView),
+          Offset(0, shot.contains('room') ? -1350 : -3400));
       for (var i = 0; i < 15; i++) { await tester.pump(const Duration(milliseconds: 200)); }
     }
     tester.takeException(); // app_links platform stream has no test implementation

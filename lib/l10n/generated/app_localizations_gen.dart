@@ -3605,6 +3605,54 @@ abstract class AppLocalizationsGen {
   /// **'See my days'**
   String get savedDaysOpen;
 
+  /// No description provided for @returnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We missed you — start gently?'**
+  String get returnTitle;
+
+  /// No description provided for @returnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you missed needs making up. One small step today is enough.'**
+  String get returnBody;
+
+  /// No description provided for @returnTinyWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Drink a glass of water'**
+  String get returnTinyWin;
+
+  /// No description provided for @returnNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get returnNotNow;
+
+  /// No description provided for @returnDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done — we started gently ✓'**
+  String get returnDone;
+
+  /// No description provided for @weeklyPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your weekly review is ready'**
+  String get weeklyPromptTitle;
+
+  /// No description provided for @weeklyPromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A calm look at the week, with no scores and no blame.'**
+  String get weeklyPromptBody;
+
+  /// No description provided for @weeklyPromptSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Not today'**
+  String get weeklyPromptSnooze;
+
   /// No description provided for @changePassword.
   ///
   /// In en, this message translates to:
@@ -5188,6 +5236,12 @@ abstract class AppLocalizationsGen {
   /// In en, this message translates to:
   /// **'Today\'s page'**
   String get backToOverview;
+
+  /// No description provided for @viewRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Room'**
+  String get viewRoom;
 
   /// No description provided for @viewCards.
   ///
