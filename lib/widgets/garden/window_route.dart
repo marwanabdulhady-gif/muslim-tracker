@@ -10,10 +10,12 @@ import 'garden_scene.dart';
 /// Goes out to the garden through [glass], the window's corners in [room]'s box
 /// from the top left round: the window opens as the eye comes closer, until
 /// there's only the garden behind it. Going back is the same way in.
-void openGardenThrough(BuildContext room, List<Offset> glass) {
+///
+/// From the room that is the app's [home], the way back says so.
+void openGardenThrough(BuildContext room, List<Offset> glass, {bool home = false}) {
   final box = room.findRenderObject(), screen = MediaQuery.sizeOf(room);
   if (box is! RenderBox || (MediaQuery.maybeDisableAnimationsOf(room) ?? false)) {
-    GardenScreen.open(room);
+    GardenScreen.open(room, fromRoom: home);
     return;
   }
   // the page as it is now, so it can come closer without being drawn again
@@ -22,23 +24,24 @@ void openGardenThrough(BuildContext room, List<Offset> glass) {
     if (o is RenderRepaintBoundary && o.size == screen) page = o;
   }
   if (page == null) {
-    GardenScreen.open(room);
+    GardenScreen.open(room, fromRoom: home);
     return;
   }
   Navigator.of(room).push(_ThroughWindow(
     page.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(room)),
     [for (final p in glass) MatrixUtils.transformPoint(box.getTransformTo(page), p)],
+    home,
   ));
 }
 
 class _ThroughWindow extends PageRouteBuilder<void> {
   final ui.Image page;
   final List<Offset> glass;
-  _ThroughWindow(this.page, this.glass)
+  _ThroughWindow(this.page, this.glass, bool home)
       : super(
           transitionDuration: const Duration(milliseconds: 1300),
           reverseTransitionDuration: const Duration(milliseconds: 1000),
-          pageBuilder: (_, __, ___) => const GardenScreen(),
+          pageBuilder: (_, __, ___) => GardenScreen(fromRoom: home),
         );
 
   @override

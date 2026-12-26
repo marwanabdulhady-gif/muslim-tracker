@@ -30,10 +30,13 @@ import '../widgets/ui/undo.dart';
 class GardenScreen extends ConsumerStatefulWidget {
   /// A tree that has just gone in; the page then opens on it.
   final StepKind? planted;
-  const GardenScreen({super.key, this.planted});
 
-  static Future<void> open(BuildContext context, {StepKind? planted}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GardenScreen(planted: planted)));
+  /// Came out through the window of the room that is the app's home.
+  final bool fromRoom;
+  const GardenScreen({super.key, this.planted, this.fromRoom = false});
+
+  static Future<void> open(BuildContext context, {StepKind? planted, bool fromRoom = false}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GardenScreen(planted: planted, fromRoom: fromRoom)));
 
   @override
   ConsumerState<GardenScreen> createState() => _GardenScreenState();
@@ -63,7 +66,19 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
 
     final justPlanted = _planted != null && steps.now == null && steps.planted.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.get('gardenTitle'))),
+      appBar: widget.fromRoom
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              title: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Flexible(flex: 3, child: FittedBox(fit: BoxFit.scaleDown, child: PaperButton(label: l10n.get('roomBack', her: her), onTap: () => Navigator.of(context).pop()))),
+                const SizedBox(width: 12),
+                Flexible(
+                  flex: 2,
+                  child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: Text(l10n.get('gardenTitle'), style: context.text.titleLarge?.copyWith(color: p.ink))),
+                ),
+              ]),
+            )
+          : AppBar(title: Text(l10n.get('gardenTitle'))),
       body: Airy(child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!justPlanted) const GardenScene(),
