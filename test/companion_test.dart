@@ -222,7 +222,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          nowProvider.overrideWith((ref) => Stream.value(at)),
+          ...clockAt(at),
           nextStepsProvider.overrideWith((ref) => const []),
           photoStoreProvider.overrideWithValue(photos),
           photosSupportedProvider.overrideWithValue(true),
@@ -238,9 +238,6 @@ void main() {
         ),
       ));
       await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-      // Run between midnight and Fajr, the card comes a frame later: the first
-      // frame goes by the real hour, before [at] arrives.
       await tester.pump(const Duration(seconds: 1));
       return ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
     }
@@ -334,7 +331,7 @@ void main() {
 
     testWidgets('what is new shows once', (tester) async {
       Hive.box('settings').put('newsSeen', 0);
-      await open(tester, const HomeShell(), DateTime(2026, 12, 23, 3));
+      await open(tester, const HomeShell(), s.fajr.subtract(const Duration(hours: 1))); // before the day's good morning
       await settle(tester);
       expect(find.byType(NewsScreen), findsOneWidget);
       expect(NewsScreen.waiting, isFalse);

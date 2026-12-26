@@ -7,19 +7,34 @@ on:
     branches: [ main, master ]
   workflow_dispatch:  # Allows manual trigger from GitHub UI
   schedule:
-    - cron: '17 3 * * 1'  # weekly: keeps the signing key in the cache alive
+    - cron: '17 3 * * 1,4'  # Monday and Thursday: keeps the signing keys in the cache alive
 
 jobs:
-  # Touch the cached signing key once a week so GitHub never evicts it
-  # (unused cache entries are removed after 7 days).
+  # Touch the cached signing keys twice a week so GitHub never evicts them
+  # (unused cache entries are removed after 7 days). Fails if main's is gone.
   keep-signing-key:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
     - uses: actions/cache/restore@v4
       with:
         path: ~/release-key
         key: android-release-key-v1
+        fail-on-cache-miss: true
+
+  # Schedules only run on main, and main can't read local-coach's cache, so ask
+  # local-coach to touch its own key.
+  keep-local-coach-key:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # needed to start a workflow run
+    steps:
+    - name: Start the key refresh on local-coach
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh workflow run build-apk.yml --repo "$GITHUB_REPOSITORY" --ref local-coach -f keep_key_only=true
 
   # Must pass before anything is built or released. Never touches the signing key.
   checks:
@@ -28,6 +43,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: write
 
     steps:
     - name: Checkout code
@@ -47,11 +63,48 @@ jobs:
 
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
+    # On failure, post the analyzer output as a PR comment so we can read it
+    # without downloading job logs (blob host is unreachable from some nets).
     - name: Analyze
-      run: flutter analyze --no-fatal-infos
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set +e
+        OUT=$(flutter analyze --no-fatal-infos 2>&1)
+        CODE=$?
+        echo "$OUT"
+        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          {
+            echo "### flutter analyze failed (exit $CODE)"
+            echo '```'
+            echo "$OUT" | grep -E "error •|warning •|error -|warning -" | head -n 80
+            echo '--- last 40 lines ---'
+            echo "$OUT" | tail -n 40
+            echo '```'
+          } > /tmp/analyze-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/analyze-comment.md || true
+        fi
+        exit $CODE
 
     - name: Test
       run: flutter test
+
+    # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
+    # Official google/osv-scanner-action — install.sh was removed in v2.x, so
+    # we use the published Docker action instead of curling raw.githubusercontent.com.
+    # Missing lockfile fails closed (a silent clean is worse than a red check).
+    - name: Scan dependencies (OSV-Scanner)
+      if: hashFiles('pubspec.lock') != ''
+      uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
+      with:
+        scan-args: |-
+          --lockfile=./pubspec.lock
+
+    - name: Fail if lockfile missing
+      if: hashFiles('pubspec.lock') == ''
+      run: |
+        echo "::error::pubspec.lock missing — OSV scan cannot run (failing closed)."
+        exit 1
 
   build:
     needs: checks
@@ -83,9 +136,9 @@ jobs:
     - name: Run code generation
       run: flutter pub run build_runner build --delete-conflicting-outputs
     
-    # One fixed signing key so each new APK installs over the old app.
-    # It's made on the first build and kept in this repo's private Actions
-    # cache (never in the code, never shown in logs).
+    # One fixed signing key so each new APK installs over the old app. It lives
+    # in this repo's Actions cache (never in the code, never shown in logs), and
+    # each of main and local-coach has its own.
     # Pull requests skip it: their APK is signed with the debug key, so it is
     # only for trying out and won't install over the released app.
     - name: Restore the signing key
@@ -96,21 +149,12 @@ jobs:
         path: ~/release-key
         key: android-release-key-v1
 
-    - name: Create the signing key (first build only)
+    # Never make a replacement key: phones refuse an update signed with one.
+    - name: Stop if the signing key is missing
       if: github.event_name != 'pull_request' && steps.signkey.outputs.cache-hit != 'true'
       run: |
-        mkdir -p ~/release-key
-        openssl rand -hex 20 | tr -d '\n' > ~/release-key/password
-        PW=$(cat ~/release-key/password)
-        keytool -genkeypair -keystore ~/release-key/release.jks -alias muslimleader -keyalg RSA -keysize 2048 \
-          -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=Muslim Leader" >/dev/null 2>&1
-
-    - name: Keep the signing key
-      if: steps.signkey.outputs.cache-hit != 'true' && github.event_name == 'push'
-      uses: actions/cache/save@v4
-      with:
-        path: ~/release-key
-        key: android-release-key-v1
+        echo "::error::The signing key is not in the Actions cache for this branch. Nothing was built, because an APK signed with a new key can't update the installed app."
+        exit 1
 
     - name: Use the signing key
       if: github.event_name != 'pull_request'
@@ -130,56 +174,27 @@ jobs:
         path: build/coach-voice
         key: coach-voice-${{ hashFiles('android/voice/tool/*') }}
 
-    - name: Build APK
-      run: flutter build apk --release --dart-define=BANK_SMS=false
-    
+    # Phone test build (this branch only; published when started by hand): the same app and key
+    # without the SMS permission. A pre-release, so "latest" doesn't change.
+    # For the phone alone: half the size without the emulator's half.
+    - name: Build the test APK for phones
+      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64 --android-project-arg=armOnly=true
+
     # Play Protect blocks APKs installed from a browser or chat app when they
     # ask for any of these. A plugin can add one too, so check the built APK.
-    - name: Check the APK can be installed outside the Play Store
+    # versionCode stays 1: a higher one would refuse every later test build.
+    - name: Check the APK can be installed over the last test build
       run: |
         APK=build/app/outputs/flutter-apk/app-release.apk
         TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-        "$TOOLS/apksigner" verify --print-certs "$APK"
+        "$TOOLS/aapt" dump badging "$APK" | grep "versionCode='1'"
         MANIFEST=$("$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml)
         if echo "$MANIFEST" | grep -E 'permission\.(READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE)"'; then
           echo "::error::The APK asks for a permission that Play Protect blocks on sideloaded apps"
           exit 1
         fi
 
-    - name: Name the APK
-      run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
-
-    - name: Upload APK artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: muslim-leader-apk
-        path: build/app/outputs/flutter-apk/muslim-leader.apk
-        retention-days: 7
-
-    # On main, publish the APK as a GitHub Release so it can be downloaded
-    # straight to a phone (artifacts need a GitHub login and come zipped).
-    - name: Publish APK as a release
-      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-      uses: softprops/action-gh-release@v2
-      with:
-        tag_name: build-${{ github.run_number }}
-        name: Korrasti — build ${{ github.run_number }}
-        body: |
-          Android APK built from ${{ github.sha }}.
-          Download `muslim-leader.apk` on your phone and open it to install
-          (allow "Install unknown apps" for your browser if asked).
-        files: build/app/outputs/flutter-apk/muslim-leader.apk
-        make_latest: true
-
-    # Install test (this branch only, started by hand): the same app and key
-    # without the SMS permission. A pre-release, so "latest" doesn't change.
-    # For the phone alone: half the size without the emulator's half.
-    - name: Build the test APK for phones
-      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
-      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64 --android-project-arg=armOnly=true
-
     - name: Check the test APK has the release key
-      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
       run: |
         TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
         cd build/app/outputs/flutter-apk

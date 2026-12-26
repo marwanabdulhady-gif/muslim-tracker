@@ -18,6 +18,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
+import '../ui/undo.dart';
 import '../journal/ink_text.dart';
 import 'shared_message.dart';
 
@@ -339,8 +340,18 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                     if (edit != null)
                       TextButton.icon(
                         onPressed: () {
-                          ref.read(expensesProvider.notifier).remove(edit.id);
-                          ref.read(photoStoreProvider).delete(photoOwner(ref), receiptName(edit.id));
+                          final back = ref.read(expensesProvider.notifier).remove(edit.id);
+                          final photos = ref.read(photoStoreProvider), owner = photoOwner(ref), name = receiptName(edit.id);
+                          // the receipt goes too, and is only held here until the undo passes
+                          final photo = photos.read(owner, name).then((bytes) async {
+                            await photos.delete(owner, name);
+                            return bytes;
+                          });
+                          offerUndo(ScaffoldMessenger.of(context), l10n, l10n.get('removedOne'), () async {
+                            final bytes = await photo;
+                            if (bytes != null) await photos.keep(owner, name, XFile.fromData(bytes));
+                            back();
+                          });
                           Navigator.pop(context);
                         },
                         icon: const Doodle(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),

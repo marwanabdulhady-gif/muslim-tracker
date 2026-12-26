@@ -21,6 +21,7 @@ import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 
 /// How far into today's cards the user is.
@@ -135,7 +136,7 @@ class _IdeasScreenState extends ConsumerState<IdeasScreen> with SingleTickerProv
 
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         child: SafeArea(
           child: left.isEmpty
               ? Center(
@@ -193,7 +194,7 @@ class _IdeasScreenState extends ConsumerState<IdeasScreen> with SingleTickerProv
                   ]),
                 ),
         ),
-      ),
+      )),
     );
   }
 }

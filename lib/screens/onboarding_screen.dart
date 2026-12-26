@@ -22,6 +22,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../widgets/ui/city_map.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
@@ -31,6 +32,7 @@ import '../services/location_service.dart';
 import '../services/paper_sounds.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
+import '../logic/prayer_settings.dart';
 
 /// One question on each page.
 enum _Ask { who, name, cares, city, talk }
@@ -262,7 +264,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           line: l10n.get('myCitySub'),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
+            children: [CityMap(height: 180), SizedBox(height: 14), CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
           ),
         );
       case _Ask.talk:
@@ -499,7 +501,7 @@ class PrayerTimesPreview extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final lang = ref.watch(localeProvider).languageCode;
     final city = ref.watch(cityProvider);
-    final s = PrayerSchedule.of(city, DateTime.now());
+    final s = PrayerSchedule.of(city, DateTime.now(), rules: ref.watch(prayerRulesProvider));
     final rows = [
       ('fajr', s.fajr),
       ('dhuhr', s.dhuhr),

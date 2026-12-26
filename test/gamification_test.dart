@@ -55,7 +55,6 @@ import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:muslim_leader/widgets/journal/ink_text.dart';
@@ -77,7 +76,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     
      // Config Google Fonts to ALLOW fetching
-    GoogleFonts.config.allowRuntimeFetching = true;
     
     // Init Intl
     await initializeDateFormatting();
@@ -298,7 +296,7 @@ void main() {
   final web = _FakeWeb();
   Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai, DateTime? at}) => ProviderScope(
         overrides: [
-          if (at != null) nowProvider.overrideWith((ref) => Stream.value(at)),
+          if (at != null) ...clockAt(at),
           if (ai != null) aiClientProvider.overrideWithValue(ai),
           localCoachProvider.overrideWith((ref) => _FakeLocal()),
           webSearchProvider.overrideWithValue(web),
@@ -959,6 +957,9 @@ void main() {
     expect(offline.calls, isEmpty); // answered on the phone
     expect(find.textContaining('keep the essentials'), findsOneWidget);
     expect(findDrawn('✓ One page of Quran'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 500)); // it scrolls to the answer
+    }
     await tester.tap(findDrawn('✓ One page of Quran'));
     await tester.pump(const Duration(seconds: 1));
     expect(findDrawn('Added to today ✓'), findsOneWidget);
@@ -976,6 +977,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(fake.calls.single, 'chat');
     await tester.pump(const Duration(seconds: 1)); // it scrolls to the answer
+    await tester.pump(); // the list finds its real end once it's down there
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Good week! One small step:'), findsOneWidget);
     expect(findDrawn('✓ Add a walk'), findsOneWidget);
@@ -1162,8 +1164,6 @@ void main() {
             ),
         ai: fake,
         at: DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 13)))); // at night there is no next step
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     expect(fake.calls, isEmpty);

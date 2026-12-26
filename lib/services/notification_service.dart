@@ -13,6 +13,7 @@ import '../logic/day_score.dart';
 import '../logic/prayer_rest.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
+import '../logic/seasonal_resolver.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../providers/preferences_provider.dart';
@@ -60,6 +61,7 @@ class NotificationService {
       );
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) opened.value = _about(launch!.notificationResponse);
+      await _createChannels();
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
@@ -67,6 +69,39 @@ class NotificationService {
   }
 
   static String? _about(NotificationResponse? r) => r?.actionId == less ? less : r?.payload;
+  /// Android channels — sound lives on the channel (cannot change after
+  /// creation). The lightest adhan setup: one short raw file per voice.
+  ///
+  /// To add a real adhan: drop `assets/audio/adhan_short.mp3` (first ~30s,
+  /// mono 64 kbps ≈ 150 KB) into `android/app/src/main/res/raw/adhan_short.mp3`
+  /// and set `sound: RawResourceAndroidNotificationSound('adhan_short')`.
+  /// iOS needs a ≤30s .caf/.wav in Runner + DarwinNotificationDetails(sound:).
+  /// Until then the channel is silent and only vibrates — zero size cost.
+  static Future<void> _createChannels() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    const adhan = AndroidNotificationChannel(
+      'adhan_channel',
+      'الأذان',
+      description: 'Adhan at prayer time',
+      importance: Importance.max,
+      playSound: false, // flip to true once a raw sound is bundled
+      enableVibration: true,
+    );
+    const azkar = AndroidNotificationChannel(
+      'azkar_reminders',
+      'الأذكار',
+      importance: Importance.defaultImportance,
+    );
+    const coach = AndroidNotificationChannel(
+      'coach_nudges',
+      'المرشد',
+      importance: Importance.defaultImportance,
+    );
+    await android.createNotificationChannel(adhan);
+    await android.createNotificationChannel(azkar);
+    await android.createNotificationChannel(coach);
+  }
 
   /// Asks the OS for permission; returns true when granted (or not needed).
   static Future<bool> requestPermission() async {
@@ -99,6 +134,7 @@ class NotificationService {
     DailyEntry? page,
     List<DailyEntry> history = const [],
     bool gentle = false,
+    bool resting = false,
     Set<Visit> metToday = const {},
     Set<String> azkarToday = const {},
     bool floatingAsks = false,
@@ -106,12 +142,20 @@ class NotificationService {
     List<DateTime> meetings = const [],
     List<HabitCall> mine = const [],
     int? beforeHome,
+    int hijriOffset = 0,
   }) async {
     if (!supported) return;
     await init();
     if (!_ready) return;
     // The coach over other apps asks about these itself.
-    final prayers = prefs.prayers && !floatingAsks, her = role == UserRole.adultFemale;
+    final prayers = prefs.prayers && !floatingAsks && !resting, her = role == UserRole.adultFemale;
+    // Nobody is told to drink while they're fasting.
+    bool isFast(DateTime t) {
+      if (role == UserRole.child || resting || (rest?.covers(t) ?? false)) return false;
+      final s = PrayerSchedule.of(city, t);
+      return SeasonalResolver.isFastingTime(t, fajr: s.fajr, maghrib: s.maghrib, offsetDays: hijriOffset);
+    }
+
     try {
       await _plugin.cancelAll();
       await _scheduleAiNudge();
@@ -212,8 +256,8 @@ class NotificationService {
             ? CoachTone.tender
             : toneFor(step, missesAhead(step, day, first, pageOf), gentle: kind, her: her);
         final s = PrayerSchedule.of(city, day);
-        final resting = rest?.covers(day) ?? false;
-        if (prayers && !resting) {
+        final off = resting || (rest?.covers(day) ?? false);
+        if (prayers && !off) {
           for (final k in fardPrayers) {
             if (offset == 0 && loggedToday.contains(k)) {
               id++;
@@ -260,7 +304,12 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (prefs.azkar || floatingAsks) ...['azkar_am', 'azkar_pm'], if (prefs.azkar) 'azkar_sleep', if (floatingAsks || resting) 'quran', if (prefs.water) 'water'},
+            quiet: {
+              if (prefs.azkar || floatingAsks) ...['azkar_am', 'azkar_pm'],
+              if (prefs.azkar) 'azkar_sleep',
+              if (prefs.water || isFast(s.dhuhr)) 'water',
+              if (floatingAsks || off) 'quran',
+            },
             name: name,
             toneOf: toneOf,
             gentle: kind,
@@ -274,6 +323,7 @@ class NotificationService {
         }
       }
       for (final n in planHabitNudges(prefs, now, today)) {
+        if (n.kind == Nudge.water && isFast(n.when)) continue;
         await _plugin.zonedSchedule(
           id: n.id,
           title: n.text.title(lang, her: her),

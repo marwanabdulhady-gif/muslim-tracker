@@ -1,0 +1,10 @@
+# Supabase project config — Edge Functions used by Korrasti / Muslim Leader.
+
+[functions.ai-coach]
+verify_jwt = true
+
+# MCP server for Muse / Claude Duet / Instinct / Dots.
+# verify_jwt = false so clients can discover tools without a token;
+# the function itself validates the Supabase JWT on every tools/call.
+[functions.mcp]
+verify_jwt = false

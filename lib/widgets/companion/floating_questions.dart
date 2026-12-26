@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
@@ -18,6 +17,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/gamification_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/rukhsah_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../theme/app_palette.dart';
 import '../illustrations/figures.dart';
@@ -26,7 +26,7 @@ import '../journal/sketch.dart';
 import 'floating_pictures.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 4;
+const _artVersion = 5;
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -55,7 +55,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     today: DateUtils.isSameDay(open, now) ? page : notifier.pageOf(now),
     yesterday: DateUtils.isSameDay(open, yesterday) ? page : notifier.pageOf(yesterday),
     habits: ref.read(habitsProvider),
-  );
+  ).where((a) => a.about == 'azkar' || !ref.read(openRestProvider)).toList();
   List<String> lines(String key) => askLines(key, what: askName(l10n, key), name: name, lang: lang, her: her);
   final look = ref.read(coachLookProvider);
   final ratio = floatingRatio();
@@ -229,7 +229,7 @@ class FloatingVerse extends StatelessWidget {
           verse.text,
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.center,
-          style: verse.quran ? GoogleFonts.amiriQuran(textStyle: base) : GoogleFonts.amiri(textStyle: base),
+          style: base.copyWith(fontFamily: verse.quran ? 'Amiri Quran' : 'Amiri'),
         ),
         const SizedBox(height: 6),
         Text(verse.source(lang), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),

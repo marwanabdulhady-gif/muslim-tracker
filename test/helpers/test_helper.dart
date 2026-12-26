@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -26,6 +28,14 @@ Future<void> openTestBoxes() async {
   await Hive.openBox<GamificationStats>('gamification_stats', bytes: Uint8List(0));
 }
 
+/// The app's clock standing at [at] from the very first frame. The stream alone
+/// comes a moment later, and until then the app would go by the real hour: a
+/// test run at dawn would meet the good-morning page.
+List<Override> clockAt(DateTime at) => [
+      timeProvider.overrideWithValue(at),
+      nowProvider.overrideWith((ref) => Stream.value(at)),
+    ];
+
 class TestHttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
@@ -42,9 +52,9 @@ class _TestHttpClient extends Fake implements HttpClient {
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) {
-    // google_fonts checks each download against a checksum, so no fake reply can
-    // satisfy it and any error fails the test. Leave the download pending, as on
-    // a slow network: the app then draws with the fallback font.
+    // Fonts are bundled in assets — no font download should ever happen.
+    // Leave any stray fonts.gstatic.com request pending (as on a slow network)
+    // so a regression back to runtime font fetching fails loudly, not offline.
     if (url.host == 'fonts.gstatic.com') return Completer<HttpClientRequest>().future;
     return Future.value(_TestHttpClientRequest());
   }

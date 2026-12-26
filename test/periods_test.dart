@@ -9,7 +9,6 @@ import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/services/journal_pdf.dart';
 import 'package:flutter/widgets.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:muslim_leader/data/docs/heart.dart';
 import 'package:muslim_leader/widgets/print/print_pages.dart';
 import 'helpers/test_helper.dart';
@@ -34,7 +33,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     HttpOverrides.global = TestHttpOverrides();
-    GoogleFonts.config.allowRuntimeFetching = true;
     await initializeDateFormatting();
   });
 

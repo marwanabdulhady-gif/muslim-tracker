@@ -21,6 +21,7 @@ import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/ai/ai_widgets.dart';
 import 'package:muslim_leader/widgets/ai/coach_orb.dart';
 import 'package:muslim_leader/widgets/ai/next_step_card.dart';
+import 'package:muslim_leader/widgets/ai/quick_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -130,7 +131,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          nowProvider.overrideWith((ref) => Stream.value(DateTime.now())),
+          ...clockAt(DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 13))),
           if (!live) nextStepsProvider.overrideWith((ref) => ref.watch(steps)),
         ],
         child: MaterialApp(
@@ -150,6 +151,21 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 12));
     }
+
+    test('while a woman rests, prayer and Quran are left alone and the rest stays', () async {
+      final box = Hive.box('settings');
+      List<String> steps(UserRole role) {
+        box.put('userRole', role.index);
+        final c = ProviderContainer(overrides: clockAt(afterIsha));
+        addTearDown(c.dispose);
+        return [for (final s in c.read(nextStepsProvider)) s.id];
+      }
+
+      expect(steps(UserRole.adultFemale), contains('quran'));
+      await box.put('rukhsahActive', true);
+      expect(steps(UserRole.adultFemale), allOf(isNot(contains('quran')), contains('azkar_pm')));
+      expect(steps(UserRole.adultMale), contains('quran'), reason: 'only women have the switch');
+    });
 
     testWidgets('the note records with one tap, and undo takes it back', (tester) async {
       final c = await open(tester, const Scaffold(body: NextStepCard()));
@@ -216,6 +232,34 @@ void main() {
       PaperSounds.tap(() => PaperSounds.play(PaperSound.check));
       expect(PaperSounds.played, 3);
       await close(tester);
+    });
+
+    testWidgets('holding the coach offers quick actions, and an urge passes in ninety seconds', (tester) async {
+      await open(tester, const Scaffold(body: Center(child: CoachOrb())));
+      Future<void> hold() async {
+        await tester.longPress(find.byType(CoachOrb));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+      }
+
+      await hold();
+      final cups = Hive.box<DailyEntry>('daily_entries').values.firstOrNull?.waterIntake ?? 0;
+      await tester.tap(find.textContaining('+1'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(Hive.box<DailyEntry>('daily_entries').values.first.waterIntake, cups + 1);
+
+      await hold();
+      await tester.tap(find.text('Ride the urge'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(UrgeTimer), findsOneWidget);
+      await tester.pump(const Duration(seconds: 90));
+      await tester.pump();
+      expect(find.text('0:00'), findsOneWidget);
+      await tester.tap(find.text('It passed'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(UrgeTimer), findsNothing);
     });
   });
 }

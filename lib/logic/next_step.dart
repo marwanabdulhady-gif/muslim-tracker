@@ -56,6 +56,7 @@ List<NextStep> findNextSteps({
   List<Insight> insights = const [],
   Plan? plan,
   List<HabitTime> mine = const [],
+  bool fasting = false,
 }) {
   final kid = role == UserRole.child;
   bool on(String habit) => kid || habits == null || habits.contains(habit);
@@ -111,7 +112,7 @@ List<NextStep> findNextSteps({
         args: {'p': plan!.title, 't': step.text}, action: CoachAction('plan_today', 'plToday', '${plan.id}/${step.id}'), weight: 70));
   }
 
-  if (on('water') && waterPace(now) - today.waterIntake >= 2) {
+  if (on('water') && !fasting && waterPace(now) - today.waterIntake >= 2) {
     out.add(NextStep('water', '💧', 'nsWater',
         args: {'n': today.waterIntake}, action: const CoachAction(StepAction.addWater, 'nsAddCup', ''), weight: 60));
   }
@@ -124,7 +125,7 @@ List<NextStep> findNextSteps({
   final minute = now.hour * 60 + now.minute;
   for (final (i, h) in mine.indexed) {
     if (minute < h.from || today.roleSpecificTasks[h.id] == true) continue;
-    out.add(NextStep(h.id, h.emoji, 'nsHabit', args: {'h': h.call}, action: CoachAction(StepAction.doHabit, 'nsDidIt', h.id), weight: 64 - i.clamp(0, 12)));
+    out.add(NextStep(h.id, h.emoji, 'nsHabit', args: {'h': h.call}, action: CoachAction(StepAction.doHabit, 'nsHabitDone', h.id), weight: 64 - i.clamp(0, 12)));
   }
 
   for (final i in insights) {

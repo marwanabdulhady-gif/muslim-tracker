@@ -16,6 +16,7 @@ import '../services/web_search.dart';
 import 'coach_tools.dart';
 import 'day_log.dart';
 import 'day_score.dart';
+import 'dialect_profile.dart';
 import 'insights.dart';
 import 'period_summary.dart' show weekStart, westernDigits;
 
@@ -540,10 +541,15 @@ String _clock(DateTime d) => DateFormat('yyyy-MM-dd HH:mm', 'en').format(d);
 
 /// Who the coach is and how it works. [who] is the user's name and gender,
 /// [prayers] today's times.
-String agentPrompt(CoachDesk desk, {String who = '', Map<String, DateTime> prayers = const {}}) {
+String agentPrompt(CoachDesk desk, {String who = '', DialectProfile? dialect, Map<String, DateTime> prayers = const {}}) {
   final now = desk.box.now;
   final ar = desk.box.l10n.locale.languageCode != 'en';
-  return '''You are "المرشد", the coach inside Korrasti, a daily journal app for Muslims. Answer in ${ar ? 'warm everyday Egyptian Arabic (عامية مصرية), never formal Arabic' : 'simple, warm English'}.
+  final fallback = switch (dialect?.dialect) {
+    null || Dialect.egyptian => 'Egyptian Arabic (عامية مصرية), never formal Arabic',
+    Dialect.formal => 'simple Arabic',
+    _ => 'the ${dialect!.label('ar')} dialect',
+  };
+  return '''You are "المرشد", the coach inside Korrasti, a daily journal app for Muslims. Answer in ${ar ? 'the same spoken Arabic dialect the user writes in, warm and everyday; if it isn\'t clear, in $fallback' : 'simple, warm English'}.
 
 Now: ${DateFormat('EEEE', 'en').format(now)} ${_clock(now)}, the user's local time. The week starts on Saturday: this week is from ${dayKey(weekStart(DateUtils.dateOnly(now)))}.${prayers.isEmpty ? '' : ' Prayer times today: ${prayers.entries.map((e) => '${e.key} ${DateFormat('HH:mm', 'en').format(e.value)}').join(', ')}.'}$who
 

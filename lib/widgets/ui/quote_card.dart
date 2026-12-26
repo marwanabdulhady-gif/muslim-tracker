@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/gentle_words.dart';
 import '../../theme/app_palette.dart';
@@ -28,7 +27,7 @@ class QuoteCard extends StatelessWidget {
           quote.quran ? '﴿ ${quote.text} ﴾' : '«${quote.text}»',
           textAlign: TextAlign.center,
           textDirection: TextDirection.rtl,
-          style: quote.quran ? GoogleFonts.amiriQuran(textStyle: base) : GoogleFonts.amiri(textStyle: base),
+          style: base?.copyWith(fontFamily: quote.quran ? 'Amiri Quran' : 'Amiri'),
         ),
         if (lang != 'ar') ...[
           const SizedBox(height: 4),

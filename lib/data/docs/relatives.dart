@@ -149,11 +149,23 @@ class RelativesNotifier extends SyncedDocNotifier<RelativesDoc> {
 
   void update(Relative r) => save(state._with(people: [for (final p in state.people) p.id == r.id ? r : p]));
 
-  void remove(String id) {
+  /// What comes back undoes it, with the days they were planned for.
+  void Function() remove(String id) {
+    final at = state.people.indexWhere((p) => p.id == id);
+    if (at < 0) return () {};
+    final gone = state.people[at];
+    final planned = [for (final e in state.plan.entries) if (e.value.contains(id)) e.key];
     save(state._with(
       people: state.people.where((p) => p.id != id).toList(),
       plan: {for (final e in state.plan.entries) e.key: e.value.where((x) => x != id).toList()},
     ));
+    return () {
+      if (!mounted || state.byId(id) != null) return;
+      save(state._with(
+        people: putAt(state.people, at, gone),
+        plan: {...state.plan, for (final d in planned) d: [...state.planOn(d), id]},
+      ));
+    };
   }
 
   /// Adds/removes someone from today's "who will I reach" list.
