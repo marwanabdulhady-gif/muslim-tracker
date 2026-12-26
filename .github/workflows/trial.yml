@@ -1,0 +1,55 @@
+name: Trial of the floating coach
+on:
+  push:
+    branches: [claude/project-thread-clsc7b]
+    paths: ['.github/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with: { distribution: temurin, java-version: '21' }
+    - uses: subosito/flutter-action@v2
+      with: { channel: stable, cache: true }
+    - run: |
+        T=$PWD/.github/trial; mkdir -p apks; A=$PWD/apks
+        cp $T/dev_main.dart lib/dev_main.dart; flutter pub get; flutter pub run build_runner build --delete-conflicting-outputs
+        b() { for i in 1 2 3; do flutter build apk --release --target-platform android-x64 "$@" && return; sleep 60; done; return 1; }
+        b --dart-define=HER=false -t lib/dev_main.dart; cp build/app/outputs/flutter-apk/app-release.apk $A/app.apk
+        cd /tmp; flutter create --platforms android --org com.example demo >/dev/null; cp $T/demo.dart demo/lib/main.dart
+        cd demo; b; cp build/app/outputs/flutter-apk/app-release.apk $A/demo.apk
+    - uses: actions/upload-artifact@v4
+      with: { name: apks, path: apks }
+  trial:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { api: [35] }
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with: { name: apks, path: apks }
+    - run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ matrix.api }}
+        target: google_apis
+        arch: x86_64
+        profile: pixel_6
+        disable-animations: false
+        script: adb install -g apks/demo.apk && adb install -g apks/app.apk && python3 .github/trial/drive.py
+    - if: always()
+      run: |
+        sudo apt-get install -y -q imagemagick >/dev/null
+        O=.github/trial/out/t${{ matrix.api }}; mkdir -p $O && cp out/*.txt out/*.mp4 $O/
+        for f in out/*.png; do convert "$f" -resize 40% -quality 75 $O/$(basename "$f" .png).jpg; done
+        git config user.name trial && git config user.email trial@users.noreply.github.com
+        git add -f .github/trial/out && git commit -q -m "Temporary: probe ${{ matrix.api }}"
+        for i in 1 2 3 4 5 6 7 8; do git stash -q -u 2>/dev/null; git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && break; sleep 5; done
