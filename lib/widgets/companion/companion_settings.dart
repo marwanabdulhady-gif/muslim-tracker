@@ -8,6 +8,8 @@ import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../screens/coach_look_screen.dart';
 import '../../screens/news_screen.dart';
+import '../../screens/wellbeing_screen.dart';
+import '../../data/wellbeing_words.dart';
 import '../../services/notification_service.dart';
 import '../../services/voice/voice_device.dart';
 import '../../theme/app_palette.dart';
@@ -112,6 +114,10 @@ class CompanionSettingsCard extends ConsumerWidget {
               ]),
             ),
           ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperButton(label: WellWords.title.of(ref.watch(localeProvider).languageCode), onTap: () => WellbeingScreen.open(context)),
+          ),
           if (FloatingCoach.supported) const FloatingCoachRow(),
           if (VoiceDevice.supported)
             CheckRow(

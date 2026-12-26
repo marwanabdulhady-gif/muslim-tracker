@@ -24,6 +24,7 @@ import '../services/shared_text.dart';
 import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
+import '../providers/wellbeing_provider.dart';
 import '../services/photos/photo_store.dart';
 import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
@@ -255,6 +256,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   /// What was answered on the coach's button goes into the day, and a tap on
   /// "say them now" opens the adhkar.
   Future<void> _onFloating() async {
+    ref.read(wellbeingProvider.notifier).refresh();
     ref.read(prayerRestProvider.notifier).look();
     await writeFloatingAnswers(ref);
     final opens = await FloatingCoach.opens();
@@ -301,6 +303,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         ));
       }
       updateFloatingCoach(ref);
+      planWellbeing(ref);
       NotificationService.reschedule(
         city: ref.read(cityProvider),
         prefs: prefs,
@@ -321,7 +324,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         resting: ref.read(openRestProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
-            ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
+            ? [for (final h in ref.read(myHabitsProvider)) if (!ref.read(wellbeingProvider).covers(h.id)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
             : const [],
         beforeHome: ref.read(speaksToHerProvider) ? ref.read(usProvider).remindsAt : null,
         metToday: {
@@ -367,6 +370,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(wellbeingProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
     ref.listen(openRestProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
