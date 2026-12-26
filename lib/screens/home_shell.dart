@@ -13,9 +13,11 @@ import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
+import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
 import '../logic/next_step.dart';
+import '../logic/together.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../providers/us_provider.dart';
@@ -28,13 +30,18 @@ import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
 import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
+import '../widgets/companion/floating_pictures.dart';
+import '../widgets/companion/floating_questions.dart';
 import '../widgets/companion/photos.dart';
+import '../data/docs/moments.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
+import 'together_screen.dart';
 import 'welcome_back_screen.dart';
+import '../widgets/ai/ai_widgets.dart' show CoachScreen;
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
@@ -125,6 +132,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
       SharedText.listen(_onSharedText);
+      _life; // from now on, on every return
+      FloatingCoach.listen(() {
+        ref.read(prayerRestProvider.notifier).look();
+        writeFloatingAnswers(ref);
+      });
+      _onFloating();
       _back = backAfterAWhile(DateTime.now()) && ref.read(userRoleProvider) != UserRole.child;
       NotificationService.opened.addListener(_onNotification);
       if (NotificationService.opened.value != null) {
@@ -181,11 +194,22 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      case 'coach':
+        openToday(ref);
+        nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
+      // together_prayer, together_quran, ...: straight to doing it
+      case _ when about.startsWith('together_') && Deed.values.asNameMap().containsKey(about.substring(9)):
+        openToday(ref);
+        final deed = Deed.values.byName(about.substring(9));
+        if (ref.read(restingProvider) && (deed == Deed.prayer || deed == Deed.quran)) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) TogetherScreen.open(context, ref, deed);
+        });
       case 'meeting':
         openToday(ref);
         setState(() => _index = 0);
@@ -240,8 +264,21 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     });
   }
 
+  /// What was answered on the coach's button goes into the day, and a tap on
+  /// "say them now" opens the adhkar.
+  Future<void> _onFloating() async {
+    ref.read(prayerRestProvider.notifier).look();
+    await writeFloatingAnswers(ref);
+    final opens = await FloatingCoach.opens();
+    if (opens != null && mounted) NotificationService.opened.value = opens;
+  }
+
+  late final _life = AppLifecycleListener(onResume: _onFloating);
+
   @override
   void dispose() {
+    _life.dispose();
+    FloatingCoach.listen(null);
     paperRoutes.unsubscribe(this);
     SharedText.stop();
     NotificationService.opened.removeListener(_onNotification);
@@ -254,7 +291,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   /// Rebuilds the local reminders (debounced) whenever something relevant changes.
   void _scheduleReminders() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 2), () {
+    _debounce = Timer(const Duration(seconds: 2), () async {
+      if (!mounted) return;
+      final asking = await updateFloatingAsks(ref);
       if (!mounted) return;
       final prefs = ref.read(remindersProvider);
       final today = DateTime.now();
@@ -273,6 +312,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           habits: ref.read(habitsProvider),
         ));
       }
+      updateFloatingCoach(ref);
       NotificationService.reschedule(
         city: ref.read(cityProvider),
         prefs: prefs,
@@ -290,7 +330,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         page: isToday ? data : null,
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
-        resting: ref.read(restingProvider),
+        resting: ref.read(openRestProvider),
         hijriOffset: ref.read(hijriOffsetProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
@@ -305,6 +345,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           for (final e in data.azkar.entries)
             if (isToday && e.value) e.key,
         },
+        floatingAsks: asking,
+        rest: ref.read(prayerRestProvider),
       );
     });
   }
@@ -330,6 +372,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
+    ref.listen(coachLookProvider, (_, __) => _scheduleReminders());
+    ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(meetingsProvider, (_, __) => _scheduleReminders());
     ref.listen(myHabitsProvider, (_, __) => _scheduleReminders());
@@ -337,13 +381,16 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
-    ref.listen(restingProvider, (_, __) => _scheduleReminders());
+    ref.listen(openRestProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();
     });
     ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
     ref.listen(localeProvider, (_, __) => _scheduleReminders());
+    ref.listen(momentsProvider, (_, __) => _scheduleReminders());
+    ref.listen(prayerRestProvider, (_, __) => _scheduleReminders());
+    ref.listen(userRoleProvider, (_, __) => _scheduleReminders());
     ref.listen(dailyEntryProvider, (_, __) => _shareWithFamily());
     ref.listen(dailyEntryProvider, (before, after) {
       if (before == null || ref.read(userRoleProvider) == UserRole.child) return; // children have their own

@@ -6,9 +6,11 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
+import '../../screens/together_screen.dart';
 import '../../logic/coach_tone.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
+import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
@@ -18,8 +20,9 @@ import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
+import '../rest/rest_corner.dart';
 import '../ui/paper_button.dart';
-import '../companion/companion_card.dart' show scrollHere;
+import '../companion/companion_card.dart' show openToday, scrollHere;
 import '../companion/coach_moment.dart';
 import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
@@ -82,6 +85,13 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       record((day, done) => day.updateAzkar('sleep', done));
     case StepAction.readAzkar:
       await AdhkarScreen.open(context, AdhkarTime.values.byName(action.value));
+    case StepAction.together:
+      openToday(ref);
+      await TogetherScreen.open(context, ref, Deed.values.byName(action.value));
+    case StepAction.restStart:
+      startRest(context, ref);
+    case StepAction.restEnd:
+      endRest(context, ref);
     case StepAction.doHabit:
       record((day, done) => day.updateRoleTask(action.value, done));
     case StepAction.finishTask:

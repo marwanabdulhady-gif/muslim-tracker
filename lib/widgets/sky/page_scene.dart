@@ -12,8 +12,12 @@ import '../../logic/coach_look.dart';
 import '../../logic/companion.dart' show Say;
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/season_life.dart';
+import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../data/together_lines.dart';
+import '../../screens/together_screen.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart' show coachColor;
 import '../illustrations/base.dart';
@@ -22,6 +26,8 @@ import '../illustrations/coach_pose.dart' show coachLoop;
 import '../illustrations/figures.dart';
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
+import '../illustrations/sheep_pet.dart';
+import '../ui/paper_button.dart';
 import 'coach_stage.dart';
 import 'sky_strip.dart' show SkySpeech, coachFigure;
 
@@ -94,7 +100,10 @@ class PageScene extends ConsumerStatefulWidget {
 
   /// Lower, to leave room for what is being read.
   final bool small;
-  const PageScene({super.key, required this.page, this.mood, this.corner, this.small = false});
+
+  /// Taller, and the coach stays at what it's doing.
+  final bool together;
+  const PageScene({super.key, required this.page, this.mood, this.corner, this.small = false, this.together = false});
 
   @override
   ConsumerState<PageScene> createState() => PageSceneState();
@@ -107,7 +116,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   String? _says;
   CoachMood? _now; // for a moment, instead of what the page is about
   Timer? _hush;
-  int _turn = 0;
+  int _turn = 0, _taps = 0;
   int? _petted;
 
   late RoomPlace _place = RoomPlace.of(widget.page);
@@ -120,7 +129,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     });
   CoachStageState? _stage;
 
-  Offset get _look => Offset.lerp(_lookFrom, _place.look, Curves.easeInOutCubic.transform(_pan.value))!;
+  Offset get _look => widget.together ? Offset(_place.spot.dx, _place.look.dy) : Offset.lerp(_lookFrom, _place.look, Curves.easeInOutCubic.transform(_pan.value))!;
   Offset get _at => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -191,11 +200,21 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       setState(() => _petted = page.value);
       return;
     }
+    if (widget.together) return;
     if (Rect.fromLTWH(_at.dx - 26, _at.dy - 100, 52, 100).contains(at)) {
       if (_walk.isAnimating || (_stage?.out.value ?? false)) return;
       HapticFeedback.lightImpact();
-      final resting = ref.read(ambienceProvider).resting;
-      act(resting ? CoachMood.flower : const [CoachMood.wave, CoachMood.happy, CoachMood.come][_turn % 3], pageLines[widget.page] ?? anyPageLines);
+      final around = ref.read(ambienceProvider), about = pageLines[widget.page] ?? anyPageLines, season = seasonSays(around);
+      if (_now == CoachMood.highFive) return act(CoachMood.jump, highFiveLines); // you met its hand
+      final n = _taps++;
+      // about the page and about the season in turn
+      final lines = season.isNotEmpty && n.isOdd ? [season[n ~/ 2 % season.length]] : [about[(season.isEmpty ? n : n ~/ 2) % about.length]];
+      final busy = seasonMoodOn(widget.page, around) ?? seasonMood(around);
+      if (season.isNotEmpty && n.isOdd && busy != null) return act(busy, lines);
+      if (around.resting) return act(const [CoachMood.flower, CoachMood.cat, CoachMood.hug][n % 3], lines);
+      const answers = [CoachMood.wave, CoachMood.highFive, CoachMood.happy, CoachMood.come, CoachMood.cat];
+      final mood = answers[(season.isEmpty ? n : n ~/ 2) % answers.length];
+      act(mood, mood == CoachMood.highFive ? highFiveAsks : lines);
       return;
     }
     // the open floor
@@ -227,6 +246,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     return Offset(x - w / 2, c.dy + 76 - h);
   }
 
+  /// The sheep keeps to the coach's side: the right, or the left where the
+  /// page's corner of the room ends.
+  bool _sheepLeft(Size box, double zoom) => _place.spot.dx + 88 > _origin(box, zoom).dx + box.width / zoom;
+  Offset _sheepAt(Size box, double zoom) => _at + Offset(_sheepLeft(box, zoom) ? -52 : 50, 7);
+
   /// Where the coach is on the screen, and how big.
   Rect? get coachRect {
     final box = context.findRenderObject() as RenderBox?;
@@ -244,10 +268,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     final prayers = data.prayerStatus;
     final fards = [for (final k in fardPrayers) prayers[k]?.fard == true];
     final walking = _walk.isAnimating;
-    final mood = walking ? CoachMood.walk : _now ?? (_wandered ? CoachMood.calm : widget.mood ?? moodForPage(widget.page, resting: around.resting, fasting: around.fasting));
+    final mood = walking ? CoachMood.walk : _now ?? (_wandered ? CoachMood.calm : widget.mood ?? seasonMoodOn(widget.page, around) ?? moodForPage(widget.page, resting: around.resting, fasting: around.fasting));
+    final deed = widget.together ? null : ref.watch(deedProvider(widget.page));
     final stands = _wandered || _now == CoachMood.jump || _place.stands;
     final figure = coachFigure(ref), look = ref.watch(coachLookProvider);
-    final high = PageScene.heightOn(MediaQuery.sizeOf(context).height);
+    final screen = MediaQuery.sizeOf(context).height, high = widget.together ? screen * 0.52 : PageScene.heightOn(screen);
     return AnimatedContainer(
       duration: _still ? Duration.zero : AppMotion.medium,
       curve: AppMotion.emphasized,
@@ -285,7 +310,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                     child: Stack(clipBehavior: Clip.none, children: [
                       Positioned.fill(
                         child: RoomStill(
-                          scale: _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context),
+                          scale: math.min(5, _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context)),
                           painter: RoomPainter(
                             around: around,
                             hour: now.hour,
@@ -302,7 +327,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             animation: page,
                             builder: (context, _) {
                               final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return CustomPaint(painter: RoomLifePainter(petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
+                              return CustomPaint(painter: RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
                             },
                           ),
                         ),
@@ -313,9 +338,22 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                         child: AnimatedBuilder(
                           animation: _walk,
                           builder: (context, child) => Positioned(left: _at.dx - _coach / 2, top: _at.dy - _coach * _feet, child: child!),
-                          child: IgnorePointer(child: CoachWhole(style: figure, look: look, mood: mood, size: _coach, sits: walking ? null : !stands)),
+                          child: IgnorePointer(child: CoachWhole(style: figure, look: look, mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true)),
                         ),
                       ),
+                      if (around.sheep)
+                        ValueListenableBuilder(
+                          valueListenable: _stage?.out ?? _here,
+                          builder: (context, out, sheep) => out ? const SizedBox.shrink() : sheep!,
+                          child: AnimatedBuilder(
+                            animation: Listenable.merge([_walk, _pan]),
+                            builder: (context, child) {
+                              final at = _sheepAt(size, zoom);
+                              return Positioned(left: at.dx - SheepPet.box.width * 0.45, top: at.dy - SheepPet.box.height * 0.88, child: child!);
+                            },
+                            child: SheepPet(around: around, hops: walking, flipped: _sheepLeft(size, zoom), scale: 0.88),
+                          ),
+                        ),
                     ]),
                   ),
                 ),
@@ -323,6 +361,20 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
             ),
           ),
           if (widget.corner != null) PositionedDirectional(start: 12, top: 10, child: widget.corner!),
+          if (deed != null)
+            PositionedDirectional(
+              end: 12,
+              top: 10,
+              child: PaperButton(
+                label: deedWords[deed]!.ask.of(ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider)),
+                color: const Color(0xFF3F6350),
+                filled: true,
+                onTap: () {
+                  _stage?.dismiss();
+                  TogetherScreen.open(context, ref, deed);
+                },
+              ),
+            ),
           _speech(size, zoom),
         ]);
       }),
@@ -353,15 +405,17 @@ class CoachWhole extends StatelessWidget {
   final CoachMood mood;
   final double size;
   final bool? sits;
-  const CoachWhole({super.key, required this.style, required this.look, required this.mood, required this.size, this.sits});
+  final Duration? period; // to do it quicker than usual
+  final bool room; // it stands in the room, whose floor is seen from a corner
+  const CoachWhole({super.key, required this.style, required this.look, required this.mood, required this.size, this.sits, this.period, this.room = false});
 
   @override
   Widget build(BuildContext context) => Illustration(
         key: ValueKey((mood, sits)),
-        painter: coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look, full: true, sits: sits),
+        painter: coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look, full: true, sits: sits, slope: room ? 0.5 : 0),
         color: coachColor,
         size: size,
-        period: mood == CoachMood.walk ? coachLoop * 0.6 : coachLoop,
+        period: period ?? mood.loop,
         smooth: true,
         still: coachStill,
       );

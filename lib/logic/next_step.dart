@@ -12,6 +12,9 @@ class StepAction {
   static const sleepAzkar = 'sleep_azkar';
   static const doHabit = 'do_habit'; // value: the habit's id
   static const finishTask = 'finish_task';
+  static const together = 'together'; // value: the name of a Deed
+  static const restStart = 'rest_start';
+  static const restEnd = 'rest_end';
   static const readAzkar = 'read_azkar'; // value: morning, evening or sleep
 }
 
@@ -64,7 +67,7 @@ List<NextStep> findNextSteps({
     final current = schedule.currentFard(now);
     if (current != null && today.prayerStatus[current]?.fard != true) {
       out.add(NextStep('prayer_$current', '🕌', 'nsKidPrayer',
-          args: {'p': current}, action: const CoachAction('open_section', 'nsOpen', 'prayer'), weight: 100));
+          args: {'p': current}, lead: const CoachAction(StepAction.together, 'tgPrayer', 'prayer'), action: const CoachAction('open_section', 'nsOpen', 'prayer'), weight: 100));
     }
   }
 
@@ -88,6 +91,7 @@ List<NextStep> findNextSteps({
     }
     if (!today.quranRead && !now.isBefore(schedule.dhuhr) && !insights.any((i) => i.id == 'quran')) {
       out.add(NextStep('quran', '📖', 'nsQuran',
+          lead: const CoachAction(StepAction.together, 'tgQuran', 'quran'),
           action: const CoachAction('open_section', 'insActOpenQuran', 'quran'),
           weight: now.isBefore(schedule.maghrib) ? 65 : 75));
     }

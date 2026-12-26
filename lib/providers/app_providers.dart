@@ -95,8 +95,11 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   final _client = Supabase.instance.client;
 
   DailyEntryNotifier(this.date, this.role, this.userId, this.ref) : super(DailyEntry.createDefault(_generateId(date, role, userId))) {
-    _init();
+    ready = _init();
   }
+
+  /// The day has been read from the phone, and from the cloud if signed in.
+  late final Future<void> ready;
 
   static String _generateId(DateTime date, UserRole role, String userId) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
@@ -257,6 +260,29 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     }
     map['todos'] = [...(map['todos'] as List? ?? const []), ...todos];
     await settings.put('carry_$tomorrowId', map);
+  }
+
+  /// Another [day]'s page as this phone has it, if it has.
+  DailyEntry? pageOf(DateTime day) => _box.get(_generateId(day, role, userId));
+
+  /// Writes on the page of another [day] than the open one. False when it
+  /// can't be told yet what that page already holds.
+  Future<bool> writeOn(DateTime day, DailyEntry Function(DailyEntry page) change) async {
+    final id = _generateId(day, role, userId);
+    var page = _box.get(id);
+    final user = _client.auth.currentUser;
+    if (page == null && user != null) {
+      try {
+        final row = await _client.from('daily_entries').select().eq('user_id', user.id).eq('date', id).maybeSingle();
+        if (row?['content'] != null) page = DailyEntry.fromJson(row!['content'])..id = id;
+      } catch (e) {
+        debugPrint('Error fetching $id: $e');
+        return false;
+      }
+    }
+    await _box.put(id, change(page ?? DailyEntry.createDefault(id)));
+    await UnsyncedDays.add(id);
+    return true;
   }
 
   Future<void> _save({bool sync = true}) async {

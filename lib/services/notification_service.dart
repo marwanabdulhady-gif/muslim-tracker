@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
+import '../logic/prayer_rest.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
 import '../logic/seasonal_resolver.dart';
@@ -136,6 +137,8 @@ class NotificationService {
     bool resting = false,
     Set<Visit> metToday = const {},
     Set<String> azkarToday = const {},
+    bool floatingAsks = false,
+    PrayerRest? rest,
     List<DateTime> meetings = const [],
     List<HabitCall> mine = const [],
     int? beforeHome,
@@ -144,10 +147,11 @@ class NotificationService {
     if (!supported) return;
     await init();
     if (!_ready) return;
-    final prayers = prefs.prayers && !resting, azkar = prefs.azkar, her = role == UserRole.adultFemale;
+    // The coach over other apps asks about these itself.
+    final prayers = prefs.prayers && !floatingAsks && !resting, her = role == UserRole.adultFemale;
     // Nobody is told to drink while they're fasting.
     bool isFast(DateTime t) {
-      if (role == UserRole.child || resting) return false;
+      if (role == UserRole.child || resting || (rest?.covers(t) ?? false)) return false;
       final s = PrayerSchedule.of(city, t);
       return SeasonalResolver.isFastingTime(t, fajr: s.fajr, maghrib: s.maghrib, offsetDays: hijriOffset);
     }
@@ -240,7 +244,9 @@ class NotificationService {
       }
 
       final first = DateTime(now.year, now.month, now.day);
-      DailyEntry? pageOf(DateTime d) => isSameDay(d, now) ? page : HistoryRepo.onDay(history, d);
+      DailyEntry? pageOf(DateTime d) => rest?.covers(d) ?? false
+          ? null
+          : isSameDay(d, now) ? page : HistoryRepo.onDay(history, d);
 
       for (var offset = 0; offset < 3; offset++) {
         final day = DateTime(now.year, now.month, now.day + offset);
@@ -249,7 +255,8 @@ class NotificationService {
             ? CoachTone.tender
             : toneFor(step, missesAhead(step, day, first, pageOf), gentle: kind, her: her);
         final s = PrayerSchedule.of(city, day);
-        if (prayers) {
+        final off = resting || (rest?.covers(day) ?? false);
+        if (prayers && !off) {
           for (final k in fardPrayers) {
             if (offset == 0 && loggedToday.contains(k)) {
               id++;
@@ -272,13 +279,14 @@ class NotificationService {
             }
           }
         }
-        if (azkar) {
+        if (prefs.azkar) {
           for (final (part, step, time, title) in [
             ('morning', 'azkar_am', s.fajr.add(const Duration(minutes: 40)), 'notifMorning'),
             ('evening', 'azkar_pm', s.asr.add(const Duration(minutes: 30)), 'notifEvening'),
             ('sleep', 'azkar_sleep', s.bedtime, 'notifSleep'),
           ]) {
-            if (offset == 0 && azkarToday.contains(part)) {
+            // The coach over other apps doesn't ask about the sleep adhkar.
+            if ((floatingAsks && part != 'sleep') || (offset == 0 && azkarToday.contains(part))) {
               id++;
               continue;
             }
@@ -295,7 +303,12 @@ class NotificationService {
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water || isFast(s.dhuhr)) 'water', if (resting) 'quran'},
+            quiet: {
+              if (prefs.azkar || floatingAsks) ...['azkar_am', 'azkar_pm'],
+              if (prefs.azkar) 'azkar_sleep',
+              if (prefs.water || isFast(s.dhuhr)) 'water',
+              if (floatingAsks || off) 'quran',
+            },
             name: name,
             toneOf: toneOf,
             gentle: kind,

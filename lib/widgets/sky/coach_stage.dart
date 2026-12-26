@@ -6,16 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/page_lines.dart';
+import '../../data/together_lines.dart';
 import '../../logic/ambience.dart';
 import '../../logic/companion.dart' show Say, finishedNow;
 import '../../logic/day_score.dart';
+import '../../logic/season_life.dart';
+import '../../logic/together.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../screens/together_screen.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/coach.dart';
+import '../illustrations/sheep_pet.dart';
 import 'page_scene.dart';
 import 'sky_strip.dart' show SkySpeech, coachFigure;
 
@@ -23,9 +28,9 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 final coachOutProvider = StateProvider<bool>((ref) => false);
 
 /// A page the coach can come out into. When something is recorded it jumps
-/// down beside it, is glad there, and goes back where it was: to the room on
+/// down beside it, does the same along with the user ([actFor]), and goes back where it was: to the room on
 /// top ([PageScene]), or to its circle beside the tabs. Left alone for a while
-/// it comes once to invite the user to begin, and it sits writing on top of the
+/// it comes once to invite the user to do it together, and it sits writing on top of the
 /// keyboard while they do.
 class CoachStage extends ConsumerStatefulWidget {
   /// The section's id.
@@ -55,6 +60,7 @@ class _Stage extends InheritedWidget {
 
 class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProviderStateMixin {
   static const _size = 124.0, _patience = Duration(seconds: 9);
+  static const _act = Duration(milliseconds: 4200); // what's done beside the user, from its beginning to its end
 
   /// Whether the coach is on the page, so not in its room.
   final out = ValueNotifier(false);
@@ -69,6 +75,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   Rect _home = Rect.zero;
   Offset _feet = Offset.zero; // where it stands on the page
   CoachMood _mood = CoachMood.happy;
+  Deed? _offer; // what it came to do together, opened by a tap
   String? _says;
   Timer? _back, _invite;
   int _turn = 0;
@@ -120,12 +127,18 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       final worship = _worship, box = context.findRenderObject() as RenderBox?, room = _room?.coachRect;
       if (box == null || room == null || (worship && ref.read(ambienceProvider).resting)) return;
       _invited.add(widget.page);
-      final rtl = Directionality.of(context) == TextDirection.rtl;
-      // the empty side of the title
-      final top = box.globalToLocal(room.bottomLeft).dy;
-      visit(Offset(rtl ? 66 : box.size.width - 66, top + 232), worship ? CoachMood.care : CoachMood.come, pageLines[widget.page] ?? anyPageLines);
+      final deed = ref.read(deedProvider(widget.page));
+      visit(_besideTitle(box, room), worship ? CoachMood.care : CoachMood.come,
+          deed == null ? pageLines[widget.page] ?? anyPageLines : [deedWords[deed]!.call], offer: deed);
     });
   }
+
+  /// The empty side of the page's title, under the [room].
+  Offset _besideTitle(RenderBox box, Rect room) =>
+      Offset(Directionality.of(context) == TextDirection.rtl ? 66 : box.size.width - 66, box.globalToLocal(room.bottomLeft).dy + 232);
+
+  /// Up in the room, for something that isn't recorded on the day.
+  void comfort(CoachMood mood, List<Say> lines) => _room?.act(mood, lines);
 
   bool get _worship => widget.page == 'prayer' || widget.page == 'quran' || widget.page == 'niyyah';
 
@@ -141,16 +154,24 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       _room?.act(worship ? CoachMood.care : CoachMood.shrug);
       return;
     }
-    final mood = worship ? CoachMood.happy : const [CoachMood.clap, CoachMood.thumb, CoachMood.jump, CoachMood.proud][_turn % 4];
-    final lines = worship ? acceptedLines : recordedLines;
+    final act = actNow(ref, before, after);
+    final mood = act?.move ?? (worship ? CoachMood.happy : _glad());
+    final lines = act?.says ?? (worship ? acceptedLines : recordedLines);
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
       _room?.act(mood, lines);
       return;
     }
     final size = box.size, tap = _tap != null && DateTime.now().difference(_tappedAt).inSeconds < 3 ? box.globalToLocal(_tap!) : size.center(Offset.zero);
+    final room = _room?.coachRect;
+    if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines); // touched up in the room
     // beside what was touched, on the side with more room
     visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines);
+  }
+
+  CoachMood _glad() {
+    final all = gladMoods(ref.read(ambienceProvider));
+    return all[_turn % all.length];
   }
 
   static bool _worshipChanged(DailyEntry a, DailyEntry b) =>
@@ -168,16 +189,19 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   }
 
   /// Comes to stand at [feet] on the page, does [mood] and says one of [lines].
-  void visit(Offset feet, CoachMood mood, List<Say> lines) {
+  /// [offer]: a tap on it, or on what it says, begins that.
+  void visit(Offset feet, CoachMood mood, List<Say> lines, {Deed? offer}) {
     final from = _from, box = context.findRenderObject() as RenderBox?;
     if (from == null || box == null) {
       _room?.act(mood, lines);
       return;
     }
     final size = box.size;
-    final to = Offset(feet.dx.clamp(58.0, size.width - 58), feet.dy.clamp(_size + 20, size.height - (widget.circle ? 104 : 16)));
+    final edge = !widget.circle && ref.read(ambienceProvider).sheep ? 100.0 : 58.0; // room for the sheep
+    final to = Offset(feet.dx.clamp(edge, size.width - edge), feet.dy.clamp(_size + 20, size.height - (widget.circle ? 104 : 16)));
     setState(() {
       _mood = mood;
+      _offer = offer;
       _says = null;
       if (!out.value) _home = from;
       _feet = to;
@@ -187,24 +211,35 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     _jump.forward(from: 0).then((_) {
       if (!mounted || !out.value) return;
       setState(() => _says = PageSceneState.line(ref, lines, _turn++));
-      _back = Timer(const Duration(milliseconds: 2600), goBack);
+      _back = Timer(offer == null ? _act * 0.9 : const Duration(seconds: 6), goBack);
     });
+  }
+
+  void _begin(Deed deed) {
+    dismiss();
+    TogetherScreen.open(context, ref, deed);
   }
 
   void goBack() {
     if (!mounted || !out.value) return;
     _back?.cancel();
-    setState(() => _says = null);
+    setState(() => _says = _offer = null);
     _home = _from ?? _home;
     _jump.reverse().then((_) {
       if (mounted && _jump.isDismissed) _gone();
     });
   }
 
+  /// Off the page at once: it's needed elsewhere.
+  void dismiss() {
+    _jump.stop();
+    if (out.value) setState(_gone);
+  }
+
   void _gone() {
     _back?.cancel();
     _jump.value = 0;
-    _says = null;
+    _says = _offer = null;
     _set(false);
   }
 
@@ -229,12 +264,15 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
         child: Stack(children: [
           Positioned.fill(child: widget.child),
           Positioned.fill(
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([out, _jump]),
-                  builder: (context, _) =>
-                      !out.value ? const SizedBox.shrink() : _onPage(context, CoachWhole(style: figure, look: look, mood: _jump.isCompleted ? _mood : CoachMood.jump, size: _size, sits: false)),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([out, _jump]),
+              builder: (context, _) => IgnorePointer(
+                ignoring: _offer == null,
+                child: ExcludeSemantics(
+                  excluding: _offer == null,
+                  child: !out.value
+                      ? const SizedBox.shrink()
+                      : _onPage(context, CoachWhole(style: figure, look: look, mood: _jump.isCompleted ? _mood : CoachMood.jump, size: _size, sits: false, period: _jump.isCompleted ? _act : null)),
                 ),
               ),
             ),
@@ -264,7 +302,8 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     final at = Offset.lerp(home, _feet, v)! - Offset(0, math.sin(v * math.pi) * 70);
     // squashes a little as it lands
     final press = _jump.value > 0.9 && !landed ? 1 - 0.1 * math.sin((_jump.value - 0.9) * 10 * math.pi) : 1.0;
-    final box = MediaQuery.sizeOf(context), left = _feet.dx < box.width / 2, says = _says;
+    final around = ref.watch(ambienceProvider);
+    final box = MediaQuery.sizeOf(context), left = _feet.dx < box.width / 2, says = _says, offer = _offer;
     return Stack(clipBehavior: Clip.none, children: [
       if (v > 0.5)
         Positioned(
@@ -278,15 +317,25 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       Positioned(
         left: at.dx - size / 2,
         top: at.dy - size * 0.95,
-        child: Transform.scale(scaleY: press, alignment: Alignment.bottomCenter, child: SizedBox.square(dimension: size, child: FittedBox(child: coach))),
+        child: GestureDetector(
+          onTap: offer == null ? null : () => _begin(offer),
+          child: Transform.scale(scaleY: press, alignment: Alignment.bottomCenter, child: SizedBox.square(dimension: size, child: FittedBox(child: coach))),
+        ),
       ),
+      // the sheep comes along, on the coach's outer side
+      if (!widget.circle && around.sheep)
+        Positioned(
+          left: at.dx + (left ? -46 : 46) * v - SheepPet.box.width * 0.45,
+          top: at.dy - SheepPet.box.height * 0.88 + 5,
+          child: SheepPet(around: around, hops: !landed, flipped: left, scale: 0.88),
+        ),
       if (says != null)
         Positioned(
           left: left ? _feet.dx + 30 : 10,
           right: left ? 10 : box.width - _feet.dx + 30,
           top: _feet.dy - _size * 0.92,
           height: 62,
-          child: SkySpeech(text: says, coachOnLeft: left, lines: 2, onTap: () {}),
+          child: SkySpeech(text: says, coachOnLeft: left, lines: 2, onTap: () => offer == null ? null : _begin(offer)),
         ),
     ]);
   }

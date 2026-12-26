@@ -16,8 +16,10 @@ import '../illustrations/coach_scenes.dart';
 import '../stateful_text_field.dart';
 import '../ui/cards.dart';
 import '../ui/paper_button.dart';
+import '../../services/floating_coach.dart';
 import 'coach_moment.dart';
 import 'companion_card.dart';
+import 'floating_settings.dart';
 
 /// Settings: the coach's good morning and check-ins, its voice, and what it
 /// calls the user.
@@ -110,6 +112,7 @@ class CompanionSettingsCard extends ConsumerWidget {
               ]),
             ),
           ],
+          if (FloatingCoach.supported) const FloatingCoachRow(),
           if (VoiceDevice.supported)
             CheckRow(
               label: l10n.get('companionAloud'),

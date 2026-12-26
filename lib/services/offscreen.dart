@@ -7,11 +7,16 @@ import 'package:flutter/rendering.dart';
 
 /// Paints [page] (laid out at [size] logical pixels) into a PNG without
 /// showing it on screen. Used to print journal pages that look exactly like
-/// the app.
-Future<Uint8List> renderWidgetToPng(Widget page, {required Size size, double pixelRatio = 3}) async {
+/// the app. With [shrink], [size] is the most it may take and the picture is
+/// as small as the page.
+Future<Uint8List> renderWidgetToPng(Widget page, {required Size size, double pixelRatio = 3, bool shrink = false}) async {
   final view = WidgetsBinding.instance.platformDispatcher.views.first;
 
-  Future<RenderRepaintBoundary> paintOnce() async {
+  // Takes the page apart again: its animations would otherwise tick for as
+  // long as the app is open.
+  late VoidCallback close;
+
+  RenderRepaintBoundary paintOnce() {
     final boundary = RenderRepaintBoundary();
     final renderView = RenderView(
       view: view,
@@ -25,7 +30,7 @@ Future<Uint8List> renderWidgetToPng(Widget page, {required Size size, double pix
       container: boundary,
       child: MediaQuery(
         data: MediaQueryData(size: size, devicePixelRatio: pixelRatio, disableAnimations: true),
-        child: SizedBox.fromSize(size: size, child: page),
+        child: shrink ? ConstrainedBox(constraints: BoxConstraints.loose(size), child: page) : SizedBox.fromSize(size: size, child: page),
       ),
     ).attachToRenderTree(buildOwner);
     buildOwner
@@ -35,12 +40,21 @@ Future<Uint8List> renderWidgetToPng(Widget page, {required Size size, double pix
       ..flushLayout()
       ..flushCompositingBits()
       ..flushPaint();
+    close = () {
+      buildOwner.buildScope(root, () => RenderObjectToWidgetAdapter<RenderBox>(container: boundary).attachToRenderTree(buildOwner, root));
+      buildOwner.finalizeTree();
+    };
     return boundary;
   }
 
-  // Handwriting fonts are bundled in assets — no network wait needed.
-  final boundary = await paintOnce();
-  final image = await boundary.toImage(pixelRatio: pixelRatio);
+  // The handwriting fonts are in the app's assets: nothing to wait for.
+  final boundary = paintOnce();
+  final ui.Image image;
+  try {
+    image = await boundary.toImage(pixelRatio: pixelRatio);
+  } finally {
+    close();
+  }
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
   return bytes!.buffer.asUint8List();

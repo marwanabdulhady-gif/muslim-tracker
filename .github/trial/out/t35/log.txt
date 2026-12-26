@@ -1,0 +1,75 @@
+35 Physical size: 1080x2400
+clock Sat Dec 26 11:06:00 +03 2026
+tapped المرشد فوق
+acts 37
+orb [(-84, 968, 121, 1225), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+orb [(-11, 1617, 194, 1874), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+low (97, 1745)
+orb [(-84, 1104, 121, 1361), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+typing (60, 1232)
+orb [(-84, 1617, 121, 1874), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+back (60, 1745)
+orb [(-84, 1617, 121, 1874), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+clock Sat Dec 26 12:35:00 +03 2026
+clock Sat Dec 26 12:35:56 +03 2026
+['كُرّاستي notification: المرشد ظاهر فوق التطبيقات', 'حبيبي يا مروان، وقت الظهر دخل. دقايق راحة مع ربنا. صلّيت؟', 'صلّيت', 'نصلّي سوا', 'لسه', 'المرشد: عملت إيه في يومي', 'كُرّاستي']
+['كُرّاستي notification: المرشد ظاهر فوق التطبيقات', 'المرشد: عملت إيه في يومي', 'كُرّاستي']
+orb [(-11, 1617, 194, 1874), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+clock Sat Dec 26 15:39:00 +03 2026
+clock Sat Dec 26 15:39:56 +03 2026
+['كُرّاستي notification: المرشد ظاهر فوق التطبيقات', 'دقيقتين وضوء هيفرقوا في يومك كله يا مروان. صلّيت العصر؟', 'صلّيت', 'نصلّي سوا', 'لسه', 'المرشد: عملت إيه في يومي', 'كُرّاستي']
+orb [(-84, 1617, 121, 1874), (0, 0, 1, 2400), (408, 1979, 671, 2242)]
+['كُرّاستي notification: المرشد ظاهر فوق التطبيقات', 'المرشد فوق التطبيقات&#10;زرار صغير، دوس عليه تشوف عملت إيه في يومك', 'يسألني عن الصلاة والورد والأذكار&#10;«صلّيت؟» مع كل صلاة، وردّك يتسجّل لوحده. ولو نسيت يرجع يفكّرك بآية أو حديث']
+12-26 23:01:08.115   909   909 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 11:06:02.043  3642  3668 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-26 11:06:02.636  3642  3642 I flutter : ✨ +10 XP: Prayer completed (Total: 10)
+12-26 11:06:02.636  3642  3642 I flutter : ✨ +5 XP: Azkar (Total: 15)
+12-26 11:06:02.697  3642  3642 I flutter : SYNCED null
+12-26 11:06:10.783  3904  3904 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 11:06:10.803  3904  3904 I AndroidRuntime: Using default boot image
+12-26 11:06:10.803  3904  3904 I AndroidRuntime: Leaving lock profiling enabled
+12-26 11:06:10.984  3904  3904 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 11:06:12.192  3904  3904 D AndroidRuntime: Shutting down VM
+12-26 11:06:14.738   557  1031 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10210; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.marwanabdulhady.korrasti/.FloatingCoachService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-26 11:06:17.034  3642  3642 I flutter : SYNCED null
+12-26 11:06:56.244  4501  4519 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-26 12:35:02.658  3642  3642 I flutter : SYNCED null
+12-26 12:36:24.288  5526  5526 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 12:36:24.297  5526  5526 I AndroidRuntime: Using default boot image
+12-26 12:36:24.297  5526  5526 I AndroidRuntime: Leaving lock profiling enabled
+12-26 12:36:24.442  5526  5526 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 12:36:25.538  5526  5526 D AndroidRuntime: Shutting down VM
+12-26 12:36:29.185  5588  5588 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 12:36:29.188  5588  5588 I AndroidRuntime: Using default boot image
+12-26 12:36:29.188  5588  5588 I AndroidRuntime: Leaving lock profiling enabled
+12-26 12:36:29.269  5588  5588 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 12:36:30.297  5588  5588 D AndroidRuntime: Shutting down VM
+12-26 12:36:37.985  5666  5666 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 12:36:37.988  5666  5666 I AndroidRuntime: Using default boot image
+12-26 12:36:37.988  5666  5666 I AndroidRuntime: Leaving lock profiling enabled
+12-26 12:36:38.110  5666  5666 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 12:36:39.142  5666  5666 D AndroidRuntime: Shutting down VM
+12-26 15:39:01.696  3642  3642 I flutter : SYNCED null
+12-26 15:40:24.332  6197  6197 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 15:40:24.335  6197  6197 I AndroidRuntime: Using default boot image
+12-26 15:40:24.335  6197  6197 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:40:24.417  6197  6197 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 15:40:25.449  6197  6197 D AndroidRuntime: Shutting down VM
+12-26 15:40:29.154  6265  6265 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 15:40:29.157  6265  6265 I AndroidRuntime: Using default boot image
+12-26 15:40:29.157  6265  6265 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:40:29.238  6265  6265 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 15:40:30.267  6265  6265 D AndroidRuntime: Shutting down VM
+12-26 15:40:38.845  3642  3642 I flutter : ✨ +10 XP: Prayer completed (Total: 25)
+12-26 15:40:41.238  3642  3642 I flutter : SYNCED null
+12-26 15:41:22.161  6574  6574 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 15:41:22.164  6574  6574 I AndroidRuntime: Using default boot image
+12-26 15:41:22.164  6574  6574 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:41:22.246  6574  6574 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 15:41:23.308  6574  6574 D AndroidRuntime: Shutting down VM
+12-26 15:41:50.773  3642  3642 I flutter : SYNCED null
+12-26 15:41:54.535  6718  6718 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 15:41:54.539  6718  6718 I AndroidRuntime: Using default boot image
+12-26 15:41:54.539  6718  6718 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:41:54.623  6718  6718 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 15:41:55.706  6718  6718 D AndroidRuntime: Shutting down VM
