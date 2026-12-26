@@ -15,6 +15,7 @@ import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
+import '../logic/light_day.dart';
 import '../logic/next_step.dart';
 import '../logic/together.dart';
 import '../providers/my_habits_provider.dart';
@@ -294,6 +295,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         gentle: ref.read(gentleProvider),
         resting: ref.read(restingProvider),
         hijriOffset: ref.read(hijriOffsetProvider),
+        lightDays: ref.read(lightDaysProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
@@ -345,6 +347,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(prayerRulesProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
     ref.listen(restingProvider, (_, __) => _scheduleReminders());
+    ref.listen(lightDaysProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();

@@ -2,6 +2,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'light_day.dart';
 
 /// The five obligatory prayers, in order.
 const fardPrayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -124,6 +125,17 @@ class DayScore {
       if (on(area)) item(done, 5);
     });
 
+    // a light day asks for the five and two small things; whatever else was
+    // done still brings its hasanat
+    if (LightDays.covers(d)) {
+      return DayScore(
+        completed: fardDone + (LightDays.azkarDone(d) ? 1 : 0) + (LightDays.secondDone(d) ? 1 : 0),
+        total: fardPrayers.length + 2,
+        hasanat: hasanat,
+        fardDone: fardDone,
+        stars: 0,
+      );
+    }
     return DayScore(completed: completed, total: total, hasanat: hasanat, fardDone: fardDone, stars: 0);
   }
 }

@@ -7,6 +7,7 @@ import '../data/docs/relatives.dart';
 import '../logic/coach_tone.dart' show mayBeExcused;
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
+import '../logic/light_day.dart';
 import '../logic/next_step.dart';
 import '../logic/prayer_schedule.dart';
 import '../models/daily_entry.dart';
@@ -86,9 +87,10 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
   );
   final pinned = ref.watch(pinnedStepProvider);
   final resting = ref.watch(restingProvider);
+  final light = ref.watch(lightLeftProvider) > 0;
   final waiting = [
     for (final s in steps)
-      if (!(snoozed[s.id]?.isAfter(now) ?? false) && !(resting && mayBeExcused(s.id))) s,
+      if (!(snoozed[s.id]?.isAfter(now) ?? false) && !(resting && mayBeExcused(s.id)) && (!light || LightDays.keeps(s.id))) s,
   ];
   return [...waiting.where((s) => s.id == pinned), ...waiting.where((s) => s.id != pinned)];
 });

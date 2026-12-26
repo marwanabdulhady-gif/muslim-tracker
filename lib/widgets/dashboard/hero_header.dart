@@ -7,6 +7,8 @@ import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/prayer_schedule.dart' show currentTime;
+import '../../logic/light_day.dart';
 import '../../logic/day_light.dart';
 import '../../logic/day_score.dart';
 import '../../models/user_role.dart';
@@ -70,8 +72,11 @@ class HeroHeader extends ConsumerWidget {
     final streakGrace = gamification.streakGrace;
     final seasonal = ref.watch(seasonalProvider);
     final rewardTerm = ref.watch(rewardTermProvider);
+    ref.watch(lightDaysProvider); // the score asks for less on a light day
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
+    final light = ref.watch(lightLeftProvider) > 0 && DateUtils.isSameDay(date, currentTime(ref));
+    final words = light ? 'lightEncourage' : encouragementKey(score.progress);
     final seasonText = (!kid && !seasonal.isNone)
         ? (seasonal.phase.hasDate
             ? seasonalGreeting(seasonal, lang)
@@ -175,8 +180,8 @@ class HeroHeader extends ConsumerWidget {
                         AnimatedSwitcher(
                           duration: AppMotion.medium,
                           child: Text(
-                            '“${l10n.get(encouragementKey(score.progress))}”',
-                            key: ValueKey(encouragementKey(score.progress)),
+                            '“${l10n.get(words)}”',
+                            key: ValueKey(words),
                             style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.3),
                           ),
                         ),

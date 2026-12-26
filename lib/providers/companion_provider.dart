@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/moments.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
+import '../logic/light_day.dart';
 import '../logic/coach_look.dart';
 import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
@@ -66,8 +67,10 @@ final toldEarlierProvider = Provider<Told?>((ref) {
 /// Whether [slot]'s mood on [day] was a low one.
 bool wasLow(HeartDoc heart, DateTime day, String slot) => moodScore(heart.moodsOn(dayKey(day))[slot] ?? '') == 1;
 
-/// Whether today, or last night, was hard on the user: the coach is only kind.
+/// Whether today, or last night, was hard on the user, or they asked for a
+/// light day: the coach is only kind.
 final gentleProvider = Provider<bool>((ref) {
+  if (ref.watch(lightLeftProvider) > 0) return true;
   final now = ref.watch(timeProvider);
   final heart = ref.watch(heartProvider);
   return wasLow(heart, now, 'morning') || wasLow(heart, now, 'night') || wasLow(heart, DateTime(now.year, now.month, now.day - 1), 'night');

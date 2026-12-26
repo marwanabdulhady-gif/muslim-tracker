@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../data/cities.dart';
 import '../data/habit_pack.dart' show anyHabit, anyHabitLine;
 import '../l10n/app_localizations.dart';
+import '../data/docs/synced_doc.dart' show dayKey;
 import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
@@ -140,6 +141,7 @@ class NotificationService {
     List<HabitCall> mine = const [],
     int? beforeHome,
     int hijriOffset = 0,
+    Set<String> lightDays = const {},
   }) async {
     if (!supported) return;
     await init();
@@ -190,6 +192,8 @@ class NotificationService {
         );
       }
 
+      bool isLight(int offset) => role != UserRole.child && lightDays.contains(dayKey(DateTime(now.year, now.month, now.day + offset)));
+
       for (var offset = 0; offset < 3; offset++) {
         // Says only that it's her own time: nothing about whom it's before.
         if (beforeHome != null) {
@@ -197,6 +201,7 @@ class NotificationService {
               'quiet_time', l10n.get('usNotifChannel'), 'us');
         }
         for (final (i, h) in mine.take(33).indexed) {
+          if (isLight(offset)) break; // they wait too
           if (offset == 0 && page?.roleSpecificTasks[h.id] == true) continue;
           final day = DateTime(now.year, now.month, now.day + offset);
           final tone = toneFor(h.id, missesAhead(h.id, day, from, (d) => isSameDay(d, now) ? page : HistoryRepo.onDay(history, d)),
@@ -244,7 +249,7 @@ class NotificationService {
 
       for (var offset = 0; offset < 3; offset++) {
         final day = DateTime(now.year, now.month, now.day + offset);
-        final kind = gentle && offset == 0;
+        final light = isLight(offset), kind = light || (gentle && offset == 0);
         CoachTone toneOf(String step) => role == UserRole.child
             ? CoachTone.tender
             : toneFor(step, missesAhead(step, day, first, pageOf), gentle: kind, her: her);
@@ -290,12 +295,12 @@ class NotificationService {
           final touches = planTouches(
             schedule: s,
             wakeAt: prefs.wakeAt,
-            level: prefs.talk,
+            level: light ? TalkLevel.little : prefs.talk,
             today: (offset == 0 ? page : null) ?? DailyEntry.createDefault(''),
             role: role,
             habits: habits,
             met: offset == 0 ? metToday : const {},
-            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water || isFast(s.dhuhr)) 'water', if (resting) 'quran'},
+            quiet: {if (azkar) ...['azkar_am', 'azkar_pm', 'azkar_sleep'], if (prefs.water || isFast(s.dhuhr)) 'water', if (resting || light) 'quran', if (light) ...['task_set', 'task_done']},
             name: name,
             toneOf: toneOf,
             gentle: kind,
@@ -310,6 +315,7 @@ class NotificationService {
       }
       for (final n in planHabitNudges(prefs, now, today)) {
         if (n.kind == Nudge.water && isFast(n.when)) continue;
+        if (role != UserRole.child && lightDays.contains(dayKey(n.when))) continue;
         await _plugin.zonedSchedule(
           id: n.id,
           title: n.text.title(lang, her: her),
