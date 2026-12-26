@@ -2,8 +2,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'account_deletion.dart';
 
+/// Opens the app from the link in the password reset email. It must match the
+/// intent filter in AndroidManifest.xml and be listed under Authentication >
+/// URL Configuration > Redirect URLs in Supabase.
+const passwordResetLink = 'com.marwanabdulhady.korrasti://reset-password';
+
 class AuthService {
-  final SupabaseClient _client = Supabase.instance.client;
+  final SupabaseClient _client;
+
+  AuthService({SupabaseClient? client}) : _client = client ?? Supabase.instance.client;
 
   Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
   User? get currentUser => _client.auth.currentUser;
@@ -38,6 +45,17 @@ class AuthService {
     final email = _client.auth.currentUser?.email;
     if (email == null) throw const AuthException('not signed in');
     await _client.auth.signInWithPassword(email: email, password: current);
+    await _client.auth.updateUser(UserAttributes(password: next));
+  }
+
+  /// Emails a link that opens the app to choose a new password.
+  /// It only works on the phone that asked for it.
+  Future<void> sendPasswordReset(String email) async {
+    await _client.auth.resetPasswordForEmail(email, redirectTo: passwordResetLink);
+  }
+
+  /// Sets a new password for the user who opened the reset link.
+  Future<void> setNewPassword(String next) async {
     await _client.auth.updateUser(UserAttributes(password: next));
   }
 

@@ -39,6 +39,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The link in the password reset email (see passwordResetLink).
+                 supabase_flutter reads it, so Flutter must not route it too. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="com.marwanabdulhady.korrasti" android:host="reset-password"/>
+            </intent-filter>
         </activity>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">
