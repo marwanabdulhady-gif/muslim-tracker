@@ -110,7 +110,7 @@ void main() {
     expect(tester.getSize(find.byType(SkyPicture).last).height, SkyStrip.lowHeight);
     await tester.tap(find.byType(Illustration)); // the coach waves back
     await tester.pump();
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -66,7 +66,7 @@ class DayLog {
       water: _int(j['water_glasses'], 20),
       exerciseMinutes: _int(j['exercise_minutes'], 600),
       exercise: _str(j['exercise_type'], 40),
-      azkar: [for (final a in _strs(j['azkar'])) if (a == 'morning' || a == 'evening') a],
+      azkar: [for (final a in _strs(j['azkar'])) if (a == 'morning' || a == 'evening' || a == 'sleep') a],
       done: _strs(j['done']),
       todo: _strs(j['todo']),
       spent: [
@@ -93,7 +93,7 @@ class DayLog {
       if (quranPages > 0) l10n.fmt('logQuran', {'n': quranPages}),
       if (water > 0) l10n.fmt('logWater', {'n': water}),
       if (exerciseMinutes > 0) l10n.fmt('logExercise', {'n': exerciseMinutes, 'a': exercise.isEmpty ? '' : ' ($exercise)'}),
-      for (final a in azkar) l10n.get(a == 'morning' ? 'morningAzkar' : 'eveningAzkar'),
+      for (final a in azkar) l10n.get('${a}Azkar'),
       for (final d in done) '✓ $d',
       for (final t in todo) l10n.fmt('logTodo', {'t': t}),
       for (final s in spent) l10n.fmt('logSpent', {'n': amt(s.amount), 'w': s.what}),
@@ -181,7 +181,7 @@ const dayLogSchema = {
       'type': 'array',
       'items': {
         'type': 'string',
-        'enum': ['morning', 'evening'],
+        'enum': ['morning', 'evening', 'sleep'],
       },
     },
     'done': {
@@ -217,7 +217,7 @@ const dayLogSchema = {
 const dayLogPrompt = 'إنت بتحوّل كلام المستخدم عن يومه لبيانات تتسجّل في دفتره. سجّل بس اللي قاله صراحةً، وما تخمّنش.\n'
     'prayers: الصلوات اللي قال إنه صلاها (fajr الفجر، dhuhr الضهر، asr العصر، maghrib المغرب، isha العشا). on_time=false لو قال إنه أخّرها أو قضاها. focused=false لو قال إنه ماكانش مركّز أو سرحان.\n'
     'quran_pages: عدد صفحات القرآن (0 لو ماقالش). water_glasses: كوبايات المية. exercise_minutes ودقايق الرياضة، و exercise_type نوعها.\n'
-    'azkar: morning لو قال أذكار الصبح، evening لو أذكار المسا.\n'
+    'azkar: morning لو قال أذكار الصبح، evening لو أذكار المسا، sleep لو أذكار النوم.\n'
     'done: حاجات تانية عملها (زي "غسلت سناني")، كل واحدة في كلمتين تلاتة. todo: حاجات ناوي يعملها بعدين.\n'
     'spent: فلوس صرفها: amount الرقم و what صرفها في إيه و category من: food أكل، groceries بقالة، transport مواصلات وبنزين، bills فواتير، home بيت، health صحة، family عيلة، shopping تسوّق، learning تعلّم، charity صدقة، other تاني.\n'
     'note: أي إحساس أو ملاحظة قالها.\n'

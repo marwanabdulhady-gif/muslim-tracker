@@ -9,8 +9,10 @@ class StepAction {
   static const addWater = 'add_water';
   static const morningAzkar = 'morning_azkar';
   static const eveningAzkar = 'evening_azkar';
+  static const sleepAzkar = 'sleep_azkar';
+  static const doHabit = 'do_habit'; // value: the habit's id
   static const finishTask = 'finish_task';
-  static const readAzkar = 'read_azkar'; // value: morning or evening
+  static const readAzkar = 'read_azkar'; // value: morning, evening or sleep
 }
 
 /// The most useful thing to do now, offered before the user asks.
@@ -30,6 +32,10 @@ class NextStep {
   const NextStep(this.id, this.emoji, this.key, {this.args = const {}, this.action, this.lead, this.weight = 0, this.isInsight = false});
 }
 
+/// One of the user's small habits: what the coach says about it, and the
+/// minute of the day from which it does.
+typedef HabitTime = ({String id, String emoji, String call, int from});
+
 /// Glasses that would be on pace for eight by 10 pm, starting at 9 am.
 int waterPace(DateTime now) {
   final minutes = now.hour * 60 + now.minute - 9 * 60;
@@ -47,6 +53,8 @@ List<NextStep> findNextSteps({
   required DateTime now,
   Set<String>? habits,
   List<Insight> insights = const [],
+  List<HabitTime> mine = const [],
+  bool fasting = false,
 }) {
   final kid = role == UserRole.child;
   bool on(String habit) => kid || habits == null || habits.contains(habit);
@@ -73,6 +81,11 @@ List<NextStep> findNextSteps({
           lead: CoachAction(StepAction.readAzkar, 'nsReadAzkar', 'evening'),
           action: CoachAction(StepAction.eveningAzkar, 'nsDidIt', ''), weight: 85));
     }
+    if (!now.isBefore(schedule.bedtime) && today.azkar['sleep'] != true) {
+      out.add(const NextStep('azkar_sleep', '🌙', 'nsSleepAzkar',
+          lead: CoachAction(StepAction.readAzkar, 'nsReadAzkar', 'sleep'),
+          action: CoachAction(StepAction.sleepAzkar, 'nsDidIt', ''), weight: 81));
+    }
     if (!today.quranRead && !now.isBefore(schedule.dhuhr) && !insights.any((i) => i.id == 'quran')) {
       out.add(NextStep('quran', '📖', 'nsQuran',
           action: const CoachAction('open_section', 'insActOpenQuran', 'quran'),
@@ -90,7 +103,7 @@ List<NextStep> findNextSteps({
     }
   }
 
-  if (on('water') && waterPace(now) - today.waterIntake >= 2) {
+  if (on('water') && !fasting && waterPace(now) - today.waterIntake >= 2) {
     out.add(NextStep('water', '💧', 'nsWater',
         args: {'n': today.waterIntake}, action: const CoachAction(StepAction.addWater, 'nsAddCup', ''), weight: 60));
   }
@@ -98,6 +111,12 @@ List<NextStep> findNextSteps({
   if (!kid && !now.isBefore(schedule.isha) && today.reflection.trim().isEmpty) {
     out.add(const NextStep('reflection', '✍️', 'nsReflection',
         action: CoachAction('open_section', 'nsWriteLine', 'reflection'), weight: 82));
+  }
+
+  final minute = now.hour * 60 + now.minute;
+  for (final (i, h) in mine.indexed) {
+    if (minute < h.from || today.roleSpecificTasks[h.id] == true) continue;
+    out.add(NextStep(h.id, h.emoji, 'nsHabit', args: {'h': h.call}, action: CoachAction(StepAction.doHabit, 'nsHabitDone', h.id), weight: 64 - i.clamp(0, 12)));
   }
 
   for (final i in insights) {

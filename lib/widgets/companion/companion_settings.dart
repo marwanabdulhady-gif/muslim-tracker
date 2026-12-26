@@ -7,6 +7,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../screens/coach_look_screen.dart';
+import '../../screens/news_screen.dart';
 import '../../services/notification_service.dart';
 import '../../services/voice/voice_device.dart';
 import '../../theme/app_palette.dart';
@@ -58,7 +59,10 @@ class CompanionSettingsCard extends ConsumerWidget {
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: PaperButton(label: l10n.get('lookTitle', her: her), onTap: () => CoachLookScreen.open(context)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  PaperButton(label: l10n.get('lookTitle', her: her), onTap: () => CoachLookScreen.open(context)),
+                  TextButton(onPressed: () => NewsScreen.open(context), child: Text(l10n.get('newsOpen'))),
+                ]),
               ),
             ),
           ]),

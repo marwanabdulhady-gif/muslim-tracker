@@ -14,6 +14,7 @@ import '../l10n/app_localizations.dart';
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/gamification_provider.dart';
+import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/theme_mode_provider.dart';
 import '../screens/dashboard_screen.dart' show overviewModeProvider;
@@ -28,6 +29,7 @@ import 'ui/cards.dart';
 import 'journal/ink_text.dart';
 import 'companion/coach_moment.dart';
 import 'illustrations/coach_scenes.dart';
+import 'illustrations/figures.dart';
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -43,6 +45,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(userRoleProvider);
   ref.invalidate(paperLookProvider);
   ref.invalidate(habitsProvider);
+  ref.invalidate(habitPrefsProvider);
   ref.invalidate(cityProvider);
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);
@@ -138,7 +141,8 @@ class _BackupGateState extends ConsumerState<BackupGate> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 CoachMoment(
-                  scene: failed ? CoachScene.rest : CoachScene.desk,
+                  scene: failed ? CoachScene.hello : CoachScene.desk,
+                  doing: failed ? CoachMood.shrug : null,
                   title: l10n.get(failed ? 'backupRestoreFailedTitle' : 'backupRestoring'),
                   line: failed ? l10n.get('backupRestoreFailed') : null,
                 ),

@@ -14,9 +14,7 @@ dependencies:
   flutter_riverpod: ^2.4.9
   hive: ^2.2.3
   hive_flutter: ^1.1.0
-  google_fonts: ^6.1.0
   intl: any
-  shared_preferences: ^2.2.2
   supabase_flutter: ^2.8.2
   flutter_animate: ^4.5.2
   hijri: ^3.0.1
@@ -35,6 +33,7 @@ dependencies:
   ffi: ^2.1.4
   # Photos of receipts and of the day, through the phone's own camera app: no permission.
   image_picker: ^1.2.4
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -43,9 +42,49 @@ dev_dependencies:
   hive_generator: ^2.0.1
   build_runner: ^2.4.8
   flutter_launcher_icons: ^0.14.4
+  # Tests only — production reads locale/role/theme from Hive.
+  shared_preferences: ^2.2.2
 
 flutter:
   uses-material-design: true
+  # Bundled handwriting fonts (SIL OFL, subset to Latin+Arabic+punctuation).
+  # Replaces google_fonts runtime downloads: offline first paint, no font-swap flash.
+  fonts:
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Caveat-Bold.ttf
+          weight: 700
+    - family: Kalam
+      fonts:
+        - asset: assets/fonts/Kalam-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Kalam-Bold.ttf
+          weight: 700
+    - family: Marhey
+      fonts:
+        - asset: assets/fonts/Marhey-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Marhey-Bold.ttf
+          weight: 700
+    - family: Patrick Hand
+      fonts:
+        - asset: assets/fonts/PatrickHand-Regular.ttf
+          weight: 400
+    - family: Aref Ruqaa
+      fonts:
+        - asset: assets/fonts/ArefRuqaa-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ArefRuqaa-Bold.ttf
+          weight: 700
+    # Verses, hadith and adhkar: the whole fonts, so no mark is ever missing.
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+    - family: Amiri Quran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
 
 hooks:
   user_defines:
@@ -54,9 +93,12 @@ hooks:
       llamadart_native_backends:
         platforms:
           android-arm64:
+            # Every CPU build, not `compact`: that keeps only the oldest one, and
+            # newer phones would answer without their fast maths instructions.
             backends: [cpu]
           android-x64:
             backends: [cpu]
+            cpu_profile: compact
 
 
 flutter_launcher_icons:

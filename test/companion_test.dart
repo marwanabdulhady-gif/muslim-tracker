@@ -9,6 +9,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/journal/ink_text.dart';
+import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
+import 'package:muslim_leader/screens/news_screen.dart';
+import 'package:muslim_leader/screens/ideas_screen.dart';
+import 'package:muslim_leader/screens/agreed_screen.dart';
+import 'package:muslim_leader/logic/family_look.dart';
+import 'package:muslim_leader/data/ideas.dart';
+import 'package:muslim_leader/logic/day_score.dart';
+import 'package:muslim_leader/providers/my_habits_provider.dart';
+import 'package:muslim_leader/providers/us_provider.dart';
+import 'package:muslim_leader/screens/habit_pack_screen.dart';
+import 'package:muslim_leader/services/cloud_backup.dart';
+import 'package:muslim_leader/widgets/habits/my_habits_card.dart';
+import 'package:muslim_leader/widgets/heart/us_card.dart';
+import 'package:muslim_leader/data/docs/relatives.dart';
+import 'package:muslim_leader/data/docs/meetings.dart';
 import 'package:muslim_leader/data/adhkar.dart';
 import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/data/docs/expenses.dart';
@@ -167,17 +183,17 @@ void main() {
     });
   });
 
-  test('adhkar: both sets hold together', () {
-    for (final m in [true, false]) {
-      final list = adhkarFor(morning: m);
+  test('adhkar: every set holds together', () {
+    for (final time in AdhkarTime.values) {
+      final list = adhkarFor(time);
       expect(list.length, greaterThan(8));
       expect({for (final d in list) d.id}.length, list.length);
       expect(list.first.id, 'kursi');
       expect(list.every((d) => d.times > 0 && d.sourceAr.isNotEmpty && d.sourceEn.isNotEmpty), isTrue);
     }
     String letters(Iterable<Dhikr> l) => l.map((d) => d.text).join().replaceAll(RegExp('[^\u0621-\u064A ]'), '');
-    expect(letters(adhkarFor(morning: false)), isNot(contains('أصبحنا وأصبح')));
-    expect(letters(adhkarFor(morning: true)), isNot(contains('أمسينا وأمسى')));
+    expect(letters(adhkarFor(AdhkarTime.evening)), isNot(contains('أصبحنا وأصبح')));
+    expect(letters(adhkarFor(AdhkarTime.morning)), isNot(contains('أمسينا وأمسى')));
   });
 
   group('in the app', () {
@@ -194,7 +210,7 @@ void main() {
       await Hive.box('settings').clear();
       await Hive.box('user_docs').clear();
       await Hive.box<DailyEntry>('daily_entries').clear();
-      Hive.box('settings').putAll({'onboarded': true, 'companionMet': true});
+      Hive.box('settings').putAll({'onboarded': true, 'companionMet': true, 'newsSeen': 99});
       NotificationService.opened.value = null;
       photos = _Photos();
     });
@@ -206,7 +222,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          nowProvider.overrideWith((ref) => Stream.value(at)),
+          ...clockAt(at),
           nextStepsProvider.overrideWith((ref) => const []),
           photoStoreProvider.overrideWithValue(photos),
           photosSupportedProvider.overrideWithValue(true),
@@ -262,6 +278,20 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('on a narrow phone, no word of the greeting is broken in two', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (context) {
+          const line = 'Good morning Abdulrahman';
+          double widest(TextStyle s) => (TextPainter(text: TextSpan(text: 'Abdulrahman', style: DefaultTextStyle.of(context).style.merge(s)), textDirection: TextDirection.ltr)..layout()).width;
+          const big = TextStyle(fontSize: 34);
+          expect(widest(big), greaterThan(90));
+          expect(widest(wholeWords(context, line, big, 90)), lessThanOrEqualTo(90));
+          expect(wholeWords(context, line, big, 2000), big);
+          return const SizedBox();
+        }),
+      ));
+    });
+
     testWidgets('a tapped adhkar notification opens them, over anything else', (tester) async {
       NotificationService.opened.value = 'azkar_morning';
       await open(tester, const HomeShell(), morning);
@@ -299,14 +329,163 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('what is new shows once', (tester) async {
+      Hive.box('settings').put('newsSeen', 0);
+      await open(tester, const HomeShell(), s.fajr.subtract(const Duration(hours: 1))); // before the day's good morning
+      await settle(tester);
+      expect(find.byType(NewsScreen), findsOneWidget);
+      expect(NewsScreen.waiting, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('a habit is picked from the pack, done with the coach, and never holds the day back', (tester) async {
+      final c = await open(tester, const HabitPackScreen(), morning);
+      final before = DayScore.of(c.read(dailyEntryProvider), UserRole.adultMale, habits: c.read(habitsProvider));
+      expect(c.read(myHabitsProvider), isEmpty);
+      await tester.tap(find.text('Brush my teeth'));
+      await settle(tester);
+      expect(c.read(myHabitsProvider).map((h) => h.id), ['habit:teeth']);
+      int total() => DayScore.of(c.read(dailyEntryProvider), UserRole.adultMale, habits: c.read(habitsProvider)).total;
+      expect(total(), before.total);
+      await tester.pumpWidget(const SizedBox());
+      await close(tester);
+
+      final d = await open(tester, const Scaffold(body: SingleChildScrollView(child: MyHabitsCard())), morning);
+      await settle(tester);
+      expect(find.text("Let's brush our teeth together, just two minutes."), findsOneWidget);
+      await tester.ensureVisible(find.text('Brush my teeth').last);
+      await tester.tap(find.text('Brush my teeth').last);
+      await settle(tester);
+      expect(d.read(dailyEntryProvider).roleSpecificTasks['habit:teeth'], isTrue);
+      expect(find.text('All done, well done!'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a habit of the user\'s own keeps its name, drawing and hour', (tester) async {
+      final c = await open(tester, const HabitPackScreen(), morning);
+      await tester.scrollUntilVisible(find.textContaining('Make a habit of your own'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.textContaining('Make a habit of your own'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Add it to my day'));
+      await tester.tap(find.text('Add it to my day'));
+      await settle(tester);
+      expect(find.text('Write its name first'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Call mum');
+      await tester.tap(find.text('Add it to my day'));
+      await settle(tester);
+      final mine = c.read(myHabitsProvider).single;
+      expect((mine.name.en, mine.own, mine.private, mine.from), ('Call mum', true, true, 18 * 60));
+      expect(HabitPrefsNotifier().state.own.single.name, 'Call mum');
+      await close(tester);
+    });
+
+    testWidgets("a married woman's corner opens only when she asks, stays on the phone, and forgets when closed", (tester) async {
+      Hive.box('settings').put('userRole', UserRole.adultFemale.index);
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: Column(children: [UsInvitation(), UsCard()]))), morning);
+      expect(find.text('My husband and I'), findsNothing);
+      await tester.tap(find.text('Open it'));
+      await settle(tester);
+      expect(find.text('My husband and I'), findsOneWidget);
+      await tester.ensureVisible(find.text('Molokhia'));
+      await tester.tap(find.text('Molokhia'));
+      await tester.ensureVisible(find.text('I intend it'));
+      await tester.tap(find.text('I intend it'));
+      await settle(tester);
+      final day = c.read(usProvider).day(dayKey(c.read(currentDateProvider)));
+      expect((day.food, day.renewed), ('Molokhia', true));
+      expect(CloudBackup.isBackedUp(UsNotifier.keyFor('guest')), isFalse);
+      c.read(usProvider.notifier).home(17 * 60);
+      expect(c.read(usProvider).remindsAt, isNull);
+      c.read(usProvider.notifier).remind(true);
+      expect(c.read(usProvider).remindsAt, 16 * 60 + 20);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Close this corner'));
+      await tester.tap(find.text('Close this corner'));
+      await settle(tester);
+      await tester.tap(find.text('Close this corner').last);
+      await settle(tester);
+      expect(c.read(usProvider).on, isFalse);
+      expect('${Hive.box('settings').get(UsNotifier.keyFor('guest'))}', isNot(contains('Molokhia')));
+      expect(untilHome(110, 'ar'), 'فاضل ساعة و50 دقيقة على رجوعه');
+      expect(untilHome(185, 'ar'), 'فاضل 3 ساعات و5 دقايق على رجوعه');
+      await close(tester);
+    });
+
+    testWidgets('an idea is turned over, and a liked one joins the day', (tester) async {
+      final c = await open(tester, const IdeasScreen(), morning);
+      final cards = c.read(ideasProvider).cards;
+      final i = cards.indexWhere((x) => x.kind == IdeaKind.todo);
+      for (var n = 0; n < i; n++) {
+        await tester.tap(find.text('Another'));
+        await settle(tester);
+      }
+      await tester.tap(find.text('I like it'));
+      await settle(tester);
+      expect(c.read(dailyEntryProvider).roleSpecificTasks[cards[i].text.en], isFalse);
+      expect(find.text(cards[i].text.en), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('a meeting is agreed from the sheet, and can be cancelled and undone', (tester) async {
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
+      c.read(relativesProvider.notifier).add('Mona', 'maternalAunt');
+      await settle(tester);
+      await tester.tap(find.textContaining('We set a time'));
+      await settle(tester);
+      await tester.tap(find.text('Agreed'));
+      await settle(tester);
+      expect(find.text('Write who it is with'), findsOneWidget);
+      await tester.tap(find.text('Mona').last);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Agreed'));
+      await tester.tap(find.text('Agreed'));
+      await settle(tester);
+      expect(c.read(meetingsProvider).single.who, 'Mona');
+      expect(find.byType(AgreedScreen), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      expect(c.read(meetingsProvider), isEmpty);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(c.read(meetingsProvider), hasLength(1));
+      await close(tester);
+    });
+
+    testWidgets('a relative is dressed before being added', (tester) async {
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
+      await tester.tap(find.textContaining('＋'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'Grandma');
+      await tester.tap(find.text('Change how they look'));
+      await settle(tester);
+      await tester.tap(find.text('Child'));
+      await settle(tester);
+      await tester.tap(find.text('Looks good'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(lookOf(c.read(relativesProvider).people.single).age, CoachAge.kid);
+      expect(find.text('Grandma'), findsOneWidget);
+      await close(tester);
+    });
+
     testWidgets('dressing the coach is kept', (tester) async {
       final c = await open(tester, const CoachLookScreen(), morning);
-      await tester.tap(find.text('Ghutra'));
+      await tester.scrollUntilVisible(find.text('Short'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Short'));
+      await tester.pump();
+      await tester.tap(find.text('Short'));
+      await tester.tap(find.text('Clothes'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Moroccan'));
+      await tester.pump();
+      await tester.tap(find.text('Moroccan'));
       await tester.pump();
       await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Glasses'));
       await tester.pump();
-      expect(c.read(coachLookProvider), const CoachLook(head: 1, glasses: true));
+      expect(c.read(coachLookProvider), const CoachLook(person: 2, height: -1, glasses: true));
       expect(CoachLook.decode(Hive.box('settings').get('coachLook') as String), c.read(coachLookProvider));
       expect(tester.takeException(), isNull);
       await close(tester);
@@ -485,8 +664,8 @@ void main() {
     });
 
     testWidgets('adhkar: tapping counts, ticks the day at the end, and picks up where it stopped', (tester) async {
-      final c = await open(tester, const AdhkarScreen(morning: true), morning);
-      final list = adhkarFor(morning: true);
+      final c = await open(tester, const AdhkarScreen(AdhkarTime.morning), morning);
+      final list = adhkarFor(AdhkarTime.morning);
       Future<void> say(int times) async {
         for (var i = 0; i < times; i++) {
           await tester.tapAt(tester.getCenter(find.byType(PageView)));
@@ -497,7 +676,7 @@ void main() {
 
       await say(list[0].times);
       await close(tester);
-      final again = await open(tester, const AdhkarScreen(morning: true), morning);
+      final again = await open(tester, const AdhkarScreen(AdhkarTime.morning), morning);
       expect(find.text('1 / ${list.length}'), findsOneWidget);
       for (final d in list.skip(1)) {
         await say(d.times);
@@ -525,14 +704,16 @@ void main() {
 
   group('the coach\'s look', () {
     test('is kept as it was chosen', () {
-      const look = CoachLook(clothes: 3, head: 2, headColor: 5, glasses: true, beard: false);
+      const look = CoachLook(person: 4, skin: 0, clothes: 3, head: 2, headColor: 5, hair: 3, height: 1, build: -1,
+          age: CoachAge.elder, beard: CoachBeard.long, glasses: true);
       expect(CoachLook.decode(look.encode()), look);
     });
 
     test('falls back to the usual one when what was saved makes no sense', () {
       expect(CoachLook.decode(''), const CoachLook());
       expect(CoachLook.decode('x,1,2'), const CoachLook());
-      expect(CoachLook.decode('99,9,99,0,1'), const CoachLook(clothes: 7, head: 2, headColor: 7));
+      expect(CoachLook.decode('9,9,99,-7,9,9,5,-5,9,9,0'),
+          const CoachLook(person: 4, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
     });
   });
 }

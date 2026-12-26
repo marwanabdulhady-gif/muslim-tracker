@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/illustrations/coach_scenes.dart';
+import '../widgets/companion/coach_moment.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../l10n/app_localizations.dart';
@@ -13,9 +15,9 @@ import '../providers/preferences_provider.dart';
 import '../services/voice/voice_device.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
-import '../widgets/ai/ai_widgets.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/illustrations/figures.dart';
+import '../widgets/journal/cover.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
 import '../widgets/journal/page_header.dart';
@@ -24,6 +26,7 @@ import '../widgets/journal/sketch.dart';
 import '../widgets/sky/sky_strip.dart';
 import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/paper_motion.dart';
+import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 
 /// The first page of the day: the coach says good morning, asks how the user
@@ -62,7 +65,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
 
   String _line() {
     final lang = ref.read(localeProvider).languageCode;
-    return opening(Visit.morning, day: DateTime.now(), name: ref.read(companionPrefsProvider).name).of(lang, her: ref.read(speaksToHerProvider));
+    return opening(Visit.morning, day: DateTime.now(), name: ref.read(companionPrefsProvider).name, gentle: ref.read(gentleProvider)).of(lang, her: ref.read(speaksToHerProvider));
   }
 
   void _hear({bool asked = false}) =>
@@ -98,6 +101,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     final asksTasks = ref.watch(habitsProvider).contains(Habit.tasks);
     final slept = _slept;
     final head = context.text.titleLarge?.copyWith(color: p.ink);
+    final adhkar = entry.azkar['morning'] != true && ref.watch(habitsProvider).contains(Habit.quran);
     var i = 0;
 
     return Scaffold(
@@ -110,14 +114,20 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
             const SkyStrip(low: true),
             Expanded(
               child: ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 24 + MediaQuery.paddingOf(context).bottom),
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 16),
                 children: [
                   Row(
                     children: [
-                      CoachAvatar(size: 96, mood: slept == null ? CoachMood.wave : (slept.score == 1 ? CoachMood.care : CoachMood.happy)),
+                      CoachPicture(CoachScene.hello,
+                          // a narrow phone keeps room for the words
+                          size: (MediaQuery.sizeOf(context).width - 236).clamp(84, 124), doing: slept == null ? CoachMood.stretch : (slept.score == 1 ? CoachMood.care : (slept.score == 2 ? CoachMood.come : CoachMood.clap))),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: InkWrite(child: InkText(_line(), style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.2))),
+                        child: LayoutBuilder(
+                          builder: (context, box) => InkWrite(
+                            child: InkText(_line(), style: wholeWords(context, _line(), context.text.displaySmall!.copyWith(color: p.ink, fontSize: 34, height: 1.2), box.maxWidth)),
+                          ),
+                        ),
                       ),
                       if (VoiceDevice.supported)
                         IconButton(
@@ -187,19 +197,22 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 28),
-                  Wrap(spacing: 12, runSpacing: 10, children: [
-                    if (entry.azkar['morning'] != true && ref.watch(habitsProvider).contains(Habit.quran))
-                      PaperButton(
-                        label: '🌅 ${l10n.get('morningAzkar')}',
-                        filled: true,
-                        onTap: () => Navigator.of(context)
-                            .pushReplacement(MaterialPageRoute<void>(builder: (_) => const AdhkarScreen(morning: true))),
-                      ),
-                    PaperButton(label: l10n.get('morningOpen'), onTap: () => Navigator.of(context).maybePop()),
-                  ]),
                 ],
               ),
+            ),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 8, AppSpace.page, 12 + MediaQuery.paddingOf(context).bottom),
+              child: Column(children: [
+                if (adhkar) ...[
+                  InkButton(
+                    label: l10n.get('morningAzkar'),
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacement(MaterialPageRoute<void>(builder: (_) => const AdhkarScreen(AdhkarTime.morning))),
+                  ),
+                  TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l10n.get('morningOpen'))),
+                ] else
+                  InkButton(label: l10n.get('morningOpen'), onPressed: () => Navigator.of(context).maybePop()),
+              ]),
             ),
           ],
         ),

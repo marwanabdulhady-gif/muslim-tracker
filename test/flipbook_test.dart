@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_leader/models/user_role.dart';
+import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/illustrations/base.dart';
 import 'package:muslim_leader/widgets/illustrations/flipbook.dart';
 
 void main() {
@@ -39,5 +42,24 @@ void main() {
 
     await tester.pumpWidget(app(seen: false));
     expect(await turned(const Duration(seconds: 1)), 0);
+  });
+
+  testWidgets('a person moves at every beat, the drawings around it page by page', (tester) async {
+    final drawn = [0, 0];
+    Widget drawing(int i) => Illustration(painter: (_, __, ___, ____, _____) => drawn[i]++, color: Colors.red, smooth: i == 1);
+    await tester.pumpWidget(MaterialApp(
+        theme: AppThemes.getTheme(UserRole.adultMale, lang: 'ar'), home: Column(children: [drawing(0), drawing(1)])));
+    await tester.pump();
+    drawn.fillRange(0, 2, 0);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(Flipbook.beat);
+    }
+    expect(drawn, [10, 30]);
+    for (var i = 0; i < 31; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    drawn.fillRange(0, 2, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(drawn, [0, 0]);
   });
 }

@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
+import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
+import '../../logic/coach_tone.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
+import '../../providers/woop_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
@@ -22,8 +25,12 @@ import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
 import '../journal/ink_text.dart';
 
-/// The suggestion as a sentence.
-String stepText(AppLocalizations l10n, NextStep step, {bool her = false}) {
+/// The suggestion as a sentence, firmer when the same thing keeps being left.
+String stepText(AppLocalizations l10n, NextStep step, {bool her = false, CoachTone tone = CoachTone.tender, String name = ''}) {
+  if (nudgeFor(step.id, tone) case final nudge? when !step.args.containsKey('p')) {
+    final line = inOneLine(nudge, l10n.locale.languageCode, her: her, name: name);
+    return step.args['h'] == null ? line : '${step.args['h']} $line';
+  }
   final args = {...step.args};
   if (args['p'] case final String prayer) args['p'] = l10n.get(prayer);
   return l10n.fmt(step.key, args, her: her);
@@ -50,6 +57,7 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       ..showSnackBar(SnackBar(
         content: InkText(l10n.get('nsRecorded')),
         duration: const Duration(seconds: 3),
+        persist: false, // a bar with a button stays until it's closed otherwise
         action: SnackBarAction(
           label: l10n.get('undo'),
           onPressed: () {
@@ -70,8 +78,12 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       record((day, done) => day.updateAzkar('morning', done));
     case StepAction.eveningAzkar:
       record((day, done) => day.updateAzkar('evening', done));
+    case StepAction.sleepAzkar:
+      record((day, done) => day.updateAzkar('sleep', done));
     case StepAction.readAzkar:
-      await AdhkarScreen.open(context, morning: action.value == 'morning');
+      await AdhkarScreen.open(context, AdhkarTime.values.byName(action.value));
+    case StepAction.doHabit:
+      record((day, done) => day.updateRoleTask(action.value, done));
     case StepAction.finishTask:
       record((day, done) => day.updateMainTaskCompleted(done));
     default:
@@ -120,6 +132,7 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
       if (id != null) scrollHere(context);
     });
     final step = steps.firstOrNull;
+    final plan = ref.watch(woopProvider);
     const ink = Color(0xFF2E2614);
     const soft = Color(0xFF6B5C33);
 
@@ -165,60 +178,66 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                 color: const Color(0xFFE9F0DF),
                 angle: 0,
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (step == null) const CoachPicture(CoachScene.rest, size: 104) else CoachAvatar(size: 50, mood: moodForToday(ref)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.get(step == null ? 'nsRestTitle' : (step.isInsight ? 'insTitle' : 'nsTitle')),
-                            style: context.text.titleSmall?.copyWith(color: soft),
-                          ),
-                          const SizedBox(height: 2),
-                          InkText(
-                            step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her)}',
-                            style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
-                          ),
-                          if (step != null) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                // one button; anything else is a quiet link
-                                if (step.lead ?? step.action case final main?)
-                                  PaperButton(
-                                    label: l10n.get(main.label),
-                                    color: const Color(0xFF3F6350),
-                                    filled: true,
-                                    onTap: () => runStep(context, ref, step, instead: main),
-                                  ),
-                                if (step.lead != null && step.action != null)
-                                  TextButton(
-                                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
-                                    onPressed: () => runStep(context, ref, step),
-                                    child: Text(l10n.get(step.action!.label)),
-                                  ),
-                                TextButton(
-                                  style: TextButton.styleFrom(foregroundColor: soft),
-                                  onPressed: () {
-                                    PaperSounds.play(PaperSound.crinkle);
-                                    ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now());
-                                  },
-                                  child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
-                                ),
-                              ],
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (step == null) CoachPicture(CoachScene.rest, size: (box.maxWidth * 0.36).clamp(56, 104)) else CoachAvatar(size: 50, mood: moodForStep(step.id, ref.watch(coachToneProvider(step.id)))),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.get(step == null ? 'nsRestTitle' : (step.isInsight ? 'insTitle' : 'nsTitle')),
+                              style: context.text.titleSmall?.copyWith(color: soft),
                             ),
+                            const SizedBox(height: 2),
+                            InkText(
+                              step == null ? l10n.get('nsRest', her: her) : '${step.emoji} ${stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}',
+                              style: context.text.bodyLarge?.copyWith(color: ink, height: 1.45),
+                            ),
+                            if (plan.isReady) ...[
+                              const SizedBox(height: 6),
+                              Text(plan.ifThen(l10n.locale.languageCode), style: context.text.titleSmall?.copyWith(color: soft, height: 1.35)),
+                            ],
+                            if (step != null) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  // one button; anything else is a quiet link
+                                  if (step.lead ?? step.action case final main?)
+                                    PaperButton(
+                                      label: l10n.get(main.label),
+                                      color: const Color(0xFF3F6350),
+                                      filled: true,
+                                      onTap: () => runStep(context, ref, step, instead: main),
+                                    ),
+                                  if (step.lead != null && step.action != null)
+                                    TextButton(
+                                      style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
+                                      onPressed: () => runStep(context, ref, step),
+                                      child: Text(l10n.get(step.action!.label)),
+                                    ),
+                                  TextButton(
+                                    style: TextButton.styleFrom(foregroundColor: soft),
+                                    onPressed: () {
+                                      PaperSounds.play(PaperSound.crinkle);
+                                      ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now());
+                                    },
+                                    child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../widgets/illustrations/figures.dart';
 import '../data/adhkar.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../l10n/app_localizations.dart';
@@ -11,24 +11,23 @@ import '../providers/app_providers.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
-import '../widgets/ai/ai_widgets.dart';
-import '../widgets/illustrations/figures.dart';
+import '../widgets/companion/coach_moment.dart';
+import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/sky/sky_strip.dart';
 import '../widgets/ui/motion.dart';
-import '../widgets/ui/paper_button.dart';
 
-/// The morning or evening adhkar, one to a page. A tap anywhere counts one;
+/// The morning, evening or sleep adhkar, one to a page. A tap anywhere counts one;
 /// when a dhikr is complete the next page comes up by itself.
 class AdhkarScreen extends ConsumerStatefulWidget {
-  final bool morning;
-  const AdhkarScreen({super.key, required this.morning});
+  final AdhkarTime time;
+  const AdhkarScreen(this.time, {super.key});
 
-  static Future<void> open(BuildContext context, {required bool morning}) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdhkarScreen(morning: morning)));
+  static Future<void> open(BuildContext context, AdhkarTime time) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdhkarScreen(time)));
 
   @override
   ConsumerState<AdhkarScreen> createState() => _AdhkarScreenState();
@@ -37,13 +36,15 @@ class AdhkarScreen extends ConsumerStatefulWidget {
 class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
   static const _key = 'adhkarProgress'; // where the user stopped, today only
 
-  late final List<Dhikr> _list = adhkarFor(morning: widget.morning);
-  late final String _day = dayKey(DateTime.now());
+  late final List<Dhikr> _list = adhkarFor(widget.time);
+  // Said after midnight, the sleep adhkar are still those of the day before.
+  late final DateTime _date = DateTime.now().subtract(Duration(hours: widget.time == AdhkarTime.sleep ? 5 : 0));
+  late final String _day = dayKey(_date);
   late final Map<String, int> _said = _load();
   late final PageController _pages = PageController(initialPage: _firstOpen.clamp(0, _list.length));
   late int _page = _firstOpen.clamp(0, _list.length);
 
-  String get _part => widget.morning ? 'morning' : 'evening';
+  String get _part => widget.time.name;
   int _count(Dhikr d) => _said[d.id] ?? 0;
   bool _isDone(Dhikr d) => _count(d) >= d.times;
   int get _firstOpen => _list.indexWhere((d) => !_isDone(d));
@@ -93,10 +94,10 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     _pages.animateToPage(to, duration: const Duration(milliseconds: 480), curve: Curves.easeInOutCubic);
   }
 
-  /// Ticks today's adhkar, whichever day is open in the journal.
+  /// Ticks their day's adhkar, whichever day is open in the journal.
   void _record() {
-    if (!DateUtils.isSameDay(ref.read(currentDateProvider), DateTime.now())) {
-      ref.read(currentDateProvider.notifier).state = DateTime.now();
+    if (!DateUtils.isSameDay(ref.read(currentDateProvider), _date)) {
+      ref.read(currentDateProvider.notifier).state = _date;
     }
     if (ref.read(dailyEntryProvider).azkar[_part] != true) ref.read(dailyEntryProvider.notifier).updateAzkar(_part, true);
   }
@@ -138,7 +139,7 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemCount: _list.length + (_list.every(_isDone) ? 1 : 0),
                 itemBuilder: (context, i) => i == _list.length
-                    ? _Finished(morning: widget.morning)
+                    ? _Finished(widget.time)
                     : _DhikrPage(dhikr: _list[i], said: _count(_list[i]), onTap: _tap),
               ),
             ),
@@ -181,7 +182,7 @@ class _DhikrPage extends ConsumerWidget {
                         dhikr.text,
                         textAlign: TextAlign.center,
                         textDirection: TextDirection.rtl,
-                        style: dhikr.quran ? GoogleFonts.amiriQuran(textStyle: base) : GoogleFonts.amiri(textStyle: base),
+                        style: base.copyWith(fontFamily: dhikr.quran ? 'Amiri Quran' : 'Amiri'),
                       ),
                       const SizedBox(height: 14),
                       Text(dhikr.source(lang), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
@@ -225,8 +226,8 @@ class _DhikrPage extends ConsumerWidget {
 }
 
 class _Finished extends StatelessWidget {
-  final bool morning;
-  const _Finished({required this.morning});
+  final AdhkarTime time;
+  const _Finished(this.time);
 
   @override
   Widget build(BuildContext context) {
@@ -234,18 +235,13 @@ class _Finished extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CoachAvatar(size: 150, mood: CoachMood.cheer),
-            const SizedBox(height: 18),
-            Text(l10n.get('adhkarDone'), textAlign: TextAlign.center, style: context.text.headlineSmall),
-            const SizedBox(height: 6),
-            Text(l10n.get(morning ? 'adhkarDoneAm' : 'adhkarDonePm'),
-                textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: context.palette.muted)),
-            const SizedBox(height: 20),
-            PaperButton(label: l10n.get('adhkarBack'), filled: true, onTap: () => Navigator.of(context).maybePop()),
-          ],
+        child: CoachMoment(
+          scene: CoachScene.hello,
+          doing: time == AdhkarTime.sleep ? CoachMood.sleepy : CoachMood.happy,
+          title: l10n.get('adhkarDone'),
+          line: l10n.get(switch (time) { AdhkarTime.morning => 'adhkarDoneAm', AdhkarTime.evening => 'adhkarDonePm', AdhkarTime.sleep => 'adhkarDoneSleep' }),
+          button: l10n.get('adhkarBack'),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
     );
@@ -254,14 +250,14 @@ class _Finished extends StatelessWidget {
 
 /// "Read them": opens the adhkar from today's page.
 class ReadAdhkarButton extends StatelessWidget {
-  final bool morning;
+  final AdhkarTime time;
   final Color color;
-  const ReadAdhkarButton({super.key, required this.morning, required this.color});
+  const ReadAdhkarButton(this.time, {super.key, required this.color});
 
   @override
   Widget build(BuildContext context) => Center(
         child: TapScale(
-          onTap: () => AdhkarScreen.open(context, morning: morning),
+          onTap: () => AdhkarScreen.open(context, time),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [

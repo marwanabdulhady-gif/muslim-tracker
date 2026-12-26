@@ -85,23 +85,34 @@ class AppPalette extends ThemeExtension<AppPalette> {
   }
 
   @override
-  AppPalette copyWith({Color? pen, Color? paper, bool? isKid}) => AppPalette(
+  AppPalette copyWith({
+    Color? pen,
+    Color? paper,
+    Color? ruled,
+    Color? ink,
+    Color? card,
+    Color? cardAlt,
+    Color? accent,
+    List<Color>? heroGradient,
+    bool? isKid,
+  }) =>
+      AppPalette(
         paper: paper ?? this.paper,
-        ruled: ruled,
+        ruled: ruled ?? this.ruled,
         margin: margin,
-        ink: ink,
+        ink: ink ?? this.ink,
         muted: muted,
         pen: pen ?? this.pen,
         highlighter: highlighter,
-        card: card,
-        cardAlt: cardAlt,
+        card: card ?? this.card,
+        cardAlt: cardAlt ?? this.cardAlt,
         border: border,
         kraft: kraft,
-        accent: accent,
+        accent: accent ?? this.accent,
         success: success,
         shadow: shadow,
         tapes: tapes,
-        heroGradient: heroGradient,
+        heroGradient: heroGradient ?? this.heroGradient,
         isKid: isKid ?? this.isKid,
       );
 

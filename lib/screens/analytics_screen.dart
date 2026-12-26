@@ -15,10 +15,12 @@ import '../providers/companion_provider.dart';
 import '../theme/app_palette.dart';
 import '../widgets/companion/coach_moment.dart';
 import '../widgets/illustrations/coach_scenes.dart';
+import '../widgets/illustrations/figures.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart' show formatHijri;
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/page_header.dart';
+import '../widgets/sky/page_scene.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/sketch.dart';
@@ -72,6 +74,7 @@ class _Body extends ConsumerWidget {
 
     final title = PageHeader(
       title: l10n.get('insights'),
+      scene: const PageScene(page: 'stats'),
       subtitle: '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
     );
 
@@ -83,7 +86,7 @@ class _Body extends ConsumerWidget {
           const SizedBox(height: 40),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(48, 0, 28, 0),
-            child: CoachMoment(scene: CoachScene.hello, title: l10n.get('noDataTitle'), line: l10n.get('noDataSub', her: ref.watch(speaksToHerProvider))),
+            child: CoachMoment(scene: CoachScene.hello, doing: CoachMood.search, title: l10n.get('noDataTitle'), line: l10n.get('noDataSub', her: ref.watch(speaksToHerProvider))),
           ),
           const SizedBox(height: 120),
         ],
