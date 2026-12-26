@@ -14,6 +14,7 @@ import '../../theme/app_tokens.dart';
 import '../dashboard/overview.dart' show ZoomRoute;
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
+import '../sky/coach_stage.dart' show coachOutProvider;
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart';
@@ -64,7 +65,12 @@ class CoachOrb extends ConsumerWidget {
             color: p.accent,
             track: p.border,
             seed: 24,
-            child: ClipOval(child: CoachAvatar(size: size - 14, mood: moodForToday(ref))),
+            // away while it's out on the page
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 180),
+              opacity: ref.watch(coachOutProvider) ? 0 : 1,
+              child: ClipOval(child: CoachAvatar(size: size - 14, mood: moodForToday(ref))),
+            ),
           ),
         ),
       ),
