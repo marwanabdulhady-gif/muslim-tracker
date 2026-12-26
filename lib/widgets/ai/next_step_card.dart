@@ -6,7 +6,6 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
-import '../../screens/hifz_screen.dart';
 import '../../screens/night_screen.dart';
 import '../../screens/together_screen.dart';
 import '../../logic/coach_tone.dart';
@@ -95,8 +94,6 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
     case StepAction.together:
       openToday(ref);
       await TogetherScreen.open(context, ref, Deed.values.byName(action.value));
-    case StepAction.hifz:
-      await HifzScreen.open(context);
     case StepAction.night:
       await NightScreen.open(context);
     case StepAction.lightDay:

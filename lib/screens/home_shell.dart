@@ -32,7 +32,6 @@ import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/photos.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
-import 'hifz_screen.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
@@ -214,7 +213,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
       case 'hifz':
         openToday(ref);
-        if (!ref.read(restingProvider)) nav.push(MaterialPageRoute<void>(builder: (_) => const HifzScreen()));
+        if (!ref.read(restingProvider)) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'hifz')));
       case 'us':
         openToday(ref);
         if (ref.read(usProvider).on) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));

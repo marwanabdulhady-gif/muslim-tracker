@@ -43,7 +43,11 @@ import '../widgets/ui/water_glass.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/scenes.dart';
-import '../screens/hifz_screen.dart' show HifzDoor;
+import '../logic/hifz.dart';
+import '../widgets/dashboard/hifz_card.dart';
+import '../widgets/dashboard/ease_card.dart';
+import '../widgets/illustrations/hifz_icons.dart' show booksPainter;
+import '../widgets/illustrations/light_icons.dart' show blanketPainter;
 import '../screens/make_up_screen.dart' show MakeUpDoor;
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
@@ -107,6 +111,7 @@ class AdultFactory implements SectionFactory {
 
     final small = ref.watch(myHabitsProvider);
     final smallDone = small.where((h) => data.roleSpecificTasks[h.id] == true).length;
+    final hifz = ref.watch(hifzProvider), hifzDue = ref.watch(hifzDueProvider);
     final us = ref.watch(usProvider), usDay = us.day(day);
 
     return [
@@ -119,6 +124,16 @@ class AdultFactory implements SectionFactory {
           progress: quranDone / 3,
           summary: '${data.quranRead ? '✓ ' : ''}${l10n.get('quranWord')} · ${data.quranPages} ${l10n.get('pages')} · ${l10n.get('azkarShort')} $azkarDone/2',
           build: (c) => _quran(c, ref, data, 0),
+        ),
+      if (on(Habit.quran))
+        SectionDef(
+          id: 'hifz',
+          title: l10n.get('hzTitle'),
+          color: hifzColor,
+          painter: booksPainter,
+          progress: hifz.isEmpty || rests ? null : hifz.doneOn(ref.watch(timeProvider)),
+          summary: hifz.isEmpty ? l10n.get('hzShort', her: ref.watch(speaksToHerProvider)) : (hifzDue ? l10n.get('hzDoorDue') : l10n.get('hzShelf')),
+          build: (c) => const HifzCard(index: 1),
         ),
       SectionDef(
         id: 'prayer',
@@ -254,6 +269,14 @@ class AdultFactory implements SectionFactory {
         build: (c) => const MoodCard(index: 0),
       ),
       SectionDef(
+        id: 'ease',
+        title: l10n.get('easeTitle', her: ref.watch(speaksToHerProvider)),
+        color: easeColor,
+        painter: blanketPainter,
+        summary: l10n.get('easeShort'),
+        build: (c) => const EaseCard(index: 1),
+      ),
+      SectionDef(
         id: 'niyyah',
         title: l10n.get('niyyahTitle'),
         color: niyyahColor,
@@ -380,8 +403,6 @@ class AdultFactory implements SectionFactory {
             onTap: () => notifier.updateQuranRead(!data.quranRead),
           ),
           KhatmaBlock(color: c),
-          const SizedBox(height: 12),
-          const Center(child: HifzDoor()),
           const SizedBox(height: 14),
           Row(
             children: [
