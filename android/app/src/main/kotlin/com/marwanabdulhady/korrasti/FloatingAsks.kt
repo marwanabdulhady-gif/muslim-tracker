@@ -76,6 +76,7 @@ object FloatingAsks {
     /** The open question that should come up by itself now, if any. */
     fun due(context: Context): Ask? {
         settle(context)
+        if (isQuiet(context)) return null
         return open(context).firstOrNull { isDue(it, map(context, "asked")) }
     }
 
@@ -159,19 +160,43 @@ object FloatingAsks {
         return "verse_" + from[turn % from.size]
     }
 
-    fun answer(context: Context, ask: Ask, tone: Int) {
-        if (ask.about == "prayer") prefs(context).edit().putInt("missed", 0).apply()
+    /** With [tell] false the app hears of it later, so it can still be taken back: see [undo]. */
+    fun answer(context: Context, ask: Ask, tone: Int, tell: Boolean = true) {
+        if (ask.about == "prayer") {
+            missedBefore = prefs(context).getInt("missed", 0)
+            prefs(context).edit().putInt("missed", 0).apply()
+        }
         put(context, "answers", ask.id, System.currentTimeMillis())
         put(context, "shown", ask.id, "${ask.key}_$tone")
         removeNotice(context)
-        FloatingCoach.tellApp("answered")
+        if (tell) FloatingCoach.tellApp("answered")
     }
 
-    /** A cup of water, written in the day by the app like an answer. */
+    private var missedBefore = 0
+
+    /** A slip of the finger: as if it was never answered. */
+    fun undo(context: Context, ask: Ask) {
+        takeBack(context, ask.id)
+        if (ask.about == "prayer") prefs(context).edit().putInt("missed", missedBefore).apply()
+    }
+
+    private fun takeBack(context: Context, id: String) {
+        for (name in listOf("answers", "shown")) {
+            val kept = map(context, name)
+            kept.remove(id)
+            prefs(context).edit().putString(name, kept.toString()).apply()
+        }
+    }
+
+    /** A cup of water, written in the day by the app like an answer. The app hears of it when the page closes. */
     fun drink(context: Context) {
         val now = System.currentTimeMillis()
         put(context, "answers", "${FloatingCoach.today()} water.$now", now)
-        FloatingCoach.tellApp("answered")
+    }
+
+    /** The last cup wasn't one. */
+    fun undrink(context: Context) {
+        map(context, "answers").keys().asSequence().filter { " water." in it }.maxOrNull()?.let { takeBack(context, it) }
     }
 
     /** Today's cups: those on the drawn page and those since. */
@@ -181,11 +206,53 @@ object FloatingAsks {
         return drawn + map(context, "answers").keys().asSequence().count { it.startsWith("$today water.") }
     }
 
+    /**
+     * The one thing worth offering now, when no question waits: a drink if the day's
+     * cups are behind its hours, the adhkar in their time, or else a talk.
+     */
+    fun fitsNow(context: Context, things: List<String>): String? {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val adhkar = plan(context).isEmpty() && (hour in 5..9 || hour in 16..19)
+        return when {
+            "azkar" in things && adhkar -> "azkar"
+            "water" in things && hour in 7..21 && cups(context) < (hour - 5) / 2 -> "water"
+            "talk" in things -> "talk"
+            else -> things.firstOrNull()
+        }
+    }
+
     /** The hours of a fast: nobody is offered a drink, and the coach has none. */
     fun fasting(context: Context): Boolean {
         val now = System.currentTimeMillis()
         val hours = JSONArray(FloatingCoach.word(context, "dry").ifEmpty { "[]" })
         return (0 until hours.length()).any { hours.getJSONArray(it).let { h -> now >= h.getLong(0) && now < h.getLong(1) } }
+    }
+
+    // ------------------------------------------------------------ left alone
+
+    /** The user asked for some quiet: the coach sleeps at its edge and asks nothing until then. */
+    fun isQuiet(context: Context) = quietUntil(context) > System.currentTimeMillis()
+
+    private fun quietUntil(context: Context) = prefs(context).getLong("quietUntil", 0)
+
+    /** 0 or a time in the past wakes the coach. What came up meanwhile is asked after it. */
+    fun quiet(context: Context, until: Long) {
+        prefs(context).edit().putLong("quietUntil", until).apply()
+        if (until > 0) removeNotice(context)
+        setAlarm(context)
+    }
+
+    /** The next prayer: its time and its name. None during a rest. */
+    fun nextPrayer(context: Context): Pair<Long, String>? = coming(context).firstOrNull()?.let { it.first to it.third }
+
+    /** When tomorrow begins for the coach: at Fajr. */
+    fun nextFajr(context: Context): Long = coming(context).firstOrNull { it.second == "fajr" }?.first ?: (midnight(1) + 5 * 3_600_000L)
+
+    private fun coming(context: Context): List<Triple<Long, String, String>> {
+        if (isResting(context)) return emptyList()
+        val all = JSONArray(FloatingCoach.word(context, "prayers").ifEmpty { "[]" })
+        val now = System.currentTimeMillis()
+        return List(all.length()) { all.getJSONArray(it) }.map { Triple(it.getLong(0), it.getString(1), it.getString(2)) }.filter { it.first > now }
     }
 
     /** No more about this today: for a prayer, about the day's other prayers either. */
@@ -306,6 +373,7 @@ object FloatingAsks {
     /** When the next question comes up. */
     fun nextTime(context: Context): Long? {
         val now = System.currentTimeMillis()
+        if (isQuiet(context)) return quietUntil(context) + 1000
         val answers = map(context, "answers")
         val closed = map(context, "closed")
         return plan(context)
@@ -337,7 +405,7 @@ object FloatingAsks {
 
     /** Asks with a sound, on the lock screen. The same question comes up on the coach when the phone is opened. */
     fun notice(context: Context) {
-        if (!prefs(context).getBoolean("notices", false)) return
+        if (!prefs(context).getBoolean("notices", false) || isQuiet(context)) return
         val noted = map(context, "noted")
         val ask = open(context).firstOrNull { isDue(it, map(context, "asked")) && isDue(it, noted) } ?: return
         prefs(context).edit().putString("noted", JSONObject().put(ask.id, System.currentTimeMillis()).toString()).apply()

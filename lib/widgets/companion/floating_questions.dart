@@ -27,7 +27,7 @@ import 'floating_pictures.dart';
 import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 5;
+const _artVersion = 6;
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -136,6 +136,16 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
     'quick_water': (FloatingQuick('water', l10n.get('quickWater')), FloatingQuick.size),
     'quick_azkar': (FloatingQuick('azkar', l10n.get('quickAzkar')), FloatingQuick.size),
     'quick_talk': (FloatingQuick('talk', l10n.get('quickTalk')), FloatingQuick.size),
+    'now_water': (FloatingNow('water', l10n.get('nowWater')), FloatingNow.size),
+    'now_azkar': (FloatingNow('azkar', l10n.get('nowAzkar')), FloatingNow.size),
+    'now_talk': (FloatingNow('talk', l10n.get('nowTalk')), FloatingNow.size),
+    'more': (FloatingButtonLabel(l10n.get('floatMore')), button),
+    'undo': (FloatingButtonLabel(l10n.get('floatUndo')), button),
+    'undo_cup': (const FloatingUndo(), const Size.square(FloatingUndo.size)),
+    for (final MapEntry(key: name, value: word) in quietWords.entries)
+      name: const {'quiet', 'quiet_ok', 'quiet_still'}.contains(name)
+          ? (FloatingQuestion(words: quietWord(l10n, word, her: her)), const Size(FloatingPage.width, 4000))
+          : (FloatingButtonLabel(quietWord(l10n, word, her: her), filled: name == 'quiet_end'), button),
     if (her) 'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
   };
   // Many frames to an act: a little less sharp keeps them light to carry.

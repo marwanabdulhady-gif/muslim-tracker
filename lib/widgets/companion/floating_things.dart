@@ -249,6 +249,70 @@ class FloatingQuick extends StatelessWidget {
   }
 }
 
+/// The one thing that fits the moment, large, with a word about it.
+class FloatingNow extends StatelessWidget {
+  static const size = Size(280, 104);
+  final String what, words;
+  const FloatingNow(this.what, this.words, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final thing = _Thing.values.byName(what);
+    return SizedBox.fromSize(
+      size: size,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: SketchBorder(
+          color: Color.lerp(thing.color, _ink, 0.35)!,
+          width: 2,
+          seed: what.length + 120,
+          fill: thing.tint,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Row(children: [
+            SizedBox.square(dimension: 66, child: CustomPaint(painter: _Drawn(thing))),
+            const SizedBox(width: 14),
+            Expanded(child: Text(words, style: context.text.titleMedium?.copyWith(color: _ink, fontWeight: FontWeight.w800, height: 1.4))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Takes the last cup back: a round arrow on the corner of its card.
+class FloatingUndo extends StatelessWidget {
+  static const size = 36.0;
+  const FloatingUndo({super.key});
+
+  @override
+  Widget build(BuildContext context) => const CustomPaint(size: Size.square(size), painter: _UndoPainter());
+}
+
+class _UndoPainter extends CustomPainter {
+  const _UndoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 100, size.height / 100);
+    const middle = Offset(50, 50);
+    canvas.drawCircle(middle, 42, fillP(_cream));
+    canvas.drawCircle(middle, 42, strokeP(_ink, 6));
+    const red = Color(0xFFC8553D);
+    canvas.drawArc(Rect.fromCircle(center: middle, radius: 20), -2.6, 4.6, false, strokeP(red, 9));
+    canvas.drawPath(
+      Path()
+        ..moveTo(20, 46)
+        ..lineTo(25, 21)
+        ..lineTo(45, 38)
+        ..close(),
+      fillP(red),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_UndoPainter old) => false;
+}
+
 /// The point of a note, towards the coach that says it.
 class FloatingTail extends StatelessWidget {
   static const size = Size(26, 14);

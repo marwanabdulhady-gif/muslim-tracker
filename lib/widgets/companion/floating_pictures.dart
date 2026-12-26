@@ -62,8 +62,10 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final blank = FloatingPage(title: _title(l10n, true, name), date: '', lines: const []);
   final habits = ref.read(habitsProvider);
   final dry = jsonEncode(ref.read(restingProvider) ? const <int>[] : fastingHours(ref.read(cityProvider), today, offsetDays: ref.read(hijriOffsetProvider)));
+  final prayers = ref.read(restingProvider) ? '[]' : jsonEncode(comingPrayers(ref.read(cityProvider), today, l10n));
+  String gendered(String key) => quietWord(l10n, key, her: role == UserRole.adultFemale);
   final colors = AppThemes.getTheme(role, lang: lang).extension<AppPalette>()!;
-  final key = [dry, if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final key = [dry, prayers, if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
@@ -88,12 +90,43 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'quick_water': l10n.get('quickWater'),
         'quick_azkar': l10n.get('quickAzkar'),
         'quick_talk': l10n.get('quickTalk'),
+        'more': l10n.get('floatMore'),
+        'now_water': l10n.get('nowWater'),
+        'now_azkar': l10n.get('nowAzkar'),
+        'now_talk': l10n.get('nowTalk'),
         'dry': dry,
+        'prayers': prayers,
+        'comingUp': l10n.get('comingUp'),
+        'locale': lang == 'ar' ? 'ar-EG-u-nu-latn' : lang,
+        'undo': l10n.get('floatUndo'),
+        for (final MapEntry(key: name, value: word) in quietWords.entries) name: gendered(word),
         'paper': [colors.paper, colors.ruled, colors.border].map((c) => c.toARGB32().toSigned(32)).join(','),
       },
     };
   });
 }
+
+/// What the coach says when it is held down, by the names the phone knows them by.
+const quietWords = {
+  'quiet': 'quietAsk',
+  'quiet_hour': 'quietHour',
+  'quiet_day': 'quietDay',
+  'quiet_prayer': 'quietPrayer',
+  'quiet_ok': 'quietOk',
+  'quiet_still': 'quietStill',
+  'quiet_end': 'quietEnd',
+};
+
+String quietWord(AppLocalizations l10n, String key, {required bool her}) =>
+    her && l10n.locale.languageCode == 'ar' && const {'quietOk', 'quietStill', 'quietEnd'}.contains(key) ? l10n.get('${key}_her') : l10n.get(key);
+
+/// The prayers of the next two weeks: when, which, and its name.
+List<List<Object>> comingPrayers(City city, DateTime now, AppLocalizations l10n) => [
+      for (var i = 0; i < 14; i++)
+        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s)
+          for (final (key, at) in [('fajr', s.fajr), ('dhuhr', s.dhuhr), ('asr', s.asr), ('maghrib', s.maghrib), ('isha', s.isha)])
+            [at.millisecondsSinceEpoch, key, l10n.get(key)],
+    ];
 
 /// Ramadan's days in the coming weeks, from Fajr to Maghrib: the coach neither
 /// drinks nor offers a drink then.

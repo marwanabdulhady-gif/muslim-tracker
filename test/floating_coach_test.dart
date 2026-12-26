@@ -52,6 +52,25 @@ void main() {
     expect(hours.first, [s.fajr.millisecondsSinceEpoch, s.maghrib.millisecondsSinceEpoch]);
   });
 
+  test('the coming prayers are in order, with their names', () {
+    final now = DateTime(2026, 12, 26, 12);
+    final all = comingPrayers(cities.first, now, ar);
+    expect(all, hasLength(70));
+    final times = [for (final p in all) p[0] as int];
+    expect(times, [...times]..sort());
+    expect(all.first.skip(1), ['fajr', ar.get('fajr')]);
+  });
+
+  test('its words when held down fit him and her', () {
+    for (final key in quietWords.values) {
+      for (final l in [en, ar]) {
+        expect(quietWord(l, key, her: true), isNot(key));
+        expect(quietWord(l, key, her: false), isNot(key));
+      }
+    }
+    expect(quietWord(ar, 'quietEnd', her: true), isNot(quietWord(ar, 'quietEnd', her: false)));
+  });
+
   group('the story of the day', () {
     test('an empty day has nothing to tell', () {
       expect(dayStory(empty(), ar, role: UserRole.adultMale), isEmpty);
@@ -269,6 +288,8 @@ void main() {
         expect((saved[name] as Uint8List).sublist(1, 4), 'PNG'.codeUnits, reason: name);
       }
       expect((saved['words'] as Map)['orbLabel'], en.get('floatOrb'));
+      expect((saved['words'] as Map)['quiet_hour'], en.get('quietHour'));
+      expect(jsonDecode((saved['words'] as Map)['prayers'] as String), hasLength(70));
 
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text(en.get('floatOn')));
@@ -310,7 +331,7 @@ void main() {
       expect(await tester.runAsync(() => updateFloatingAsks(ref)), isFalse);
       expect(plans.single, isNull);
       // The coach itself still moves.
-      await drawn(tester, () => art.length > 20);
+      await drawn(tester, () => FloatingAct.values.every((act) => art.any((a) => a['name'] == 'act_${act.name}')));
       final names = {for (final a in art) a['name']};
       expect(names, containsAll([for (final act in FloatingAct.values) 'act_${act.name}']));
       expect(names.any((n) => '$n'.startsWith('ask_')), isFalse);
@@ -344,7 +365,7 @@ void main() {
     testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
       await open(tester);
       phone['isOn'] = true;
-      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'tail', for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'tail', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;
