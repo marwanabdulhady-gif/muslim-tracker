@@ -17,6 +17,8 @@ import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/rukhsah_provider.dart';
+import '../../providers/seasonal_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../services/offscreen.dart';
 import '../../theme/app_palette.dart';
@@ -60,7 +62,8 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final page = FloatingPage(title: _title(l10n, story.isEmpty, name), date: date, lines: story);
   final blank = FloatingPage(title: _title(l10n, true, name), date: '', lines: const []);
   final habits = ref.read(habitsProvider);
-  final key = [if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final dry = jsonEncode(ref.read(restingProvider) ? const <int>[] : fastingHours(ref.read(cityProvider), today, offsetDays: ref.read(hijriOffsetProvider)));
+  final key = [dry, if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
@@ -85,7 +88,7 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'quick_water': l10n.get('quickWater'),
         'quick_azkar': l10n.get('quickAzkar'),
         'quick_talk': l10n.get('quickTalk'),
-        'dry': jsonEncode(fastingHours(ref.read(cityProvider), today)),
+        'dry': dry,
       },
     };
   });
@@ -93,9 +96,10 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
 
 /// Ramadan's days in the coming weeks, from Fajr to Maghrib: the coach neither
 /// drinks nor offers a drink then.
-List<List<int>> fastingHours(City city, DateTime now) => [
+List<List<int>> fastingHours(City city, DateTime now, {int offsetDays = 0}) => [
       for (var i = 0; i < 40; i++)
-        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s when SeasonalResolver.resolve(now: s.dhuhr).phase.hijriMonth == 9)
+        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s
+            when SeasonalResolver.isFastingTime(s.dhuhr, fajr: s.fajr, maghrib: s.maghrib, offsetDays: offsetDays))
           [s.fajr.millisecondsSinceEpoch, s.maghrib.millisecondsSinceEpoch],
     ];
 

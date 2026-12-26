@@ -19,6 +19,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/page_header.dart';
+import '../widgets/sky/page_scene.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/ui/cards.dart';
@@ -50,7 +51,7 @@ class SettingsScreen extends ConsumerWidget {
     final user = ref.watch(authServiceProvider).currentUser;
 
     final sections = <Widget>[
-      PageHeader(title: l10n.get('settings')),
+      PageHeader(title: l10n.get('settings'), scene: const PageScene(page: 'settings')),
       SectionCard(
         index: 0,
         title: l10n.get('profileType'),

@@ -20,6 +20,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart' show formatHijri;
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/page_header.dart';
+import '../widgets/sky/page_scene.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/sketch.dart';
@@ -73,6 +74,7 @@ class _Body extends ConsumerWidget {
 
     final title = PageHeader(
       title: l10n.get('insights'),
+      scene: const PageScene(page: 'stats'),
       subtitle: '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
     );
 

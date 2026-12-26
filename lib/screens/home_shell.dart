@@ -11,6 +11,7 @@ import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
+import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
@@ -41,8 +42,8 @@ import '../widgets/ai/ai_widgets.dart' show CoachScreen;
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
-import '../widgets/sky/window_light.dart';
 import '../widgets/money/shared_message.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
 import 'package:home_widget/home_widget.dart';
@@ -319,6 +320,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
         resting: ref.read(openRestProvider),
+        hijriOffset: ref.read(hijriOffsetProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
@@ -411,7 +413,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
               child: NotebookPages(index: _index, pages: _pages),
             ),
           ),
-          const Positioned.fill(child: WindowLight()),
+          const Positioned.fill(child: PageAir()),
           if (said != null)
             PositionedDirectional(
               start: 56,

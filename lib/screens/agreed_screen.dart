@@ -12,6 +12,7 @@ import '../logic/family_look.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
 import '../theme/app_palette.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/companion/coach_moment.dart';
 import '../widgets/family/meetings_widgets.dart';
 import '../widgets/family/person_picture.dart';
@@ -80,7 +81,7 @@ class _AgreedScreenState extends ConsumerState<AgreedScreen> {
 
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -144,7 +145,7 @@ class _AgreedScreenState extends ConsumerState<AgreedScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 
