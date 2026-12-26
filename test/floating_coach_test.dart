@@ -26,6 +26,7 @@ import 'package:muslim_leader/providers/companion_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/services/floating_coach.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/companion/floating_acts.dart';
 import 'package:muslim_leader/widgets/companion/floating_pictures.dart';
 import 'package:muslim_leader/widgets/companion/floating_questions.dart';
 import 'package:muslim_leader/widgets/companion/floating_settings.dart';
@@ -40,6 +41,16 @@ int _nextOf(Map ask, int now) => (ask['times'] as List).cast<int>().firstWhere((
 void main() {
   final en = AppLocalizations(const Locale('en')), ar = AppLocalizations(const Locale('ar'));
   DailyEntry empty() => DailyEntry.createDefault('2026-12-23');
+
+  test('no drink is offered in the fasting hours of Ramadan', () {
+    // 1 Ramadan 1448 is about 8 February 2027.
+    final city = cities.first;
+    expect(fastingHours(city, DateTime(2026, 12, 26)), isEmpty);
+    final hours = fastingHours(city, DateTime(2027, 2, 14));
+    expect(hours.length, inInclusiveRange(20, 25));
+    final s = PrayerSchedule.of(city, DateTime(2027, 2, 14));
+    expect(hours.first, [s.fajr.millisecondsSinceEpoch, s.maghrib.millisecondsSinceEpoch]);
+  });
 
   group('the story of the day', () {
     test('an empty day has nothing to tell', () {
@@ -277,6 +288,9 @@ void main() {
         {'id': id(now, 'quran'), 'at': now.millisecondsSinceEpoch},
         {'id': id(now, 'azkar_morning'), 'at': now.millisecondsSinceEpoch},
         {'id': id(yesterday, 'isha'), 'at': late.millisecondsSinceEpoch},
+        {'id': id(now, 'water.1'), 'at': now.millisecondsSinceEpoch},
+        {'id': id(now, 'water.2'), 'at': now.millisecondsSinceEpoch},
+        {'id': id(yesterday, 'water.3'), 'at': late.millisecondsSinceEpoch},
       ];
       final writing = writeFloatingAnswers(ref);
       await tester.runAsync(() => writing);
@@ -284,7 +298,8 @@ void main() {
       expect((today.quranRead, today.azkar['morning']), (true, true));
       final isha = ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['isha']!;
       expect((isha.fard, isha.onTime), (true, true));
-      expect(written, hasLength(3));
+      expect((today.waterIntake, ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.waterIntake), (2, 1));
+      expect(written, hasLength(6));
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
@@ -292,8 +307,13 @@ void main() {
       await open(tester);
       phone['isOn'] = true;
       ref.read(companionPrefsProvider.notifier).set(const CompanionPrefs(asks: false));
-      expect(await updateFloatingAsks(ref), isFalse);
+      expect(await tester.runAsync(() => updateFloatingAsks(ref)), isFalse);
       expect(plans.single, isNull);
+      // The coach itself still moves.
+      await drawn(tester, () => art.length > 20);
+      final names = {for (final a in art) a['name']};
+      expect(names, containsAll([for (final act in FloatingAct.values) 'act_${act.name}']));
+      expect(names.any((n) => '$n'.startsWith('ask_')), isFalse);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
@@ -304,12 +324,8 @@ void main() {
       expect(await tester.runAsync(() => updateFloatingAsks(ref)), isTrue);
       expect(calls, contains('plan'));
       expect(calls, isNot(contains('saveArt')));
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final next = ((jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>()
-            ..sort((a, b) => _nextOf(a, now).compareTo(_nextOf(b, now))))
-          .first;
       await drawn(tester, () => art.length > 2);
-      expect(art.first['name'], 'ask_${next['key']}_0');
+      expect(art.first['name'], 'act_wave');
       expect((art.first['picture'] as Uint8List).sublist(1, 4), 'PNG'.codeUnits);
 
       // Asked for again meanwhile: not drawn twice. Switched off: it stops.
@@ -322,6 +338,22 @@ void main() {
       final since = DateTime.now();
       await drawn(tester, () => DateTime.now().difference(since).inSeconds >= 1);
       expect(art.length, lessThanOrEqualTo(names.length + 1));
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
+      await open(tester);
+      phone['isOn'] = true;
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'tail', for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      phone['art'] = have;
+      await tester.runAsync(() => updateFloatingAsks(ref));
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final next = ((jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>()
+            ..sort((a, b) => _nextOf(a, now).compareTo(_nextOf(b, now))))
+          .first;
+      await drawn(tester, () => art.isNotEmpty);
+      expect(art.first['name'], 'ask_${next['key']}_0');
+      await tester.runAsync(FloatingCoach.turnOff);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

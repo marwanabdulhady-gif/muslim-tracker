@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Paints [page] (laid out at [size] logical pixels) into a PNG without
 /// showing it on screen. Used to print journal pages that look exactly like
@@ -48,15 +47,7 @@ Future<Uint8List> renderWidgetToPng(Widget page, {required Size size, double pix
     return boundary;
   }
 
-  // First pass asks google_fonts for the handwriting fonts; wait for them so
-  // the second pass prints in the journal's own hand.
-  paintOnce();
-  close();
-  try {
-    await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 8));
-  } catch (_) {
-    // offline and not cached yet: print with the fallback font
-  }
+  // The handwriting fonts are in the app's assets: nothing to wait for.
   final boundary = paintOnce();
   final ui.Image image;
   try {

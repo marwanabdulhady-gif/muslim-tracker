@@ -1,31 +1,34 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../../data/cities.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
-import '../../logic/coach_look.dart';
 import '../../logic/day_story.dart';
 import '../../logic/period_summary.dart' show westernDigits;
+import '../../logic/prayer_schedule.dart';
+import '../../logic/seasonal_resolver.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/preferences_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../services/offscreen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_themes.dart';
-import '../illustrations/base.dart';
-import '../illustrations/figures.dart';
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import 'companion_card.dart' show momentText;
+import 'floating_acts.dart';
 
-/// Draws what the floating coach shows (its circle, today's page and the two
+/// Draws what the floating coach shows (itself standing still, today's page and the two
 /// buttons) and hands it to the phone. Does nothing while it is off.
 Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   if (!FloatingCoach.supported) return;
@@ -54,14 +57,15 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final look = ref.read(coachLookProvider);
   final ratio = floatingRatio();
   final date = westernDigits(DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(today));
-  final page = FloatingPage(role: role, title: _title(l10n, story.isEmpty, name), date: date, lines: story, look: look);
-  final blank = FloatingPage(role: role, title: _title(l10n, true, name), date: '', lines: const [], look: look);
-  final key = [dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final page = FloatingPage(title: _title(l10n, story.isEmpty, name), date: date, lines: story);
+  final blank = FloatingPage(title: _title(l10n, true, name), date: '', lines: const []);
+  final habits = ref.read(habitsProvider);
+  final key = [if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
     return {
-      'orb': await draw(FloatingOrb(role: role, look: look), const Size.square(FloatingOrb.size)),
+      'orb': await drawStill(her: role == UserRole.adultFemale, look: look, ratio: ratio),
       'day': await draw(page, const Size(FloatingPage.width, 4000)),
       'new_day': await draw(blank, const Size(FloatingPage.width, 4000)),
       'open': await draw(FloatingButtonLabel(l10n.get('floatOpen'), filled: true), const Size(200, 48)),
@@ -76,10 +80,24 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'asksChannel': l10n.get('floatAsksOn'),
         'noteTitle': l10n.get('floatNote'),
         'hidden': l10n.get('floatHidden'),
+        'cups': '${ref.read(dailyEntryProvider).waterIntake}',
+        'quick': [if (habits.contains(Habit.water)) 'water', 'azkar', 'talk'].join(','),
+        'quick_water': l10n.get('quickWater'),
+        'quick_azkar': l10n.get('quickAzkar'),
+        'quick_talk': l10n.get('quickTalk'),
+        'dry': jsonEncode(fastingHours(ref.read(cityProvider), today)),
       },
     };
   });
 }
+
+/// Ramadan's days in the coming weeks, from Fajr to Maghrib: the coach neither
+/// drinks nor offers a drink then.
+List<List<int>> fastingHours(City city, DateTime now) => [
+      for (var i = 0; i < 40; i++)
+        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s when SeasonalResolver.resolve(now: s.dhuhr).phase.hijriMonth == 9)
+          [s.fajr.millisecondsSinceEpoch, s.maghrib.millisecondsSinceEpoch],
+    ];
 
 String _title(AppLocalizations l10n, bool empty, String name) =>
     l10n.fmt(empty ? 'floatEmpty' : 'floatTitle', {'n': name.isEmpty ? '' : l10n.fmt('floatName', {'n': name})});
@@ -99,55 +117,12 @@ Widget _themed(Widget child, UserRole role, String lang) => Theme(
       ),
     );
 
-/// The coach's face in a circle.
-Widget floatingFace(UserRole role, CoachMood mood, double size, Color color, CoachLook look) => ClipOval(
-      child: Illustration(
-        painter: coachPainter(role == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man, mood: mood, look: look, close: true),
-        color: color,
-        size: size,
-      ),
-    );
-
-/// The coach's round seal. It says nothing about the day.
-class FloatingOrb extends StatelessWidget {
-  static const size = 60.0;
-  final UserRole role;
-  final CoachLook look;
-  const FloatingOrb({super.key, required this.role, this.look = const CoachLook()});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.all(3),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: p.card,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 3, offset: const Offset(0, 1))],
-        ),
-        child: SketchRing(
-          progress: 1,
-          size: size - 6,
-          stroke: 2.6,
-          color: p.accent,
-          track: p.border,
-          seed: 24,
-          child: floatingFace(role, CoachMood.calm, size - 18, p.accent, look),
-        ),
-      ),
-    );
-  }
-}
-
 /// The page that opens from the button: what was done today.
 class FloatingPage extends StatelessWidget {
   static const width = 330.0;
-  final UserRole role;
   final String title, date;
   final List<({String emoji, String text})> lines;
-  final CoachLook look;
-  const FloatingPage({super.key, this.look = const CoachLook(), required this.role, required this.title, required this.date, required this.lines});
+  const FloatingPage({super.key, required this.title, required this.date, required this.lines});
 
   /// The same, for a screen reader.
   String get words => [title, for (final l in lines) l.text].join('\n');
@@ -171,19 +146,9 @@ class FloatingPage extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(children: [
-                  floatingFace(role, lines.isEmpty ? CoachMood.calm : CoachMood.happy, 58, p.accent, look),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: context.text.titleLarge?.copyWith(color: p.pen, height: 1.3)),
-                        if (date.isNotEmpty) Text(date, style: context.text.labelMedium?.copyWith(color: p.muted)),
-                      ],
-                    ),
-                  ),
-                ]),
+                // The coach stands on the page itself (see FloatingCoach.kt).
+                Text(title, textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.pen, height: 1.3)),
+                if (date.isNotEmpty) Text(date, textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
                 if (lines.isNotEmpty) const SizedBox(height: 10),
                 for (final l in lines)
                   Padding(

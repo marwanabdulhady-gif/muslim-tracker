@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/illustrations/habit_icons.dart';
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/companion.dart';
@@ -21,6 +22,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../widgets/ui/city_map.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
@@ -236,7 +238,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       Care.faith => prayerPainter(style),
                       Care.money => walletPainter,
                       Care.body => fitnessPainter(style),
-                      Care.family => familyPainter,
+                      Care.family => parentsPainter,
                       Care.work => targetPainter,
                     },
                     color: switch (c) {
@@ -261,7 +263,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           line: l10n.get('myCitySub'),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
+            children: [CityMap(height: 180), SizedBox(height: 14), CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
           ),
         );
       case _Ask.talk:

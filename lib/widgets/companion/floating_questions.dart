@@ -1,14 +1,13 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../data/encouragements.dart';
 import '../../l10n/app_localizations.dart';
-import '../../logic/coach_look.dart';
 import '../../logic/floating_asks.dart';
 import '../../logic/floating_talk.dart';
 import '../../logic/prayer_schedule.dart';
@@ -18,15 +17,17 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/gamification_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/rukhsah_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../theme/app_palette.dart';
-import '../illustrations/figures.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
+import 'floating_acts.dart';
 import 'floating_pictures.dart';
+import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 4;
+const _artVersion = 5;
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -39,6 +40,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
   final prefs = ref.read(companionPrefsProvider);
   if (role == UserRole.child || !prefs.asks || !await FloatingCoach.isOn()) {
     await FloatingCoach.plan(null);
+    if (role != UserRole.child && await FloatingCoach.isOn()) _drawArt(ref, role);
     return false;
   }
   final now = DateTime.now(), her = role == UserRole.adultFemale;
@@ -55,10 +57,8 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     today: DateUtils.isSameDay(open, now) ? page : notifier.pageOf(now),
     yesterday: DateUtils.isSameDay(open, yesterday) ? page : notifier.pageOf(yesterday),
     habits: ref.read(habitsProvider),
-  );
+  ).where((a) => a.about == 'azkar' || !ref.read(openRestProvider)).toList();
   List<String> lines(String key) => askLines(key, what: askName(l10n, key), name: name, lang: lang, her: her);
-  final look = ref.read(coachLookProvider);
-  final ratio = floatingRatio();
   await FloatingCoach.plan(
     [
       for (final a in asks)
@@ -88,27 +88,26 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
   const note = Size(FloatingPage.width, 4000), button = Size(200, 48);
   final pictures = <String, (Widget, Size)>{
     for (final k in askKeys) ...{
-      for (final (tone, words) in lines(k).indexed) 'ask_${k}_$tone': (FloatingQuestion(role: role, look: look, words: words), note),
+      for (final (tone, words) in lines(k).indexed) 'ask_${k}_$tone': (FloatingQuestion(words: words), note),
       for (final (tone, say) in doneReplies.indexed)
         'done_${k}_$tone': (
-          FloatingQuestion(role: role, look: look, words: say.of(lang, her: her).replaceAll('{p}', askName(l10n, k)), done: true),
+          FloatingQuestion(words: say.of(lang, her: her).replaceAll('{p}', askName(l10n, k)), done: true),
           note
         ),
     },
     for (final (tone, say) in laterReplies.indexed)
-      'later_$tone': (FloatingQuestion(role: role, look: look, words: say.of(lang, her: her)), note),
+      'later_$tone': (FloatingQuestion(words: say.of(lang, her: her)), note),
     for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), note),
     for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
     'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
     'together': (FloatingButtonLabel(l10n.get('askTogether')), button),
     if (her) ...{
       'skip_prayer': (FloatingButtonLabel(l10n.get('askSkipPrayer')), button),
-      'rest': (FloatingQuestion(role: role, look: look, words: l10n.get('restAsk')), note),
+      'rest': (FloatingQuestion(words: l10n.get('restAsk')), note),
       'rest_1': (FloatingButtonLabel(l10n.get('rest1')), button),
       'rest_3': (FloatingButtonLabel(l10n.get('rest3')), button),
       'rest_7': (FloatingButtonLabel(l10n.get('rest7')), button),
-      'rest_ok': (FloatingQuestion(role: role, look: look, words: l10n.get('restOk')), note),
-      'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
+      'rest_ok': (FloatingQuestion(words: l10n.get('restOk')), note),
     },
     'skip': (FloatingButtonLabel(l10n.get('askSkip')), button),
   };
@@ -117,12 +116,38 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
   final next = (asks.where((a) => soonest(a) != null).toList()..sort((a, b) => soonest(a)!.compareTo(soonest(b)!))).firstOrNull?.key;
   bool soon(String name) =>
       name.startsWith('ask_${next}_') || name.startsWith('done_${next}_') || !['ask_', 'done_', 'verse_'].any(name.startsWith);
-  unawaited(FloatingCoach.drawArt([_artVersion, lang, role.name, name, ratio, look.encode()].join(' '), {
+  _drawArt(ref, role, {
     for (final first in [true, false])
-      for (final MapEntry(:key, value: (w, size)) in pictures.entries)
-        if (soon(key) == first) key: () => drawFloating(w, size, role: role, lang: lang, ratio: ratio),
-  }));
+      for (final MapEntry(:key, :value) in pictures.entries)
+        if (soon(key) == first) key: value,
+  });
   return true;
+}
+
+/// Draws the coach's acts and what it holds, then the questions, if it asks any.
+void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questions = const {}]) {
+  final her = role == UserRole.adultFemale, look = ref.read(coachLookProvider), ratio = floatingRatio();
+  final lang = ref.read(localeProvider).languageCode, l10n = AppLocalizations(Locale(lang));
+  final name = ref.read(companionPrefsProvider).name.trim();
+  const button = Size(200, 48);
+  final things = <String, (Widget, Size)>{
+    for (final about in const ['prayer', 'azkar', 'quran']) 'sign_$about': (FloatingSign(about), const Size.square(FloatingSign.size)),
+    'tail': (const FloatingTail(), FloatingTail.size),
+    'quick_water': (FloatingQuick('water', l10n.get('quickWater')), FloatingQuick.size),
+    'quick_azkar': (FloatingQuick('azkar', l10n.get('quickAzkar')), FloatingQuick.size),
+    'quick_talk': (FloatingQuick('talk', l10n.get('quickTalk')), FloatingQuick.size),
+    if (her) 'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
+  };
+  // Many frames to an act: a little less sharp keeps them light to carry.
+  final acts = ratio.clamp(1.0, 2.5);
+  Future<Uint8List> draw((Widget, Size) it) => drawFloating(it.$1, it.$2, role: role, lang: lang, ratio: ratio);
+  unawaited(FloatingCoach.drawArt([_artVersion, lang, role.name, name, ratio, look.encode()].join(' '), {
+    'act_wave': () => drawAct(FloatingAct.wave, her: her, look: look, ratio: acts),
+    for (final MapEntry(:key, :value) in things.entries) key: () => draw(value),
+    for (final act in FloatingAct.values)
+      if (act != FloatingAct.wave) 'act_${act.name}': () => drawAct(act, her: her, look: look, ratio: acts),
+    for (final MapEntry(:key, :value) in questions.entries) key: () => draw(value),
+  }));
 }
 
 String _yes(String about) => switch (about) { 'azkar' => 'askYesAzkar', 'quran' => 'askYesQuran', _ => 'askYesPrayer' };
@@ -146,6 +171,16 @@ Future<void> writeFloatingAnswers(WidgetRef ref) async {
       final notifier = ref.read(dailyEntryProvider.notifier);
       final open = DateUtils.isSameDay(ref.read(currentDateProvider), a.day);
       final page = open ? ref.read(dailyEntryProvider) : notifier.pageOf(a.day);
+      // A cup from the coach's page: "water.<when>", each one its own answer.
+      if (a.key.startsWith('water.')) {
+        if (open) {
+          notifier.updateWaterIntake((page!.waterIntake + 1).clamp(0, 30));
+        } else if (!await notifier.writeOn(a.day, (d) => d.copyWith(waterIntake: (d.waterIntake + 1).clamp(0, 30)))) {
+          continue;
+        }
+        written.add(a.id);
+        continue;
+      }
       if (page != null && isAnswered(page, a.key)) {
         written.add(a.id);
         continue;
@@ -192,22 +227,20 @@ Future<void> writeFloatingAnswers(WidgetRef ref) async {
 
 /// The coach asking something, or answering back.
 class FloatingQuestion extends StatelessWidget {
-  final UserRole role;
   final String words;
   final bool done;
-  final CoachLook look;
-  const FloatingQuestion({super.key, this.look = const CoachLook(), required this.role, required this.words, this.done = false});
+  const FloatingQuestion({super.key, required this.words, this.done = false});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return _Note(
       seed: 31,
-      child: Row(children: [
-        floatingFace(role, done ? CoachMood.happy : CoachMood.calm, 52, p.accent, look),
-        const SizedBox(width: 12),
-        Expanded(child: Text(words, style: context.text.titleMedium?.copyWith(color: done ? p.pen : p.ink, fontWeight: FontWeight.w800, height: 1.4))),
-      ]),
+      child: Text(
+        words,
+        textAlign: TextAlign.center,
+        style: context.text.titleLarge?.copyWith(color: done ? p.pen : p.ink, fontWeight: FontWeight.w800, height: 1.45),
+      ),
     );
   }
 }
@@ -229,7 +262,7 @@ class FloatingVerse extends StatelessWidget {
           verse.text,
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.center,
-          style: verse.quran ? GoogleFonts.amiriQuran(textStyle: base) : GoogleFonts.amiri(textStyle: base),
+          style: base.copyWith(fontFamily: verse.quran ? 'Amiri Quran' : 'Amiri'),
         ),
         const SizedBox(height: 6),
         Text(verse.source(lang), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),

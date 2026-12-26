@@ -167,6 +167,27 @@ object FloatingAsks {
         FloatingCoach.tellApp("answered")
     }
 
+    /** A cup of water, written in the day by the app like an answer. */
+    fun drink(context: Context) {
+        val now = System.currentTimeMillis()
+        put(context, "answers", "${FloatingCoach.today()} water.$now", now)
+        FloatingCoach.tellApp("answered")
+    }
+
+    /** Today's cups: those on the drawn page and those since. */
+    fun cups(context: Context): Int {
+        val today = FloatingCoach.today()
+        val drawn = if (FloatingCoach.word(context, "date") == today) FloatingCoach.word(context, "cups").toIntOrNull() ?: 0 else 0
+        return drawn + map(context, "answers").keys().asSequence().count { it.startsWith("$today water.") }
+    }
+
+    /** The hours of a fast: nobody is offered a drink, and the coach has none. */
+    fun fasting(context: Context): Boolean {
+        val now = System.currentTimeMillis()
+        val hours = JSONArray(FloatingCoach.word(context, "dry").ifEmpty { "[]" })
+        return (0 until hours.length()).any { hours.getJSONArray(it).let { h -> now >= h.getLong(0) && now < h.getLong(1) } }
+    }
+
     /** No more about this today: for a prayer, about the day's other prayers either. */
     fun skip(context: Context, ask: Ask) {
         val day = ask.id.substringBefore(' ')
