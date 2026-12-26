@@ -87,14 +87,17 @@ class _Day extends StatelessWidget {
         child: Column(
           children: [
             // a narrow phone shrinks the day's name rather than cutting it
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                DateFormat('E', lang).format(date),
-                maxLines: 1,
-                style: context.text.labelMedium?.copyWith(
-                  color: selected ? p.pen : p.muted,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  DateFormat('E', lang).format(date),
+                  maxLines: 1,
+                  style: context.text.labelMedium?.copyWith(
+                    color: selected ? p.pen : p.muted,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  ),
                 ),
               ),
             ),

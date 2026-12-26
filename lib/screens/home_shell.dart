@@ -10,6 +10,7 @@ import 'dashboard_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/rukhsah_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
@@ -37,6 +38,7 @@ import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
 import 'welcome_back_screen.dart';
+import '../widgets/ai/ai_widgets.dart' show CoachScreen;
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
@@ -194,6 +196,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      case 'coach':
+        openToday(ref);
+        nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
       case 'meeting':
         openToday(ref);
         setState(() => _index = 0);
@@ -316,6 +321,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         page: isToday ? data : null,
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
+        resting: ref.read(openRestProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) if (!ref.read(wellbeingProvider).covers(h.id)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
@@ -366,6 +372,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(wellbeingProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
+    ref.listen(openRestProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../widgets/illustrations/figures.dart';
@@ -183,7 +182,7 @@ class _DhikrPage extends ConsumerWidget {
                         dhikr.text,
                         textAlign: TextAlign.center,
                         textDirection: TextDirection.rtl,
-                        style: dhikr.quran ? GoogleFonts.amiriQuran(textStyle: base) : GoogleFonts.amiri(textStyle: base),
+                        style: base.copyWith(fontFamily: dhikr.quran ? 'Amiri Quran' : 'Amiri'),
                       ),
                       const SizedBox(height: 14),
                       Text(dhikr.source(lang), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),

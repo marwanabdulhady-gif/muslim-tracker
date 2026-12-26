@@ -22,7 +22,10 @@ CoachTone toneFor(String id, int misses, {bool gentle = false, bool her = false}
 
 /// Things a woman may rightly be leaving for some days, so the coach
 /// stays kind about them: the journal can't tell why they're open.
-bool mayBeExcused(String id) => id == 'quran' || id.startsWith('prayer_');
+bool mayBeExcused(String id) {
+  final about = id.startsWith('ins_') ? id.substring(4) : id;
+  return about == 'quran' || about == 'streak' || about.startsWith('prayer_');
+}
 
 /// Whether [id] (a suggestion's id, or 'prayer_' and a prayer) was left open on
 /// [page]; null when the page can't tell.

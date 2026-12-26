@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/dialect_profile.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/preferences_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
@@ -41,6 +43,8 @@ class MoodCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    final lang = ref.watch(localeProvider).languageCode;
+    final dialect = DialectProfile.fromCity(ref.watch(cityProvider));
     final date = ref.watch(currentDateProvider);
     final day = dayKey(date);
     final heart = ref.watch(heartProvider);
@@ -61,7 +65,7 @@ class MoodCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.get('moodAsk'), style: context.text.titleMedium?.copyWith(color: p.muted)),
+          Text(dialect.moodAsk(lang), style: context.text.titleMedium?.copyWith(color: p.muted)),
           const SizedBox(height: 10),
           for (var i = 0; i < moodSlots.length; i++)
             _SlotRow(

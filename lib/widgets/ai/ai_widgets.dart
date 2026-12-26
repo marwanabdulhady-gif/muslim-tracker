@@ -15,6 +15,7 @@ import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
 import '../../logic/day_light.dart';
+import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
@@ -199,6 +200,7 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 /// Everything the offline coach reads, right now.
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
+  final city = ref.read(cityProvider);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -207,6 +209,7 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    dialect: DialectProfile.fromCity(city),
   );
 }
 
@@ -374,7 +377,10 @@ class WeeklyReviewCard extends ConsumerWidget {
 class CoachScreen extends ConsumerStatefulWidget {
   /// Something the user did (a voice note), to log as soon as it opens.
   final String? log;
-  const CoachScreen({super.key, this.log});
+
+  /// Opens straight into "log what I did" (the coach's quick actions).
+  final bool initialLogMode;
+  const CoachScreen({super.key, this.log, this.initialLogMode = false});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
@@ -485,6 +491,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.initState();
     _voice; // needed in dispose, when ref no longer works
     _toLog = widget.log;
+    _logMode = widget.initialLogMode;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
@@ -611,8 +618,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         for (final m in ref.read(aiDocProvider).chat)
           if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
+      final city = ref.read(cityProvider);
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
+        'dialect': DialectProfile.fromCity(city).code,
         'context': currentCoachContext(ref),
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });

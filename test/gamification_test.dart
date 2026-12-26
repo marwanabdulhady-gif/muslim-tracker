@@ -51,7 +51,6 @@ import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:muslim_leader/widgets/journal/ink_text.dart';
@@ -73,7 +72,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     
      // Config Google Fonts to ALLOW fetching
-    GoogleFonts.config.allowRuntimeFetching = true;
     
     // Init Intl
     await initializeDateFormatting();

@@ -22,6 +22,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../widgets/ui/city_map.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
@@ -262,7 +263,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           line: l10n.get('myCitySub'),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
+            children: [CityMap(height: 180), SizedBox(height: 14), CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
           ),
         );
       case _Ask.talk:
