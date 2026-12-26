@@ -11,7 +11,9 @@ import '../data/docs/heart.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
+import '../providers/garden_provider.dart' show smallStepsProvider;
 import '../providers/app_providers.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -51,6 +53,8 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);
   ref.invalidate(khatmaPlanProvider);
+  ref.invalidate(hifzProvider);
+  ref.invalidate(smallStepsProvider);
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);

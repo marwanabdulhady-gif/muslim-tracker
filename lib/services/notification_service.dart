@@ -141,6 +141,7 @@ class NotificationService {
     List<DateTime> meetings = const [],
     List<HabitCall> mine = const [],
     int? beforeHome,
+    Set<DateTime> hifzAt = const {},
     int hijriOffset = 0,
     Set<String> lightDays = const {},
   }) async {
@@ -191,6 +192,10 @@ class NotificationService {
           ),
           payload: opens,
         );
+      }
+
+      for (final (i, t) in hifzAt.take(3).indexed) {
+        await small(2420 + i, t, l10n.get('hzNotif'), l10n.get('hzNotifBody', her: her), 'hifz', l10n.get('hzTitle'), 'hifz');
       }
 
       bool isLight(int offset) => role != UserRole.child && lightDays.contains(dayKey(DateTime(now.year, now.month, now.day + offset)));

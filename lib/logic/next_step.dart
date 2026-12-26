@@ -15,6 +15,7 @@ class StepAction {
   static const together = 'together'; // value: the name of a Deed
   static const night = 'night'; // last night's, made up in the morning
   static const lightDay = 'light_day'; // asks for how long
+  static const hifz = 'hifz';
   static const swapDone = 'swap_done';
   static const restStart = 'rest_start';
   static const restEnd = 'rest_end';
@@ -66,6 +67,7 @@ List<NextStep> findNextSteps({
   List<HabitTime> mine = const [],
   bool fasting = false,
   bool night = false,
+  bool hifz = false,
   bool offerLight = false,
   String? swap,
 }) {
@@ -132,6 +134,9 @@ List<NextStep> findNextSteps({
   }
   if (night) {
     out.add(const NextStep('night', '🌙', 'nsNight', action: CoachAction(StepAction.night, 'nsNightYes', ''), weight: 88, daysOff: 1));
+  }
+  if (hifz) {
+    out.add(const NextStep('hifz', '📖', 'nsHifz', action: CoachAction(StepAction.hifz, 'nsHifzYes', ''), weight: 78, daysOff: 1));
   }
   if (swap != null) {
     // says only the good half: the note can be read over a shoulder

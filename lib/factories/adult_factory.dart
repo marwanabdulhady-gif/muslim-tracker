@@ -43,6 +43,7 @@ import '../widgets/ui/water_glass.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../screens/hifz_screen.dart' show HifzDoor;
 import '../screens/make_up_screen.dart' show MakeUpDoor;
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
@@ -379,6 +380,8 @@ class AdultFactory implements SectionFactory {
             onTap: () => notifier.updateQuranRead(!data.quranRead),
           ),
           KhatmaBlock(color: c),
+          const SizedBox(height: 12),
+          const Center(child: HifzDoor()),
           const SizedBox(height: 14),
           Row(
             children: [

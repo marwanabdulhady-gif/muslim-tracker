@@ -15,6 +15,7 @@ import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
+import '../logic/hifz.dart';
 import '../logic/light_day.dart';
 import '../logic/next_step.dart';
 import '../logic/together.dart';
@@ -31,6 +32,7 @@ import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/photos.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
+import 'hifz_screen.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
@@ -197,6 +199,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         if (_greeting) return;
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
+      case 'hifz':
+        openToday(ref);
+        if (!ref.read(restingProvider)) nav.push(MaterialPageRoute<void>(builder: (_) => const HifzScreen()));
       case 'us':
         openToday(ref);
         if (ref.read(usProvider).on) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));
@@ -300,6 +305,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
             : const [],
+        hifzAt: ref.read(userRoleProvider) == UserRole.child || ref.read(restingProvider)
+            ? const {}
+            : hifzReminders(ref.read(hifzProvider), today, ref.read(lightDaysProvider)),
         beforeHome: ref.read(speaksToHerProvider) ? ref.read(usProvider).remindsAt : null,
         metToday: {
           for (final v in Visit.values)
@@ -340,6 +348,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(hifzProvider, (_, __) => _scheduleReminders());
     // an undo belongs to the page it was offered on
     ref.listen(currentDateProvider, (a, b) {
       if (a != null && !DateUtils.isSameDay(a, b)) ScaffoldMessenger.of(context).hideCurrentSnackBar();
