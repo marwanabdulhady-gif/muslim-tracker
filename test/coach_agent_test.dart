@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/data/docs/expenses.dart';
 import 'package:muslim_leader/data/docs/library.dart';
 import 'package:muslim_leader/data/docs/plans.dart';
@@ -15,6 +16,7 @@ import 'package:muslim_leader/data/docs/synced_doc.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/coach_agent.dart';
 import 'package:muslim_leader/logic/coach_tools.dart';
+import 'package:muslim_leader/logic/dialect_profile.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
@@ -251,6 +253,12 @@ void main() {
             throwsA(isA<ApiProblem>().having((e) => e.code, 'code', code).having((e) => '$e', 'text', isNot(contains(_key)))));
       }
       expect('$_gemini', isNot(contains(_key)));
+    });
+
+    test("it answers in the user's own dialect, and the city's only when that isn't clear", () {
+      final jeddah = agentPrompt(CoachDesk(_box()), dialect: DialectProfile.fromCity(cities.firstWhere((c) => c.id == 'jeddah')));
+      expect(jeddah, allOf(contains('the same spoken Arabic dialect the user writes in'), contains('حجازية')));
+      expect(agentPrompt(CoachDesk(_box())), contains('Egyptian Arabic'));
     });
 
     test("Google's answer to a wrong key, as it really comes", () async {

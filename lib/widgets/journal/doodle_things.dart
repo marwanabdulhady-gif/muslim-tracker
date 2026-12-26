@@ -591,6 +591,26 @@ final Map<String, _Glyph> _things = {
         ]));
     p.line(const [Offset(9.2, 11), Offset(14.8, 11)]);
   }),
+  '🔤': _Glyph(_wBlue, (p, w) {
+    _ink(p, w, _rr(2.6, 3.4, 21.4, 20.6, 2.4));
+    p.line(const [Offset(5.4, 16.6), Offset(9, 7), Offset(12.6, 16.6)]);
+    p.line(const [Offset(6.6, 13.4), Offset(11.4, 13.4)]);
+    p.circle(const Offset(16, 14.4), 2.2);
+    p.line(const [Offset(18.4, 11.8), Offset(18.4, 16.8)]);
+  }),
+  '🧭': _Glyph(_wOrange, (p, w) {
+    _ink(p, w, _ov(12, 12, 9, 9));
+    final needle = _poly(const [Offset(16.6, 7), Offset(13.6, 13.4), Offset(7.4, 17), Offset(10.4, 10.6)]);
+    p.cover(needle, const Color(0xFFFFFFFF));
+    p.colour(_poly(const [Offset(16.6, 7), Offset(13.6, 13.4), Offset(10.4, 10.6)]), const Color(0xFFD9604C));
+    p.path(needle);
+    p.dot(const Offset(12, 12), 0.9);
+  }),
+  '📌': _Glyph(_wRed, (p, w) {
+    p.line(const [Offset(12, 14.6), Offset(12, 21.6)]);
+    _ink(p, w, _poly(const [Offset(9, 3.4), Offset(15, 3.4), Offset(14.4, 9), Offset(17.6, 14.6), Offset(6.4, 14.6), Offset(9.6, 9)]));
+    p.line(const [Offset(7.8, 3.4), Offset(16.2, 3.4)]);
+  }),
   '🎒': _Glyph(_wOrange, (p, w) {
     _ink(
         p,

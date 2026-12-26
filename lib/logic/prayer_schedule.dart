@@ -86,7 +86,10 @@ final nowProvider = StreamProvider<DateTime>((ref) async* {
   yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
 });
 
-DateTime currentTime(WidgetRef ref) => ref.watch(nowProvider).value ?? DateTime.now();
+/// The hour the app goes by, there from the first frame.
+final timeProvider = Provider<DateTime>((ref) => ref.watch(nowProvider).value ?? DateTime.now());
+
+DateTime currentTime(WidgetRef ref) => ref.watch(timeProvider);
 
 /// Schedule for the day currently open in the journal.
 final scheduleProvider = Provider<PrayerSchedule>((ref) {

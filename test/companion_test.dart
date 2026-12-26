@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/journal/ink_text.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/screens/news_screen.dart';
 import 'package:muslim_leader/screens/ideas_screen.dart';
@@ -221,7 +222,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          nowProvider.overrideWith((ref) => Stream.value(at)),
+          ...clockAt(at),
           nextStepsProvider.overrideWith((ref) => const []),
           photoStoreProvider.overrideWithValue(photos),
           photosSupportedProvider.overrideWithValue(true),
@@ -277,6 +278,20 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('on a narrow phone, no word of the greeting is broken in two', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (context) {
+          const line = 'Good morning Abdulrahman';
+          double widest(TextStyle s) => (TextPainter(text: TextSpan(text: 'Abdulrahman', style: DefaultTextStyle.of(context).style.merge(s)), textDirection: TextDirection.ltr)..layout()).width;
+          const big = TextStyle(fontSize: 34);
+          expect(widest(big), greaterThan(90));
+          expect(widest(wholeWords(context, line, big, 90)), lessThanOrEqualTo(90));
+          expect(wholeWords(context, line, big, 2000), big);
+          return const SizedBox();
+        }),
+      ));
+    });
+
     testWidgets('a tapped adhkar notification opens them, over anything else', (tester) async {
       NotificationService.opened.value = 'azkar_morning';
       await open(tester, const HomeShell(), morning);
@@ -316,7 +331,7 @@ void main() {
 
     testWidgets('what is new shows once', (tester) async {
       Hive.box('settings').put('newsSeen', 0);
-      await open(tester, const HomeShell(), DateTime(2026, 12, 23, 3));
+      await open(tester, const HomeShell(), s.fajr.subtract(const Duration(hours: 1))); // before the day's good morning
       await settle(tester);
       expect(find.byType(NewsScreen), findsOneWidget);
       expect(NewsScreen.waiting, isFalse);

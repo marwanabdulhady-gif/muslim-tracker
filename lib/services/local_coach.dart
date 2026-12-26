@@ -12,6 +12,7 @@ import '../logic/day_log.dart';
 import '../logic/bank_sms.dart';
 import '../logic/coach_tools.dart';
 import '../logic/day_score.dart';
+import '../logic/dialect_profile.dart';
 import '../logic/insights.dart';
 import '../logic/offline_coach.dart';
 import '../logic/plan_draft.dart' show soundsLikePlan;
@@ -503,10 +504,13 @@ Never quote hadith or Quran verses (the app adds verified ones). No religious ru
 Never say you saved, added or will remind: here you only talk. The app shows a button for those.
 If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust now and to call local emergency help.$own''';
   }
+  // their own words say more about their dialect than the city they live in
+  final place = d.dialect;
+  final voice = place == null || place.dialect == Dialect.egyptian ? 'رد بالعامية المصرية البسيطة.' : 'رد بنفس لهجة كلام المستخدم. لو مش باينة: ${place.coachVoiceAr()}';
   final own = numbers
       ? '\nأرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}.$planLine $ins'
       : '';
-  return '''إنت «المرشد» في تطبيق «كُرّاستي»، دفتر يومي لمسلم مصري. اتكلم كصاحب عاقل وهادي، بالعامية المصرية البسيطة.
+  return '''إنت «المرشد» في تطبيق «كُرّاستي»، دفتر يومي للمسلم. اتكلم كصاحب عاقل وهادي. $voice
 اقرا الرسالة كويس وافهم المطلوب، ورد على اللي مكتوب فيها بالظبط، في 2 لـ 4 جمل قصيرة.
 لو صاحبها متضايق أو محتار: اذكر الأول اللي مضايقه من كلامه هو، وبعدين خطوة واحدة صغيرة تخص مشكلته، وقول يعمل إيه بالظبط وفي قد إيه وقت.
 لو سأل سؤال: جاوب عليه على طول بحاجة عملية. لو الرسالة مش واضحة: اسأل سؤال واحد قصير.

@@ -18,6 +18,7 @@ import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart';
 import 'next_step_card.dart';
+import 'quick_actions.dart';
 
 /// The coach in a round paper seal beside the tabs. The pen ring around it
 /// fills with the day; tapping opens the coach out of the circle.
@@ -43,8 +44,10 @@ class CoachOrb extends ConsumerWidget {
     return Semantics(
       button: true,
       label: AppLocalizations.of(context).get('coachTitle'),
+      onLongPressHint: AppLocalizations.of(context).get('quickActions'),
       child: TapScale(
         onTap: () => _open(context),
+        onLongPress: () => showQuickActions(context, ref),
         scale: 0.9,
         child: Container(
           width: size,

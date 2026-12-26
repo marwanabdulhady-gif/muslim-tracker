@@ -33,11 +33,19 @@ const SOURCES = `
 - ﴿لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا﴾ (البقرة: 286)
 `;
 
-function system(lang: string) {
+function system(lang: string, dialect = "egyptian") {
   const ar = lang !== "en";
+  const voices: Record<string, string> = {
+    egyptian: "warm, light Egyptian Arabic (عامية مصرية), like a kind older brother or sister",
+    hijazi: "warm, light Hijazi / Saudi Arabic (لهجة حجازية), like a kind older brother or sister",
+    gulf: "warm, light Gulf Arabic (لهجة خليجية), like a kind older brother or sister",
+    levantine: "warm, light Levantine Arabic (لهجة شامية), like a kind older brother or sister",
+    formal: "warm, simplified Modern Standard Arabic (فصحى مبسطة), like a kind older brother or sister",
+  };
+  const voice = ar ? (voices[dialect] ?? voices.egyptian) : "warm, plain English";
   return `You are "المرشد" (the coach) inside Muslim Leader, a personal journal app where a Muslim tracks prayers, Quran, azkar, water, exercise, the task of the day, family ties, mood and intentions.
 
-Voice: ${ar ? "warm, light Egyptian Arabic (عامية مصرية), like a kind older brother or sister" : "warm, plain English"}. Short sentences. Encourage; never shame, scold or compare the user to others. Celebrate small wins. Suggest small, concrete next steps, not big plans.
+Voice: ${voice}. Short sentences. Encourage; never shame, scold or compare the user to others. Celebrate small wins. Suggest small, concrete next steps, not big plans.
 
 Ground rules:
 - Base every observation on the numbers you are given. Don't invent days, counts or events.
@@ -101,13 +109,16 @@ Deno.serve(async (req) => {
   const { data: used } = await admin.from("ai_usage").select("calls").eq("user_id", uid).eq("day", today).maybeSingle();
   if ((used?.calls ?? 0) >= access.daily_limit) return reply(429, { error: "daily_limit" });
 
-  let body: { action?: string; lang?: string; context?: unknown; messages?: Msg[]; now?: string };
+  let body: { action?: string; lang?: string; dialect?: string; context?: unknown; messages?: Msg[]; now?: string };
   try {
     body = await req.json();
   } catch {
     return reply(400, { error: "json" });
   }
   const lang = body.lang === "en" ? "en" : "ar";
+  const dialect = ["egyptian", "hijazi", "gulf", "levantine", "formal"].includes(body.dialect ?? "")
+    ? (body.dialect as string)
+    : "egyptian";
   const context = JSON.stringify(body.context ?? {}).slice(0, 8000);
 
   let task: string;
@@ -139,7 +150,7 @@ Deno.serve(async (req) => {
     const res = await client.messages.parse({
       model: MODEL,
       max_tokens: 1500,
-      system: system(lang),
+      system: system(lang, dialect),
       messages,
       output_config: { effort, format: jsonSchemaOutputFormat(schema) },
     });

@@ -8,6 +8,6 @@ const newsId = 1;
 const news = [
   (CoachMood.gift, Say('أهلك بقوا هنا', 'Your family is here'), Say('كل واحد ليه رسمة ولون. لبّسهم زي ما تحب.', 'Each one has a drawing and a colour. Dress them as you like.', 'كل واحد ليه رسمة ولون. لبّسيهم زي ما تحبي.')),
   (CoachMood.brush, Say('عادات صغيرة', 'Small habits'), Say('اختار واحدة، والمرشد يعملها معاك.', 'Pick one, and the coach does it with you.', 'اختاري واحدة، والمرشدة تعملها معاكي.')),
-  (CoachMood.think, Say('فكرة النهارده', "Today's idea"), Say('80 فكرة صغيرة، سبعة كل يوم. اللي يعجبك يدخل يومك.', '80 small ideas, seven a day. What you like joins your day.')),
+  (CoachMood.think, Say('فكرة النهارده', "Today's idea"), Say('فكرة لكل يوم في السنة، واللي يعجبك يدخل يومك.', 'One for every day of the year. What you like joins your day.')),
   (CoachMood.thumb, Say('اتفقنا', "It's agreed"), Say('حدد معاد مع حد، وابعتله الكارت.', 'Set a time with someone and send them the card.', 'حددي معاد مع حد، وابعتيله الكارت.')),
 ];

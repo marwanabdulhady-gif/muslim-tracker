@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
-import '../../logic/prayer_schedule.dart' show nowProvider;
+import '../../logic/prayer_schedule.dart' show timeProvider;
 import '../../providers/companion_provider.dart';
 import '../../providers/my_habits_provider.dart';
 import '../../screens/habit_pack_screen.dart';
@@ -40,7 +40,7 @@ class MyHabitsCard extends ConsumerWidget {
     final open = [for (final h in habits) if (!done(h)) h];
 
     // the one whose time came last, or the first to come
-    final now = ref.watch(nowProvider).value ?? DateTime.now(), minute = now.hour * 60 + now.minute;
+    final now = ref.watch(timeProvider), minute = now.hour * 60 + now.minute;
     final next = open.where((h) => h.from <= minute).lastOrNull ?? open.firstOrNull;
 
     void tick(MyHabit h) {

@@ -13,6 +13,8 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/sky/page_air.dart';
+import '../widgets/sky/page_scene.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -55,7 +57,6 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
     final data = ref.watch(dailyEntryProvider);
@@ -71,45 +72,13 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
 
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         kind: PaperKind.ruled,
         child: Column(
           children: [
             const CoverStrip(),
-            // ---- top bar: back to the overview + section title
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: Row(
-                children: [
-                  TapScale(
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: SketchBorder(
-                      color: p.ink.withValues(alpha: 0.7),
-                      seed: 501,
-                      fill: p.card,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
-                          const SizedBox(width: 6),
-                          Text(l10n.get('backToOverview'), style: context.text.titleSmall),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  AnimatedSwitcher(
-                    duration: AppMotion.medium,
-                    child: Text(
-                      l10n.fmt('xOfY', {'x': index + 1, 'y': defs.length}),
-                      key: ValueKey(index),
-                      style: context.text.titleMedium?.copyWith(color: p.muted),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // the coach at what the page is about, and the way back
+            PageScene(page: cur.id, corner: const _BackToToday()),
             // ---- section tabs
             SizedBox(
               height: 62,
@@ -171,6 +140,35 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
               ),
             ),
           ],
+        ),
+      )),
+    );
+  }
+}
+
+class _BackToToday extends StatelessWidget {
+  const _BackToToday();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      child: TapScale(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: SketchBorder(
+          color: p.ink.withValues(alpha: 0.7),
+          seed: 501,
+          fill: p.card,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
+              const SizedBox(width: 6),
+              Text(AppLocalizations.of(context).get('backToOverview'), style: context.text.titleSmall),
+            ],
+          ),
         ),
       ),
     );
