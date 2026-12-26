@@ -273,9 +273,9 @@ class FloatingPaper(
                 right = maxOf(right, sx)
                 above = minOf(above, sy)
                 under = maxOf(under, sy)
-                // The back of the paper has nothing on it.
+                // The back of the paper has nothing on it: a spot over the first line, clear of the tape.
                 from[o * 2] = if (front) px[k] else wide / 2
-                from[o * 2 + 1] = if (front) py[k] else 4 * dp
+                from[o * 2 + 1] = if (front) py[k] else 24 * dp
                 shades[o] = shade
             }
         }

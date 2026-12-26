@@ -365,7 +365,7 @@ void main() {
     testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
       await open(tester);
       phone['isOn'] = true;
-      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'tail', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'sheet', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;

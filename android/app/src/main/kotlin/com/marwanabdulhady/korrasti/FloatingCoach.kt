@@ -21,11 +21,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
@@ -290,7 +292,7 @@ class FloatingCoachService : Service() {
         private const val HIDE = "hide"
         private const val CHANNEL = "floating_coach"
         private const val NOTE_ID = 7301
-        private const val SHEET = 14f
+        private const val OVER = 15f
         private const val FOLD = 200L // how long something takes to close
         private const val LIFE = 25_000L // between the small things the coach does by itself
     }
@@ -482,13 +484,11 @@ class FloatingCoachService : Service() {
         val orbY = home()
         note.measure(View.MeasureSpec.makeMeasureSpec(pageWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val below = orbY + orbHigh + note.measuredHeight + dp(50) <= resources.displayMetrics.heightPixels
-        val air = dp(12) // for its shadow
+        val air = dp(12)
         val box = column().apply {
             clipToPadding = false
-            setPadding(air, if (below) 0 else air, air, if (below) air else 0)
-            if (below) addTail(false)
+            setPadding(air, 0, air, 0)
             addView(note, LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
-            if (!below) addTail(true)
         }
         val holder = Swipe(this, box) { flung ->
             if (flung) closeQuestion() else hushIn(20_000)
@@ -503,7 +503,7 @@ class FloatingCoachService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            y = if (below) orbY + orbHigh - dp(6) else (orbY - note.measuredHeight - dp(24)).coerceAtLeast(dp(30))
+            y = if (below) orbY + orbHigh - dp(14) else (orbY - note.measuredHeight - dp(24)).coerceAtLeast(dp(30))
         }
         if (!below) {
             // The answer is shorter than the question: it still stands on the coach.
@@ -640,22 +640,6 @@ class FloatingCoachService : Service() {
         }
     }
 
-    /** The point of paper between a note and the coach. */
-    private fun LinearLayout.addTail(down: Boolean) {
-        val picture = FloatingCoach.picture(context, "tail") ?: return
-        addView(
-            ImageView(context).apply {
-                setImageBitmap(picture)
-                scaleY = if (down) -1f else 1f
-                elevation = SHEET + 1
-            },
-            LinearLayout.LayoutParams(dp(26), dp(14)).apply {
-                gravity = if (atLeft) Gravity.LEFT else Gravity.RIGHT
-                setMargins(dp(26), if (down) -dp(2) else 0, dp(26), if (down) 0 else -dp(2))
-            },
-        )
-    }
-
     private fun hushIn(ms: Long) {
         main.removeCallbacks(hush)
         main.postDelayed(hush, ms)
@@ -710,30 +694,25 @@ class FloatingCoachService : Service() {
         if (verse != null) into.addPicture(verse, null)
         into.addView(
             row().apply {
-                addButton(FloatingCoach.picture(context, "yes_${ask.about}"), ask.yes) {
+                addButton(FloatingCoach.picture(context, "yes_${ask.about}"), ask.yes, dp(62)) { box ->
                     FloatingAsks.answer(context, ask, tone, tell = false)
                     untold = true
                     // Glad along with them, in the way that suits it.
                     coach?.play(when (ask.about) { "prayer" -> "dua"; "quran" -> "read"; else -> "jump" })
-                    reply(into, listOf("done_${ask.key}_$tone"), 6000)
-                    into.addView(
-                        row().apply {
-                            addButton(FloatingCoach.picture(context, "undo"), FloatingCoach.word(context, "undo")) {
-                                untold = false
-                                FloatingAsks.undo(context, ask)
-                                coach?.play("thumb")
-                                into.setOnClickListener(null)
-                                into.isClickable = false
-                                fill(into, ask, verse)
-                                into.stagger()
-                                showSign()
-                                if (into === said) hushIn(30_000)
-                            }
-                        },
-                        wide(),
-                    )
-                    into.stagger()
+                    // The box is ticked first, and seen ticked.
+                    FloatingCoach.picture(context, "ticked_${ask.about}")?.let { (box as? ImageView)?.setImageBitmap(it) }
+                    into.busy(true)
+                    if (into === said) hushIn(10_000)
+                    main.postDelayed({
+                        into.busy(false)
+                        if (into.isAttachedToWindow) thank(into, ask, tone, verse)
+                    }, slow(420))
                 }
+            },
+            wide(),
+        )
+        into.addView(
+            row().apply {
                 if (ask.together.isNotEmpty()) {
                     addButton(FloatingCoach.picture(context, "together_${ask.about}"), ask.together) {
                         FloatingAsks.asked(context, ask)
@@ -767,6 +746,37 @@ class FloatingCoachService : Service() {
                 },
                 wide(),
             )
+        }
+    }
+
+    /** What the coach says to a yes, and the way back from it. */
+    private fun thank(into: LinearLayout, ask: Ask, tone: Int, verse: String?) {
+        reply(into, listOf("done_${ask.key}_$tone"), 6000)
+        into.addView(
+            row().apply {
+                addButton(FloatingCoach.picture(context, "undo"), FloatingCoach.word(context, "undo")) {
+                    untold = false
+                    FloatingAsks.undo(context, ask)
+                    coach?.play("thumb")
+                    into.setOnClickListener(null)
+                    into.isClickable = false
+                    fill(into, ask, verse)
+                    into.stagger()
+                    showSign()
+                    if (into === said) hushIn(30_000)
+                }
+            },
+            wide(),
+        )
+        into.stagger()
+    }
+
+    /** Nothing on it can be tapped while an answer is being written. */
+    private fun ViewGroup.busy(on: Boolean) {
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            v.isEnabled = !on
+            (v as? ViewGroup)?.busy(on)
         }
     }
 
@@ -811,36 +821,64 @@ class FloatingCoachService : Service() {
 
     private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER }
 
-    /** A sheet of the notebook, for everything the coach says at once. */
+    /** A page cut out of the notebook, for everything the coach says at once. */
     private fun sheet() = column().apply {
-        val (paper, line, edge) = FloatingCoach.word(context, "paper").split(',').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 }
-            ?: listOf(Color.rgb(253, 250, 240), Color.rgb(205, 220, 232), Color.rgb(200, 190, 170))
-        background = Sheet(paper, line, edge, density)
-        elevation = SHEET
-        clipToPadding = false
-        setPadding(dp(12), dp(8), dp(12), dp(14))
-    }
-
-    private class Sheet(paper: Int, line: Int, edge: Int, private val density: Float) : GradientDrawable() {
-        private val ruled = Paint().apply {
-            color = line
-            strokeWidth = density
-        }
-
-        init {
-            setColor(paper)
-            setStroke((1.6f * density).roundToInt(), edge)
-            cornerRadius = 16 * density
-        }
-
-        override fun draw(canvas: Canvas) {
-            super.draw(canvas)
-            var y = bounds.top + 40 * density
-            while (y < bounds.bottom - 12 * density) {
-                canvas.drawLine(bounds.left + 3 * density, y, bounds.right - 3 * density, y, ruled)
-                y += 34 * density
+        val picture = FloatingCoach.picture(context, "sheet")
+        background = if (picture != null) {
+            Sheet(picture, pageWidth)
+        } else {
+            GradientDrawable().apply {
+                setColor(Color.rgb(253, 250, 240))
+                setStroke(dp(1), Color.rgb(200, 190, 170))
             }
         }
+        clipToPadding = false
+        // The first line of the words sits on the first line of the paper.
+        setPadding(dp(12), dp(26), dp(12), dp(20))
+    }
+
+    /** The app's drawing of the paper, as high as the note: its lines are repeated, its top and torn bottom stay. */
+    private class Sheet(private val picture: Bitmap, pageWidth: Int) : Drawable() {
+        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val from = Rect()
+        private val to = Rect()
+
+        /** Of the picture, for one of the units it was drawn in; and of the screen, for one of the picture. */
+        private val unit = picture.width / 330f
+        private val size = pageWidth.toFloat() / picture.width
+
+        override fun draw(canvas: Canvas) {
+            val torn = (28 * unit).toInt()
+            val body = ((bounds.height() / size).toInt() - torn).coerceAtLeast(0)
+            // As far as nine lines under the first, then those nine again.
+            val all = ((58 + 9 * 34) * unit).toInt()
+            val nine = (9 * 34 * unit).toInt()
+            var done = 0
+            while (done < body) {
+                val start = if (done == 0) 0 else all - nine
+                val high = minOf(all - start, body - done)
+                piece(canvas, start, high, done)
+                done += high
+            }
+            piece(canvas, picture.height - torn, torn, body)
+        }
+
+        private fun piece(canvas: Canvas, start: Int, high: Int, at: Int) {
+            from.set(0, start, picture.width, start + high)
+            to.set(bounds.left, bounds.top + (at * size).roundToInt(), bounds.right, bounds.top + ((at + high) * size).roundToInt())
+            canvas.drawBitmap(picture, from, to, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(filter: ColorFilter?) {
+            paint.colorFilter = filter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
     private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
@@ -865,7 +903,7 @@ class FloatingCoachService : Service() {
     /** The app's own letters. */
     private val hand: Typeface? by lazy {
         try {
-            Typeface.createFromAsset(assets, "flutter_assets/assets/fonts/Marhey-Regular.ttf")
+            Typeface.createFromAsset(assets, "flutter_assets/assets/fonts/ArefRuqaa-Bold.ttf")
         } catch (e: RuntimeException) {
             null
         }
@@ -1081,7 +1119,7 @@ class FloatingCoachService : Service() {
             reply(note, listOf("quiet_ok"), 3500)
             showQuiet()
         }
-        fun button(into: LinearLayout, name: String, tap: () -> Unit) = into.addButton(FloatingCoach.picture(this, name), FloatingCoach.word(this, name), tap)
+        fun button(into: LinearLayout, name: String, tap: () -> Unit) = into.addButton(FloatingCoach.picture(this, name), FloatingCoach.word(this, name)) { tap() }
         if (sleeping) {
             note.addPicture("quiet_still", FloatingCoach.word(this, "quiet_still"))
             note.addView(row().apply { button(this, "quiet_end") { wake() } }, wide())
@@ -1570,8 +1608,8 @@ class FloatingCoachService : Service() {
                 clipChildren = false
                 clipToPadding = false
                 addView(column, LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
-                addView(actor, 0, LinearLayout.LayoutParams(dp(84), dp(127)).apply { bottomMargin = -dp(13) })
-                actor.elevation = SHEET + 1
+                addView(actor, 0, LinearLayout.LayoutParams(dp(84), dp(127)).apply { bottomMargin = -dp(23) })
+                actor.elevation = OVER
             }
             clipChildren = false
             addView(stage, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -1648,7 +1686,9 @@ class FloatingCoachService : Service() {
         return TextView(this).apply {
             text = FloatingCoach.word(context, "comingUp").replace("{p}", name)
                 .replace("{t}", MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE).formatMeasures(*left.toTypedArray()))
-            textSize = 15f
+            textSize = 19f
+            includeFontPadding = false
+            minHeight = dp(34)
             typeface = hand
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(150, 98, 30))
@@ -1677,8 +1717,8 @@ class FloatingCoachService : Service() {
         for (thing in things) {
             val large = if (alone) FloatingCoach.picture(context, "now_$thing") else null
             val picture = large ?: FloatingCoach.picture(context, "quick_$thing") ?: continue
-            val wide = dp(if (large != null) 280 else 92)
-            val high = dp(if (large != null) 104 else 86)
+            val wide = if (large != null) dp(88) * large.width / large.height else dp(92)
+            val high = dp(if (large != null) 88 else 86)
             val cell = FrameLayout(context).apply {
                 addView(ImageView(context).apply { setImageBitmap(picture) }, FrameLayout.LayoutParams(wide, high))
                 contentDescription = FloatingCoach.word(context, if (large != null) "now_$thing" else "quick_$thing")
@@ -1752,13 +1792,12 @@ class FloatingCoachService : Service() {
         addView(row, wide())
     }
 
-    private fun LinearLayout.addButton(picture: Bitmap?, label: String, onTap: () -> Unit) {
-        val height = dp(48)
+    private fun LinearLayout.addButton(picture: Bitmap?, label: String, height: Int = dp(58), onTap: (View) -> Unit) {
         if (picture == null) {
             if (label.isEmpty()) return
             addView(
-                plain(label, dp(14)).apply { setOnClickListener { onTap() } },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, height).apply { setMargins(dp(5), 0, dp(5), 0) },
+                plain(label, dp(14)).apply { setOnClickListener { onTap(it) } },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, height).apply { setMargins(dp(3), 0, dp(3), 0) },
             )
             return
         }
@@ -1769,10 +1808,10 @@ class FloatingCoachService : Service() {
                 springy()
                 setOnClickListener {
                     it.tick()
-                    onTap()
+                    onTap(it)
                 }
             },
-            LinearLayout.LayoutParams(height * picture.width / picture.height, height).apply { setMargins(dp(5), 0, dp(5), 0) },
+            LinearLayout.LayoutParams(height * picture.width / picture.height, height).apply { setMargins(dp(3), 0, dp(3), 0) },
         )
     }
 

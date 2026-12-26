@@ -20,14 +20,13 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/rukhsah_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../theme/app_palette.dart';
-import '../journal/paper.dart';
-import '../journal/sketch.dart';
 import 'floating_acts.dart';
 import 'floating_pictures.dart';
+import 'floating_paper.dart';
 import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 6;
+const _artVersion = 7;
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -85,7 +84,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     notices: ref.read(remindersProvider).prayers || ref.read(remindersProvider).companion,
   );
   // The questions are already set: these can take a while on a slow phone.
-  const note = Size(FloatingPage.width, 4000), button = Size(200, 48);
+  const note = Size(FloatingPage.width, 4000), button = FloatingSlip.most;
   final pictures = <String, (Widget, Size)>{
     for (final k in askKeys) ...{
       for (final (tone, words) in lines(k).indexed) 'ask_${k}_$tone': (FloatingQuestion(words: words), note),
@@ -98,18 +97,21 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     for (final (tone, say) in laterReplies.indexed)
       'later_$tone': (FloatingQuestion(words: say.of(lang, her: her)), note),
     for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), note),
-    for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
-    'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
-    for (final about in const ['prayer', 'azkar', 'quran']) 'together_$about': (FloatingButtonLabel(l10n.get(_together(about))), button),
+    for (final about in const ['prayer', 'azkar', 'quran']) ...{
+      'yes_$about': (FloatingTick(l10n.get(_yes(about))), FloatingTick.size),
+      'ticked_$about': (FloatingTick(l10n.get(_yes(about)), ticked: true), FloatingTick.size),
+    },
+    'not_yet': (FloatingSlip(l10n.get('askLater')), button),
+    for (final about in const ['prayer', 'azkar', 'quran']) 'together_$about': (FloatingSlip(l10n.get(_together(about)), about: about), button),
     if (her) ...{
-      'skip_prayer': (FloatingButtonLabel(l10n.get('askSkipPrayer')), button),
+      'skip_prayer': (FloatingSlip(l10n.get('askSkipPrayer')), button),
       'rest': (FloatingQuestion(words: l10n.get('restAsk')), note),
-      'rest_1': (FloatingButtonLabel(l10n.get('rest1')), button),
-      'rest_3': (FloatingButtonLabel(l10n.get('rest3')), button),
-      'rest_7': (FloatingButtonLabel(l10n.get('rest7')), button),
+      'rest_1': (FloatingSlip(l10n.get('rest1')), button),
+      'rest_3': (FloatingSlip(l10n.get('rest3')), button),
+      'rest_7': (FloatingSlip(l10n.get('rest7')), button),
       'rest_ok': (FloatingQuestion(words: l10n.get('restOk')), note),
     },
-    'skip': (FloatingButtonLabel(l10n.get('askSkip')), button),
+    'skip': (FloatingSlip(l10n.get('askSkip')), button),
   };
   // What the next question needs comes first.
   DateTime? soonest(FloatingAsk a) => a.times.where((t) => t.isAfter(now)).firstOrNull;
@@ -129,24 +131,24 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
   final her = role == UserRole.adultFemale, look = ref.read(coachLookProvider), ratio = floatingRatio();
   final lang = ref.read(localeProvider).languageCode, l10n = AppLocalizations(Locale(lang));
   final name = ref.read(companionPrefsProvider).name.trim();
-  const button = Size(200, 48);
+  const button = FloatingSlip.most;
   final things = <String, (Widget, Size)>{
     for (final about in const ['prayer', 'azkar', 'quran']) 'sign_$about': (FloatingSign(about), const Size.square(FloatingSign.size)),
-    'tail': (const FloatingTail(), FloatingTail.size),
+    'sheet': (const FloatingSheet(), FloatingSheet.size),
     'quick_water': (FloatingQuick('water', l10n.get('quickWater')), FloatingQuick.size),
     'quick_azkar': (FloatingQuick('azkar', l10n.get('quickAzkar')), FloatingQuick.size),
     'quick_talk': (FloatingQuick('talk', l10n.get('quickTalk')), FloatingQuick.size),
-    'now_water': (FloatingNow('water', l10n.get('nowWater')), FloatingNow.size),
-    'now_azkar': (FloatingNow('azkar', l10n.get('nowAzkar')), FloatingNow.size),
-    'now_talk': (FloatingNow('talk', l10n.get('nowTalk')), FloatingNow.size),
-    'more': (FloatingButtonLabel(l10n.get('floatMore')), button),
-    'undo': (FloatingButtonLabel(l10n.get('floatUndo')), button),
+    'now_water': (FloatingSlip(l10n.get('nowWater'), about: 'water', large: true), FloatingSlip.mostLarge),
+    'now_azkar': (FloatingSlip(l10n.get('nowAzkar'), about: 'azkar', large: true), FloatingSlip.mostLarge),
+    'now_talk': (FloatingSlip(l10n.get('nowTalk'), about: 'talk', large: true), FloatingSlip.mostLarge),
+    'more': (FloatingSlip(l10n.get('floatMore')), button),
+    'undo': (FloatingSlip(l10n.get('floatUndo')), button),
     'undo_cup': (const FloatingUndo(), const Size.square(FloatingUndo.size)),
     for (final MapEntry(key: name, value: word) in quietWords.entries)
       name: const {'quiet', 'quiet_ok', 'quiet_still'}.contains(name)
           ? (FloatingQuestion(words: quietWord(l10n, word, her: her)), const Size(FloatingPage.width, 4000))
-          : (FloatingButtonLabel(quietWord(l10n, word, her: her), filled: name == 'quiet_end'), button),
-    if (her) 'rest_end': (FloatingButtonLabel(l10n.get('restEnd')), button),
+          : (FloatingSlip(quietWord(l10n, word, her: her)), button),
+    if (her) 'rest_end': (FloatingSlip(l10n.get('restEnd')), button),
   };
   // Many frames to an act: a little less sharp keeps them light to carry.
   final acts = ratio.clamp(1.0, 2.5);
@@ -249,11 +251,12 @@ class FloatingQuestion extends StatelessWidget {
     final p = context.palette;
     return Container(
       width: FloatingPage.width,
-      padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+      padding: const EdgeInsetsDirectional.only(start: 22, end: 4), // clear of the red margin
       child: Text(
         words,
-        textAlign: TextAlign.center,
-        style: context.text.titleLarge?.copyWith(color: done ? p.pen : p.ink, fontWeight: FontWeight.w800, height: 1.45),
+        // Each line of it sits on a line of the sheet.
+        strutStyle: const StrutStyle(fontSize: 21, height: floatingLine / 21, forceStrutHeight: true),
+        style: context.text.titleLarge?.copyWith(color: done ? p.pen : p.ink, fontWeight: FontWeight.w700, fontSize: 21),
       ),
     );
   }
@@ -269,9 +272,15 @@ class FloatingVerse extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final base = TextStyle(color: p.ink, fontSize: verse.text.length > 120 ? 17 : 20, height: verse.quran ? 2.0 : 1.75);
-    return _Note(
-      seed: 77,
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SizedBox(
+      width: FloatingPage.width,
+      child: FloatingCut(
+        color: p.card,
+        seed: 77,
+        crayon: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(
           verse.text,
           textDirection: TextDirection.rtl,
@@ -281,26 +290,6 @@ class FloatingVerse extends StatelessWidget {
         const SizedBox(height: 6),
         Text(verse.source(lang), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
       ]),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  final int seed;
-  final Widget child;
-  const _Note({required this.seed, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return SizedBox(
-      width: FloatingPage.width,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: PaperBackground(
-          margin: false,
-          spacing: 34,
-          child: SketchBorder(color: p.border, width: 1.6, seed: seed, padding: const EdgeInsets.fromLTRB(16, 12, 16, 14), child: child),
         ),
       ),
     );

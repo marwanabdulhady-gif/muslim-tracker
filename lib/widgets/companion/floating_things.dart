@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
 import '../illustrations/base.dart' show fillP, strokeP;
-import '../journal/sketch.dart';
+import 'floating_paper.dart';
 
 const _ink = Color(0xFF2B2A3A), _gold = Color(0xFFE0A93B), _cream = Color(0xFFFFF6E6);
 
@@ -227,47 +227,14 @@ class FloatingQuick extends StatelessWidget {
     return SizedBox.fromSize(
       size: size,
       child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: SketchBorder(
-          color: Color.lerp(thing.color, _ink, 0.35)!,
-          width: 1.8,
+        padding: const EdgeInsets.all(1),
+        child: FloatingCut(
+          color: thing.tint,
           seed: what.length + 90,
-          fill: thing.tint,
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             SizedBox.square(dimension: 42, child: CustomPaint(painter: _Drawn(thing))),
             const SizedBox(height: 2),
             FittedBox(child: Text(label, maxLines: 1, style: context.text.labelLarge?.copyWith(color: _ink, fontWeight: FontWeight.w800, height: 1.3))),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// The one thing that fits the moment, large, with a word about it.
-class FloatingNow extends StatelessWidget {
-  static const size = Size(280, 104);
-  final String what, words;
-  const FloatingNow(this.what, this.words, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final thing = _Thing.values.byName(what);
-    return SizedBox.fromSize(
-      size: size,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: SketchBorder(
-          color: Color.lerp(thing.color, _ink, 0.35)!,
-          width: 2,
-          seed: what.length + 120,
-          fill: thing.tint,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          child: Row(children: [
-            SizedBox.square(dimension: 66, child: CustomPaint(painter: _Drawn(thing))),
-            const SizedBox(width: 14),
-            Expanded(child: Text(words, style: context.text.titleMedium?.copyWith(color: _ink, fontWeight: FontWeight.w800, height: 1.4))),
           ]),
         ),
       ),
@@ -309,29 +276,15 @@ class _UndoPainter extends CustomPainter {
   bool shouldRepaint(_UndoPainter old) => false;
 }
 
-/// The point of a note, towards the coach that says it.
-class FloatingTail extends StatelessWidget {
-  static const size = Size(26, 14);
-  const FloatingTail({super.key});
+/// The paper colour that goes with a thing the coach talks about.
+Color floatingTint(String about) => _Thing.values.byName(about).tint;
+
+/// The drawing of such a thing by itself.
+class FloatingDrawing extends StatelessWidget {
+  final String about;
+  final double size;
+  const FloatingDrawing(this.about, {super.key, required this.size});
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: size, painter: _TailPainter(context.palette.paper, context.palette.border));
-}
-
-class _TailPainter extends CustomPainter {
-  final Color paper, edge;
-  const _TailPainter(this.paper, this.edge);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sides = Path()
-      ..moveTo(2, size.height)
-      ..quadraticBezierTo(10, 9, 12, 1.5)
-      ..quadraticBezierTo(17, 9, 24, size.height);
-    canvas.drawPath(sides, fillP(paper));
-    canvas.drawPath(sides, strokeP(edge, 1.6));
-  }
-
-  @override
-  bool shouldRepaint(_TailPainter old) => old.paper != paper || old.edge != edge;
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Drawn(_Thing.values.byName(about)));
 }

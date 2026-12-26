@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import 'floating_paper.dart';
+import 'floating_things.dart';
 import '../../data/cities.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
@@ -25,7 +27,6 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_themes.dart';
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
-import '../journal/sketch.dart';
 import 'companion_card.dart' show momentText;
 import 'floating_acts.dart';
 
@@ -64,7 +65,6 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final dry = jsonEncode(ref.read(restingProvider) ? const <int>[] : fastingHours(ref.read(cityProvider), today, offsetDays: ref.read(hijriOffsetProvider)));
   final prayers = ref.read(restingProvider) ? '[]' : jsonEncode(comingPrayers(ref.read(cityProvider), today, l10n));
   String gendered(String key) => quietWord(l10n, key, her: role == UserRole.adultFemale);
-  final colors = AppThemes.getTheme(role, lang: lang).extension<AppPalette>()!;
   final key = [dry, prayers, if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
@@ -73,8 +73,8 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
       'orb': await drawStill(her: role == UserRole.adultFemale, look: look, ratio: ratio),
       'day': await draw(page, const Size(FloatingPage.width, 4000)),
       'new_day': await draw(blank, const Size(FloatingPage.width, 4000)),
-      'open': await draw(FloatingButtonLabel(l10n.get('floatOpen'), filled: true), const Size(200, 48)),
-      'hide': await draw(FloatingButtonLabel(l10n.get('floatHide')), const Size(200, 48)),
+      'open': await draw(FloatingSlip(l10n.get('floatOpen'), color: floatingTint('prayer')), FloatingSlip.most),
+      'hide': await draw(FloatingSlip(l10n.get('floatHide')), FloatingSlip.most),
       'words': {
         'date': dayKey(today),
         'dayWords': page.words,
@@ -100,7 +100,6 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'locale': lang == 'ar' ? 'ar-EG-u-nu-latn' : lang,
         'undo': l10n.get('floatUndo'),
         for (final MapEntry(key: name, value: word) in quietWords.entries) name: gendered(word),
-        'paper': [colors.paper, colors.ruled, colors.border].map((c) => c.toARGB32().toSigned(32)).join(','),
       },
     };
   });
@@ -171,7 +170,7 @@ class FloatingPage extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 6, 4), // clear of the red margin
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,35 +189,6 @@ class FloatingPage extends StatelessWidget {
                 ]),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The face of a button under the page. The phone makes it work.
-class FloatingButtonLabel extends StatelessWidget {
-  final String label;
-  final bool filled;
-  const FloatingButtonLabel(this.label, {super.key, this.filled = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return SizedBox(
-      height: 48,
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: SketchBorder(
-          color: filled ? p.pen : p.border,
-          width: 1.8,
-          seed: label.length + 60,
-          fill: filled ? p.pen : p.card,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Center(
-            widthFactor: 1,
-            child: Text(label, maxLines: 1, style: context.text.titleSmall?.copyWith(color: filled ? Colors.white : p.ink, fontWeight: FontWeight.w800, height: 1.25)),
-          ),
         ),
       ),
     );
