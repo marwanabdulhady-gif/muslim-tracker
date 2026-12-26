@@ -1,0 +1,47 @@
+name: Trial of the floating coach
+on:
+  push:
+    branches: [claude/project-thread-clsc7b]
+    paths: ['.github/**']
+permissions:
+  contents: write
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35]
+        who: [him, her]
+    steps:
+    - uses: actions/checkout@v4
+    - run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+    - uses: actions/setup-java@v4
+      with: { distribution: temurin, java-version: '21' }
+    - uses: subosito/flutter-action@v2
+      with: { channel: stable, cache: true }
+    - run: |
+        cp .github/trial/dev_main.dart lib/dev_main.dart
+        flutter pub get
+        flutter pub run build_runner build --delete-conflicting-outputs
+        flutter build apk --release --target-platform android-x64 --dart-define=HER=${{ matrix.who == 'her' }} -t lib/dev_main.dart
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ matrix.api }}
+        target: google_apis
+        arch: x86_64
+        profile: pixel_6
+        disable-animations: false
+        script: adb install -g build/app/outputs/flutter-apk/app-release.apk && python3 .github/trial/drive.py
+    - if: always()
+      env: { API: '${{ matrix.api }}-${{ matrix.who }}' }
+      run: |
+        sudo apt-get install -y -q imagemagick >/dev/null
+        mkdir -p .github/trial/out/$API && cp out/log.txt out/*.mp4 .github/trial/out/$API/
+        for f in out/*.png; do convert "$f" -resize 40% -quality 80 .github/trial/out/$API/$(basename "$f" .png).jpg; done
+        git config user.name trial && git config user.email trial@users.noreply.github.com
+        git add -f .github/trial/out && git commit -q -m "Temporary: trial pictures $API"
+        for i in 1 2 3 4 5 6 7 8; do git stash -q -u 2>/dev/null; git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && break; sleep 5; done
