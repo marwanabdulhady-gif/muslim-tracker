@@ -3640,6 +3640,10 @@ class AppLocalizationsGenEn extends AppLocalizationsGen {
       'No health numbers for today yet, so nothing was saved.';
 
   @override
+  String get vitalityHealthUpToDate =>
+      'Already up to date — these are the numbers saved for today.';
+
+  @override
   String get vitalitySteps => 'steps';
 
   @override

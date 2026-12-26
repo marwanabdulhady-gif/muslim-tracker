@@ -3575,6 +3575,10 @@ class AppLocalizationsGenAr extends AppLocalizationsGen {
       'مفيش أرقام صحة لليوم لسه، فما اتحفظش حاجة.';
 
   @override
+  String get vitalityHealthUpToDate =>
+      'محدّث أصلًا — دي نفس الأرقام المحفوظة لليوم.';
+
+  @override
   String get vitalitySteps => 'خطوة';
 
   @override

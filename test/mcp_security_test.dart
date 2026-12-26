@@ -26,7 +26,13 @@ void main() {
     expect(block, contains(r'token_endpoint: `${issuer}/oauth/token`'));
     expect(block, contains(r'registration_endpoint: `${issuer}/oauth/clients/register`'));
     expect(block, contains(r'jwks_uri: `${issuer}/.well-known/jwks.json`'));
-    expect(block, contains('scopes_supported: SCOPES'));
+    // Auth grants only standard identity scopes today; advertising custom
+    // scopes it cannot issue would break the authorize step.
+    expect(block, contains('scopes_supported: IDENTITY_SCOPES'));
+    expect(source, contains('const IDENTITY_SCOPES = ["openid", "email", "profile", "phone"];'));
+    expect(source, contains('const RESOURCE_SCOPES = ["email"];'));
+    expect(block, contains(r'userinfo_endpoint: `${issuer}/oauth/userinfo`'));
+    expect(block, contains('"client_secret_post"'));
     expect(block, contains('code_challenge_methods_supported: ["S256"]'));
     expect(block, contains('response_types_supported: ["code"]'));
     // Discovery must never leak a credential.
@@ -52,8 +58,9 @@ void main() {
     expect(source, contains('oauth_registration: authorizationServerMetadata(req).registration_endpoint'));
     // This function must never mint clients or touch client secrets:
     // registration is Auth's job, gated by its own enable flag + consent.
-    // "client_secret_basic" appears once, as an advertised auth method name.
-    expect('client_secret'.allMatches(source).length, 1);
+    // "client_secret_basic"/"client_secret_post" appear only as advertised
+    // auth method names in the RFC 8414 mirror, never as handled values.
+    expect('client_secret'.allMatches(source).length, 2);
     expect(source, isNot(contains('registration_access_token')));
     // The register path appears exactly once: the advertised Auth URL.
     expect('oauth/clients/register'.allMatches(source).length, 1);
@@ -106,5 +113,64 @@ void main() {
     expect(block, contains('isError: true'));
     expect(block, isNot(contains('saved: true')));
     expect(block, isNot(contains('.from("coach_notes")')));
+  });
+
+  test('every tool has a scope and scoped tokens are confined to theirs', () {
+    for (final entry in [
+      'get_today_summary: "today:read"',
+      'get_streak: "today:read"',
+      'get_last7: "today:read"',
+      'log_reflection: null',
+      'get_expenses_summary: "expenses:read"',
+      'propose_expense: "expenses:propose"',
+      'propose_task: "tasks:propose"',
+      'propose_health: "health:propose"',
+      'get_access_log: "access:read"',
+      'ask_coach: "coach:chat"',
+    ]) {
+      expect(source, contains(entry), reason: entry);
+    }
+    // Enforcement happens before the handler, as a 403 step-up challenge.
+    expect(source, contains('if (!scopeAllows(user, tool))'));
+    expect(source, contains('return forbiddenScope(req, id, TOOL_SCOPES[tool] as string);'));
+    expect(source, contains('status: 403'));
+    expect(source, contains(r'Bearer error="insufficient_scope", scope="${requiredScope}"'));
+    // Strict mode fails closed once custom scopes can be granted.
+    expect(source, contains('Deno.env.get("MCP_REQUIRE_TOOL_SCOPES") === "true"'));
+    // A scoped token only lists tools it may call.
+    expect(source, contains('TOOLS.filter((t) => scopeAllows(user, t.name))'));
+  });
+
+  test('token claims are checked and never taken from user-editable metadata', () {
+    expect(source, contains('claims.iss !== issuer'));
+    expect(source, contains('claims.sub !== data.user.id'));
+    expect(source, contains('aud.includes("authenticated")'));
+    expect(source, contains('claims.role !== "authenticated"'));
+    // Authorization reads scope/client_id claims only.
+    expect(source, isNot(contains('user_metadata.')));
+    expect(source, isNot(contains('app_metadata.')));
+    expect(source, contains('claims.client_id'));
+  });
+
+  test('initialize and tools/list require auth so clients start OAuth', () {
+    final authGate = source.indexOf('const user = await getUser(req);');
+    final initialize = source.indexOf('method === "initialize"');
+    expect(authGate, greaterThan(-1));
+    expect(initialize, greaterThan(authGate));
+    // The 401 challenge asks only for the least scope Auth can grant.
+    expect(source, contains(r'scope="${RESOURCE_SCOPES.join(" ")}"'));
+  });
+
+  test('errors and the access log never leak internals or caller input', () {
+    expect(source, isNot(contains(r'Tool error: ${')));
+    expect(source, isNot(contains(r'Coach unavailable: ${')));
+    expect(source, isNot(contains(r'Unknown tool: ${')));
+    expect(source, isNot(contains(r'Method not found: ${')));
+    expect(source, contains('"Tool failed. Try again later."'));
+    // Log rows carry an allow-listed tool name, outcome and reason only.
+    expect(source, contains('TOOL_SCOPES[tool] !== undefined ? tool : "unknown"'));
+    expect(source, contains('"insufficient_scope"'));
+    expect(source, contains('insert({ user_id: user.id, tool: safeTool, ok })'));
+    expect(source, isNot(contains('arguments:')));
   });
 }

@@ -130,7 +130,7 @@ class DashboardScreen extends ConsumerWidget {
                     children: [
                       const WeekStrip(),
                       if (DateUtils.isSameDay(date, DateTime.now())) const SavedDaysNote(),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 18),
                       Column(
                         key: ValueKey('$dayKey$mode'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,12 +199,12 @@ class _ViewHeader extends ConsumerWidget {
           Hive.box('settings').put('overviewMode', m);
         },
         child: AnimatedContainer(
-          duration: AppMotion.fast,
+          duration: AppMotion.perhaps(context, AppMotion.fast),
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: sel ? p.highlighter : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             Doodle(icon, size: 16, color: sel ? p.pen : p.muted),
@@ -237,8 +237,18 @@ class _ViewHeader extends ConsumerWidget {
               ),
             ),
           ),
-          opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
-          opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: p.cardAlt.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.border.withValues(alpha: 0.6)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
+              opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
+            ]),
+          ),
         ],
       ),
     );

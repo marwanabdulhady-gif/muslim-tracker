@@ -48,12 +48,19 @@ class MoodCard extends ConsumerWidget {
     final dialect = DialectProfile.fromCity(ref.watch(cityProvider));
     final date = ref.watch(currentDateProvider);
     final day = dayKey(date);
-    final heart = ref.watch(heartProvider);
-    final moods = heart.moodsOn(day);
+    // Perf (flutter_performance): watch only today's mood map. Its
+    // identity is preserved when niyyah/custom change, so toggling an
+    // intention no longer rebuilds the four mood rows.
+    final moods = ref.watch(heartProvider.select((h) => h.moodsOn(day)));
     final options = kid ? kidMoods : adultMoods;
     final isToday = DateUtils.isSameDay(date, DateTime.now());
     final now = currentMoodSlot(DateTime.now());
-    final last = heart.lastMood(day);
+    final last = () {
+      for (final s in moodSlots.reversed) {
+        if (moods[s.id] != null) return moods[s.id];
+      }
+      return null;
+    }();
     final lastScore = last == null ? 0 : moodScore(last);
 
     return SectionCard(
@@ -132,7 +139,7 @@ class _SlotRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return AnimatedContainer(
-      duration: AppMotion.medium,
+      duration: AppMotion.perhaps(context, AppMotion.medium),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
@@ -144,15 +151,15 @@ class _SlotRow extends StatelessWidget {
         opacity: future && picked == null ? 0.45 : 1,
         child: Row(
           children: [
-            SizedBox(
-              width: 74,
+            Expanded(
+              flex: 2,
               child: Row(children: [
                 EmojiGlyph(slot.emoji, size: (18) * 1.1),
                 const SizedBox(width: 4),
                 Flexible(
+                  // No ellipsis: at text scale 2.0 the slot name wraps
+                  // instead of truncating (accessibility-as-code).
                   child: Text(l10n.get(slot.labelKey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: context.text.titleSmall?.copyWith(
                         color: current ? moodColor : p.ink,
                         fontWeight: current ? FontWeight.w800 : FontWeight.w500,
@@ -162,11 +169,13 @@ class _SlotRow extends StatelessWidget {
             ),
             for (final o in options)
               Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: picked == o.emoji,
-                  label: '${l10n.get(slot.labelKey)}: ${l10n.get(o.labelKey)}',
-                  child: TapScale(
+                // TapScale semantics carry a real onTap action for screen
+                // readers (the old Semantics node had none) and minTarget
+                // guarantees 48dp even before a mood is picked.
+                child: TapScale(
+                    semanticLabel: '${l10n.get(slot.labelKey)}: ${l10n.get(o.labelKey)}',
+                    semanticSelected: picked == o.emoji,
+                    minTarget: 48,
                     onTap: () => onPick(o.emoji),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -185,14 +194,12 @@ class _SlotRow extends StatelessWidget {
                         ),
                         if (picked == o.emoji)
                           Text(l10n.get(o.labelKey),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.clip,
+                                  textAlign: TextAlign.center,
                                   style: context.text.labelSmall?.copyWith(color: moodColor, fontWeight: FontWeight.w700))
                               .animate()
                               .fadeIn(duration: 200.ms),
                       ],
                     ),
-                  ),
                 ),
               ),
           ],
@@ -215,9 +222,12 @@ class NiyyahCard extends ConsumerWidget {
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
     final day = dayKey(ref.watch(currentDateProvider));
-    final heart = ref.watch(heartProvider);
-    final renewed = heart.renewedOn(day);
-    final items = heart.items;
+    // Perf: renewed list + custom list identities survive mood edits,
+    // so a mood tap no longer rebuilds the intention chips.
+    final renewedList = ref.watch(heartProvider.select((h) => h.niyyah[day]));
+    final custom = ref.watch(heartProvider.select((h) => h.custom));
+    final renewed = (renewedList ?? const <String>[]).toSet();
+    final items = [...builtInNiyyat, ...custom];
     final done = items.where((i) => renewed.contains(i.key)).length;
 
     return SectionCard(
@@ -264,6 +274,8 @@ class NiyyahCard extends ConsumerWidget {
                   onTap: () => _open(context, ref, items[i], day, renewed.contains(items[i].key), lang),
                 ).animate(delay: (35 * i).ms).fadeIn(duration: 220.ms).scaleXY(begin: 0.85, end: 1, curve: Curves.easeOutBack),
               TapScale(
+                semanticLabel: l10n.get('niyyahAdd'),
+                minTarget: 48,
                 onTap: () => _addCustom(context, ref),
                 child: SketchBorder(
                   color: p.muted,
@@ -366,8 +378,24 @@ class NiyyahCard extends ConsumerWidget {
                     for (final e in emojis)
                       ChoiceChip(label: Text(e, style: const TextStyle(fontSize: 18)), selected: emoji == e, onSelected: (_) => setState(() => emoji = e)),
                   ]),
-                  TextField(controller: name, decoration: InputDecoration(labelText: l10n.get('niyyahAction'))),
-                  TextField(controller: intent, minLines: 2, maxLines: 3, decoration: InputDecoration(labelText: l10n.get('niyyahIntent'))),
+                  TextField(
+                    controller: name,
+                    autofocus: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(labelText: l10n.get('niyyahAction')),
+                  ),
+                  TextField(
+                    controller: intent,
+                    minLines: 2,
+                    maxLines: 3,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (name.text.trim().isEmpty) return;
+                      ref.read(heartProvider.notifier).addCustom(name.text.trim(), intent.text.trim(), emoji);
+                      Navigator.pop(ctx);
+                    },
+                    decoration: InputDecoration(labelText: l10n.get('niyyahIntent')),
+                  ),
                   const SizedBox(height: 14),
                   FilledButton(
                     onPressed: () {
@@ -399,9 +427,12 @@ class _NiyyahChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return TapScale(
+      semanticLabel: item.name(lang),
+      semanticSelected: renewed,
+      minTarget: 48,
       onTap: onTap,
       child: AnimatedContainer(
-        duration: AppMotion.medium,
+        duration: AppMotion.perhaps(context, AppMotion.medium),
         curve: AppMotion.emphasized,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
@@ -415,11 +446,15 @@ class _NiyyahChip extends StatelessWidget {
           children: [
             EmojiGlyph(item.emoji, size: (17) * 1.1),
             const SizedBox(width: 5),
-            Text(item.name(lang),
-                style: context.text.titleSmall?.copyWith(
-                  color: renewed ? niyyahColor : p.ink,
-                  fontWeight: renewed ? FontWeight.w800 : FontWeight.w500,
-                )),
+            // Flexible so a long custom name wraps inside the chip at
+            // text scale 2.0 instead of overflowing the Wrap.
+            Flexible(
+              child: Text(item.name(lang),
+                  style: context.text.titleSmall?.copyWith(
+                    color: renewed ? niyyahColor : p.ink,
+                    fontWeight: renewed ? FontWeight.w800 : FontWeight.w500,
+                  )),
+            ),
             if (renewed) ...[
               const SizedBox(width: 4),
               const Doodle(Icons.favorite_rounded, size: 14, color: niyyahColor).animate().scale(curve: Curves.elasticOut, duration: 600.ms),

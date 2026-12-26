@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/app_localizations.dart';
+import '../../l10n/gen_lookup.dart';
 import '../../logic/health_source.dart';
 import '../../logic/vitality.dart';
 import '../../providers/health_source_provider.dart';
@@ -24,7 +24,7 @@ class VitalityCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
+    final l10n = context.genL10n;
     final p = context.palette;
     final day = ref.watch(vitalityProvider);
     final controller = ref.read(vitalityProvider.notifier);
@@ -34,34 +34,34 @@ class VitalityCard extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.gutter),
       child: SectionCard(
-        title: l10n.get('vitalityTitle'),
-        subtitle: l10n.get('vitalityHint'),
+        title: l10n.vitalityTitle,
+        subtitle: l10n.vitalityHint,
         emoji: '🌱',
         color: CategoryColors.fitness,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.get('vitalityLocalNote'),
+              l10n.vitalityLocalNote,
               style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5),
             ),
             if (!available) ...[
               const SizedBox(height: AppSpace.md),
               Text(
-                l10n.get('vitalityEmpty'),
+                l10n.vitalityEmpty,
                 style: context.text.bodyMedium?.copyWith(color: p.ink),
               ),
               const SizedBox(height: AppSpace.sm),
               FilledButton.icon(
                 onPressed: () => showVitalityEntry(context, ref),
                 icon: const Doodle(Icons.edit_note_rounded),
-                label: Text(l10n.get('vitalityAddManual')),
+                label: Text(l10n.vitalityAddManual),
               ),
               const SizedBox(height: AppSpace.sm),
               OutlinedButton.icon(
                 onPressed: () => readPhoneHealth(context, ref),
                 icon: const Doodle(Icons.favorite_border),
-                label: Text(l10n.get('vitalityReadHealth')),
+                label: Text(l10n.vitalityReadHealth),
               ),
             ] else ...[
               const SizedBox(height: AppSpace.md),
@@ -69,14 +69,14 @@ class VitalityCard extends ConsumerWidget {
                 spacing: AppSpace.md,
                 runSpacing: AppSpace.sm,
                 children: [
-                  _Metric(label: l10n.get('vitalitySteps'), value: '${day.steps}'),
-                  _Metric(label: l10n.get('vitalitySleep'), value: '${day.sleepMinutes}'),
-                  _Metric(label: l10n.get('vitalityExercise'), value: '${day.exerciseMinutes}'),
+                  _Metric(label: l10n.vitalitySteps, value: '${day.steps}'),
+                  _Metric(label: l10n.vitalitySleep, value: '${day.sleepMinutes}'),
+                  _Metric(label: l10n.vitalityExercise, value: '${day.exerciseMinutes}'),
                 ],
               ),
               if (day.fasting) ...[
                 const SizedBox(height: AppSpace.sm),
-                Text(l10n.get('vitalityFastingOn'), style: context.text.labelMedium?.copyWith(color: p.muted)),
+                Text(l10n.vitalityFastingOn, style: context.text.labelMedium?.copyWith(color: p.muted)),
               ],
               const SizedBox(height: AppSpace.md),
               Container(
@@ -90,12 +90,12 @@ class VitalityCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.get(suggestion.titleKey),
+                      VitalityCopy.title(suggestion, l10n: l10n),
                       style: context.text.titleMedium?.copyWith(color: p.ink),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      l10n.get(suggestion.bodyKey),
+                      VitalityCopy.body(suggestion, l10n: l10n),
                       style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5),
                     ),
                   ],
@@ -103,7 +103,7 @@ class VitalityCard extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpace.sm),
               Text(
-                l10n.get('vitalityStrengthNote'),
+                l10n.vitalityStrengthNote,
                 style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5),
               ),
               const SizedBox(height: AppSpace.sm),
@@ -114,17 +114,17 @@ class VitalityCard extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: () => showVitalityEntry(context, ref),
                     icon: const Doodle(Icons.edit_note_rounded),
-                    label: Text(l10n.get('vitalityEdit')),
+                    label: Text(l10n.vitalityEdit),
                   ),
                   TextButton.icon(
                     onPressed: () => readPhoneHealth(context, ref),
                     icon: const Doodle(Icons.favorite_border),
-                    label: Text(l10n.get('vitalityReadHealth')),
+                    label: Text(l10n.vitalityReadHealth),
                   ),
                   TextButton.icon(
                     onPressed: () => controller.clear(),
                     icon: const Doodle(Icons.delete_outline_rounded),
-                    label: Text(l10n.get('vitalityClear')),
+                    label: Text(l10n.vitalityClear),
                   ),
                 ],
               ),
@@ -155,7 +155,7 @@ class _Metric extends StatelessWidget {
 }
 
 Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
-  final l10n = AppLocalizations.of(context);
+  final l10n = context.genL10n;
   final current = ref.read(vitalityProvider);
   var steps = current.source != VitalityInputSource.unavailable ? current.steps : 0;
   var sleep = current.source != VitalityInputSource.unavailable ? current.sleepMinutes : 0;
@@ -175,12 +175,12 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(l10n.get('vitalityEntryTitle'), style: context.text.headlineSmall),
+                Text(l10n.vitalityEntryTitle, style: context.text.headlineSmall),
                 const SizedBox(height: 8),
-                Text(l10n.get('vitalityEntryHint'), style: context.text.bodySmall),
+                Text(l10n.vitalityEntryHint, style: context.text.bodySmall),
                 const SizedBox(height: 16),
                 _EntryRow(
-                  label: l10n.get('vitalitySteps'),
+                  label: l10n.vitalitySteps,
                   child: NumberStepper(
                     value: steps,
                     max: 100000,
@@ -190,7 +190,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                   ),
                 ),
                 _EntryRow(
-                  label: l10n.get('vitalitySleepMinutes'),
+                  label: l10n.vitalitySleepMinutes,
                   child: NumberStepper(
                     value: sleep,
                     max: 1440,
@@ -200,7 +200,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                   ),
                 ),
                 _EntryRow(
-                  label: l10n.get('vitalityExerciseMinutes'),
+                  label: l10n.vitalityExerciseMinutes,
                   child: NumberStepper(
                     value: exercise,
                     max: 600,
@@ -211,7 +211,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.get('vitalityFasting')),
+                  title: Text(l10n.vitalityFasting),
                   value: fasting,
                   onChanged: (value) => setState(() => fasting = value),
                 ),
@@ -226,7 +226,7 @@ Future<void> showVitalityEntry(BuildContext context, WidgetRef ref) async {
                         );
                     if (context.mounted) Navigator.pop(context);
                   },
-                  child: Text(l10n.get('save')),
+                  child: Text(l10n.save),
                 ),
               ],
             ),
@@ -260,11 +260,18 @@ class _EntryRow extends StatelessWidget {
 /// sheet an add-health link gets. Nothing is saved here; the sheet's
 /// confirm button is the only write, with platform provenance.
 Future<void> readPhoneHealth(BuildContext context, WidgetRef ref) async {
-  final l10n = AppLocalizations.of(context);
-  final proposal = await proposeHealthReading(ref.read(healthSourceProvider));
+  final l10n = context.genL10n;
+  final proposal = await proposeHealthReading(ref.read(healthSourceProvider),
+      alreadySaved: ref.read(vitalityProvider));
   if (!context.mounted) return;
   switch (proposal.status) {
     case HealthProposalStatus.ready:
+      if (proposal.isDuplicate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.vitalityHealthUpToDate)),
+        );
+        return;
+      }
       await showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
@@ -275,15 +282,15 @@ Future<void> readPhoneHealth(BuildContext context, WidgetRef ref) async {
       );
     case HealthProposalStatus.permissionDenied:
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.get('vitalityHealthDenied'))),
+        SnackBar(content: Text(l10n.vitalityHealthDenied)),
       );
     case HealthProposalStatus.empty:
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.get('vitalityHealthEmpty'))),
+        SnackBar(content: Text(l10n.vitalityHealthEmpty)),
       );
     case HealthProposalStatus.unavailable:
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.get('vitalityHealthUnavailable'))),
+        SnackBar(content: Text(l10n.vitalityHealthUnavailable)),
       );
   }
 }

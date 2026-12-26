@@ -56,7 +56,7 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
         child: TapScale(
           onTap: () => setState(() => set(value)),
           child: AnimatedContainer(
-            duration: AppMotion.fast,
+            duration: AppMotion.perhaps(context, AppMotion.fast),
             margin: const EdgeInsets.symmetric(horizontal: 4),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             decoration: BoxDecoration(

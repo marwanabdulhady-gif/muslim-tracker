@@ -8,8 +8,12 @@
 //   https://<project-ref>.supabase.co/functions/v1/mcp
 //
 // Auth: this function verifies the Supabase JWT itself (verify_jwt=false on
-// the gateway so discovery works without a token). Tools run as the signed-in
-// user; RLS on the tables decides what each client can see.
+// the gateway so discovery works without a token). Every JSON-RPC method —
+// initialize and tools/list included — requires a valid token, so an MCP
+// client gets the 401 challenge that starts the OAuth flow instead of a
+// misleading anonymous 200. Tools run as the signed-in user; RLS on the
+// tables decides what each client can see, and per-tool scopes (TOOL_SCOPES
+// below) decide which tools a scoped token may call.
 //
 // Clients:
 //   Claude Duet  → Settings → Connectors → Add custom connector → this URL
@@ -199,7 +203,45 @@ const TOOLS = [
 // RFC 9728 protected-resource metadata: an MCP client that gets a 401 can
 // find the authorization server (Supabase Auth) and the scopes on offer
 // without anyone pasting endpoints by hand — "connect" becomes one tap.
-const SCOPES = ["today:read", "expenses:read", "expenses:propose", "tasks:propose", "health:propose", "coach:chat"];
+// Supabase Auth's OAuth 2.1 server currently grants only the standard
+// identity scopes — custom scopes are not supported yet (Supabase docs,
+// "OAuth 2.1 Flows": "Custom scopes are not currently supported"), and an
+// OAuth access token otherwise has the same data access as a session token,
+// distinguished only by its client_id claim for RLS. Advertising invented
+// scopes here would send clients to request scopes Auth cannot grant, so
+// discovery advertises only what Auth can actually issue. "email" is the
+// least this resource needs (and Auth's default); "openid" is deliberately
+// not challenged for, because an ID token additionally requires asymmetric
+// JWT signing keys and no tool here needs one.
+const IDENTITY_SCOPES = ["openid", "email", "profile", "phone"];
+const RESOURCE_SCOPES = ["email"];
+
+// Per-tool authorization, enforced in the entry point before any handler
+// runs. The scope names are this resource's own vocabulary, ready for the
+// day Auth can grant custom scopes (or another authorization server issues
+// the token): a token carrying any of these scopes is a scoped token and
+// may call only the tools its scopes cover — anything else is a 403
+// insufficient_scope step-up challenge. A token carrying none of them is
+// either a first-party app session or today's identity-scoped OAuth token,
+// where consent is all-or-nothing; those keep working until the operator
+// sets MCP_REQUIRE_TOOL_SCOPES=true, which fails closed for every token
+// without the tool's scope. log_reflection maps to null: no scope grants
+// it, it is unavailable through MCP by design.
+const TOOL_SCOPES: Record<string, string | null> = {
+  get_today_summary: "today:read",
+  get_streak: "today:read",
+  get_last7: "today:read",
+  log_reflection: null,
+  get_expenses_summary: "expenses:read",
+  propose_expense: "expenses:propose",
+  propose_task: "tasks:propose",
+  propose_health: "health:propose",
+  get_access_log: "access:read",
+  ask_coach: "coach:chat",
+};
+const TOOL_SCOPE_VALUES = new Set(
+  Object.values(TOOL_SCOPES).filter((s): s is string => s !== null),
+);
 
 function resourceUrl(req: Request) {
   const base = (Deno.env.get("SUPABASE_URL") ?? new URL(req.url).origin).replace(/\/$/, "");
@@ -211,7 +253,7 @@ function protectedResourceMetadata(req: Request) {
   return {
     resource: resourceUrl(req),
     authorization_servers: [`${base}/auth/v1`],
-    scopes_supported: SCOPES,
+    scopes_supported: RESOURCE_SCOPES,
     bearer_methods_supported: ["header"],
     resource_name: "Korrasti (Muslim Tracker)",
   };
@@ -234,11 +276,16 @@ function authorizationServerMetadata(req: Request) {
     token_endpoint: `${issuer}/oauth/token`,
     registration_endpoint: `${issuer}/oauth/clients/register`,
     jwks_uri: `${issuer}/.well-known/jwks.json`,
-    scopes_supported: SCOPES,
+    userinfo_endpoint: `${issuer}/oauth/userinfo`,
+    scopes_supported: IDENTITY_SCOPES,
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code", "refresh_token"],
+    // S256 only: Auth also accepts "plain", but MCP clients must use S256,
+    // so the mirror advertises the stricter, sufficient method.
     code_challenge_methods_supported: ["S256"],
-    token_endpoint_auth_methods_supported: ["none", "client_secret_basic"],
+    // Public clients (every MCP client) register with "none" + PKCE;
+    // confidential clients may use either secret method Auth supports.
+    token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
   };
 }
 
@@ -251,7 +298,33 @@ function unauthorized(req: Request, id: unknown) {
       headers: {
         ...cors,
         "Content-Type": "application/json",
-        "WWW-Authenticate": `Bearer resource_metadata="${meta}", scope="${SCOPES.join(" ")}"`,
+        "WWW-Authenticate": `Bearer resource_metadata="${meta}", scope="${RESOURCE_SCOPES.join(" ")}"`,
+      },
+    },
+  );
+}
+
+// RFC 6750 §3.1: a valid token that lacks the tool's scope is a 403 with an
+// insufficient_scope challenge naming the scope to step up to — not a 401,
+// which would restart authentication the client already completed. The
+// scope named is this resource's own vocabulary (see TOOL_SCOPES); until
+// Auth can grant custom scopes, a client cannot step up by re-authorizing,
+// so the JSON-RPC error says so plainly instead of looping the client.
+function forbiddenScope(req: Request, id: unknown, requiredScope: string) {
+  const meta = `${resourceUrl(req)}/.well-known/oauth-protected-resource`;
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      error: { code: -32003, message: `Insufficient scope: this tool requires ${requiredScope}` },
+    }),
+    {
+      status: 403,
+      headers: {
+        ...cors,
+        "Content-Type": "application/json",
+        "WWW-Authenticate":
+          `Bearer error="insufficient_scope", scope="${requiredScope}", resource_metadata="${meta}"`,
       },
     },
   );
@@ -259,19 +332,85 @@ function unauthorized(req: Request, id: unknown) {
 
 // ---------------------------------------------------------------- auth
 
+// Decode a JWT payload without verifying it. Only ever called on a token
+// Supabase Auth has just verified via getUser below, so the claims read
+// here are the verified token's own — this never trusts an unverified
+// token, and authorization never reads user_metadata/app_metadata, which
+// the user can edit.
+function decodeJwtClaims(token: string): Record<string, unknown> | null {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, "=");
+    const json = new TextDecoder().decode(
+      Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)),
+    );
+    const claims = JSON.parse(json);
+    return claims && typeof claims === "object" ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+function claimScopes(claims: Record<string, unknown>): string[] {
+  const raw = claims.scope ?? claims.scp;
+  if (typeof raw === "string") return raw.split(/\s+/).filter(Boolean);
+  if (Array.isArray(raw)) return raw.filter((s): s is string => typeof s === "string");
+  return [];
+}
+
 async function getUser(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
-    { global: { headers: { Authorization: `Bearer ${token}` } } },
-  );
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!supabaseUrl || !anonKey) return null; // misconfigured: fail closed, leak nothing
+  const supabase = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data?.user) return null;
-  // The token is verified above; decoding its scope claim is now safe.
-  return { id: data.user.id as string, token, supabase, scopes: tokenScopes(token) };
+
+  // Token-confusion guards on top of Auth's verification. Supabase access
+  // tokens carry aud "authenticated" (not this resource's URL — RFC 8707
+  // audience binding is not available yet), while an OIDC ID token carries
+  // aud = client_id and must never work here. Reject anything whose issuer,
+  // audience, subject, role or expiry does not match this project.
+  const claims = decodeJwtClaims(token);
+  if (!claims) return null;
+  const issuer = `${supabaseUrl.replace(/\/$/, "")}/auth/v1`;
+  if (claims.iss !== issuer) return null;
+  if (claims.sub !== data.user.id) return null;
+  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!aud.includes("authenticated") && !aud.includes(resourceUrl(req))) return null;
+  if (claims.role !== undefined && claims.role !== "authenticated") return null;
+  if (typeof claims.exp === "number" && claims.exp * 1000 <= Date.now()) return null;
+
+  return {
+    id: data.user.id as string,
+    token,
+    supabase,
+    scopes: claimScopes(claims),
+    // Present only on OAuth-issued tokens; first-party app sessions have none.
+    clientId: typeof claims.client_id === "string" ? claims.client_id : null,
+  };
+}
+
+type McpUser = NonNullable<Awaited<ReturnType<typeof getUser>>>;
+
+// May this token call this tool? See TOOL_SCOPES for the model. Unknown
+// tools and the unavailable log_reflection are not scope decisions.
+function scopeAllows(user: McpUser, tool: string): boolean {
+  const required = TOOL_SCOPES[tool];
+  if (required === undefined || required === null) return true;
+  if (user.scopes.includes(required)) return true;
+  if (Deno.env.get("MCP_REQUIRE_TOOL_SCOPES") === "true") return false;
+  // A scoped token (carries any tool scope) is confined to its scopes; an
+  // identity-only OAuth token or first-party session is all-or-nothing
+  // consent until Auth supports custom scopes or strict mode is enabled.
+  return !user.scopes.some((s) => TOOL_SCOPE_VALUES.has(s));
 }
 
 // ---------------------------------------------------------------- handlers
@@ -288,11 +427,14 @@ async function handleInitialize() {
   };
 }
 
-async function handleToolsList() {
+async function handleToolsList(user: McpUser) {
+  // A scoped token sees only the tools it may call; advertising tools that
+  // will 403 invites the client to try them. Unscoped tokens see all.
+  const tools = TOOLS.filter((t) => scopeAllows(user, t.name));
   return {
     jsonrpc: "2.0",
     id: null,
-    result: { tools: TOOLS },
+    result: { tools },
   };
 }
 
@@ -576,6 +718,8 @@ async function handleToolsCall(
         const data = await res.json().catch(() => ({}));
         const replyText = data?.data?.reply ?? data?.reply;
         if (!res.ok || typeof replyText !== "string") {
+          // Never echo the upstream error body: it can carry internals the
+          // MCP client has no business seeing. Status class is enough.
           console.error(JSON.stringify({ mcp_coach_error: { status: res.status } }));
           return {
             jsonrpc: "2.0",
@@ -596,23 +740,41 @@ async function handleToolsCall(
       }
 
       default:
+        // Do not echo the caller-supplied name back: it is untrusted input
+        // and reflecting it helps nobody debug a real client.
         return {
           jsonrpc: "2.0",
           id: null,
-          error: { code: -32602, message: `Unknown tool: ${name}` },
+          error: { code: -32602, message: "Unknown tool" },
         };
     }
   } catch (e) {
-    console.error(JSON.stringify({ mcp_tool_error: { tool: String(name ?? "unknown").slice(0, 64), message: String(e?.message ?? e).slice(0, 300) } }));
+    // Database/upstream messages can leak schema and row details; the
+    // client gets a generic failure, the log gets only the error class.
+    console.error(JSON.stringify({
+      mcp_tool_error: { tool: TOOL_SCOPES[String(name)] !== undefined ? String(name) : "unknown", kind: e?.name ?? "Error" },
+    }));
     return {
       jsonrpc: "2.0",
       id: null,
       result: {
-        content: [{ type: "text", text: "Tool failed. Try again, or open the app." }],
+        content: [{ type: "text", text: "Tool failed. Try again later." }],
         isError: true,
       },
     };
   }
+}
+
+// Access log: tool name (allow-listed), outcome and a fixed reason enum —
+// never arguments, content, tokens or caller-supplied strings. Best-effort:
+// a missing table before the migration lands must not break tool calls, and
+// the insert runs as the user, so RLS still governs the row.
+async function logAccess(user: McpUser, tool: string, ok: boolean, reason: string) {
+  const safeTool = TOOL_SCOPES[tool] !== undefined ? tool : "unknown";
+  try {
+    console.log(JSON.stringify({ mcp_access: { tool: safeTool, ok, reason, at: new Date().toISOString() } }));
+    await user.supabase.from("mcp_access_log").insert({ user_id: user.id, tool: safeTool, ok });
+  } catch (_) { /* logging must never fail the call */ }
 }
 
 // ---------------------------------------------------------------- entry
@@ -664,6 +826,15 @@ Deno.serve(async (req: Request) => {
     return new Response("Method not allowed", { status: 405, headers: cors });
   }
 
+  // Tool arguments are small; refuse oversized bodies before parsing them.
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
+  if (contentLength > 65536) {
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request too large" } }), {
+      status: 413,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+
   let body: any;
   try {
     body = await req.json();
@@ -673,35 +844,45 @@ Deno.serve(async (req: Request) => {
       headers: { ...cors, "Content-Type": "application/json" },
     });
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } }), {
+      status: 400,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
 
-  const method = body?.method ?? "";
-  const id = body?.id ?? null;
+  const method = typeof body.method === "string" ? body.method : "";
+  // JSON-RPC ids are strings, numbers or null; anything else is not echoed.
+  const id = typeof body.id === "string" || typeof body.id === "number" ? body.id : null;
+
+  // Every method requires a valid token — initialize included, so the first
+  // response an unauthenticated client sees is the 401 OAuth challenge.
+  const user = await getUser(req);
+  if (!user) return unauthorized(req, id);
 
   // Stateless Streamable HTTP: each request is self-contained.
   let payload: any;
   if (method === "initialize") {
-    payload = { ...handleInitialize(), id };
+    payload = { ...(await handleInitialize()), id };
   } else if (method === "notifications/initialized" || method === "ping") {
     return new Response(null, { status: 202, headers: cors });
   } else if (method === "tools/list") {
-    payload = { ...handleToolsList(), id };
+    payload = { ...(await handleToolsList(user)), id };
   } else if (method === "tools/call") {
-    const user = await getUser(req);
-    if (!user) return unauthorized(req, id);
+    const tool = typeof body?.params?.name === "string" ? body.params.name : "";
+    if (!scopeAllows(user, tool)) {
+      await logAccess(user, tool, false, "insufficient_scope");
+      return forbiddenScope(req, id, TOOL_SCOPES[tool] as string);
+    }
     payload = { ...(await handleToolsCall(user, body?.params)), id };
-    // Access log (tool + outcome only, never arguments/content). Best-effort:
-    // a missing table before the migration lands must not break tool calls.
-    try {
-      const tool = String(body?.params?.name ?? "unknown").slice(0, 64);
-      const ok = !payload?.error && payload?.result?.isError !== true;
-      console.log(JSON.stringify({ mcp_access: { tool, ok, at: new Date().toISOString() } }));
-      await user.supabase.from("mcp_access_log").insert({ user_id: user.id, tool, ok });
-    } catch (_) { /* logging must never fail the call */ }
+    const ok = !payload?.error && payload?.result?.isError !== true;
+    const reason = ok ? "ok" : TOOL_SCOPES[tool] === undefined ? "unknown_tool" : "tool_error";
+    await logAccess(user, tool, ok, reason);
   } else {
     payload = {
       jsonrpc: "2.0",
       id,
-      error: { code: -32601, message: `Method not found: ${method}` },
+      error: { code: -32601, message: "Method not found" },
     };
   }
 

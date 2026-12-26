@@ -109,7 +109,7 @@ class PeriodSwitch extends ConsumerWidget {
             setPeriod(ref, v);
           },
           child: AnimatedContainer(
-            duration: AppMotion.medium,
+            duration: AppMotion.perhaps(context, AppMotion.medium),
             curve: AppMotion.emphasized,
             margin: EdgeInsets.only(top: sel ? 0 : 6),
             padding: const EdgeInsets.symmetric(vertical: 8),

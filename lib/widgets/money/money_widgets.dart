@@ -273,7 +273,7 @@ class CategoryPicker extends StatelessWidget {
           TapScale(
             onTap: () => onChanged(c.id),
             child: AnimatedContainer(
-              duration: AppMotion.fast,
+              duration: AppMotion.perhaps(context, AppMotion.fast),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: c.id == value ? moneyColor.withValues(alpha: 0.16) : Colors.transparent,
@@ -620,7 +620,7 @@ class _BankImportListState extends ConsumerState<BankImportList> {
       final extra = extraSmsReader;
       if (extra == null) return;
       final got = {for (final f in found) f.ref};
-      final unread = msgs.where((m) => !seen.contains(smsRef(m)) && !got.contains(smsRef(m)) && looksLikeBank(m)).toList();
+      final unread = msgs.where((m) => !smsRefMatches(m, seen) && !got.contains(smsRef(m)) && looksLikeBank(m)).toList();
       if (unread.isEmpty) return;
       final more = await extra(ref, unread);
       if (!mounted || more.isEmpty) return;

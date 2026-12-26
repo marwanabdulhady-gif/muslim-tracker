@@ -362,7 +362,7 @@ class _PrayerRow extends ConsumerWidget {
     final missed = spec.isFard && !status.fard && state == PrayerState.passed && !day.isAfter(now);
 
     return AnimatedContainer(
-      duration: AppMotion.medium,
+      duration: AppMotion.perhaps(context, AppMotion.medium),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: isNow ? p.highlighter.withValues(alpha: 0.35) : null,

@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/expenses.dart';
 import '../../logic/calendar_ics.dart';
+import '../../logic/health_source.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/health_source_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/sms_reader.dart';
@@ -23,7 +25,21 @@ class ConnectedCard extends ConsumerStatefulWidget {
   final Future<bool> Function()? notificationsAllowed;
   final Future<bool> Function()? smsAllowed;
 
-  const ConnectedCard({super.key, this.notificationsAllowed, this.smsAllowed});
+  /// Health-store state and the one-time permission ask, injectable for
+  /// tests; default to the app's [HealthSource]. Checking availability
+  /// never prompts and never reads data — the ask happens only on the
+  /// row's own button, and reading still needs a tap in the vitality card
+  /// plus human confirmation of whatever is proposed.
+  final Future<HealthAvailability> Function()? healthAvailability;
+  final Future<bool> Function()? healthRequestPermission;
+
+  const ConnectedCard({
+    super.key,
+    this.notificationsAllowed,
+    this.smsAllowed,
+    this.healthAvailability,
+    this.healthRequestPermission,
+  });
 
   @override
   ConsumerState<ConnectedCard> createState() => _ConnectedCardState();
@@ -32,6 +48,13 @@ class ConnectedCard extends ConsumerStatefulWidget {
 class _ConnectedCardState extends ConsumerState<ConnectedCard> {
   bool? _notif;
   bool? _sms;
+  HealthAvailability? _health;
+
+  /// True only after the person granted health permission from this card
+  /// in this session. Availability alone does not prove a grant (iOS hides
+  /// read denial), so the row never claims "on" from availability alone.
+  bool _healthGranted = false;
+  bool _healthAsking = false;
 
   @override
   void initState() {
@@ -39,15 +62,48 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
     _load();
   }
 
+  /// Each check lands on its own: one slow or hanging platform check
+  /// (a health channel that never answers) must not freeze the state of
+  /// every other row behind it.
   Future<void> _load() async {
-    final n = await (widget.notificationsAllowed ?? NotificationService.hasPermission)();
-    final s = SmsReader.supported ? await (widget.smsAllowed ?? SmsReader.hasPermission)() : false;
-    if (mounted) {
-      setState(() {
-        _notif = n;
-        _sms = s;
-      });
-    }
+    await Future.wait([
+      () async {
+        final n = await (widget.notificationsAllowed ?? NotificationService.hasPermission)();
+        if (mounted) setState(() => _notif = n);
+      }(),
+      () async {
+        final s = SmsReader.supported ? await (widget.smsAllowed ?? SmsReader.hasPermission)() : false;
+        if (mounted) setState(() => _sms = s);
+      }(),
+      () async {
+        HealthAvailability h;
+        try {
+          // No timeout timer here: the HealthSource contract is
+          // never-throw, and a pending check only leaves this row at
+          // '…' — it cannot block the other rows (see above).
+          h = await (widget.healthAvailability ?? ref.read(healthSourceProvider).availability)();
+        } catch (_) {
+          h = HealthAvailability.unknown;
+        }
+        if (mounted) setState(() => _health = h);
+      }(),
+    ]);
+  }
+
+  /// The health row's single next step: ask once, in context, after the
+  /// row text has explained what reading does and does not do. Granting
+  /// here only permits a later explicit read; nothing is read or saved by
+  /// this tap. A double tap cannot fire the OS prompt twice.
+  Future<void> _askHealth() async {
+    if (_healthAsking) return;
+    setState(() => _healthAsking = true);
+    final granted = await (widget.healthRequestPermission ?? ref.read(healthSourceProvider).requestPermission)();
+    if (!mounted) return;
+    setState(() {
+      _healthAsking = false;
+      _healthGranted = granted;
+      if (!granted) _health = HealthAvailability.permissionDenied;
+    });
   }
 
   @override
@@ -70,12 +126,33 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
             Text(emoji, style: const TextStyle(fontSize: 18)),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: context.text.titleSmall),
-                  Text(state, style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.4)),
-                ],
+              child: Semantics(
+                // State in words for screen readers; the dot is a visual
+                // echo of `on`, never the only carrier of on/off.
+                label: '$label: $state',
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            key: ValueKey('conn-dot-$label-${on ? 'on' : 'off'}'),
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: on ? p.success : p.border,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(label, style: context.text.titleSmall)),
+                        ],
+                      ),
+                      Text(state, style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.4)),
+                    ],
+                  ),
+                ),
               ),
             ),
             if (action != null) action,
@@ -160,8 +237,7 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
               },
               child: Text(l10n.get('connCalendarCopy')),
             )),
-        if (role != UserRole.child)
-          row('❤️', l10n.get('connHealth'), l10n.get('connHealthHint')),
+        if (role != UserRole.child) _healthRow(l10n, row),
         row('💬', l10n.get('connWhatsApp'), l10n.get('connWhatsAppHint')),
         row('↗️', l10n.get('connShare'), l10n.get('connShareHint'), on: true),
         row('🤖', l10n.get('connAssistant'),
@@ -172,5 +248,56 @@ class _ConnectedCardState extends ConsumerState<ConnectedCard> {
             style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),
       ],
     );
+  }
+
+  /// Health row: honest state per availability, exactly one next step.
+  /// - not wired / no provider / unsupported / unknown: say so and point
+  ///   at the working alternative (add-health link, manual entry) — no
+  ///   dead "Turn on" button for a reader that does not exist yet.
+  /// - available, not yet granted here: explain first (nothing read
+  ///   without a tap, nothing saved without confirmation), one button.
+  /// - granted here: "On" plus the same explanation; undo is the revoke
+  ///   hint at the bottom of the card / OS permissions.
+  /// - denied: say nothing was read, keep the same one button as the way
+  ///   back (the OS may route it to Settings).
+  Widget _healthRow(
+    AppLocalizations l10n,
+    Widget Function(String, String, String, {bool on, Widget? action}) row,
+  ) {
+    final label = l10n.get('connHealth');
+    switch (_health) {
+      case null:
+        return row('❤️', label, '…');
+      case HealthAvailability.available:
+        return row(
+          '❤️',
+          label,
+          _healthGranted
+              ? '${l10n.get('connOn')} — ${l10n.get('vitalityLocalNote')}'
+              : l10n.get('vitalityLocalNote'),
+          on: _healthGranted,
+          action: _healthGranted
+              ? null
+              : TextButton(
+                  onPressed: _healthAsking ? null : _askHealth,
+                  child: Text(l10n.get('connEnable')),
+                ),
+        );
+      case HealthAvailability.permissionDenied:
+        return row(
+          '❤️',
+          label,
+          l10n.get('vitalityHealthDenied'),
+          action: TextButton(
+            onPressed: _healthAsking ? null : _askHealth,
+            child: Text(l10n.get('connEnable')),
+          ),
+        );
+      case HealthAvailability.notWired:
+      case HealthAvailability.providerMissing:
+      case HealthAvailability.notSupported:
+      case HealthAvailability.unknown:
+        return row('❤️', label, l10n.get('connHealthHint'));
+    }
   }
 }

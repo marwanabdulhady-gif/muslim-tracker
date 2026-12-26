@@ -315,7 +315,7 @@ class _IndexTabs extends StatelessWidget {
                     child: GestureDetector(
                       onTap: () => onTap(i),
                       child: AnimatedContainer(
-                        duration: AppMotion.medium,
+                        duration: AppMotion.perhaps(context, AppMotion.medium),
                         curve: AppMotion.emphasized,
                         // Grandmother test: every tab ≥48dp tall, selected taller.
                         height: sel ? 60 : 48,

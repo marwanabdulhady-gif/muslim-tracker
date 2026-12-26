@@ -267,6 +267,7 @@
   "vitalityHealthUnavailable": "قراءة صحة التليفون لسه مش متاحة. الإدخال اليدوي وروابط add-health شغالين.",
   "vitalityHealthDenied": "إذن الصحة ما اتمنحش، فما اتقراش حاجة.",
   "vitalityHealthEmpty": "مفيش أرقام صحة لليوم لسه، فما اتحفظش حاجة.",
+  "vitalityHealthUpToDate": "محدّث أصلًا — دي نفس الأرقام المحفوظة لليوم.",
   "vitalitySteps": "خطوة",
   "vitalitySleep": "دقائق نوم",
   "vitalityExercise": "دقائق رياضة",

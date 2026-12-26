@@ -517,7 +517,7 @@ class _ScaleBar extends StatelessWidget {
             for (var i = 0; i < marks.length; i++)
               Expanded(
                 child: AnimatedContainer(
-                  duration: AppMotion.medium,
+                  duration: AppMotion.perhaps(context, AppMotion.medium),
                   height: 14,
                   margin: const EdgeInsets.symmetric(horizontal: 1),
                   decoration: BoxDecoration(

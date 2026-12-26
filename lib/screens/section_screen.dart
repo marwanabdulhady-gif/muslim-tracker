@@ -137,7 +137,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                             curve: AppMotion.emphasized);
                       },
                       child: AnimatedContainer(
-                        duration: AppMotion.medium,
+                        duration: AppMotion.perhaps(context, AppMotion.medium),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
                           color: sel ? d.color.withValues(alpha: 0.16) : p.card,

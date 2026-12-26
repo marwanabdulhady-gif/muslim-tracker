@@ -79,6 +79,8 @@ class FitnessPanel extends ConsumerWidget {
               SizedBox(
                 width: w,
                 child: TapScale(
+                  semanticLabel: l10n.get('newSport'),
+                  minTarget: 48,
                   onTap: () => showAddSportSheet(context, ref),
                   child: SketchBorder(
                     color: color,
@@ -131,8 +133,10 @@ class _SportChip extends ConsumerWidget {
           child: Column(
             children: [
               AnimatedEmoji(sport.emoji, motion: on ? EmojiMotion.bounce : EmojiMotion.float, size: 24, active: on),
+              // Wrap, never ellipsis: custom sport names stay readable
+              // at text scale 2.0 (accessibility-as-code).
               Text(sportName(sport, l10n),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium),
+                  textAlign: TextAlign.center, style: context.text.labelMedium),
               AnimatedSwitcher(
                 duration: AppMotion.fast,
                 child: Text(
@@ -179,6 +183,8 @@ Future<void> showLogMinutesSheet(BuildContext context, WidgetRef ref, Sport spor
                 children: [
                   for (final add in const [5, 10, 15, 30, 60])
                     TapScale(
+                      semanticLabel: '+$add ${l10n.get('minutes')}',
+                      minTarget: 48,
                       onTap: () => setState(() => minutes += add),
                       child: SketchBorder(
                         color: c,
@@ -232,6 +238,12 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                 TextField(
                   controller: name,
                   autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    if (name.text.trim().isEmpty) return;
+                    ref.read(fitnessProvider.notifier).addSport(name.text.trim(), emoji);
+                    Navigator.pop(context);
+                  },
                   style: context.text.titleMedium,
                   decoration: InputDecoration(labelText: '✎ ${l10n.get('sportName')}'),
                 ),
@@ -242,9 +254,12 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                   children: [
                     for (final e in sportEmojis)
                       TapScale(
+                        semanticLabel: e,
+                        semanticSelected: e == emoji,
+                        minTarget: 48,
                         onTap: () => setState(() => emoji = e),
                         child: AnimatedContainer(
-                          duration: AppMotion.fast,
+                          duration: AppMotion.perhaps(context, AppMotion.fast),
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: e == emoji ? p.highlighter : Colors.transparent,
@@ -281,10 +296,11 @@ class PlanCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final doc = ref.watch(fitnessProvider);
+    // Perf: only plan state, not every logged minute, rebuilds this card.
+    final activePlan = ref.watch(fitnessProvider.select((d) => d.plan));
     final lang = ref.watch(localeProvider).languageCode;
     final female = ref.watch(userRoleProvider) == UserRole.adultFemale;
-    final plan = planById(doc.plan?.planId);
+    final plan = planById(activePlan?.planId);
 
     if (plan == null) {
       return TapScale(
@@ -315,7 +331,7 @@ class PlanCard extends ConsumerWidget {
     }
 
     final sessions = plan.sessions(lang);
-    final active = doc.plan!;
+    final active = activePlan!;
     final idx = active.next.clamp(0, sessions.length - 1);
     final s = sessions[idx];
     final complete = active.done.length >= sessions.length;
@@ -356,7 +372,7 @@ class PlanCard extends ConsumerWidget {
             children: List.generate(sessions.length, (i) {
               final d = active.done.contains(i);
               return AnimatedContainer(
-                duration: AppMotion.medium,
+                duration: AppMotion.perhaps(context, AppMotion.medium),
                 width: 12,
                 height: 12,
                 decoration: BoxDecoration(
@@ -435,14 +451,21 @@ Future<void> showPlanPicker(BuildContext context, WidgetRef ref) async {
       return SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
-          child: ListView(
+          // Lazy: plan illustrations are custom painters; only visible
+          // plans build (flutter_performance), header is item 0.
+          child: ListView.builder(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            children: [
-              Text('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
-              const SizedBox(height: 10),
-              for (var i = 0; i < trainingPlans.length; i++)
-                Padding(
+            itemCount: trainingPlans.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
+                );
+              }
+              final i = index - 1;
+              return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: () {
                     final plan = trainingPlans[i];
@@ -494,8 +517,8 @@ Future<void> showPlanPicker(BuildContext context, WidgetRef ref) async {
                       ),
                     ).animate(delay: (50 * i).ms).fadeIn(duration: 250.ms).slideY(begin: 0.06);
                   }(),
-                ),
-            ],
+                );
+            },
           ),
         ),
       );

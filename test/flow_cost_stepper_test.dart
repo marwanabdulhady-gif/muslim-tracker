@@ -12,7 +12,10 @@ import 'package:muslim_leader/logic/khatma.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/data/docs/library.dart';
+import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
 import 'package:muslim_leader/widgets/dashboard/worship_extras.dart';
+import 'package:muslim_leader/widgets/knowledge/library_widgets.dart';
 import 'package:muslim_leader/widgets/ui/inputs.dart';
 
 import 'helpers/test_helper.dart';
@@ -109,6 +112,57 @@ void main() {
     // Double-submit / re-tap: portion chip is gone once reached, value holds.
     expect(find.byKey(const ValueKey('quran-portion-done')), findsNothing);
     expect(container.read(dailyEntryProvider).quranPages, 21);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // Flow cost (traced): logging today's reading on a book card was ±1
+  // only, so 20 pages cost 20 taps on the + button — every day. The Quran
+  // stepper already solved this with +5/+10 chips; the book card, whose
+  // unit is also pages, never got them. After: 20 pages = 2 taps.
+  // Lessons/episodes stay ±1: their daily amount is 1–2, and a +10 chip
+  // there would be an overshoot trap, not a saving.
+  testWidgets('book card: 20 pages today in 2 taps, course stays ±1', (tester) async {
+    tester.view.physicalSize = const Size(360, 800) * 3.0;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(Consumer(builder: (context, ref, _) {
+      final items = ref.watch(libraryProvider);
+      return SingleChildScrollView(
+        child: Column(children: [for (final item in items) LibraryCard(item: item)]),
+      );
+    })));
+    await tester.pump(const Duration(milliseconds: 300));
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold)));
+    final now = DateTime.now();
+    container.read(libraryProvider.notifier).add(LibItem(
+          id: 'book-1',
+          type: LibType.book,
+          title: 'Test Book',
+          total: 300,
+          createdAt: now,
+        ));
+    container.read(libraryProvider.notifier).add(LibItem(
+          id: 'course-1',
+          type: LibType.course,
+          title: 'Test Course',
+          total: 40,
+          createdAt: now,
+        ));
+    await tester.pump();
+
+    // Exactly one +10 chip (the book's); the course card renders none.
+    expect(find.byKey(const ValueKey('stepper-quick-10')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stepper-quick-5')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('stepper-quick-10')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('stepper-quick-10')));
+    await tester.pump();
+
+    final book = container.read(libraryProvider).firstWhere((e) => e.id == 'book-1');
+    expect(book.unitsOn(dayKey(now)), 20, reason: 'two +10 taps log 20 pages');
+    final course = container.read(libraryProvider).firstWhere((e) => e.id == 'course-1');
+    expect(course.unitsOn(dayKey(now)), 0, reason: 'course untouched');
     await tester.pumpWidget(const SizedBox());
   });
 }

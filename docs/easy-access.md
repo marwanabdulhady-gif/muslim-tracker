@@ -33,3 +33,17 @@ for first run and every permission in Muslim Tracker.
 No skip button on onboarding by design: the three steps are defaults-only
 taps, and skipping risks a wrong role or wrong city — which means wrong
 prayer times, the opposite of first value.
+
+## Health row (2026-12-25)
+
+"What's connected" now shows the health store's real state with exactly
+one next step per state: not wired yet → the honest hint and the working
+alternative (add-health link / manual entry), no dead button; available
+→ priming text first (nothing read without your tap, nothing saved
+without your confirmation) and one "Turn on" that asks permission once;
+granted from the card → "On" and the button disappears; denied → "nothing
+was read" with the same button as the way back. Availability alone is
+never shown as "On" (iOS hides read denial). Every row also carries a
+status dot plus the state in words for screen readers — state is never
+colour-only. Checking availability on opening Settings never prompts and
+never reads health data.

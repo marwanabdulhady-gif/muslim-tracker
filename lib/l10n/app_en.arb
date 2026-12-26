@@ -1102,6 +1102,7 @@
   "vitalityHealthUnavailable": "Phone health reading is not available yet. Manual entry and add-health links still work.",
   "vitalityHealthDenied": "Health permission was not granted, so nothing was read.",
   "vitalityHealthEmpty": "No health numbers for today yet, so nothing was saved.",
+  "vitalityHealthUpToDate": "Already up to date — these are the numbers saved for today.",
   "vitalitySteps": "steps",
   "vitalitySleep": "sleep minutes",
   "vitalityExercise": "exercise minutes",

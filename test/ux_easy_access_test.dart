@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/logic/health_source.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
@@ -91,6 +92,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('On'), findsWidgets);
     expect(find.text('Turn on'), findsOneWidget); // bank messages still off
+  });
+
+  testWidgets('health row: not wired yet says so, no dead Turn on',
+      (tester) async {
+    await tester.pumpWidget(host(ConnectedCard(
+      notificationsAllowed: () async => true,
+      smsAllowed: () async => false,
+      healthAvailability: () async => HealthAvailability.notWired,
+      healthRequestPermission: () async => true,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Health numbers'), findsOneWidget);
+    expect(find.textContaining('Not reading HealthKit/Health Connect yet'),
+        findsOneWidget);
+    // Only bank messages offers Turn on; health has no reader to turn on.
+    expect(find.text('Turn on'), findsOneWidget);
+    expect(find.byKey(const ValueKey('conn-dot-Health numbers-off')),
+        findsOneWidget);
+  });
+
+  testWidgets('health row: available explains first, one tap grants',
+      (tester) async {
+    var asks = 0;
+    await tester.pumpWidget(host(ConnectedCard(
+      notificationsAllowed: () async => true,
+      smsAllowed: () async => false,
+      healthAvailability: () async => HealthAvailability.available,
+      healthRequestPermission: () async {
+        asks++;
+        return true;
+      },
+    )));
+    await tester.pumpAndSettle();
+    // Priming before the OS prompt, and no "On" claim before a grant.
+    expect(find.textContaining('Nothing is read from HealthKit'),
+        findsOneWidget);
+    expect(find.textContaining('On —'), findsNothing);
+    expect(find.text('Turn on'), findsNWidgets(2)); // bank + health
+
+    await tester.tap(find.text('Turn on').last);
+    await tester.pumpAndSettle();
+    expect(asks, 1);
+    expect(find.textContaining('On —'), findsOneWidget);
+    expect(find.byKey(const ValueKey('conn-dot-Health numbers-on')),
+        findsOneWidget);
+    // Granted: the health button is gone, one next step was enough.
+    expect(find.text('Turn on'), findsOneWidget);
+  });
+
+  testWidgets('health row: denied says nothing was read, way back stays',
+      (tester) async {
+    await tester.pumpWidget(host(ConnectedCard(
+      notificationsAllowed: () async => true,
+      smsAllowed: () async => false,
+      healthAvailability: () async => HealthAvailability.available,
+      healthRequestPermission: () async => false,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turn on').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('permission was not granted'), findsOneWidget);
+    expect(find.text('Turn on'), findsNWidgets(2),
+        reason: 'the same one button remains as the way back');
+    expect(find.byKey(const ValueKey('conn-dot-Health numbers-off')),
+        findsOneWidget);
+  });
+
+  testWidgets('health row in Arabic RTL: state and one next step',
+      (tester) async {
+    await tester.pumpWidget(host(
+      ConnectedCard(
+        notificationsAllowed: () async => true,
+        smsAllowed: () async => false,
+        healthAvailability: () async => HealthAvailability.available,
+        healthRequestPermission: () async => true,
+      ),
+      lang: 'ar',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('أرقام الصحة'), findsOneWidget);
+    expect(find.textContaining('مفيش قراءة من HealthKit'), findsOneWidget);
+    expect(find.text('شغّلها'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('location chip explains value before any OS prompt',

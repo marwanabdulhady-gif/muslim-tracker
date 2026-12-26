@@ -117,7 +117,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         children: List.generate(steps.length, (i) {
                           final on = i == index;
                           return AnimatedContainer(
-                            duration: AppMotion.medium,
+                            duration: AppMotion.perhaps(context, AppMotion.medium),
                             margin: const EdgeInsets.symmetric(horizontal: 4),
                             width: on ? 22 : 8,
                             height: 8,

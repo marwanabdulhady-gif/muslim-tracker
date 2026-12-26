@@ -110,7 +110,7 @@ class _NudgeTile extends ConsumerWidget {
     final sample = pickNudge(kind.nudge, DateTime.now(), salt: index);
 
     return AnimatedContainer(
-      duration: AppMotion.medium,
+      duration: AppMotion.perhaps(context, AppMotion.medium),
       curve: AppMotion.emphasized,
       transform: Matrix4.rotationZ(on ? (index.isEven ? -0.006 : 0.006) : 0),
       child: StickyNote(
@@ -283,7 +283,7 @@ class _MoodToggle extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             child: Center(
               child: AnimatedContainer(
-          duration: AppMotion.medium,
+          duration: AppMotion.perhaps(context, AppMotion.medium),
           curve: AppMotion.emphasized,
           width: 62,
           height: 34,
@@ -337,7 +337,7 @@ class _Pill extends StatelessWidget {
       semanticSelected: selected,
       minTarget: 48,
       child: AnimatedContainer(
-        duration: AppMotion.fast,
+        duration: AppMotion.perhaps(context, AppMotion.fast),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected ? color : Colors.white.withValues(alpha: 0.75),

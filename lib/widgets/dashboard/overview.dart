@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -31,10 +34,12 @@ class OverviewGrid extends StatelessWidget {
             for (var i = 0; i < sections.length; i++)
               SizedBox(
                 width: sections[i].wide ? c.maxWidth : half,
-                child: OverviewTile(def: sections[i], index: i, all: sections)
-                    .animate(delay: (55 * i).ms)
-                    .fadeIn(duration: 320.ms)
-                    .scaleXY(begin: 0.92, end: 1, duration: 380.ms, curve: Curves.easeOutBack),
+                child: AppMotion.reduced(context)
+                    ? OverviewTile(def: sections[i], index: i, all: sections)
+                    : OverviewTile(def: sections[i], index: i, all: sections)
+                        .animate(delay: (45 * i).ms)
+                        .fadeIn(duration: 260.ms, curve: Curves.easeOut)
+                        .slideY(begin: 0.04, end: 0, duration: 260.ms, curve: Curves.easeOut),
               ),
           ],
         );
@@ -67,10 +72,18 @@ class OverviewTile extends StatelessWidget {
     final tape = p.tapes[index % p.tapes.length];
 
     return Semantics(
+      container: true,
       button: true,
-      label: '${def.title}: ${def.summary}',
+      // Traversal follows the authored section order, not wherever the
+      // Wrap happened to place the tile (RTL rows, wide tiles).
+      sortKey: OrdinalSortKey(index.toDouble()),
+      label: '${def.title}: ${def.summary}'
+          '${def.progress == null ? '' : ' ${(def.progress! * 100).round()}%'}',
       onTap: () => _open(context),
-      child: GestureDetector(
+      // The visual texts/ring duplicate the label above; exclude them so
+      // a screen reader hears one button node, not the tile read twice.
+      child: ExcludeSemantics(
+        child: GestureDetector(
         onTap: () => _open(context),
         child: Transform.rotate(
           angle: tilt,
@@ -78,11 +91,12 @@ class OverviewTile extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+                padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
                 decoration: BoxDecoration(
                   color: done ? Color.alphaBlend(def.color.withValues(alpha: 0.08), p.card) : p.card,
-                  borderRadius: BorderRadius.circular(3),
-                  boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, 4))],
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: def.color.withValues(alpha: done ? 0.55 : 0.32), width: 1.2),
+                  boxShadow: [BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 5))],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,17 +136,16 @@ class OverviewTile extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
+                    // No maxLines/ellipsis: at 2.0 text the tile grows
+                    // taller (the Wrap row takes the tallest tile) instead
+                    // of truncating the section name or its summary.
                     Text(def.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.15)),
                     Squiggle(color: def.color.withValues(alpha: 0.6), width: 50, height: 6, seed: index),
                     const SizedBox(height: 2),
                     Text(def.summary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.3)),
+                        style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.35)),
                   ],
                 ),
               ),
@@ -144,6 +157,7 @@ class OverviewTile extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -182,13 +196,23 @@ class ZoomRoute<T> extends PageRouteBuilder<T> {
               rect: r,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(18 * (1 - t)),
-                child: FittedBox(
-                  fit: BoxFit.cover,
+                // The page is laid out once at full size and scaled into
+                // the growing rect with a transform (cover, top-centred)
+                // instead of a FittedBox re-laying it out shrunk.
+                child: OverflowBox(
                   alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    width: size.width,
-                    height: size.height,
-                    child: Opacity(opacity: Curves.easeIn.transform((t * 1.6).clamp(0.0, 1.0)), child: child),
+                  minWidth: size.width,
+                  maxWidth: size.width,
+                  minHeight: size.height,
+                  maxHeight: size.height,
+                  child: Transform.scale(
+                    scale: math.max(r.width / size.width, r.height / size.height),
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      width: size.width,
+                      height: size.height,
+                      child: Opacity(opacity: Curves.easeIn.transform((t * 1.6).clamp(0.0, 1.0)), child: child),
+                    ),
                   ),
                 ),
               ),

@@ -115,16 +115,25 @@ class HeroHeader extends ConsumerWidget {
                       Flexible(
                         child: Text(
                           formatGregorian(date, lang),
-                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 38, height: 1.15),
                         ),
                       ),
                       const SizedBox(width: 8),
                       _DateButton(date: date),
                     ],
                   ),
-                  Text(
-                    '☾ ${formatHijri(date, lang)}',
-                    style: context.text.titleMedium?.copyWith(color: p.pen),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: p.pen.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: p.pen.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      '☾ ${formatHijri(date, lang)}',
+                      style: context.text.titleMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w700),
+                    ),
                   ),
                   if (seasonText.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -159,8 +168,15 @@ class HeroHeader extends ConsumerWidget {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 10, AppSpace.page, 0),
+            Container(
+              margin: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 14, AppSpace.page, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 14),
+              decoration: BoxDecoration(
+                color: p.card.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: p.pen.withValues(alpha: 0.28), width: 1.2),
+                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 14, offset: const Offset(0, 6))],
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

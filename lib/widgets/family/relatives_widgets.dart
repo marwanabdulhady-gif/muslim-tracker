@@ -120,7 +120,7 @@ class RelativesPanel extends ConsumerWidget {
                 },
                 onLongPress: () => showRelativeSheet(context, ref, existing: r),
                 child: AnimatedContainer(
-                  duration: AppMotion.medium,
+                  duration: AppMotion.perhaps(context, AppMotion.medium),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
                     color: reached[r.id] == TieWay.duaa.name ? const Color(0xFFEFF6F1) : p.card,
@@ -164,7 +164,7 @@ class _PersonChip extends StatelessWidget {
         child: TapScale(
           onTap: onTap,
           child: AnimatedContainer(
-            duration: AppMotion.medium,
+            duration: AppMotion.perhaps(context, AppMotion.medium),
             curve: AppMotion.emphasized,
             padding: const EdgeInsetsDirectional.fromSTEB(6, 5, 12, 5),
             decoration: BoxDecoration(
@@ -257,7 +257,7 @@ class _TodayRow extends ConsumerWidget {
                   }
                 },
                 child: AnimatedContainer(
-                  duration: AppMotion.fast,
+                  duration: AppMotion.perhaps(context, AppMotion.fast),
                   width: 38,
                   height: 38,
                   alignment: Alignment.center,

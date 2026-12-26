@@ -6707,6 +6707,12 @@ abstract class AppLocalizationsGen {
   /// **'No health numbers for today yet, so nothing was saved.'**
   String get vitalityHealthEmpty;
 
+  /// No description provided for @vitalityHealthUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Already up to date — these are the numbers saved for today.'**
+  String get vitalityHealthUpToDate;
+
   /// No description provided for @vitalitySteps.
   ///
   /// In en, this message translates to:

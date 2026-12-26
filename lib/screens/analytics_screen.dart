@@ -369,7 +369,7 @@ class _Heatmap extends StatelessWidget {
                     child: Tooltip(
                       message: '${DateFormat('d/M').format(day)} · $n/5',
                       child: AnimatedContainer(
-                        duration: AppMotion.slow,
+                        duration: AppMotion.perhaps(context, AppMotion.slow),
                         width: 10 + 16 * t,
                         height: 10 + 16 * t,
                         decoration: BoxDecoration(

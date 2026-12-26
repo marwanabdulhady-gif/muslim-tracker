@@ -236,7 +236,7 @@ class CycleCard extends ConsumerWidget {
                     );
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
+                    duration: AppMotion.perhaps(context, const Duration(milliseconds: 240)),
                     constraints: const BoxConstraints(minHeight: 56),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(

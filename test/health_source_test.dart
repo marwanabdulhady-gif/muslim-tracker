@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -22,19 +24,30 @@ class _FakeHealthSource implements HealthSource {
     this.avail = HealthAvailability.available,
     this.granted = true,
     this.reading,
+    this.readGate,
   });
   final HealthAvailability avail;
   final bool granted;
   final HealthDayReading? reading;
+
+  /// When set, readToday waits for it — lets a test hold a proposal
+  /// in flight and fire a second one at it.
+  final Completer<void>? readGate;
   int reads = 0;
+  int asks = 0;
 
   @override
   Future<HealthAvailability> availability() async => avail;
   @override
-  Future<bool> requestPermission() async => granted;
+  Future<bool> requestPermission() async {
+    asks++;
+    return granted;
+  }
+
   @override
   Future<HealthDayReading?> readToday() async {
     reads++;
+    await readGate?.future;
     return reading;
   }
 }
@@ -134,6 +147,178 @@ void main() {
         _FakeHealthSource(avail: HealthAvailability.permissionDenied),
       );
       expect(deniedAvail.status, HealthProposalStatus.permissionDenied);
+    });
+  });
+
+  group('stale/future + plausibility guards', () {
+    final now = DateTime(2026, 12, 25, 10, 30);
+    int ms(DateTime t) => t.millisecondsSinceEpoch;
+
+    test('non-finite numbers reject instead of throwing', () {
+      expect(HealthDayReading.fromMap({'steps': double.nan}, now: now), isNull);
+      expect(
+          HealthDayReading.fromMap({'steps': double.infinity}, now: now),
+          isNull);
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 10, 'readAtMs': double.nan},
+              now: now),
+          isNull);
+    });
+
+    test('zero sleep is unknown, not a value to propose', () {
+      final r = HealthDayReading.fromMap(
+          {'steps': 8000, 'sleepMinutes': 0},
+          now: now);
+      expect(r!.sleepMinutes, isNull);
+      expect(r.steps, 8000);
+      expect(HealthDayReading.fromMap({'sleepMinutes': 0}, now: now), isNull);
+    });
+
+    test('stale or future dayStartMs rejects; today passes', () {
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 10, 'dayStartMs': ms(DateTime(2026, 12, 24))},
+              now: now),
+          isNull);
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 10, 'dayStartMs': ms(DateTime(2026, 12, 26))},
+              now: now),
+          isNull);
+      final ok = HealthDayReading.fromMap(
+          {'steps': 10, 'dayStartMs': ms(DateTime(2026, 12, 25))},
+          now: now);
+      expect(ok!.dayStart, DateTime(2026, 12, 25));
+    });
+
+    test('future readAtMs beyond skew rejects; within skew passes', () {
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 10, 'readAtMs': ms(DateTime(2026, 12, 25, 12))},
+              now: now),
+          isNull);
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 10, 'readAtMs': ms(DateTime(2026, 12, 24, 23))},
+              now: now),
+          isNull,
+          reason: 'read before today started is stale');
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 10, 'readAtMs': ms(DateTime(2026, 12, 25, 10, 33))},
+              now: now),
+          isNotNull);
+    });
+
+    test('exercise/steps beyond the elapsed day reject as not-today', () {
+      final early = DateTime(2026, 12, 25, 0, 30);
+      // 90 exercise minutes cannot fit in the first 30 (+5 skew).
+      expect(
+          HealthDayReading.fromMap(
+              {'exerciseMinutes': 90, 'readAtMs': ms(early)},
+              now: early),
+          isNull);
+      // 50k steps in 30 minutes is not a cadence, it is another day.
+      expect(
+          HealthDayReading.fromMap({'steps': 50000, 'readAtMs': ms(early)},
+              now: early),
+          isNull);
+      expect(
+          HealthDayReading.fromMap(
+              {'steps': 900, 'exerciseMinutes': 20, 'readAtMs': ms(early)},
+              now: early),
+          isNotNull);
+      // Without timestamps the absolute caps still apply, nothing stricter:
+      // a handler that sends no stamps keeps working as before.
+      expect(HealthDayReading.fromMap({'steps': 50000}, now: early),
+          isNotNull);
+    });
+
+    test('propose: all-zero, stale-day and future readings stay empty',
+        () async {
+      final zero = await proposeHealthReading(
+        _FakeHealthSource(reading: const HealthDayReading(steps: 0, exerciseMinutes: 0)),
+        now: now,
+      );
+      expect(zero.status, HealthProposalStatus.empty);
+      expect(zero.draft, isNull);
+
+      final stale = await proposeHealthReading(
+        _FakeHealthSource(
+            reading: HealthDayReading(
+                steps: 9000, dayStart: DateTime(2026, 12, 24))),
+        now: now,
+      );
+      expect(stale.status, HealthProposalStatus.empty);
+
+      final future = await proposeHealthReading(
+        _FakeHealthSource(
+            reading: HealthDayReading(
+                steps: 9000, readAt: DateTime(2026, 12, 25, 18))),
+        now: now,
+      );
+      expect(future.status, HealthProposalStatus.empty);
+    });
+
+    test('propose: identical to saved platform day is a duplicate', () async {
+      const saved = VitalityDay(
+        steps: 8000,
+        sleepMinutes: 420,
+        exerciseMinutes: 20,
+        fasting: true,
+        source: VitalityInputSource.platform,
+      );
+      final dup = await proposeHealthReading(
+        _FakeHealthSource(
+            reading: const HealthDayReading(
+                steps: 8000, sleepMinutes: 420, exerciseMinutes: 20)),
+        alreadySaved: saved,
+        now: now,
+      );
+      expect(dup.status, HealthProposalStatus.ready);
+      expect(dup.isDuplicate, isTrue);
+      expect(dup.draft, isNotNull,
+          reason: 'draft kept so existing callers keep working');
+
+      final changed = await proposeHealthReading(
+        _FakeHealthSource(
+            reading: const HealthDayReading(steps: 8500, sleepMinutes: 420)),
+        alreadySaved: saved,
+        now: now,
+      );
+      expect(changed.isDuplicate, isFalse);
+
+      // Same numbers typed by hand are not a platform duplicate: the
+      // person may still want the platform provenance confirmed.
+      final manual = await proposeHealthReading(
+        _FakeHealthSource(
+            reading: const HealthDayReading(steps: 8000, sleepMinutes: 420)),
+        alreadySaved: const VitalityDay(steps: 8000, sleepMinutes: 420),
+        now: now,
+      );
+      expect(manual.isDuplicate, isFalse);
+    });
+
+    test('concurrent proposals share one permission ask and one read',
+        () async {
+      final gate = Completer<void>();
+      final fake = _FakeHealthSource(
+        reading: const HealthDayReading(steps: 8000),
+        readGate: gate,
+      );
+      final first = proposeHealthReading(fake, now: now);
+      final second = proposeHealthReading(fake, now: now);
+      expect(identical(first, second), isTrue);
+      gate.complete();
+      final results = await Future.wait([first, second]);
+      expect(results[0].status, HealthProposalStatus.ready);
+      expect(fake.asks, 1);
+      expect(fake.reads, 1);
+
+      // After completion the next tap is a fresh run, not a cached answer.
+      await proposeHealthReading(fake, now: now);
+      expect(fake.reads, 2);
     });
   });
 
