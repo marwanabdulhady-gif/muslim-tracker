@@ -13,11 +13,21 @@ class AnimatedCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: value.toDouble()),
-      duration: duration,
-      curve: AppMotion.emphasized,
-      builder: (context, v, _) => Text('${v.round()}', style: style),
+    // The spoken value is always the final one: a screen reader must not
+    // hear the count-up's intermediate numbers. Under reduced motion
+    // there is no count-up at all.
+    return Semantics(
+      label: '$value',
+      child: ExcludeSemantics(
+        child: AppMotion.reduced(context)
+            ? Text('$value', style: style)
+            : TweenAnimationBuilder<double>(
+                tween: Tween(end: value.toDouble()),
+                duration: duration,
+                curve: AppMotion.emphasized,
+                builder: (context, v, _) => Text('${v.round()}', style: style),
+              ),
+      ),
     );
   }
 }
@@ -29,6 +39,12 @@ class TapScale extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double scale;
   final bool haptic;
+  final String? semanticLabel;
+  final String? semanticHint;
+  final bool? semanticSelected;
+  /// Minimum hit target (dp) around a smaller visual, per the 48dp
+  /// accessibility standard; the visual itself does not grow.
+  final double? minTarget;
 
   const TapScale({
     super.key,
@@ -37,6 +53,10 @@ class TapScale extends StatefulWidget {
     this.onLongPress,
     this.scale = 0.95,
     this.haptic = true,
+    this.semanticLabel,
+    this.semanticHint,
+    this.semanticSelected,
+    this.minTarget,
   });
 
   @override
@@ -52,6 +72,20 @@ class _TapScaleState extends State<TapScale> {
 
   @override
   Widget build(BuildContext context) {
+    final child = _gesture(context);
+    if (widget.semanticLabel == null) return child;
+    return Semantics(
+      button: true,
+      selected: widget.semanticSelected,
+      label: widget.semanticLabel,
+      hint: widget.semanticHint,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: ExcludeSemantics(child: child),
+    );
+  }
+
+  Widget _gesture(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (widget.onTap == null && widget.onLongPress == null) ? null : (_) => _set(true),
@@ -70,10 +104,20 @@ class _TapScaleState extends State<TapScale> {
               widget.onLongPress!();
             },
       child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: AppMotion.fast,
+        // Press-shrink is motion too: under reduced motion the haptic and
+        // the tap still land, the shrink does not happen.
+        scale: _down && !AppMotion.reduced(context) ? widget.scale : 1,
+        duration: AppMotion.perhaps(context, AppMotion.fast),
         curve: Curves.easeOut,
-        child: widget.child,
+        child: widget.minTarget == null
+            ? widget.child
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: widget.minTarget!,
+                  minHeight: widget.minTarget!,
+                ),
+                child: Center(child: widget.child),
+              ),
       ),
     );
   }
@@ -84,7 +128,7 @@ class Celebration {
   static void burst(BuildContext context, {List<Color>? colors, int count = 70}) {
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+    if (AppMotion.reduced(context)) return;
     HapticFeedback.mediumImpact();
     late OverlayEntry entry;
     entry = OverlayEntry(
@@ -210,4 +254,30 @@ class _BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BurstPainter old) => old.t != t;
+}
+
+/// The spinner that appears inside a button while its work is running.
+///
+/// The app had three of these, hand-written each time, at 18dp, 20dp and 22dp,
+/// with the stroke written out by hand each time too. Same object, same job,
+/// three sizes — which is how a UI stops feeling like one thing without anyone
+/// being able to say why.
+///
+/// The colour defaults to whatever the button's own foreground is, so a
+/// spinner inside a filled pen-coloured button is paper-coloured and one inside
+/// a plain button is pen-coloured, without either call site having to know.
+class ButtonSpinner extends StatelessWidget {
+  final Color? color;
+  final double size;
+  const ButtonSpinner({super.key, this.color, this.size = 20});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: color ?? DefaultTextStyle.of(context).style.color,
+        ),
+      );
 }

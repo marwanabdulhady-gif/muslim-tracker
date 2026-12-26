@@ -2,7 +2,23 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!--
+      SCHEDULE_EXACT_ALARM used to be declared here. It was never used.
+
+      Every notification in this app is scheduled with
+      AndroidScheduleMode.inexactAllowWhileIdle (notification_service.dart, three
+      call sites), deliberately — the code says so in as many words, because an
+      exact alarm for a prayer reminder is not worth asking the user for a
+      special permission.
+
+      Declaring it anyway was the worst of both: the app asked for a permission
+      it did not use, which Google Play reviews hard and which a privacy-first
+      app has no business asking for. Removed.
+
+      If somebody ever does add exact alarms — and there is a real case for a
+      prayer adhan that is late by minutes — put this line back in the same
+      commit that changes the schedule mode, and nowhere else.
+    -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Expense tracker: read bank messages on the phone, only if the user turns it on -->
@@ -38,6 +54,24 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Receive text shared from other apps (WhatsApp, SMS, browser).
+                 No permission: the user picks us in the system share sheet. -->
+            <intent-filter android:label="Korrasti">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <!-- AI-assistant proposal links: muslimtracker://add-expense?...
+                 A link only proposes; the app shows it for confirmation. -->
+            <intent-filter android:label="Korrasti">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="muslimtracker" android:host="add-expense"/>
+                <data android:scheme="muslimtracker" android:host="add-task"/>
+                <data android:scheme="muslimtracker" android:host="add-health"/>
+                <data android:scheme="muslimtracker" android:host="bank-message"/>
             </intent-filter>
         </activity>
         <!-- Home-screen widget: today at a glance -->

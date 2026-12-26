@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
+import '../../theme/app_tokens.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../theme/app_palette.dart';
 import '../ui/islamic_pattern.dart';
@@ -130,7 +132,7 @@ class _StitchedFrame extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14));
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.md));
     final path = Path()..addRRect(r);
     final pen = Sketch.pen(color, width: 1.4);
     for (final m in path.computeMetrics()) {
@@ -155,22 +157,71 @@ class InkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      enabled: !loading && onPressed != null,
+      label: label,
       onTap: loading ? null : onPressed,
-      child: SketchBorder(
-        color: p.ink,
-        width: 2,
-        seed: 88,
-        fill: p.ink,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: loading
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: p.paper),
-                )
-              : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
+      child: ExcludeSemantics(
+        // 48dp floor in both states: the label measured 43dp tall at 1.0
+        // text and the spinner 46dp — under the app's touch standard.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: GestureDetector(
+            onTap: loading ? null : onPressed,
+            child: SketchBorder(
+              color: p.ink,
+              width: 2,
+              seed: 88,
+              fill: p.ink,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: loading
+                    ? ButtonSpinner(color: p.paper, size: 22)
+                    : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Persistent inline form error for the auth screens.
+///
+/// A SnackBar disappears on a timer and sits far from the fields, so a slow
+/// reader — or a screen reader — can miss why sign-in failed. This note
+/// stays put above the button until the next attempt, and announces itself
+/// as a live region when it appears.
+class AuthErrorNote extends StatelessWidget {
+  final String message;
+  const AuthErrorNote({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: p.margin.withValues(alpha: 0.10),
+          border: Border.all(color: p.margin.withValues(alpha: 0.55)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('⚠', style: context.text.titleMedium?.copyWith(color: p.margin)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4),
+              ),
+            ),
+          ],
         ),
       ),
     );

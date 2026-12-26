@@ -105,6 +105,17 @@
                     android:textSize="12sp" />
 
                 <TextView
+                    android:id="@+id/w_add_expense"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/widget_water_btn"
+                    android:contentDescription="Add expense"
+                    android:gravity="center"
+                    android:text="💸"
+                    android:textSize="14sp" />
+
+                <TextView
                     android:id="@+id/w_add_water"
                     android:layout_width="30dp"
                     android:layout_height="30dp"

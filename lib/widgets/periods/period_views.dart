@@ -8,11 +8,13 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
+import '../../logic/friday.dart';
 import '../../logic/period_summary.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/weekly_engine_provider.dart';
 import '../../providers/reward_term_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -26,6 +28,7 @@ import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
 import '../ui/garden_plot.dart';
+import '../dashboard/friday_cards.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -106,13 +109,13 @@ class PeriodSwitch extends ConsumerWidget {
             setPeriod(ref, v);
           },
           child: AnimatedContainer(
-            duration: AppMotion.medium,
+            duration: AppMotion.perhaps(context, AppMotion.medium),
             curve: AppMotion.emphasized,
             margin: EdgeInsets.only(top: sel ? 0 : 6),
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               color: sel ? tape : tape.withValues(alpha: 0.35),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sm)),
               boxShadow: sel ? [BoxShadow(color: p.shadow, blurRadius: 6, offset: const Offset(0, 2))] : null,
             ),
             child: FittedBox(
@@ -124,7 +127,7 @@ class PeriodSwitch extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Text(label,
                       style: context.text.titleMedium?.copyWith(
-                        color: const Color(0xFF2B2B2B),
+                        color: NoteInk.onPaper,
                         fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
                       )),
                 ],
@@ -136,7 +139,7 @@ class PeriodSwitch extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 10, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 10, AppSpace.page, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -207,7 +210,7 @@ class _PeriodNav extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 18, AppSpace.page, 4),
       child: Row(
         children: [
           arrow(-1, true),
@@ -271,12 +274,12 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             FittedBox(
-              child: Text(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+              child: Text(value, style: context.text.headlineSmall?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
             ),
             Text(label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: context.text.labelMedium?.copyWith(color: const Color(0xFF4A4A4A), height: 1.15)),
+                style: context.text.labelMedium?.copyWith(color: NoteInk.mutedOnPaper, height: 1.15)),
           ],
         ),
       ),
@@ -288,7 +291,7 @@ const _noteColors = [Color(0xFFFFE98A), Color(0xFFBFE8D6), Color(0xFFFFCFD8), Co
 
 Widget _stats(BuildContext context, List<(String, String)> items) {
   return Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 4),
+    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 14, AppSpace.page, 4),
     child: Wrap(
       spacing: 10,
       runSpacing: 14,
@@ -315,8 +318,9 @@ class _PeriodData extends ConsumerWidget {
     final role = ref.watch(userRoleProvider);
     final habits = ref.watch(habitsProvider);
     final anchor = ref.watch(currentDateProvider);
+    final start = ref.watch(weekStartDayProvider);
     ref.watch(dailyEntryProvider); // today's live edits
-    final days = daysOf(period, anchor);
+    final days = daysOf(period, anchor, start: start);
     return ValueListenableBuilder(
       valueListenable: Hive.box<DailyEntry>('daily_entries').listenable(),
       builder: (context, _, __) {
@@ -353,9 +357,16 @@ class WeekView extends ConsumerWidget {
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
               if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
               if (!kid) ('${sum.tasksDone}/${sum.tasksSet}', l10n.get('tasksDone')),
-              ('${sum.hasanat}', l10n.get(kid ? 'hasanat' : rewardTerm.l10nKey)),
+              // A child was shown «حسنات» here and «نجوم» on the main screen —
+              // the one reader who cannot open Settings to change the label was
+              // the one getting the word the app is most careful about.
+              ('${sum.hasanat}', l10n.get(kid ? rewardTerm.kidL10nKey : rewardTerm.l10nKey)),
             ]),
             WeeklyReviewCard(weekStart: sum.days.first),
+            const SizedBox(height: 16),
+            // Friday used to exist only on Friday. In the week it now has its
+            // own card: what the day carries, and its sunnahs for that week.
+            if (!kid) FridayWeekCard(friday: fridayOf(sum.days.first)),
             const SizedBox(height: 18),
             _WeekGrid(sum: sum, rows: rows),
             // حديقة الأعمال — gentle 28-day garden (Forest-like growth,
@@ -446,7 +457,7 @@ class _WeekGrid extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
         decoration: BoxDecoration(
@@ -462,35 +473,51 @@ class _WeekGrid extends ConsumerWidget {
                 const SizedBox(width: 86),
                 for (final d in sum.days)
                   Expanded(
-                    child: TapScale(
-                      onTap: d.isAfter(today) ? null : () => openDay(ref, d),
-                      child: Column(
-                        children: [
-                          Text(shortWeekday(d, lang, DateFormat('E', lang).format),
-                              maxLines: 1, overflow: TextOverflow.clip, style: context.text.labelSmall?.copyWith(color: p.muted)),
-                          Container(
-                            padding: const EdgeInsets.all(1.5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: DateUtils.isSameDay(d, selected) ? p.highlighter : Colors.transparent,
+                    child: Builder(builder: (context) {
+                      // Friday keeps its own colour in the week grid too, so
+                      // the eye finds the day without reading anything.
+                      final isFri = isFriday(d);
+                      final friInk = context.isDark ? CategoryColors.fridayInkDark : CategoryColors.fridayInk;
+                      final friTint = CategoryColors.friday.withValues(alpha: context.isDark ? 0.22 : 0.14);
+                      return TapScale(
+                        onTap: d.isAfter(today) ? null : () => openDay(ref, d),
+                        child: Column(
+                          children: [
+                            Text(shortWeekday(d, lang, DateFormat('E', lang).format),
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                style: context.text.labelSmall?.copyWith(
+                                  color: isFri ? friInk : p.muted,
+                                  fontWeight: isFri ? FontWeight.w800 : FontWeight.w500,
+                                )),
+                            Container(
+                              padding: const EdgeInsets.all(1.5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: DateUtils.isSameDay(d, selected)
+                                    ? p.highlighter
+                                    : (isFri ? friTint : Colors.transparent),
+                              ),
+                              child: SketchRing(
+                                progress: sum.progressOn(d),
+                                size: 30,
+                                stroke: isFri ? 2.4 : 2,
+                                color: isFri ? CategoryColors.friday : p.pen,
+                                track: p.border.withValues(alpha: 0.4),
+                                seed: d.day,
+                                child: Text('${d.day}',
+                                    style: context.text.labelLarge?.copyWith(
+                                      color: isFri ? friInk : p.ink,
+                                      fontWeight: DateUtils.isSameDay(d, today) || isFri ? FontWeight.w900 : FontWeight.w600,
+                                    )),
+                              ),
                             ),
-                            child: SketchRing(
-                              progress: sum.progressOn(d),
-                              size: 30,
-                              stroke: 2,
-                              color: p.pen,
-                              track: p.border.withValues(alpha: 0.4),
-                              seed: d.day,
-                              child: Text('${d.day}',
-                                  style: context.text.labelLarge?.copyWith(
-                                    color: p.ink,
-                                    fontWeight: DateUtils.isSameDay(d, today) ? FontWeight.w900 : FontWeight.w600,
-                                  )),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                            Text(isFri ? '★' : ' ',
+                                style: TextStyle(fontSize: 11, color: isFri ? friInk : Colors.transparent)),
+                          ],
+                        ),
+                      );
+                    }),
                   ),
               ],
             ),
@@ -663,7 +690,7 @@ class _Titled extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 0, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -769,7 +796,7 @@ class _MonthCalendar extends ConsumerWidget {
                 margin: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: hasEntry ? Color.lerp(p.card, p.pen, 0.06 + prog * 0.3) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                   border: isToday ? Border.all(color: p.margin, width: 1.6) : null,
                 ),
                 child: Center(
@@ -797,7 +824,7 @@ class _MonthCalendar extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
         decoration: BoxDecoration(

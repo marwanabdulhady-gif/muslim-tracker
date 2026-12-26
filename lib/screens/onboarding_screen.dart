@@ -21,6 +21,7 @@ import '../widgets/ui/motion.dart';
 import '../widgets/ui/city_map.dart';
 import '../services/location_service.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../widgets/onboarding/persona_picker.dart';
 
 /// First-run setup, written like the first pages of a new journal:
 /// 1) who it's for  2) which habits to track (start small)  3) your city.
@@ -43,7 +44,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final steps = _steps;
     final i = steps.indexOf(_step);
     if (i < steps.length - 1) {
-      setState(() => _step = steps[i + 1]);
+      final goingTo = steps[i + 1];
+      setState(() {
+        // A woman's journal starts with the two areas only she has: her home
+        // and looking after herself (both can be turned off in one tap).
+        if (goingTo == 1) {
+          _habits = {
+            ...Habit.starter,
+            if (ref.read(userRoleProvider) == UserRole.adultFemale) ...[Habit.household, Habit.care],
+          };
+        }
+        _step = goingTo;
+      });
     } else {
       if (!_isKid) ref.read(habitsProvider.notifier).set(_habits);
       ref.read(onboardedProvider.notifier).complete();
@@ -70,7 +82,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _ => const _CityStep(),
     };
 
-    return Scaffold(
+    // UX: system back steps back through onboarding instead of leaving the
+    // app mid-setup; on the first step it exits as usual.
+    return PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
       body: PaperBackground(
         kind: _step == 1 ? PaperKind.dots : PaperKind.ruled,
         child: SafeArea(
@@ -78,7 +97,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             children: [
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 520),
+                  duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.page,
                   transitionBuilder: (c, a) => PageTurn(animation: a, child: c),
                   layoutBuilder: (cur, prev) => Stack(children: [...prev, if (cur != null) cur]),
                   child: KeyedSubtree(key: ValueKey(_step), child: page),
@@ -98,13 +117,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         children: List.generate(steps.length, (i) {
                           final on = i == index;
                           return AnimatedContainer(
-                            duration: AppMotion.medium,
+                            duration: AppMotion.perhaps(context, AppMotion.medium),
                             margin: const EdgeInsets.symmetric(horizontal: 4),
                             width: on ? 22 : 8,
                             height: 8,
                             decoration: BoxDecoration(
                               color: on ? p.pen : p.border,
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                           );
                         }),
@@ -121,6 +140,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -136,7 +156,7 @@ class _WelcomeStep extends ConsumerWidget {
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 28, 24, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 28, AppSpace.page, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -147,11 +167,12 @@ class _WelcomeStep extends ConsumerWidget {
                 .fadeIn(),
           ),
           const SizedBox(height: 22),
-          Text(l10n.get('welcomeTitle'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 140),
-          const SizedBox(height: 8),
-          Text(l10n.get('welcomeSub'), style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.6)),
-          const SizedBox(height: 28),
+          PageHeading(title: l10n.get('welcomeTitle'), subtitle: l10n.get('welcomeSub'), centered: true, bottomGap: 4),
+          // Saying the length up front is the cheapest completion win there is:
+          // the questions stay exactly the same, but nobody is walking into an
+          // unknown. Three steps, about half a minute, and we hold to it.
+          const OnboardTimeNote(),
+          const SizedBox(height: 24),
           Text(l10n.get('whoAreYou'), style: context.text.headlineSmall),
           const SizedBox(height: 12),
           Row(
@@ -178,6 +199,15 @@ class _WelcomeStep extends ConsumerWidget {
               ],
             ],
           ),
+          const SizedBox(height: 30),
+          // Who the coach is to her and how they look. Deliberately on the
+          // step that already exists rather than on a new screen of its own —
+          // onboarding research puts the healthy ceiling at two to four
+          // screens, and every extra one before the first useful moment costs
+          // real completions. It earns its place by showing her the words
+          // change as she taps, and it can be waved past in one tap.
+          const CoachPersonaPicker(),
+          const CoachPersonaSkip(),
         ],
       ),
     );
@@ -194,19 +224,14 @@ class _HabitsStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final female = ref.watch(userRoleProvider) == UserRole.adultFemale;
     final metas = HabitMeta.forRole(female: female);
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(48, 24, 20, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 24, AppSpace.page, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.get('myHabits'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 110),
-          const SizedBox(height: 6),
-          Text(l10n.get('myHabitsSub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 18),
+          PageHeading(title: l10n.get('myHabits'), subtitle: l10n.get('myHabitsSub'), bottomGap: 2),
           HabitGrid(
             metas: metas,
             selected: selected,
@@ -244,7 +269,11 @@ class HabitGrid extends StatelessWidget {
           for (final m in metas)
             SizedBox(
               width: w,
-              child: TapScale(
+              child: Semantics(
+                button: true,
+                selected: selected.contains(m.id),
+                label: l10n.get(m.labelKey()),
+                child: TapScale(
                 onTap: () => onToggle(m.id),
                 child: AnimatedOpacity(
                   duration: AppMotion.medium,
@@ -287,6 +316,7 @@ class HabitGrid extends StatelessWidget {
                     ),
                   ),
                 ),
+                ),
               ),
             ),
         ],
@@ -303,17 +333,12 @@ class _CityStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 24, 20, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 24, AppSpace.page, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.get('myCity'), style: context.text.displaySmall),
-          Squiggle(color: p.margin, width: 100),
-          const SizedBox(height: 6),
-          Text(l10n.get('myCitySub'), style: context.text.titleMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 16),
+          PageHeading(title: l10n.get('myCity'), subtitle: l10n.get('myCitySub'), bottomGap: 0),
           const CityMap(height: 220),
           const SizedBox(height: 14),
           const CityPicker(),
@@ -341,6 +366,24 @@ class CityPicker extends ConsumerWidget {
       children: [
         TapScale(
           onTap: () async {
+            // Permission priming: explain the value in plain words before
+            // the OS prompt appears, and name the no-permission way out.
+            // Already granted -> no dialog, straight to the fix.
+            if (!await LocationService.hasPermission()) {
+              if (!context.mounted) return;
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: Text('📍 ${l10n.get('locationAskTitle')}'),
+                  content: Text(l10n.get('locationAskBody')),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('locationAskManual'))),
+                    FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('locationAskAllow'))),
+                  ],
+                ),
+              );
+              if (ok != true) return;
+            }
             final r = await LocationService.currentCity();
             if (r.city != null) {
               ref.read(cityProvider.notifier).set(r.city!);
@@ -355,7 +398,7 @@ class CityPicker extends ConsumerWidget {
             width: current.isCustom ? 2.2 : 1.6,
             seed: 3,
             fill: current.isCustom ? p.highlighter : CategoryColors.knowledge.withValues(alpha: 0.08),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
             child: Text(
               current.isCustom ? '📍 ${l10n.get('myLocation')}' : '📍 ${l10n.get('useMyLocation')}',
               style: context.text.titleSmall?.copyWith(color: current.isCustom ? p.pen : CategoryColors.knowledge),
@@ -370,7 +413,7 @@ class CityPicker extends ConsumerWidget {
               width: c.id == current.id ? 2.2 : 1.2,
               seed: c.id.length,
               fill: c.id == current.id ? p.highlighter : null,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
               child: Text(
                 c.name(lang),
                 style: context.text.titleSmall?.copyWith(color: c.id == current.id ? p.pen : p.ink),
@@ -405,14 +448,14 @@ class PrayerTimesPreview extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('🕌 ${city.name(lang)}', style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614))),
+          Text('🕌 ${city.name(lang)}', style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper)),
           const SizedBox(height: 6),
           for (final r in rows)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  Expanded(child: Text(l10n.get(r.$1), style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)))),
+                  Expanded(child: Text(l10n.get(r.$1), style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper))),
                   Text(hm(r.$2), style: context.text.titleMedium?.copyWith(color: const Color(0xFF5A4D2A))),
                 ],
               ),
@@ -435,7 +478,11 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return TapScale(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: TapScale(
       onTap: onTap,
       child: SketchBorder(
         color: selected ? p.pen : p.border,
@@ -456,6 +503,7 @@ class _Choice extends StatelessWidget {
                 style: context.text.titleSmall?.copyWith(color: selected ? p.pen : p.ink, fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
           ],
         ),
+      ),
       ),
     );
   }

@@ -73,9 +73,20 @@ jobs:
         OUT=$(flutter analyze --no-fatal-infos 2>&1)
         CODE=$?
         echo "$OUT"
+        # Emit every error and warning as a GitHub annotation as well as a PR
+        # comment. Annotations are readable through the checks API, which keeps
+        # working when the job-log blob host does not — it has returned EOF on
+        # every attempt from this network, and a comment can be missed or
+        # mistaken for an older one. A failure you cannot read is a failure you
+        # cannot fix.
+        if [ "$CODE" -ne 0 ]; then
+          echo "$OUT" | grep -E "error •|warning •" | head -n 40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+        fi
         if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
           {
-            echo "### flutter analyze failed (exit $CODE)"
+            echo "### flutter analyze failed (exit $CODE) on ${GITHUB_SHA:0:7}"
             echo '```'
             echo "$OUT" | grep -E "error •|warning •|error -|warning -" | head -n 80
             echo '--- last 40 lines ---'
@@ -86,8 +97,36 @@ jobs:
         fi
         exit $CODE
 
+    # Same idea as Analyze above: the job log blob host is unreachable from
+    # some networks, so a failing run posts the failing tests on the PR.
     - name: Test
-      run: flutter test
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set +e
+        OUT=$(flutter test --reporter expanded 2>&1)
+        CODE=$?
+        echo "$OUT"
+        # Annotations too, for the same reason as Analyze above.
+        if [ "$CODE" -ne 0 ]; then
+          echo "$OUT" | grep -E "\[E\]|Expected:|Actual:|Which:|TestFailure|Exception" | head -n 40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+        fi
+        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          {
+            echo "### flutter test failed (exit $CODE) on ${GITHUB_SHA:0:7}"
+            echo '```'
+            echo "$OUT" | grep -E "\[E\]|Expected:|Actual:|Which:|TestFailure|Exception|failed" | head -n 120
+            echo '--- exception context and last 400 lines ---'
+            echo "$OUT" | grep -n -B 8 -A 35 -E 'EXCEPTION CAUGHT|The following TestFailure|Expected:|Actual:|Which:' | head -n 240
+            echo '--- last 400 lines ---'
+            echo "$OUT" | tail -n 400
+            echo '```'
+          } > /tmp/test-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/test-comment.md || true
+        fi
+        exit $CODE
 
     # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
     # Official google/osv-scanner-action — install.sh was removed in v2.x, so

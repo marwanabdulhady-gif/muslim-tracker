@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
-import '../../l10n/app_localizations.dart';
+import '../../l10n/gen_lookup.dart';
 import '../../logic/day_score.dart';
 import '../../logic/period_summary.dart';
 import '../../models/daily_entry.dart';
@@ -62,32 +62,32 @@ class _SavedDaysNoteState extends ConsumerState<SavedDaysNote> {
         final days = recordedDays(HistoryRepo.forRole(role), role);
         // Nothing to bring back, or today is already in use.
         if (days.isEmpty || !days.first.isBefore(today)) return const SizedBox.shrink();
-        final l10n = AppLocalizations.of(context);
+        final l10n = context.genL10n;
         final lang = ref.watch(localeProvider).languageCode;
         final last = westernDigits(DateFormat('d MMMM', lang).format(days.first));
-        const ink = Color(0xFF2B2B2B);
+        const ink = NoteInk.onPaper;
         return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 16, AppSpace.page, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 16, AppSpace.page, 4),
           child: StickyNote(
             color: const Color(0xFFDDF3E4),
             angle: 0,
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 14),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(l10n.get('savedDaysTitle'), style: context.text.titleLarge?.copyWith(color: ink)),
+                      Text(l10n.savedDaysTitle, style: context.text.titleLarge?.copyWith(color: ink)),
                       const SizedBox(height: 4),
                       Text(
-                        l10n.fmt('savedDaysBody', {'n': days.length, 'last': last}),
+                        l10n.savedDaysBody(last, days.length),
                         style: context.text.bodyLarge?.copyWith(color: ink, height: 1.4),
                       ),
                     ]),
                   ),
                   IconButton(
-                    tooltip: l10n.get('insDismiss'),
+                    tooltip: l10n.insDismiss,
                     visualDensity: VisualDensity.compact,
                     icon: const Doodle(Icons.close_rounded, size: 18, color: Color(0xFF8A8478)),
                     onPressed: () => setState(_seen),
@@ -95,7 +95,7 @@ class _SavedDaysNoteState extends ConsumerState<SavedDaysNote> {
                 ]),
                 const SizedBox(height: 10),
                 InkButton(
-                  label: l10n.get('savedDaysOpen'),
+                  label: l10n.savedDaysOpen,
                   onPressed: () {
                     _seen();
                     ref.read(currentDateProvider.notifier).state = days.first;

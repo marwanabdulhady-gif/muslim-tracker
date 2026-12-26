@@ -5,6 +5,147 @@ import 'base.dart';
 /// Who the figure represents.
 enum FigureStyle { man, woman, kid }
 
+/// What the coach wears on their head.
+///
+/// Hijab is not one thing and neither is men's dress — the research on modest
+/// representation is explicit that a single preset is tokenism. These are the
+/// variants that actually change the drawing; anything that would not look
+/// different is not offered as a choice, because a choice that changes nothing
+/// is worse than no choice at all.
+enum CoachHeadwear {
+  /// طرحة — a scarf framing the face (the app's original drawing).
+  scarf,
+
+  /// خمار — longer, falling past the shoulders.
+  khimar,
+
+  /// أميرة — a two-piece amira, rounder and closer to the head.
+  amira,
+
+  /// مكشوف — no head cover. Offered deliberately: forcing one is as
+  /// disrespectful as refusing to offer any.
+  bare,
+
+  /// طاقية / كوفية — the cap the man figure already wore.
+  kufi,
+
+  /// شماغ — the red-and-white Gulf cloth, draped.
+  shemagh,
+
+  /// غترة — the plain white Gulf cloth.
+  ghutra,
+
+  /// عمامة — a turban.
+  imama,
+
+  /// شعر بس — hair, nothing on the head.
+  hairOnly,
+}
+
+/// How the coach is dressed: headwear plus the colour of the garment.
+class CoachDress {
+  final CoachHeadwear head;
+  final Color body;
+  final Color bodyShade;
+  final Color headColor;
+  final Color headShade;
+  const CoachDress({
+    required this.head,
+    required this.body,
+    required this.bodyShade,
+    required this.headColor,
+    required this.headShade,
+  });
+}
+
+const _cream = Color(0xFFE9D9C7);
+const _creamShade = Color(0xFFD9C6B1);
+
+/// The drawing for one of the look ids the user can pick in onboarding.
+///
+/// Kept here rather than in the logic layer so the painter stays free of any
+/// dependency on the app's models. The ids are stable strings; renaming one
+/// would silently reset somebody's chosen appearance.
+CoachDress coachDressFor(String? id) {
+  switch (id) {
+    // ---- women ----
+    case 'khimar':
+      return const CoachDress(
+          head: CoachHeadwear.khimar, body: Color(0xFF8E6F86), bodyShade: Color(0xFF745A6D), headColor: Color(0xFF6E5A72), headShade: Color(0xFF584760));
+    case 'amira':
+      return const CoachDress(
+          head: CoachHeadwear.amira, body: Color(0xFFB08594), bodyShade: Color(0xFF93697A), headColor: Color(0xFFCFD9D2), headShade: Color(0xFFB3C0B7));
+    case 'plain':
+      return const CoachDress(
+          head: CoachHeadwear.bare, body: Color(0xFFC98A98), bodyShade: Color(0xFFA96F7D), headColor: _cream, headShade: _creamShade);
+    case 'abaya':
+      return const CoachDress(
+          head: CoachHeadwear.khimar, body: Color(0xFF3F3A46), bodyShade: Color(0xFF2E2A34), headColor: Color(0xFF4A4451), headShade: Color(0xFF37323D));
+    case 'jalabiya':
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFF9DB4C2), bodyShade: Color(0xFF7F98A8), headColor: Color(0xFFE7E0D2), headShade: Color(0xFFD2C9B7));
+    case 'jellabaF':
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFFD9A441), bodyShade: Color(0xFFB9873A), headColor: Color(0xFFEFE6D5), headShade: Color(0xFFD9CCB4));
+    case 'qaftan':
+      return const CoachDress(
+          head: CoachHeadwear.amira, body: Color(0xFF2E7D6B), bodyShade: Color(0xFF226154), headColor: Color(0xFFE4D9C4), headShade: Color(0xFFCFC1A8));
+    case 'blousa':
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFF6E86A8), bodyShade: Color(0xFF566C8B), headColor: Color(0xFFEDE3D3), headShade: Color(0xFFD6C9B4));
+    case 'jebba':
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFFB4553F), bodyShade: Color(0xFF93432F), headColor: Color(0xFFF0E5D2), headShade: Color(0xFFDCCDB4));
+    case 'libyanDress':
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFF4E7A5C), bodyShade: Color(0xFF3A5E46), headColor: Color(0xFFE9DCC6), headShade: Color(0xFFD3C2A8));
+    case 'thob':
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFF3E5C86), bodyShade: Color(0xFF2E4666), headColor: Color(0xFFDFE6EC), headShade: Color(0xFFC3CED8));
+    case 'shawl':
+      return const CoachDress(
+          head: CoachHeadwear.khimar, body: Color(0xFF9B7BA8), bodyShade: Color(0xFF7D6288), headColor: Color(0xFFB9A2C4), headShade: Color(0xFF9B83A8));
+    // ---- men ----
+    case 'plainM':
+      return const CoachDress(
+          head: CoachHeadwear.hairOnly, body: Color(0xFF7C8A99), bodyShade: Color(0xFF606E7C), headColor: _hair, headShade: _hair);
+    case 'beard':
+      return const CoachDress(
+          head: CoachHeadwear.kufi, body: Color(0xFF8FA58A), bodyShade: Color(0xFF6E8569), headColor: Color(0xFFEDEAE1), headShade: Color(0xFFD8D2C4));
+    case 'thobeShemagh':
+      return const CoachDress(
+          head: CoachHeadwear.shemagh, body: Color(0xFFF2EFE7), bodyShade: Color(0xFFD9D4C6), headColor: Color(0xFFC0483F), headShade: Color(0xFF8E332C));
+    case 'thobeGhutra':
+      return const CoachDress(
+          head: CoachHeadwear.ghutra, body: Color(0xFFF4F1EA), bodyShade: Color(0xFFDDD8CC), headColor: Color(0xFFFAF8F3), headShade: Color(0xFFDED8CB));
+    case 'galabiya':
+      return const CoachDress(
+          head: CoachHeadwear.kufi, body: Color(0xFFB9C4A8), bodyShade: Color(0xFF95A283), headColor: Color(0xFFEDEAE1), headShade: Color(0xFFD8D2C4));
+    case 'jellabaM':
+      return const CoachDress(
+          head: CoachHeadwear.kufi, body: Color(0xFF5B7C8D), bodyShade: Color(0xFF45606E), headColor: Color(0xFFE4DED0), headShade: Color(0xFFCDC5B2));
+    case 'gandora':
+      return const CoachDress(
+          head: CoachHeadwear.kufi, body: Color(0xFF7E8AA8), bodyShade: Color(0xFF626D89), headColor: Color(0xFFEDEAE1), headShade: Color(0xFFD8D2C4));
+    case 'jebbaM':
+      return const CoachDress(
+          head: CoachHeadwear.kufi, body: Color(0xFFC9B79A), bodyShade: Color(0xFFA69378), headColor: Color(0xFFEFE7D6), headShade: Color(0xFFD8CCB4));
+    case 'libyanM':
+      return const CoachDress(
+          head: CoachHeadwear.kufi, body: Color(0xFF6E8A72), bodyShade: Color(0xFF556D59), headColor: Color(0xFFE9E3D5), headShade: Color(0xFFD2CBB9));
+    case 'shemagh':
+      return const CoachDress(
+          head: CoachHeadwear.shemagh, body: Color(0xFF6E7A8A), bodyShade: Color(0xFF565F6C), headColor: Color(0xFFC0483F), headShade: Color(0xFF8E332C));
+    case 'imama':
+      return const CoachDress(
+          head: CoachHeadwear.imama, body: Color(0xFF4F5B6B), bodyShade: Color(0xFF3C4551), headColor: Color(0xFFE8E2D4), headShade: Color(0xFFCFC7B5));
+    case 'scarf':
+    default:
+      return const CoachDress(
+          head: CoachHeadwear.scarf, body: Color(0xFFC98A98), bodyShade: Color(0xFFA96F7D), headColor: _cream, headShade: _creamShade);
+  }
+}
+
 // -------------------------------------------------------------------------
 // Praying figure (side view): qiyam → ruku → qiyam → sujood → jalsa → sujood
 // -------------------------------------------------------------------------
@@ -257,9 +398,12 @@ enum CoachMood {
   care,
 }
 
-IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm]) => (canvas, size, t, done, c) {
+IlloPainterFn coachPainter(FigureStyle style,
+        [CoachMood mood = CoachMood.calm, CoachDress? dress]) =>
+    (canvas, size, t, done, c) {
       final woman = style == FigureStyle.woman;
-      final sleeve = woman ? const Color(0xFFB07482) : const Color(0xFF6E8569);
+      final d = dress ?? coachDressFor(null);
+      final sleeve = d.bodyShade;
 
       // body language per mood: hop, head tilt
       final (double bob, double tilt) = switch (mood) {
@@ -284,9 +428,9 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm])
         _arm(canvas, const Offset(65, 70), Offset(78, 40 + lift), sleeve);
       }
       if (woman) {
-        _coachWomanBody(canvas);
+        _coachWomanBody(canvas, d);
       } else {
-        _coachManBody(canvas);
+        _coachManBody(canvas, d);
       }
       // head turns around the neck
       final pivot = Offset(50, woman ? 66 : 58);
@@ -295,9 +439,9 @@ IlloPainterFn coachPainter(FigureStyle style, [CoachMood mood = CoachMood.calm])
       canvas.rotate(tilt);
       canvas.translate(-pivot.dx, -pivot.dy);
       if (woman) {
-        _coachWomanHead(canvas);
+        _coachWomanHead(canvas, d);
       } else {
-        _coachManHead(canvas);
+        _coachManHead(canvas, d);
       }
       canvas.restore();
 
@@ -397,10 +541,8 @@ void _heart(Canvas canvas, Offset c, double r, Color color) {
   canvas.drawPath(p, fillP(color));
 }
 
-void _coachManBody(Canvas canvas) {
-  const thobe = Color(0xFF8FA58A); // sage
-  const placket = Color(0xFF6E8569);
-  // body: long tunic, slightly flared
+void _coachManBody(Canvas canvas, CoachDress d) {
+  // body: long tunic, slightly flared, in the colour of his garment
   canvas.drawPath(
       Path()
         ..moveTo(26, 100)
@@ -408,8 +550,8 @@ void _coachManBody(Canvas canvas) {
         ..quadraticBezierTo(50, 60, 67, 66)
         ..quadraticBezierTo(75, 72, 74, 100)
         ..close(),
-      fillP(thobe));
-  canvas.drawRect(const Rect.fromLTWH(48.6, 64, 2.8, 36), fillP(placket));
+      fillP(d.body));
+  canvas.drawRect(const Rect.fromLTWH(48.6, 64, 2.8, 36), fillP(d.bodyShade));
   // neck
   canvas.drawRect(const Rect.fromLTWH(45.5, 56, 9, 8), fillP(_skin));
   canvas.drawPath(
@@ -419,26 +561,32 @@ void _coachManBody(Canvas canvas) {
         ..lineTo(56, 65)
         ..quadraticBezierTo(50, 70, 44, 65)
         ..close(),
-      fillP(placket));
+      fillP(d.bodyShade));
 }
 
-void _coachManHead(Canvas canvas) {
-  const kufi = Color(0xFFEDEAE1);
+void _coachManHead(Canvas canvas, CoachDress d) {
+  final hc = d.headColor;
+  final hs = d.headShade;
   // head (no features), ears
   canvas.drawOval(Rect.fromCenter(center: const Offset(50, 42), width: 25, height: 29), fillP(_skin));
   canvas.drawOval(Rect.fromCenter(center: const Offset(37.6, 44), width: 4.5, height: 7), fillP(_skin));
   canvas.drawOval(Rect.fromCenter(center: const Offset(62.4, 44), width: 4.5, height: 7), fillP(_skin));
-  // short beard along the jaw
-  canvas.drawPath(
-      Path()
-        ..moveTo(38.6, 46)
-        ..quadraticBezierTo(39.5, 55.5, 50, 56.5)
-        ..quadraticBezierTo(60.5, 55.5, 61.4, 46)
-        ..quadraticBezierTo(58, 52.5, 50, 53.2)
-        ..quadraticBezierTo(42, 52.5, 38.6, 46)
-        ..close(),
-      fillP(_hair.withValues(alpha: 0.92)));
-  // hair showing under the cap
+
+  // beard along the jaw, kept for every male look: the beard is not what is
+  // being chosen here, the headwear is.
+  if (d.head != CoachHeadwear.hairOnly) {
+    canvas.drawPath(
+        Path()
+          ..moveTo(38.6, 46)
+          ..quadraticBezierTo(39.5, 55.5, 50, 56.5)
+          ..quadraticBezierTo(60.5, 55.5, 61.4, 46)
+          ..quadraticBezierTo(58, 52.5, 50, 53.2)
+          ..quadraticBezierTo(42, 52.5, 38.6, 46)
+          ..close(),
+        fillP(_hair.withValues(alpha: 0.92)));
+  }
+
+  // hair showing
   canvas.drawPath(
       Path()
         ..moveTo(37.6, 40)
@@ -448,28 +596,102 @@ void _coachManHead(Canvas canvas) {
         ..lineTo(40, 36)
         ..close(),
       fillP(_hair));
-  // kufi
-  canvas.drawPath(
-      Path()
-        ..moveTo(38, 33)
-        ..quadraticBezierTo(39, 21, 50, 20.5)
-        ..quadraticBezierTo(61, 21, 62, 33)
-        ..quadraticBezierTo(50, 30.5, 38, 33)
-        ..close(),
-      fillP(kufi));
-  canvas.drawPath(
-      Path()
-        ..moveTo(38, 33)
-        ..quadraticBezierTo(50, 30.5, 62, 33)
-        ..lineTo(62, 34.6)
-        ..quadraticBezierTo(50, 32, 38, 34.6)
-        ..close(),
-      fillP(const Color(0xFFD8D2C4)));
+
+  switch (d.head) {
+    case CoachHeadwear.hairOnly:
+      canvas.drawPath(
+          Path()
+            ..moveTo(36, 42)
+            ..quadraticBezierTo(35, 26, 50, 25)
+            ..quadraticBezierTo(65, 26, 64, 42)
+            ..quadraticBezierTo(60, 33, 50, 32.5)
+            ..quadraticBezierTo(40, 33, 36, 42)
+            ..close(),
+          fillP(_hair));
+    case CoachHeadwear.shemagh:
+    case CoachHeadwear.ghutra:
+      // the cloth: over the head and falling at both sides
+      canvas.drawPath(
+          Path()
+            ..moveTo(34, 62)
+            ..quadraticBezierTo(30, 38, 40, 26)
+            ..quadraticBezierTo(50, 18, 60, 26)
+            ..quadraticBezierTo(70, 38, 66, 62)
+            ..lineTo(61, 60)
+            ..quadraticBezierTo(64, 42, 60, 33)
+            ..quadraticBezierTo(50, 28, 40, 33)
+            ..quadraticBezierTo(36, 42, 39, 60)
+            ..close(),
+          fillP(hc));
+      // the عقال, the black cord that holds it
+      canvas.drawPath(
+          Path()
+            ..moveTo(37, 31)
+            ..quadraticBezierTo(50, 26, 63, 31)
+            ..lineTo(63, 34)
+            ..quadraticBezierTo(50, 29, 37, 34)
+            ..close(),
+          fillP(const Color(0xFF3A3A3A)));
+      if (d.head == CoachHeadwear.shemagh) {
+        // the checks, as a few strokes rather than a pattern tile
+        final stroke = Paint()
+          ..color = hs
+          ..strokeWidth = 1.6;
+        for (var i = 0; i < 3; i++) {
+          final y = 36.0 + i * 8;
+          canvas.drawLine(Offset(33.5, y), Offset(38.5, y), stroke);
+          canvas.drawLine(Offset(61.5, y), Offset(66.5, y), stroke);
+        }
+      }
+    case CoachHeadwear.imama:
+      canvas.drawPath(
+          Path()
+            ..moveTo(35, 34)
+            ..quadraticBezierTo(37, 18, 50, 17)
+            ..quadraticBezierTo(63, 18, 65, 34)
+            ..quadraticBezierTo(50, 30, 35, 34)
+            ..close(),
+          fillP(hc));
+      for (var i = 0; i < 2; i++) {
+        final y = 22.0 + i * 5;
+        canvas.drawPath(
+            Path()
+              ..moveTo(37, y)
+              ..quadraticBezierTo(50, y - 3, 63, y)
+              ..lineTo(63, y + 1.6)
+              ..quadraticBezierTo(50, y - 1.4, 37, y + 1.6)
+              ..close(),
+            fillP(hs));
+      }
+    case CoachHeadwear.kufi:
+    case CoachHeadwear.scarf:
+    case CoachHeadwear.khimar:
+    case CoachHeadwear.amira:
+    case CoachHeadwear.bare:
+      // The cap, which is what this figure always wore. The women's headwear
+      // values can only reach here if a look id and a gender disagree, and a
+      // plain cap is a better answer to that than a crash.
+      canvas.drawPath(
+          Path()
+            ..moveTo(38, 33)
+            ..quadraticBezierTo(39, 21, 50, 20.5)
+            ..quadraticBezierTo(61, 21, 62, 33)
+            ..quadraticBezierTo(50, 30.5, 38, 33)
+            ..close(),
+          fillP(hc));
+      canvas.drawPath(
+          Path()
+            ..moveTo(38, 33)
+            ..quadraticBezierTo(50, 30.5, 62, 33)
+            ..lineTo(62, 34.6)
+            ..quadraticBezierTo(50, 32, 38, 34.6)
+            ..close(),
+          fillP(hs));
+  }
 }
 
-void _coachWomanBody(Canvas canvas) {
-  const dress = Color(0xFFC98A98); // dusty pink
-  // long dress
+void _coachWomanBody(Canvas canvas, CoachDress d) {
+  // long dress, in the colour of whatever she chose to wear
   canvas.drawPath(
       Path()
         ..moveTo(24, 100)
@@ -477,38 +699,96 @@ void _coachWomanBody(Canvas canvas) {
         ..quadraticBezierTo(50, 62, 66, 68)
         ..quadraticBezierTo(74, 74, 76, 100)
         ..close(),
-      fillP(dress));
-}
-
-void _coachWomanHead(Canvas canvas) {
-  const hijab = Color(0xFFE9D9C7); // cream
-  const hijabShade = Color(0xFFD9C6B1);
-  // hijab: round over the head, framing the face, draping onto the chest
+      fillP(d.body));
+  // a fold, so the garment reads as cloth rather than a block of colour
   canvas.drawPath(
       Path()
-        ..moveTo(29, 70)
+        ..moveTo(50, 66)
+        ..quadraticBezierTo(46, 80, 47, 100)
+        ..lineTo(53, 100)
+        ..quadraticBezierTo(54, 80, 50, 66)
+        ..close(),
+      fillP(d.bodyShade.withValues(alpha: 0.55)));
+}
+
+void _coachWomanHead(Canvas canvas, CoachDress d) {
+  final hc = d.headColor;
+  final hs = d.headShade;
+
+  // With no cover, the hair is drawn and nothing goes over it. Some women do
+  // not wear one, and a coach that only ever comes wearing one tells them they
+  // were not thought about.
+  if (d.head == CoachHeadwear.bare) {
+    canvas.drawPath(
+        Path()
+          ..moveTo(31, 58)
+          ..quadraticBezierTo(28, 34, 38, 25)
+          ..quadraticBezierTo(50, 16, 62, 25)
+          ..quadraticBezierTo(72, 34, 69, 58)
+          ..quadraticBezierTo(66, 46, 62, 42)
+          ..quadraticBezierTo(50, 38, 38, 42)
+          ..quadraticBezierTo(34, 46, 31, 58)
+          ..close(),
+        fillP(_hair));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25), fillP(_skin));
+    return;
+  }
+
+  if (d.head == CoachHeadwear.amira) {
+    // Amira: a close cap, rounder to the head, with a short shoulder fall.
+    canvas.drawPath(
+        Path()
+          ..moveTo(32, 62)
+          ..quadraticBezierTo(28, 42, 36, 30)
+          ..quadraticBezierTo(50, 20, 64, 30)
+          ..quadraticBezierTo(72, 42, 68, 62)
+          ..quadraticBezierTo(60, 70, 50, 72)
+          ..quadraticBezierTo(40, 70, 32, 62)
+          ..close(),
+        fillP(hc));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 23, height: 26), fillP(_skin));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 23, height: 26),
+        Paint()
+          ..color = hs
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4);
+    canvas.drawPath(
+        Path()
+          ..moveTo(37, 55)
+          ..quadraticBezierTo(50, 65, 63, 55)
+          ..quadraticBezierTo(50, 60, 37, 55)
+          ..close(),
+        fillP(hs));
+    return;
+  }
+
+  // Scarf and khimar share a shape; the khimar simply falls further, which is
+  // the actual difference between them.
+  final khimar = d.head == CoachHeadwear.khimar;
+  final fall = khimar ? 92.0 : 84.0;
+  final shoulder = khimar ? 80.0 : 70.0;
+  canvas.drawPath(
+      Path()
+        ..moveTo(29, shoulder)
         ..quadraticBezierTo(25, 48, 33, 33)
         ..quadraticBezierTo(41, 22, 50, 22)
         ..quadraticBezierTo(59, 22, 67, 33)
-        ..quadraticBezierTo(75, 48, 71, 70)
-        ..quadraticBezierTo(62, 78, 50, 84)
-        ..quadraticBezierTo(38, 78, 29, 70)
+        ..quadraticBezierTo(75, 48, 71, shoulder)
+        ..quadraticBezierTo(62, shoulder + 8, 50, fall)
+        ..quadraticBezierTo(38, shoulder + 8, 29, shoulder)
         ..close(),
-      fillP(hijab));
-  // soft shade where the scarf folds under the chin
+      fillP(hc));
   canvas.drawPath(
       Path()
         ..moveTo(37, 55)
         ..quadraticBezierTo(50, 66, 63, 55)
         ..quadraticBezierTo(50, 61, 37, 55)
         ..close(),
-      fillP(hijabShade));
-  // face (no features)
+      fillP(hs));
   canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25), fillP(_skin));
-  // the scarf's edge around the face
   canvas.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 22, height: 25),
       Paint()
-        ..color = hijabShade
+        ..color = hs
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6);
 }

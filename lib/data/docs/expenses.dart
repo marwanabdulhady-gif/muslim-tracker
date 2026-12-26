@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../logic/bank_sms.dart' show learnedCategoryFor, normalizeMerchantKey;
 import 'synced_doc.dart';
 
 /// A spending category: emoji + l10n key.
@@ -26,6 +27,34 @@ const expenseCategories = [
 
 ExpenseCategory expenseCategory(String id) =>
     expenseCategories.firstWhere((c) => c.id == id, orElse: () => expenseCategories.last);
+
+/// Most recent expense category, so a new manual expense starts where the
+/// user left off instead of a fixed guess (flow-cost audit: one less tap
+/// and decision on repeat spending). Falls back to 'food'.
+String lastUsedCategory(List<Expense> items) =>
+    items.isEmpty ? 'food' : items.last.category;
+
+/// Category for a note the user has spent on before (flow-cost audit
+/// 2026-12-26): typing "قهوة" again used to still cost a category tap
+/// whenever the last expense was something else. The user's own learned
+/// merchant mapping wins; otherwise the most recent expense with the
+/// same normalised note. Null when the note is new — the caller keeps
+/// the last-used default and the user picks as before. Only ever a
+/// default: a manual category tap afterwards always overrides it.
+String? categoryForNote(
+  List<Expense> items,
+  Map<String, String> merchantCats,
+  String note,
+) {
+  final key = normalizeMerchantKey(note);
+  if (key.isEmpty) return null;
+  final learned = learnedCategoryFor(note, merchantCats);
+  if (learned != null) return learned;
+  for (final e in items.reversed) {
+    if (normalizeMerchantKey(e.note) == key) return e.category;
+  }
+  return null;
+}
 
 /// Currencies offered in the picker (the user's choice is saved in the doc).
 const expenseCurrencies = ['SAR', 'EGP', 'AED', 'KWD', 'QAR', 'USD', 'EUR'];
@@ -88,6 +117,8 @@ class ExpensesDoc {
   final bool smsOn; // the user turned on reading bank messages
   final String smsSince; // ISO date: read messages from here on
   final List<String> smsSeen; // fingerprints already added or skipped
+  final String smsSnoozeUntil; // ISO: automatic prompt paused until then
+  final Map<String, String> merchantCats; // learned: merchant key -> category
   const ExpensesDoc({
     this.items = const [],
     this.currency = 'SAR',
@@ -95,6 +126,8 @@ class ExpensesDoc {
     this.smsOn = false,
     this.smsSince = '',
     this.smsSeen = const [],
+    this.smsSnoozeUntil = '',
+    this.merchantCats = const {},
   });
 
   List<Expense> on(String day) => items.where((e) => e.day == day).toList();
@@ -129,6 +162,8 @@ class ExpensesDoc {
     bool? smsOn,
     String? smsSince,
     List<String>? smsSeen,
+    String? smsSnoozeUntil,
+    Map<String, String>? merchantCats,
   }) =>
       ExpensesDoc(
         items: items ?? this.items,
@@ -137,8 +172,15 @@ class ExpensesDoc {
         smsOn: smsOn ?? this.smsOn,
         smsSince: smsSince ?? this.smsSince,
         smsSeen: smsSeen ?? this.smsSeen,
+        smsSnoozeUntil: smsSnoozeUntil ?? this.smsSnoozeUntil,
+        merchantCats: merchantCats ?? this.merchantCats,
       );
 }
+
+/// Compiled once: [money] runs per row inside build(), and a fresh
+/// RegExp per call recompiles the pattern every time.
+final _thousandsSep = RegExp(r'\B(?=(\d{3})+(?!\d))');
+final _trailingZero = RegExp(r'0$');
 
 /// Show money without trailing ".0" ("12", "12.5", "1,250").
 String money(double v) {
@@ -146,8 +188,8 @@ String money(double v) {
   final a = v.abs();
   final whole = a.truncate();
   final cents = ((a - whole) * 100).round();
-  final w = whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  final s = cents == 0 ? w : '$w.${cents.toString().padLeft(2, '0').replaceFirst(RegExp(r'0$'), '')}';
+  final w = whole.toString().replaceAllMapped(_thousandsSep, (_) => ',');
+  final s = cents == 0 ? w : '$w.${cents.toString().padLeft(2, '0').replaceFirst(_trailingZero, '')}';
   return neg ? '-$s' : s;
 }
 
@@ -166,6 +208,9 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
         smsOn: j['smsOn'] as bool? ?? false,
         smsSince: j['smsSince'] as String? ?? '',
         smsSeen: (j['smsSeen'] as List? ?? const []).cast<String>(),
+        smsSnoozeUntil: j['smsSnoozeUntil'] as String? ?? '',
+        merchantCats: (j['merchantCats'] as Map? ?? const {})
+            .map((k, v) => MapEntry('$k', '$v')),
       );
 
   @override
@@ -176,6 +221,8 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
         'smsOn': d.smsOn,
         'smsSince': d.smsSince,
         'smsSeen': d.smsSeen,
+        'smsSnoozeUntil': d.smsSnoozeUntil,
+        'merchantCats': d.merchantCats,
       };
 
   String _newId() => 'x${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
@@ -201,6 +248,12 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
 
   void remove(String id) => save(state.copyWith(items: state.items.where((e) => e.id != id).toList()));
 
+  /// Undo a delete: the same expense, same id, back in the log.
+  void restore(Expense e) {
+    if (state.items.any((x) => x.id == e.id)) return;
+    save(state.copyWith(items: [...state.items, e]));
+  }
+
   void setCurrency(String c) => save(state.copyWith(currency: c));
 
   void setBudget(double b) => save(state.copyWith(monthlyBudget: b < 0 ? 0 : b));
@@ -211,6 +264,37 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
       ));
 
   void setSmsSince(DateTime d) => save(state.copyWith(smsSince: d.toIso8601String()));
+
+  /// "Not now": pause the automatic prompt, keep everything unread.
+  void snoozeSmsUntil(DateTime d) => save(state.copyWith(smsSnoozeUntil: d.toIso8601String()));
+
+  /// Remember the category the user confirmed for a merchant, so the
+  /// next bank message from the same shop arrives pre-categorised the
+  /// way *they* chose — correcting the same merchant every month is
+  /// exactly the friction automatic reading was meant to remove.
+  void learnMerchants(Map<String, String> merchantToCategory) {
+    final next = {...state.merchantCats};
+    var changed = false;
+    merchantToCategory.forEach((merchant, category) {
+      final key = normalizeMerchantKey(merchant);
+      if (key.isEmpty || next[key] == category) return;
+      next[key] = category;
+      changed = true;
+    });
+    if (!changed) return;
+    // Cap the memory; oldest lessons fall off first (insertion order).
+    while (next.length > 200) {
+      next.remove(next.keys.first);
+    }
+    save(state.copyWith(merchantCats: next));
+  }
+
+  /// Forget one learned merchant (the user changed their mind).
+  void forgetMerchant(String merchant) {
+    final key = normalizeMerchantKey(merchant);
+    if (!state.merchantCats.containsKey(key)) return;
+    save(state.copyWith(merchantCats: {...state.merchantCats}..remove(key)));
+  }
 
   /// Bank messages the user decided not to add.
   void skip(Iterable<String> refs) => save(state.copyWith(smsSeen: _seen(refs)));
@@ -225,3 +309,16 @@ final expensesProvider = StateNotifierProvider<ExpensesNotifier, ExpensesDoc>((r
   ref.watch(authUserIdProvider);
   return ExpensesNotifier();
 });
+
+/// The slice money surfaces actually render (flutter_performance: shrink
+/// rebuild scope with `select`). Watching the whole doc rebuilt the panel
+/// and the spending summary on changes they never show — SMS snooze/seen
+/// fingerprints, learned merchants. The record only changes when the items
+/// list identity, currency or budget changes, so unrelated doc writes no
+/// longer rebuild them. Pinned by test/flow_perf_test.dart.
+final expensePanelSliceProvider =
+    Provider<({List<Expense> items, String currency, double monthlyBudget})>(
+  (ref) => ref.watch(expensesProvider.select(
+    (d) => (items: d.items, currency: d.currency, monthlyBudget: d.monthlyBudget),
+  )),
+);

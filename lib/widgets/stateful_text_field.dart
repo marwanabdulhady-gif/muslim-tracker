@@ -51,12 +51,19 @@ class _StatefulTextFieldState extends State<StatefulTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final singleLine = (widget.maxLines ?? 1) == 1;
     return TextField(
       controller: _controller,
       decoration: widget.decoration,
       style: widget.style,
       minLines: widget.minLines,
       maxLines: widget.maxLines,
+      // Single-line fields (main task) save on every keystroke already;
+      // Done just puts the keyboard away instead of leaving the user to
+      // tap outside it (flow-cost audit 2026-12-26). Multi-line fields
+      // (reflection) keep Enter as a newline.
+      textInputAction: singleLine ? TextInputAction.done : TextInputAction.newline,
+      onSubmitted: singleLine ? (_) => FocusScope.of(context).unfocus() : null,
       onChanged: widget.onChanged,
     );
   }

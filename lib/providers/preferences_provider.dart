@@ -15,8 +15,9 @@ class Habit {
   static const selfCare = 'selfCare';
   static const water = 'water';
   static const money = 'money'; // adults: expense tracker
+  static const care = 'care'; // women: pamper + balance (never scored)
 
-  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money];
+  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money, care];
 
   /// Suggested light start for new users ("start small").
   static const starter = {prayer, quran, parents, water};
@@ -36,11 +37,18 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
     if (saved is List) {
       final set = saved.cast<String>().toSet()..add(Habit.prayer);
       // New area added after the user chose: show it once, they can hide it.
+      var dirty = false;
       if (_settings.get('habitsSeenMoney') != true) {
         set.add(Habit.money);
         _settings.put('habitsSeenMoney', true);
-        _settings.put('habits', set.toList());
+        dirty = true;
       }
+      if (_settings.get('habitsSeenCare') != true) {
+        set.add(Habit.care);
+        _settings.put('habitsSeenCare', true);
+        dirty = true;
+      }
+      if (dirty) _settings.put('habits', set.toList());
       return set;
     }
     return Habit.all.toSet();
@@ -57,6 +65,7 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
     state = {...habits, Habit.prayer};
     _settings.put('habits', state.toList());
     _settings.put('habitsSeenMoney', true);
+    _settings.put('habitsSeenCare', true);
   }
 }
 
@@ -99,6 +108,7 @@ class ReminderPrefs {
   final bool silat;
   final int silatDay; // DateTime.monday … DateTime.sunday
   final int silatAt; // minutes after midnight
+  final DateTime? pausedUntil; // reminders paused (from What's connected)
 
   const ReminderPrefs({
     this.prayers = false,
@@ -112,6 +122,7 @@ class ReminderPrefs {
     this.silat = false,
     this.silatDay = DateTime.friday,
     this.silatAt = 19 * 60,
+    this.pausedUntil,
   });
 
   bool get any => prayers || azkar || water || exercise || silat;
@@ -128,6 +139,8 @@ class ReminderPrefs {
     bool? silat,
     int? silatDay,
     int? silatAt,
+    DateTime? pausedUntil,
+    bool clearPaused = false,
   }) =>
       ReminderPrefs(
         prayers: prayers ?? this.prayers,
@@ -141,6 +154,7 @@ class ReminderPrefs {
         silat: silat ?? this.silat,
         silatDay: silatDay ?? this.silatDay,
         silatAt: silatAt ?? this.silatAt,
+        pausedUntil: clearPaused ? null : (pausedUntil ?? this.pausedUntil),
       );
 }
 
@@ -160,6 +174,10 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
           silat: _settings.get('remindSilat', defaultValue: false) as bool,
           silatDay: _settings.get('remindSilatDay', defaultValue: DateTime.friday) as int,
           silatAt: _settings.get('remindSilatAt', defaultValue: 19 * 60) as int,
+          pausedUntil: switch (_settings.get('remindPausedUntil')) {
+            final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+            _ => null,
+          },
         ));
 
   void set(ReminderPrefs prefs) {
@@ -176,6 +194,7 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
       'remindSilat': prefs.silat,
       'remindSilatDay': prefs.silatDay,
       'remindSilatAt': prefs.silatAt,
+      'remindPausedUntil': prefs.pausedUntil?.millisecondsSinceEpoch,
     });
   }
 }

@@ -120,7 +120,7 @@ class TitlePill extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(14, 3, 30, 5),
             decoration: BoxDecoration(
               color: context.isDark && !p.isKid ? p.ink : color,
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
               boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4, offset: const Offset(0, 2))],
             ),
             child: Text(
@@ -243,7 +243,7 @@ class GroupLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 18, AppSpace.page, 14),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 18, AppSpace.page, 14),
       child: Row(
         children: [
           Highlight(
@@ -487,7 +487,19 @@ class EmptyState extends StatelessWidget {
   final String message;
   final IconData icon;
 
-  const EmptyState({super.key, required this.title, required this.message, this.icon = Icons.edit_note_rounded});
+  /// Optional next step. An empty state that only explains itself leaves
+  /// her to find the door; one button takes her through it.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const EmptyState({
+    super.key,
+    required this.title,
+    required this.message,
+    this.icon = Icons.edit_note_rounded,
+    this.actionLabel,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -503,12 +515,12 @@ class EmptyState extends StatelessWidget {
               width: 220,
               child: Column(
                 children: [
-                  Doodle(icon, size: 44, color: const Color(0xFF6B5A2E)),
+                  Doodle(icon, size: 44, color: NoteInk.mutedOnPaper),
                   const SizedBox(height: 8),
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: context.text.headlineSmall?.copyWith(color: const Color(0xFF3B3320)),
+                    style: context.text.headlineSmall?.copyWith(color: NoteInk.onPaper),
                   ),
                 ],
               ),
@@ -520,6 +532,14 @@ class EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: context.text.bodyLarge?.copyWith(color: p.muted),
           ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
+              child: Text(actionLabel!),
+            ),
+          ],
         ],
       ),
     );

@@ -85,7 +85,11 @@ class RelativesDoc {
     }
     final alive = living;
     if (alive.isEmpty) return null;
-    alive.sort((a, b) => (lastContact(a.id) ?? '').compareTo(lastContact(b.id) ?? ''));
+    // lastContact scans every recorded day, so resolve it once per
+    // relative instead of twice per sort comparison. Same keys, same
+    // order, same result.
+    final lastById = {for (final r in alive) r.id: lastContact(r.id) ?? ''};
+    alive.sort((a, b) => lastById[a.id]!.compareTo(lastById[b.id]!));
     return alive.first;
   }
 
@@ -125,6 +129,20 @@ class RelativesNotifier extends SyncedDocNotifier<RelativesDoc> {
     save(state._with(
       people: state.people.where((p) => p.id != id).toList(),
       plan: {for (final e in state.plan.entries) e.key: e.value.where((x) => x != id).toList()},
+    ));
+  }
+
+  /// Undo a delete: same person, and back on the plan days they were on.
+  void restore(Relative r, {List<String> planDays = const []}) {
+    if (state.people.any((p) => p.id == r.id)) return;
+    save(state._with(
+      people: [...state.people, r],
+      plan: {
+        for (final e in state.plan.entries)
+          e.key: planDays.contains(e.key) && !e.value.contains(r.id) ? [...e.value, r.id] : e.value,
+        for (final d in planDays)
+          if (!state.plan.containsKey(d)) d: [r.id],
+      },
     ));
   }
 

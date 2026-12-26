@@ -52,6 +52,8 @@ class LibraryShelf extends ConsumerWidget {
           children: [
             Expanded(child: Text('📚 ${l10n.get('myLibrary')}', style: context.text.headlineSmall)),
             TapScale(
+              semanticLabel: l10n.get('addToLibrary'),
+              minTarget: 48,
               onTap: () => showAddLibrarySheet(context, ref),
               child: SketchBorder(
                 color: CategoryColors.knowledge,
@@ -70,7 +72,7 @@ class LibraryShelf extends ConsumerWidget {
           StickyNote(
             angle: -0.01,
             child: Text(l10n.get('libraryEmpty'),
-                style: context.text.titleMedium?.copyWith(color: const Color(0xFF3B3320))),
+                style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
           ),
         for (var i = 0; i < active.length; i++) ...[
           LibraryCard(item: active[i], index: i)
@@ -116,7 +118,7 @@ class LibraryCard extends ConsumerWidget {
         width: 1.6,
         seed: item.id.hashCode % 97,
         fill: p.card,
-        padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 12, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -136,7 +138,9 @@ class LibraryCard extends ConsumerWidget {
                     children: [
                       Text(l10n.get(item.type.labelKey),
                           style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w800)),
-                      Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleLarge),
+                      // Wrap fully: titles are the identity of the item;
+                      // truncating at large text hides which book it is.
+                      Text(item.title, style: context.text.titleLarge),
                       if (item.author.isNotEmpty)
                         Text('✍ ${item.author}', style: context.text.labelMedium?.copyWith(color: p.muted)),
                       if (cleanLink(item.url) case final link?) ...[
@@ -154,7 +158,12 @@ class LibraryCard extends ConsumerWidget {
                       n.markFinished(item.id, true);
                       Celebration.burst(context);
                     }
-                    if (v == 'delete') n.remove(item.id);
+                    if (v == 'delete') {
+                      final index = ref.read(libraryProvider).indexWhere((e) => e.id == item.id);
+                      n.remove(item.id);
+                      showUndoSnackBar(ScaffoldMessenger.maybeOf(context),
+                          l10n, item.title, () => n.restore(item, index: index));
+                    }
                     if (v == 'link') _editLink(context, ref, item);
                   },
                   itemBuilder: (_) => [
@@ -182,6 +191,12 @@ class LibraryCard extends ConsumerWidget {
                   value: today,
                   max: item.total,
                   color: color,
+                  // Flow cost: a book's unit is pages, so ±1 made logging
+                  // 20 pages cost 20 taps daily; +5/+10 chips (the Quran
+                  // stepper's pattern) make it 2. Lessons/episodes stay
+                  // ±1 — their daily amount is 1–2 and a +10 chip there
+                  // would be an overshoot trap, not a saving.
+                  quickAdds: item.type == LibType.book ? const [5, 10] : const [],
                   onChanged: (v) {
                     HapticFeedback.selectionClick();
                     final finishedNow = ref.read(libraryProvider.notifier).setUnits(item.id, day, v);
@@ -245,8 +260,18 @@ class _FinishedSpine extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final color = libColors[item.color % libColors.length];
-    return GestureDetector(
-      onLongPress: () => ref.read(libraryProvider.notifier).markFinished(item.id, false),
+    // Tap and long-press both undo: no long-press-only affordance
+    // (accessibility-as-code), and screen readers get a tap action.
+    void undo() => ref.read(libraryProvider.notifier).markFinished(item.id, false);
+    return Semantics(
+      button: true,
+      label: item.title,
+      hint: l10n.get('holdToUndo'),
+      onTap: undo,
+      onLongPress: undo,
+      child: GestureDetector(
+      onTap: undo,
+      onLongPress: undo,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -264,10 +289,10 @@ class _FinishedSpine extends ConsumerWidget {
               children: [
                 Text(l10n.get(item.type.labelKey), style: context.text.labelSmall?.copyWith(color: Colors.white70)),
                 const Spacer(),
-                Text(item.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.titleSmall?.copyWith(color: Colors.white, height: 1.15)),
+                Flexible(
+                  child: Text(item.title,
+                      style: context.text.titleSmall?.copyWith(color: Colors.white, height: 1.15)),
+                ),
               ],
             ),
           ),
@@ -277,6 +302,7 @@ class _FinishedSpine extends ConsumerWidget {
             child: InkStamp(center: '✓', color: p.accent, size: 40, angle: 0.2),
           ),
         ],
+      ),
       ),
     );
   }
@@ -299,6 +325,35 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
       builder: (context, setState) {
         final p = context.palette;
         final c = libColors[color];
+        // Flow (product_engineer_flow_audit): autofocus saves the tap
+        // into the title field; keyboard Done on the total field runs
+        // the exact same validated save as the button, so the reach
+        // past the keyboard is gone. Traced: add(1)+field tap(1)+
+        // total tap(1)+save(1) -> add(1)+type+next+type+done.
+        void submit() {
+          final n = int.tryParse(total.text.trim()) ?? 0;
+          if (title.text.trim().isEmpty || n <= 0) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(l10n.get('libNeedTitleTotal'))));
+            return;
+          }
+          final url = link.text.trim();
+          if (url.isNotEmpty && cleanLink(url) == null) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libBadLink'))));
+            return;
+          }
+          ref.read(libraryProvider.notifier).add(LibItem(
+                id: newId(),
+                type: type,
+                title: title.text.trim(),
+                author: author.text.trim(),
+                total: n,
+                color: color,
+                createdAt: DateTime.now(),
+                url: url.isEmpty ? '' : cleanLink(url).toString(),
+              ));
+          Navigator.pop(context);
+        }
         return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: SafeArea(
@@ -314,6 +369,9 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                       for (final t in LibType.values)
                         Expanded(
                           child: TapScale(
+                            semanticLabel: l10n.get(t.labelKey),
+                            semanticSelected: type == t,
+                            minTarget: 48,
                             onTap: () => setState(() => type = t),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -338,17 +396,22 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 12),
                   TextField(
                     controller: title,
+                    autofocus: true,
+                    textInputAction: TextInputAction.next,
                     style: context.text.titleMedium,
                     decoration: InputDecoration(labelText: '✎ ${l10n.get('libTitle')}'),
                   ),
                   TextField(
                     controller: author,
+                    textInputAction: TextInputAction.next,
                     style: context.text.titleMedium,
                     decoration: InputDecoration(labelText: '✍ ${l10n.get(type == LibType.book ? 'libAuthor' : 'libBy')}'),
                   ),
                   TextField(
                     controller: total,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => submit(),
                     style: context.text.titleMedium,
                     decoration: InputDecoration(
                       labelText: '# ${l10n.fmt('libTotal', {'unit': l10n.get(type.unitKey)})}',
@@ -368,9 +431,12 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                     children: [
                       for (var i = 0; i < libColors.length; i++)
                         TapScale(
+                          minTarget: 48,
+                          semanticLabel: '${l10n.get('libColor')} ${i + 1}',
+                          semanticSelected: i == color,
                           onTap: () => setState(() => color = i),
                           child: AnimatedContainer(
-                            duration: AppMotion.fast,
+                            duration: AppMotion.perhaps(context, AppMotion.fast),
                             width: 30,
                             height: 30,
                             decoration: BoxDecoration(
@@ -384,30 +450,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () {
-                      final n = int.tryParse(total.text.trim()) ?? 0;
-                      if (title.text.trim().isEmpty || n <= 0) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(l10n.get('libNeedTitleTotal'))));
-                        return;
-                      }
-                      final url = link.text.trim();
-                      if (url.isNotEmpty && cleanLink(url) == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libBadLink'))));
-                        return;
-                      }
-                      ref.read(libraryProvider.notifier).add(LibItem(
-                            id: newId(),
-                            type: type,
-                            title: title.text.trim(),
-                            author: author.text.trim(),
-                            total: n,
-                            color: color,
-                            createdAt: DateTime.now(),
-                            url: url.isEmpty ? '' : cleanLink(url).toString(),
-                          ));
-                      Navigator.pop(context);
-                    },
+                    onPressed: submit,
                     child: Text(l10n.get('addToLibrary')),
                   ),
                 ],
@@ -430,21 +473,24 @@ class LinkChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      link: true,
-      label: link.host,
-      child: TapScale(
-        onTap: () async {
+    Future<void> open() async {
           final ok = await launchUrl(link, mode: LaunchMode.externalApplication);
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libLinkFailed'))));
           }
-        },
+        }
+    return Semantics(
+      link: true,
+      label: link.host,
+      onTap: open,
+      child: TapScale(
+        minTarget: 48,
+        onTap: open,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: color.withValues(alpha: 0.5)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -453,8 +499,6 @@ class LinkChip extends StatelessWidget {
             Flexible(
               child: Text(
                 link.host.replaceFirst('www.', ''),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 textDirection: TextDirection.ltr,
                 style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
               ),

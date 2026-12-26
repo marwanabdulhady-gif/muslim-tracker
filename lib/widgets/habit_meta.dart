@@ -20,6 +20,7 @@ class HabitMeta {
         const HabitMeta(Habit.quran, quranPainter, CategoryColors.quran),
         const HabitMeta(Habit.tasks, targetPainter, CategoryColors.tasks),
         if (female) const HabitMeta(Habit.household, broomPainter, CategoryColors.household),
+        if (female) const HabitMeta(Habit.care, carePainter, CategoryColors.pamper),
         const HabitMeta(Habit.parents, familyPainter, CategoryColors.family),
         const HabitMeta(Habit.knowledge, knowledgePainter, CategoryColors.knowledge),
         HabitMeta(Habit.fitness, fitnessPainter(female ? FigureStyle.woman : FigureStyle.man), CategoryColors.fitness),

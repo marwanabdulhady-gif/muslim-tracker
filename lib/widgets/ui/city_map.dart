@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../journal/doodle_icons.dart';
+import '../../theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/cities.dart';
+import '../../l10n/app_localizations.dart';
 import '../../logic/dialect_profile.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
@@ -63,7 +66,7 @@ class CityMap extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: p.highlighter,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(color: p.pen.withValues(alpha: 0.4)),
                     ),
                     child: Text(
@@ -101,10 +104,16 @@ class _Pin extends StatelessWidget {
     final color = selected ? p.pen : p.muted;
     return Tooltip(
       message: city.name(lang),
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: city.name(lang),
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: SizedBox(
           width: 28,
           height: 28,
           child: Stack(
@@ -119,8 +128,10 @@ class _Pin extends StatelessWidget {
                     color: p.highlighter.withValues(alpha: 0.9),
                   ),
                 ),
-              Icon(Icons.place, size: selected ? 22 : 16, color: color),
+              Doodle(Icons.place, size: selected ? 22 : 16, color: color),
             ],
+            ),
+          ),
           ),
         ),
       ),
@@ -137,7 +148,10 @@ class _GpsButton extends ConsumerWidget {
     final p = context.palette;
     return Tooltip(
       message: lang == 'ar' ? 'استخدم موقعي' : 'Use my location',
-      child: Material(
+      child: Semantics(
+        button: true,
+        label: AppLocalizations.of(context).get('useMyLocation'),
+        child: Material(
         color: p.card,
         shape: CircleBorder(side: BorderSide(color: p.pen.withValues(alpha: 0.5))),
         child: InkWell(
@@ -154,10 +168,14 @@ class _GpsButton extends ConsumerWidget {
               ));
             }
           },
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Icon(Icons.my_location, size: 18, color: p.pen),
+          // Was 8 + 18 + 8 = 34dp across. This is the button that answers
+          // «أنا فين؟» during the first run, on a phone held in one hand, by
+          // somebody who may not have steady hands. It is now a full 48.
+          child: SizedBox.square(
+            dimension: AppSpace.touch,
+            child: Center(child: Doodle(Icons.my_location, size: 20, color: p.pen)),
           ),
+        ),
         ),
       ),
     );

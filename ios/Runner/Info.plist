@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Your steps, sleep and exercise are read only when you tap Read from phone health, shown to you for confirmation, and kept on this phone.</string>
+	<key>KorrastiHealthKitEntitled</key>
+	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used only on your phone to calculate accurate prayer times.</string>
 	<key>NSAppTransportSecurity</key>
@@ -52,5 +56,16 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.marwanabdulhady.korrasti</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>muslimtracker</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

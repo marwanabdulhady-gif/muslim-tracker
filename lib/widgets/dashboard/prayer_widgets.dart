@@ -122,14 +122,14 @@ class NextPrayerCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final data = ref.watch(dailyEntryProvider);
+    final prayerStatus = ref.watch(prayerStatusProvider);
     final day = ref.watch(currentDateProvider);
     final schedule = ref.watch(scheduleProvider);
     final now = currentTime(ref);
     final lang = ref.watch(localeProvider).languageCode;
     final p = context.palette;
     final today = _isToday(day);
-    final allDone = fardPrayers.every((k) => data.prayerStatus[k]?.fard == true);
+    final allDone = fardPrayers.every((k) => prayerStatus[k]?.fard == true);
     final pending = pendingPrayers(ref, now);
 
     Widget content;
@@ -139,9 +139,9 @@ class NextPrayerCard extends ConsumerWidget {
       content = _AllDone(gold: p.accent);
     } else {
       final current = today ? schedule.currentFard(now) : null;
-      final currentLogged = current != null && data.prayerStatus[current]?.fard == true;
+      final currentLogged = current != null && prayerStatus[current]?.fard == true;
       final next = today ? schedule.nextFard(now) : null;
-      const ink = Color(0xFF2E2614);
+      const ink = NoteInk.onPaper;
       const soft = Color(0xFF7A6A3A);
 
       String doodle;
@@ -182,9 +182,13 @@ class NextPrayerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(doodle, style: const TextStyle(fontSize: 34))
-                    .animate(onPlay: (c) => c.repeat(reverse: true))
-                    .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut),
+                Builder(builder: (context) {
+                  final moon = Text(doodle, style: const TextStyle(fontSize: 34));
+                  if (AppMotion.reduced(context)) return moon;
+                  return moon
+                      .animate(onPlay: (c) => c.repeat(reverse: true))
+                      .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut);
+                }),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -225,7 +229,7 @@ class NextPrayerCard extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 0, AppSpace.page + 10, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 0, AppSpace.gutterEnd, 0),
       child: AnimatedSwitcher(
         duration: AppMotion.slow,
         transitionBuilder: (child, a) => FadeTransition(
@@ -302,7 +306,7 @@ class PrayerTimeline extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final data = ref.watch(dailyEntryProvider);
+    final prayerStatus = ref.watch(prayerStatusProvider);
     final head = context.text.labelMedium?.copyWith(color: p.muted);
 
     return Column(
@@ -313,7 +317,7 @@ class PrayerTimeline extends ConsumerWidget {
           child: Row(
             children: [
               const Expanded(child: SizedBox()),
-              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 10, height: 1.1), textAlign: TextAlign.center)),
+              SizedBox(width: 40, child: Text('⏰\n${l10n.get('onTime')}', style: head?.copyWith(fontSize: 11, height: 1.1), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahBefore'), style: head, textAlign: TextAlign.center)),
               _col(Text(l10n.get('fard'), style: head?.copyWith(color: color, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
               _col(Text(l10n.get('sunnahAfter'), style: head, textAlign: TextAlign.center)),
@@ -323,7 +327,7 @@ class PrayerTimeline extends ConsumerWidget {
         for (var i = 0; i < adultPrayers.length; i++)
           _PrayerRow(
             spec: adultPrayers[i],
-            status: data.prayerStatus[adultPrayers[i].key] ?? PrayerDetails(),
+            status: prayerStatus[adultPrayers[i].key] ?? PrayerDetails(),
             color: adultPrayers[i].isFard ? color : p.accent,
             seed: i,
           ),
@@ -358,7 +362,7 @@ class _PrayerRow extends ConsumerWidget {
     final missed = spec.isFard && !status.fard && state == PrayerState.passed && !day.isAfter(now);
 
     return AnimatedContainer(
-      duration: AppMotion.medium,
+      duration: AppMotion.perhaps(context, AppMotion.medium),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: isNow ? p.highlighter.withValues(alpha: 0.35) : null,
@@ -397,15 +401,17 @@ class _PrayerRow extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            width: 40,
+            width: 48,
             child: spec.isFard
                 ? OnTimeStar(
+                    label: '${l10n.get(spec.key)} · ${l10n.get('onTime')}',
                     on: status.onTime && status.fard,
                     onTap: () => setFard(context, ref, spec.key, true, onTime: !(status.onTime && status.fard)),
                   )
                 : const SizedBox(),
           ),
           _Box(
+            label: '${l10n.get(spec.key)} · ${l10n.get('sunnahBefore')}',
             count: spec.before,
             checked: status.sunnahBefore,
             color: color,
@@ -413,6 +419,7 @@ class _PrayerRow extends ConsumerWidget {
             onTap: () => notifier.updatePrayer(spec.key, status.copyWith(sunnahBefore: !status.sunnahBefore)),
           ),
           _Box(
+            label: '${l10n.get(spec.key)} · ${l10n.get('fard')}',
             count: spec.fard,
             checked: status.fard,
             color: color,
@@ -421,6 +428,7 @@ class _PrayerRow extends ConsumerWidget {
             onTap: () => setFard(context, ref, spec.key, !status.fard),
           ),
           _Box(
+            label: '${l10n.get(spec.key)} · ${l10n.get('sunnahAfter')}',
             count: spec.after,
             checked: status.sunnahAfter,
             color: color,
@@ -434,6 +442,7 @@ class _PrayerRow extends ConsumerWidget {
 }
 
 class _Box extends StatelessWidget {
+  final String label;
   final int? count;
   final bool checked;
   final Color color;
@@ -442,6 +451,7 @@ class _Box extends StatelessWidget {
   final VoidCallback onTap;
 
   const _Box({
+    required this.label,
     required this.count,
     required this.checked,
     required this.color,
@@ -465,14 +475,18 @@ class _Box extends StatelessWidget {
       child: Semantics(
         button: true,
         checked: checked,
+        label: label,
         child: TapScale(
           haptic: false,
           onTap: () {
             HapticFeedback.selectionClick();
             onTap();
           },
-          child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 '$count',
@@ -486,6 +500,7 @@ class _Box extends StatelessWidget {
                 seed: seed,
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -500,9 +515,10 @@ double fardProgress(DailyEntry d) =>
 
 /// The red "prayed on time" star from the printed journal: pops and spins in.
 class OnTimeStar extends StatelessWidget {
+  final String label;
   final bool on;
   final VoidCallback onTap;
-  const OnTimeStar({super.key, required this.on, required this.onTap});
+  const OnTimeStar({super.key, required this.label, required this.on, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -510,11 +526,13 @@ class OnTimeStar extends StatelessWidget {
     return Semantics(
       button: true,
       checked: on,
+      label: label,
       child: TapScale(
+        minTarget: 48,
         onTap: onTap,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: on ? 1 : 0),
-          duration: const Duration(milliseconds: 650),
+          duration: AppMotion.slow,
           curve: Curves.elasticOut,
           builder: (context, v, _) => Transform.rotate(
             angle: (1 - v.clamp(0.0, 1.0)) * (on ? -2.4 : 0),

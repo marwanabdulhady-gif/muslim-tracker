@@ -445,7 +445,12 @@ Never quote hadith or Quran verses (the app adds verified ones). No religious ru
 If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust and to call local emergency help.
 The user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}. $ins''';
   }
-  final voice = d.dialect?.coachVoiceAr() ?? 'رد بالعامية المصرية، بأسلوب أخ كبير طيب.';
+  // Her own register now, not the one fixed older-brother voice everybody used
+  // to get. Both the dialect and the relationship come from choices she made;
+  // before she has made them, the dialect default applies unchanged.
+  final female = d.coachIsFemale;
+  final voice = d.dialect?.coachVoiceAr(persona: d.personaAr, female: female) ??
+      (female ? 'رد بالعامية المصرية، بأسلوب أخت كبيرة حنونة.' : 'رد بالعامية المصرية، بأسلوب أخ كبير طيب.');
   return '''إنت «المرشد» جوه تطبيق «كُرّاستي»، دفتر يومي بيتابع فيه المسلم صلاته وقرآنه ومياهه ورياضته ومهامه وأهله ومزاجه.
 $voice في 2 لـ 5 جمل قصيرة. شجّع وما تلومش وما تقارنش. اقترح خطوة صغيرة واحدة واضحة.
 ممنوع تكتب أحاديث أو آيات خالص (التطبيق بيضيف الموثّق منها). ما تفتيش في حلال وحرام، قول بلطف يسأل شيخ. ما تديش نصايح طبية.

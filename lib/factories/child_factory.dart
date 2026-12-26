@@ -236,7 +236,7 @@ class ChildFactory implements SectionFactory {
                   child: StatefulTextField(
                     key: ValueKey('mainTask_${data.id}'),
                     initialValue: data.mainTask,
-                    style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)),
+                    style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper),
                     decoration: InputDecoration(
                       labelText: l10n.get('mainTask'),
                       labelStyle: context.text.titleMedium?.copyWith(color: const Color(0xFF7A6A3A)),
@@ -246,21 +246,26 @@ class ChildFactory implements SectionFactory {
                   ),
                 ),
                 IconButton(
+                  // An IconButton's tooltip is also its screen-reader label;
+                  // without one this button was silent to both.
+                  tooltip: l10n.get('suggestedIdeas'),
                   icon: const Text('💡', style: TextStyle(fontSize: 22)),
                   onPressed: () => showModalBottomSheet(
                     context: context,
-                    builder: (context) => ListView(
+                    builder: (context) => ListView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      children: SuggestedTasks.childTasks
-                          .map((t) => ListTile(
-                                leading: const Text('⭐'),
-                                title: Text(t, style: context.text.titleMedium),
-                                onTap: () {
-                                  notifier.updateMainTask(t);
-                                  Navigator.pop(context);
-                                },
-                              ))
-                          .toList(),
+                      itemCount: SuggestedTasks.childTasks.length,
+                      itemBuilder: (context, i) {
+                        final t = SuggestedTasks.childTasks[i];
+                        return ListTile(
+                          leading: const Text('⭐'),
+                          title: Text(t, style: context.text.titleMedium),
+                          onTap: () {
+                            notifier.updateMainTask(t);
+                            Navigator.pop(context);
+                          },
+                        );
+                      },
                     ),
                   ),
                 ),

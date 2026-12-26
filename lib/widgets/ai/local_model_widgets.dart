@@ -49,7 +49,7 @@ class LocalModelStatus extends ConsumerWidget {
           Align(alignment: AlignmentDirectional.centerStart, child: _pencilButton(context, l10n.get('cancel'), n.cancelDownload)),
         ]),
       LocalStage.loading => Row(children: [
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: coachColor)),
+          const ButtonSpinner(color: coachColor),
           const SizedBox(width: 10),
           Expanded(child: Text(l10n.get('lcLoading'), style: context.text.bodyMedium?.copyWith(color: p.ink))),
         ]),
@@ -70,10 +70,11 @@ class LocalModelCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final absent = ref.watch(localCoachProvider.select((s) => s.stage == LocalStage.absent));
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      // Same cream paper as the coach's daily note, so the same dark ink. This
+      // line was `p.ink` and disappeared entirely at night.
       child: StickyNote(
         color: const Color(0xFFF4EBDD),
         angle: -0.008,
@@ -82,7 +83,7 @@ class LocalModelCard extends ConsumerWidget {
             ? Row(children: [
                 Expanded(
                   child: Text(l10n.get('lcTitle'),
-                      style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+                      style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
                 _pencilButton(context, l10n.get('lcDownloadAny'), () => showLocalModels(context)),
@@ -120,12 +121,12 @@ class _LocalModelsSettingsCardState extends ConsumerState<LocalModelsSettingsCar
     final stage = ref.watch(localCoachProvider.select((s) => s.stage));
     final onPhone = stage == LocalStage.idle || stage == LocalStage.ready || stage == LocalStage.loading;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 26),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 0, AppSpace.page, 26),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: coachColor.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: coachColor.withValues(alpha: 0.4)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -240,7 +241,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
         color: current && bytes != null ? coachColor : p.border,
         seed: m.id.hashCode & 0xff,
         fill: p.card,
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -267,7 +268,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
             if (bytes != null)
               IconButton(
                 tooltip: l10n.get('lcRemove'),
-                icon: Doodle(Icons.delete_outline, color: p.margin),
+                icon: Doodle(Icons.delete_outline_rounded, color: p.margin),
                 onPressed: () async {
                   if (await _confirm(l10n.fmt('lcRemoveOne', {'m': m.name}), l10n.get('lcRemove'))) await _then(n.remove(m));
                 },
@@ -275,7 +276,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
             if (m.custom)
               IconButton(
                 tooltip: l10n.get('lcForget'),
-                icon: Doodle(Icons.close, color: p.muted),
+                icon: Doodle(Icons.close_rounded, color: p.muted),
                 onPressed: () async {
                   if (await _confirm(l10n.fmt('lcForgetAsk', {'m': m.name}), l10n.get('lcForget'))) await _then(n.forget(m));
                 },
@@ -327,7 +328,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
                   isDense: true,
                   filled: true,
                   fillColor: p.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
                 ),
               ),
             ),

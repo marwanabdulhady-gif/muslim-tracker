@@ -56,12 +56,12 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
         child: TapScale(
           onTap: () => setState(() => set(value)),
           child: AnimatedContainer(
-            duration: AppMotion.fast,
+            duration: AppMotion.perhaps(context, AppMotion.fast),
             margin: const EdgeInsets.symmetric(horizontal: 4),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             decoration: BoxDecoration(
               color: sel ? p.highlighter : p.card,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(color: sel ? p.pen : p.border, width: sel ? 2 : 1),
             ),
             child: Column(children: [
@@ -79,7 +79,7 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
     }
 
     return Container(
-      decoration: BoxDecoration(color: p.paper, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
+      decoration: BoxDecoration(color: p.paper, borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg))),
       padding: EdgeInsets.fromLTRB(16, 10, 16, 20 + MediaQuery.paddingOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -116,7 +116,7 @@ class _PrintSheetState extends ConsumerState<_PrintSheet> {
             style: FilledButton.styleFrom(
               backgroundColor: p.pen,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
             ),
             icon: const Doodle(Icons.print_rounded),
             label: Text(l10n.get('printPreview'), style: context.text.titleMedium?.copyWith(color: Colors.white)),

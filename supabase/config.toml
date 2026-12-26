@@ -8,3 +8,23 @@ verify_jwt = true
 # the function itself validates the Supabase JWT on every tools/call.
 [functions.mcp]
 verify_jwt = false
+
+# OAuth 2.1 server (RFC 8414 discovery + RFC 7591 dynamic client
+# registration for one-tap MCP connect) — explicit SAFE DEFAULT: off.
+# The MCP function already advertises the registration endpoint
+# ($SUPABASE_URL/auth/v1/oauth/clients/register), but advertising is not
+# enabling. Flip both flags only after ALL of these exist, in this order:
+#   1. a consent UI at Site URL + authorization_url_path that shows the
+#      client, redirect URI and scopes and calls approve/denyAuthorization;
+#   2. a real connect test with an MCP client (register -> authorize with
+#      PKCE S256 -> token -> tools/call) — see docs/supabase-deploy-checklist.md.
+# With allow_dynamic_registration = true ANYONE who can reach the project
+# can register a client (Supabase docs' own warning); registration alone
+# grants no data access — consent + RLS still gate every tool call — but
+# it must never be on before the consent screen exists.
+# Keys verified against Supabase's OAuth-server getting-started guide
+# (2026-12-25); nothing here is deployed by editing this file.
+[auth.oauth_server]
+enabled = false
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = false

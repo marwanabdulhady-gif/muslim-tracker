@@ -112,6 +112,12 @@ class _NoFamily extends ConsumerWidget {
         if (error != null) ...[
           const SizedBox(height: 8),
           Text(l10n.get('familyOffline'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.margin)),
+          // A failed load is not "no family": give the next step instead of
+          // only offering create/join to someone who may already have one.
+          TextButton(
+            onPressed: () => ref.read(familyProvider.notifier).load(),
+            child: Text(l10n.get('backupRetry')),
+          ),
         ],
       ],
     );
@@ -182,7 +188,7 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
                           }
                         },
                   child: busy
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const ButtonSpinner(color: Colors.white)
                       : Text(l10n.get(join ? 'familyJoinGo' : 'familyCreateGo')),
                 ),
               ],
@@ -237,6 +243,8 @@ class _FamilyBody extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(others.isEmpty ? l10n.get('familyInviteHint') : l10n.get('familyTapToCheer'),
             style: context.text.labelMedium?.copyWith(color: p.muted)),
+        if (state.error != null)
+          Text(l10n.get('familyOffline'), style: context.text.labelMedium?.copyWith(color: p.margin)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 10,
@@ -258,9 +266,15 @@ class _FamilyBody extends ConsumerWidget {
               const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(AppRadius.sm)),
                 child: Text('${state.unseen}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-              ).animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(end: 1.15, duration: 600.ms),
+              ).animate(
+                  // A badge that pulses forever at 600ms is exactly what the
+                  // coach note's own comment calls "genuinely unpleasant for
+                  // anyone with a vestibular disorder". Once, not forever.
+                  onPlay: (c) {
+                    if (!AppMotion.reduced(context)) c.repeat(reverse: true);
+                  }).scaleXY(end: 1.15, duration: 600.ms),
             ],
           ]),
           const SizedBox(height: 8),
@@ -282,7 +296,12 @@ class _FamilyBody extends ConsumerWidget {
                   ],
                 ),
               );
-              if (ok == true) await ref.read(familyProvider.notifier).leave();
+              if (ok != true) return;
+              final err = await ref.read(familyProvider.notifier).leave();
+              // Silence here read as "left" while still in the family.
+              if (err != null && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('familyOffline'))));
+              }
             },
             child: Text(l10n.get('familyLeave'), style: context.text.labelMedium?.copyWith(color: p.muted)),
           ),
@@ -357,6 +376,8 @@ Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) a
   final l10n = AppLocalizations.of(context);
   var emoji = cheerEmojis.first;
   var msgKey = cheerMessageKeys.first;
+  var busy = false;
+  String? error;
   final custom = TextEditingController();
 
   await showModalBottomSheet(
@@ -412,24 +433,37 @@ Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) a
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(labelText: l10n.get('cheerOwn'), counterText: ''),
                 ),
+                if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: familyColor, padding: const EdgeInsets.symmetric(vertical: 14)),
                   icon: EmojiGlyph(emoji, size: (18) * 1.1),
                   label: Text(l10n.get('cheerSend'), style: ctx.text.titleMedium?.copyWith(color: Colors.white)),
-                  onPressed: () async {
-                    final msg = custom.text.trim().isNotEmpty ? custom.text.trim() : l10n.get(msgKey);
-                    final err = await ref.read(familyProvider.notifier).cheer(to.userId, emoji, msg);
-                    if (!ctx.mounted) return;
-                    Navigator.pop(ctx);
-                    if (!context.mounted) return;
-                    if (err == null) {
-                      Celebration.burst(context, count: 50);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.fmt('cheerSent', {'name': to.name}))));
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('familyOffline'))));
-                    }
-                  },
+                  // Disabled while sending: every extra tap used to insert
+                  // another cheer. On failure the sheet stays open with the
+                  // typed message intact instead of popping and losing it.
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          setState(() {
+                            busy = true;
+                            error = null;
+                          });
+                          final msg = custom.text.trim().isNotEmpty ? custom.text.trim() : l10n.get(msgKey);
+                          final err = await ref.read(familyProvider.notifier).cheer(to.userId, emoji, msg);
+                          if (!ctx.mounted) return;
+                          if (err != null) {
+                            setState(() {
+                              busy = false;
+                              error = l10n.get('familyOffline');
+                            });
+                            return;
+                          }
+                          Navigator.pop(ctx);
+                          if (!context.mounted) return;
+                          Celebration.burst(context, count: 50);
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.fmt('cheerSent', {'name': to.name}))));
+                        },
                 ),
                 Text(l10n.get('cheerPrivacy'), textAlign: TextAlign.center, style: ctx.text.labelSmall?.copyWith(color: p.muted)),
               ],
@@ -439,6 +473,7 @@ Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) a
       );
     }),
   );
+  custom.dispose();
 }
 
 class _CheerNote extends StatelessWidget {
@@ -467,7 +502,7 @@ class _CheerNote extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(cheer.message, style: context.text.titleMedium?.copyWith(color: const Color(0xFF2B2B2B))),
+                  Text(cheer.message, style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
                   Text('— ${state.avatarOf(cheer.fromUser)} ${state.nameOf(cheer.fromUser)}',
                       style: context.text.labelMedium?.copyWith(color: const Color(0xFF6B6B6B))),
                 ],

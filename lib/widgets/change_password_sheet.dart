@@ -92,6 +92,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
     InputDecoration deco(String key) => InputDecoration(
           labelText: l10n.get(key),
           suffixIcon: IconButton(
+            tooltip: l10n.get(_show ? 'hidePassword' : 'showPassword'),
             icon: Doodle(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
             onPressed: () => setState(() => _show = !_show),
           ),
@@ -106,11 +107,14 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
             children: [
               Text('🔑 ${l10n.get('changePassword')}', style: context.text.headlineSmall),
               const SizedBox(height: 8),
-              TextField(controller: _current, obscureText: !_show, autofillHints: const [AutofillHints.password], decoration: deco('currentPassword')),
-              TextField(controller: _next, obscureText: !_show, autofillHints: const [AutofillHints.newPassword], decoration: deco('newPassword')),
+              TextField(controller: _current, obscureText: !_show, autofillHints: const [AutofillHints.password], textInputAction: TextInputAction.next, autocorrect: false, enableSuggestions: false, decoration: deco('currentPassword')),
+              TextField(controller: _next, obscureText: !_show, autofillHints: const [AutofillHints.newPassword], textInputAction: TextInputAction.next, autocorrect: false, enableSuggestions: false, decoration: deco('newPassword')),
               TextField(
                 controller: _confirm,
                 obscureText: !_show,
+                textInputAction: TextInputAction.done,
+                autocorrect: false,
+                enableSuggestions: false,
                 decoration: deco('confirmNewPassword'),
                 onSubmitted: (_) => _busy ? null : _save(),
               ),
@@ -119,14 +123,14 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(_error!, style: context.text.bodyMedium?.copyWith(color: p.margin)),
+                  child: Semantics(liveRegion: true, child: Text(_error!, style: context.text.bodyMedium?.copyWith(color: p.margin))),
                 ),
               const SizedBox(height: 16),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: p.pen, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: _busy ? null : _save,
                 child: _busy
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const ButtonSpinner(color: Colors.white)
                     : Text(l10n.get('pwSave')),
               ),
             ],

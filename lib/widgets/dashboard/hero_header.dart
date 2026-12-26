@@ -12,6 +12,7 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/gamification_provider.dart';
 import '../../providers/reward_term_provider.dart';
 import '../../providers/seasonal_provider.dart';
+import '../../providers/hide_numbers_provider.dart';
 import '../../logic/deed_metaphor.dart';
 import '../../logic/dialect_profile.dart';
 import '../../logic/seasonal_resolver.dart';
@@ -69,6 +70,8 @@ class HeroHeader extends ConsumerWidget {
     final rewardTerm = ref.watch(rewardTermProvider);
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
+    // Roadmap 26: digits step aside only when she asked; a child's stars stay.
+    final hideNumbers = ref.watch(hideNumbersProvider) && !kid;
     final seasonText = (!kid && !seasonal.isNone)
         ? (seasonal.phase.hasDate
             ? seasonalGreeting(seasonal, lang)
@@ -95,12 +98,15 @@ class HeroHeader extends ConsumerWidget {
               child: const _CoverStrip(),
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutter, 14, AppSpace.gutter, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    kid ? l10n.get('appTitleKids') : dialect.greetingFor(DateTime.now(), lang),
+                    kid
+                        ? l10n.get('appTitleKids')
+                        : dialect.greetingFor(DateTime.now(), lang,
+                            female: ref.watch(userRoleProvider) == UserRole.adultFemale),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
                   Row(
@@ -109,16 +115,25 @@ class HeroHeader extends ConsumerWidget {
                       Flexible(
                         child: Text(
                           formatGregorian(date, lang),
-                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 38, height: 1.15),
                         ),
                       ),
                       const SizedBox(width: 8),
                       _DateButton(date: date),
                     ],
                   ),
-                  Text(
-                    '☾ ${formatHijri(date, lang)}',
-                    style: context.text.titleMedium?.copyWith(color: p.pen),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: p.pen.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: p.pen.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      '☾ ${formatHijri(date, lang)}',
+                      style: context.text.titleMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w700),
+                    ),
                   ),
                   if (seasonText.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -131,7 +146,7 @@ class HeroHeader extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: p.cardAlt,
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                             border: Border.all(color: p.accent.withValues(alpha: 0.7)),
                           ),
                           child: Text(
@@ -153,14 +168,22 @@ class HeroHeader extends ConsumerWidget {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 10, AppSpace.page, 0),
+            Container(
+              margin: const EdgeInsetsDirectional.fromSTEB(AppSpace.gutterTight, 14, AppSpace.page, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 14),
+              decoration: BoxDecoration(
+                color: p.card.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: p.pen.withValues(alpha: 0.28), width: 1.2),
+                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 14, offset: const Offset(0, 6))],
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _ScoreRing(
                     score: score,
                     kid: kid,
+                    hideNumber: hideNumbers,
                     label: kid ? l10n.get('stars') : l10n.get(rewardTerm.l10nKey),
                   ),
                   const SizedBox(width: 14),
@@ -177,7 +200,7 @@ class HeroHeader extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel),
+                        _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel, hideNumber: hideNumbers),
                         // Growth metaphor under the XP bar (texts-based gamification).
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
@@ -193,7 +216,7 @@ class HeroHeader extends ConsumerWidget {
                   Column(
                     children: [
                       InkStamp(
-                        center: '${stats.level}',
+                        center: hideNumbers ? '✦' : '${stats.level}',
                         ring: l10n.get('level'),
                         color: p.accent,
                         size: 74,
@@ -209,9 +232,9 @@ class HeroHeader extends ConsumerWidget {
                           edge: NoteEdge.torn,
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           child: Text(
-                            '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
+                            hideNumbers ? '🔥\n${l10n.get('dayStreak')}' : '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
                             textAlign: TextAlign.center,
-                            style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
+                            style: context.text.labelMedium?.copyWith(color: NoteInk.onPaper, height: 1.1),
                           ),
                         ),
                       ],
@@ -221,16 +244,24 @@ class HeroHeader extends ConsumerWidget {
                         const SizedBox(height: 6),
                         Tooltip(
                           message: l10n.get('streak66Note'),
-                          child: GestureDetector(
+                          child: Semantics(
+                            button: true,
+                            label: l10n.get('streakGraceNote'),
+                            hint: l10n.get('streak66Note'),
                             onTap: () => gamification.acknowledgeStreakGrace(),
-                            child: Text(
-                              l10n.get('streakGraceNote'),
-                              textAlign: TextAlign.center,
-                              style: context.text.labelSmall?.copyWith(
-                                color: p.accent,
-                                height: 1.2,
-                                decoration: TextDecoration.underline,
-                                decorationColor: p.accent.withValues(alpha: 0.4),
+                            child: ExcludeSemantics(
+                              child: GestureDetector(
+                                onTap: () => gamification.acknowledgeStreakGrace(),
+                                child: Text(
+                                  l10n.get('streakGraceNote'),
+                                  textAlign: TextAlign.center,
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: p.accent,
+                                    height: 1.2,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: p.accent.withValues(alpha: 0.4),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -297,7 +328,8 @@ class _ScoreRing extends StatelessWidget {
   final DayScore score;
   final bool kid;
   final String label;
-  const _ScoreRing({required this.score, required this.kid, required this.label});
+  final bool hideNumber;
+  const _ScoreRing({required this.score, required this.kid, required this.label, this.hideNumber = false});
 
   @override
   Widget build(BuildContext context) {
@@ -312,18 +344,24 @@ class _ScoreRing extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedCount(
-            value: kid ? score.stars : score.hasanat,
-            style: context.text.displaySmall?.copyWith(color: p.ink, height: 1, fontSize: 34),
-          ),
+          if (hideNumber)
+            const Text('🌿', style: TextStyle(fontSize: 34, height: 1))
+          else
+            AnimatedCount(
+              value: kid ? score.stars : score.hasanat,
+              style: context.text.displaySmall?.copyWith(color: p.ink, height: 1, fontSize: 34),
+            ),
           Text(label, style: context.text.labelMedium?.copyWith(color: p.muted)),
         ],
       ),
     );
-    if (score.progress >= 1) {
-      ring = ring
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .rotate(begin: -0.01, end: 0.01, duration: 900.ms, curve: Curves.easeInOut);
+    // It used to rock back and forth forever from the moment the day was
+    // done. A one-off wiggle to say "you did it" is a celebration; the same
+    // wiggle repeating for the rest of the afternoon is a hazard, and WCAG
+    // 2.2.2 names it. So: once, and not at all if less motion was asked for.
+    if (score.progress >= 1 && !AppMotion.reduced(context)) {
+      ring = ring.animate().rotate(
+          begin: -0.01, end: 0.01, duration: AppMotion.ring, curve: Curves.easeInOut);
     }
     return ring;
   }
@@ -333,7 +371,8 @@ class _ScoreRing extends StatelessWidget {
 class _XpBar extends StatelessWidget {
   final double progress;
   final int remaining;
-  const _XpBar({required this.progress, required this.remaining});
+  final bool hideNumber;
+  const _XpBar({required this.progress, required this.remaining, this.hideNumber = false});
 
   @override
   Widget build(BuildContext context) {
@@ -352,8 +391,10 @@ class _XpBar extends StatelessWidget {
                 Directionality.of(context) == TextDirection.rtl),
           ),
         ),
-        const SizedBox(height: 2),
-        Text('$remaining ${l10n.get('xpToNext')}', style: context.text.labelSmall?.copyWith(color: p.muted)),
+        if (!hideNumber) ...[
+          const SizedBox(height: 2),
+          Text('$remaining ${l10n.get('xpToNext')}', style: context.text.labelSmall?.copyWith(color: p.muted)),
+        ],
       ],
     );
   }
@@ -391,23 +432,35 @@ class _DateButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    return TapScale(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          firstDate: DateTime(2024),
-          lastDate: DateTime.now(),
-          initialDate: date.isAfter(DateTime.now()) ? DateTime.now() : date,
-        );
-        if (picked != null) ref.read(currentDateProvider.notifier).state = picked;
-      },
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: SketchBorder(
-          color: p.ink.withValues(alpha: 0.6),
-          seed: 90,
-          padding: const EdgeInsets.all(5),
-          child: Doodle(Icons.edit_calendar_rounded, size: 18, color: p.ink),
+    // UX/a11y: this was a ~28dp icon with no label — hard to hit and
+    // invisible to a screen reader. The drawn chip stays small; the tap
+    // target around it is 48dp and it now says what it does.
+    return Semantics(
+      button: true,
+      label: AppLocalizations.of(context).get('pickDate'),
+      child: TapScale(
+        onTap: () async {
+          final picked = await showDatePicker(
+            context: context,
+            firstDate: DateTime(2024),
+            lastDate: DateTime.now(),
+            initialDate: date.isAfter(DateTime.now()) ? DateTime.now() : date,
+          );
+          if (picked != null) ref.read(currentDateProvider.notifier).state = picked;
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: SketchBorder(
+                color: p.ink.withValues(alpha: 0.6),
+                seed: 90,
+                padding: const EdgeInsets.all(5),
+                child: Doodle(Icons.edit_calendar_rounded, size: 18, color: p.ink),
+              ),
+            ),
+          ),
         ),
       ),
     );

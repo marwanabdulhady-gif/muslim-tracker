@@ -38,6 +38,15 @@ class CoachData {
   /// Spoken register from the user's city (خريطة/مدينة → لهجة المرشد).
   final DialectProfile? dialect;
 
+  /// The relationship she chose in onboarding, as an Arabic phrase to splice
+  /// into the coach's instructions. Null until she has chosen, and then the
+  /// dialect default applies — nobody's coach changes under them unasked.
+  final String? personaAr;
+
+  /// Whether the coach speaking to her is a woman, which decides the verb
+  /// endings and the noun used for the coach itself.
+  final bool coachIsFemale;
+
   const CoachData({
     required this.history,
     required this.role,
@@ -47,6 +56,8 @@ class CoachData {
     this.heart = const HeartDoc(),
     this.relatives = const RelativesDoc(),
     this.dialect,
+    this.personaAr,
+    this.coachIsFemale = false,
   });
 
   String t(String k, [Map<String, Object> a = const {}]) => a.isEmpty ? l10n.get(k) : l10n.fmt(k, a);
@@ -177,8 +188,12 @@ DailyNudge offlineNudge(CoachData d, {bool useInsights = true}) {
 }
 
 /// The week's review, written on the phone from the week's numbers.
-WeeklyReview offlineReview(CoachData d, DateTime weekStartDay) {
-  final days = daysOf(Period.week, weekStartDay);
+WeeklyReview offlineReview(
+  CoachData d,
+  DateTime weekStartDay, {
+  WeekStartDay start = WeekStartDay.saturday,
+}) {
+  final days = daysOf(Period.week, weekStartDay, start: start);
   final s = PeriodSummary.of(days, d.history, d.role, habits: d.habits);
   final rows = habitRows(d.role, habits: d.habits);
   final rated = [for (final r in rows) (r, s.rowRate(r))]..sort((a, b) => b.$2.compareTo(a.$2));

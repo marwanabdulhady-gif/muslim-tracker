@@ -7,6 +7,8 @@ import 'package:timezone/timezone.dart' as tz;
 import '../data/cities.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
+import '../logic/nudge_governor.dart';
+import '../logic/return_and_review.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/habit_reminders.dart';
 import '../providers/preferences_provider.dart';
@@ -19,11 +21,19 @@ import 'package:hive_flutter/hive_flutter.dart';
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+  static Future<void>? _initializing;
 
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
-  static Future<void> init() async {
-    if (!supported || _ready) return;
+  /// Idempotent and safe to call concurrently: the deferred startup call
+  /// and a user-triggered reschedule can race, and both must share one
+  /// plugin initialization instead of running it twice.
+  static Future<void> init() {
+    if (!supported || _ready) return Future.value();
+    return _initializing ??= _initOnce();
+  }
+
+  static Future<void> _initOnce() async {
     try {
       tzdata.initializeTimeZones();
       await _plugin.initialize(
@@ -40,6 +50,7 @@ class NotificationService {
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
+      _initializing = null; // a later call may retry instead of caching failure
     }
   }
 
@@ -77,6 +88,26 @@ class NotificationService {
     await android.createNotificationChannel(coach);
   }
 
+  /// Whether notifications are currently allowed, without asking. Used to
+  /// show honest on/off state instead of firing a cold OS prompt.
+  static Future<bool> hasPermission() async {
+    if (!supported) return true;
+    await init();
+    if (!_ready) return true;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) return await android.areNotificationsEnabled() ?? false;
+      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) {
+        final opts = await ios.checkPermissions();
+        return opts?.isAlertEnabled ?? false;
+      }
+    } catch (_) {
+      return false;
+    }
+    return true;
+  }
+
   /// Asks the OS for permission; returns true when granted (or not needed).
   static Future<bool> requestPermission() async {
     if (!supported) return true;
@@ -109,6 +140,8 @@ class NotificationService {
     final prayers = prefs.prayers, azkar = prefs.azkar;
     try {
       await _plugin.cancelAll();
+      // Paused from "What's connected": silence until tomorrow, no exceptions.
+      if (prefs.pausedUntil != null && prefs.pausedUntil!.isAfter(DateTime.now())) return;
       await _scheduleAiNudge();
       if (!prefs.any) return;
       final l10n = AppLocalizations(Locale(lang));
@@ -131,17 +164,25 @@ class NotificationService {
         );
       }
 
+      // Prayer and azkar times are collected as they are scheduled, so the
+      // governor below can treat them as already-claimed moments. One pass over
+      // the three days rather than two — `PrayerSchedule.of` was about to be
+      // called twice for every day, which is exactly the repeated calculation
+      // the performance audit flagged.
+      final reserved = <DateTime>[];
       for (var offset = 0; offset < 3; offset++) {
         final day = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
         final s = PrayerSchedule.of(city, day);
         if (prayers) {
           for (final k in fardPrayers) {
+            final when = s.timeOf(k)!.add(const Duration(minutes: 20));
+            reserved.add(when);
             if (offset == 0 && loggedToday.contains(k)) {
               id++;
               continue;
             }
             await at(
-              s.timeOf(k)!.add(const Duration(minutes: 20)),
+              when,
               l10n.fmt('notifPrayerTitle', {'p': l10n.get(k)}),
               l10n.get('notifPrayerBody'),
               'prayer_reminders',
@@ -150,13 +191,30 @@ class NotificationService {
           }
         }
         if (azkar) {
-          await at(s.fajr.add(const Duration(minutes: 40)), l10n.get('notifMorning'), l10n.get('notifAzkarBody'),
-              'azkar_reminders', l10n.get('azkarReminders'));
-          await at(s.asr.add(const Duration(minutes: 30)), l10n.get('notifEvening'), l10n.get('notifAzkarBody'),
-              'azkar_reminders', l10n.get('azkarReminders'));
+          final morning = s.fajr.add(const Duration(minutes: 40));
+          final evening = s.asr.add(const Duration(minutes: 30));
+          // Remind only about what is still missing: azkar already done
+          // today gets no ping (prayer reminders already worked this way).
+          if (azkarReminderNeeded(isToday: offset == 0, doneToday: today.morningAzkarDone)) {
+            reserved.add(morning);
+            await at(morning, l10n.get('notifMorning'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
+          }
+          if (azkarReminderNeeded(isToday: offset == 0, doneToday: today.eveningAzkarDone)) {
+            reserved.add(evening);
+            await at(evening, l10n.get('notifEvening'), l10n.get('notifAzkarBody'), 'azkar_reminders', l10n.get('azkarReminders'));
+          }
         }
       }
-      for (final n in planHabitNudges(prefs, now, today)) {
+      // Quiet hours and prioritisation, applied here rather than inside each
+      // planner, so there is one place that decides whether this app is allowed
+      // to speak. Both are off by default: a person who never turns quiet hours
+      // on gets exactly the reminders she got before, in the same order.
+      final governed = governNudges(
+        planHabitNudges(prefs, now, today),
+        quiet: readQuietHours(),
+        reserved: reserved,
+      );
+      for (final n in governed.kept) {
         await _plugin.zonedSchedule(
           id: n.id,
           title: n.text.title(lang),

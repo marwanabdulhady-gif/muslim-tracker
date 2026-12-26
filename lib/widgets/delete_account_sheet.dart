@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui/motion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
@@ -127,7 +128,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
                 style: FilledButton.styleFrom(backgroundColor: p.margin, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: _busy ? null : _delete,
                 child: _busy
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const ButtonSpinner(color: Colors.white)
                     : Text(l10n.get('deleteAccountConfirm')),
               ),
               TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(l10n.get('cancel'))),

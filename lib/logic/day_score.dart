@@ -2,6 +2,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'self_care.dart';
 
 /// The five obligatory prayers, in order.
 const fardPrayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -15,6 +16,7 @@ bool isCustomTodoKey(String key) =>
     !_parentsKeys.contains(key) &&
     !householdKeys.contains(key) &&
     !kidActivityKeys.contains(key) &&
+    !isSelfCareKey(key) &&
     !key.startsWith('knowledge_') &&
     !key.startsWith('fitness_') &&
     !key.startsWith('friday_') &&
@@ -95,6 +97,9 @@ class DayScore {
     if (on('knowledge')) item(d.knowledgeCompleted, 10);
 
     d.roleSpecificTasks.forEach((key, done) {
+      // Self-care & balance ticks are deliberately NOT scored: looking after
+      // yourself is a right, not another exam — and a missed day is never a loss.
+      if (isSelfCareKey(key)) return;
       final String area;
       if (_parentsKeys.contains(key)) {
         area = 'parents';

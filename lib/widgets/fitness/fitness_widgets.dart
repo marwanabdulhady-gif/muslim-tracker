@@ -79,6 +79,8 @@ class FitnessPanel extends ConsumerWidget {
               SizedBox(
                 width: w,
                 child: TapScale(
+                  semanticLabel: l10n.get('newSport'),
+                  minTarget: 48,
                   onTap: () => showAddSportSheet(context, ref),
                   child: SketchBorder(
                     color: color,
@@ -115,15 +117,14 @@ class _SportChip extends ConsumerWidget {
     final p = context.palette;
     final on = minutes > 0;
     return TapScale(
+      semanticLabel: on ? '${sportName(sport, l10n)}: $minutes ${l10n.get('minShort')}' : sportName(sport, l10n),
+      semanticHint: sport.custom ? l10n.get('holdToDelete') : null,
+      semanticSelected: on,
       onTap: () => showLogMinutesSheet(context, ref, sport),
-      child: GestureDetector(
-        onLongPress: sport.custom
-            ? () {
-                HapticFeedback.mediumImpact();
-                ref.read(fitnessProvider.notifier).removeSport(sport.id);
-              }
-            : null,
-        child: SketchBorder(
+      onLongPress: sport.custom
+          ? () => ref.read(fitnessProvider.notifier).removeSport(sport.id)
+          : null,
+      child: SketchBorder(
           color: on ? color : p.border,
           width: on ? 2 : 1.2,
           seed: sport.id.hashCode % 50,
@@ -132,8 +133,10 @@ class _SportChip extends ConsumerWidget {
           child: Column(
             children: [
               AnimatedEmoji(sport.emoji, motion: on ? EmojiMotion.bounce : EmojiMotion.float, size: 24, active: on),
+              // Wrap, never ellipsis: custom sport names stay readable
+              // at text scale 2.0 (accessibility-as-code).
               Text(sportName(sport, l10n),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium),
+                  textAlign: TextAlign.center, style: context.text.labelMedium),
               AnimatedSwitcher(
                 duration: AppMotion.fast,
                 child: Text(
@@ -144,7 +147,6 @@ class _SportChip extends ConsumerWidget {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -173,7 +175,7 @@ Future<void> showLogMinutesSheet(BuildContext context, WidgetRef ref, Sport spor
                 ],
               ),
               const SizedBox(height: 12),
-              Center(child: NumberStepper(value: minutes, max: 600, color: c, unit: l10n.get('minutes'), onChanged: (v) => setState(() => minutes = v))),
+              Center(child: NumberStepper(value: minutes, max: 600, color: c, editable: true, unit: l10n.get('minutes'), onChanged: (v) => setState(() => minutes = v))),
               const SizedBox(height: 10),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -181,6 +183,8 @@ Future<void> showLogMinutesSheet(BuildContext context, WidgetRef ref, Sport spor
                 children: [
                   for (final add in const [5, 10, 15, 30, 60])
                     TapScale(
+                      semanticLabel: '+$add ${l10n.get('minutes')}',
+                      minTarget: 48,
                       onTap: () => setState(() => minutes += add),
                       child: SketchBorder(
                         color: c,
@@ -234,6 +238,12 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                 TextField(
                   controller: name,
                   autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    if (name.text.trim().isEmpty) return;
+                    ref.read(fitnessProvider.notifier).addSport(name.text.trim(), emoji);
+                    Navigator.pop(context);
+                  },
                   style: context.text.titleMedium,
                   decoration: InputDecoration(labelText: '✎ ${l10n.get('sportName')}'),
                 ),
@@ -244,13 +254,16 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                   children: [
                     for (final e in sportEmojis)
                       TapScale(
+                        semanticLabel: e,
+                        semanticSelected: e == emoji,
+                        minTarget: 48,
                         onTap: () => setState(() => emoji = e),
                         child: AnimatedContainer(
-                          duration: AppMotion.fast,
+                          duration: AppMotion.perhaps(context, AppMotion.fast),
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: e == emoji ? p.highlighter : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: Text(e, style: const TextStyle(fontSize: 24)),
                         ),
@@ -283,10 +296,11 @@ class PlanCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final doc = ref.watch(fitnessProvider);
+    // Perf: only plan state, not every logged minute, rebuilds this card.
+    final activePlan = ref.watch(fitnessProvider.select((d) => d.plan));
     final lang = ref.watch(localeProvider).languageCode;
     final female = ref.watch(userRoleProvider) == UserRole.adultFemale;
-    final plan = planById(doc.plan?.planId);
+    final plan = planById(activePlan?.planId);
 
     if (plan == null) {
       return TapScale(
@@ -317,7 +331,7 @@ class PlanCard extends ConsumerWidget {
     }
 
     final sessions = plan.sessions(lang);
-    final active = doc.plan!;
+    final active = activePlan!;
     final idx = active.next.clamp(0, sessions.length - 1);
     final s = sessions[idx];
     final complete = active.done.length >= sessions.length;
@@ -337,15 +351,15 @@ class PlanCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(plan.nameIn(lang), style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614))),
+                    Text(plan.nameIn(lang), style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper)),
                     Text(l10n.fmt('sessionOf', {'n': active.done.length, 't': sessions.length}),
-                        style: context.text.labelLarge?.copyWith(color: const Color(0xFF6A5C38))),
+                        style: context.text.labelLarge?.copyWith(color: NoteInk.mutedOnPaper)),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: l10n.get('changePlan'),
-                icon: const Doodle(Icons.swap_horiz_rounded, color: Color(0xFF6A5C38)),
+                icon: const Doodle(Icons.swap_horiz_rounded, color: NoteInk.mutedOnPaper),
                 onPressed: () => showPlanPicker(context, ref),
               ),
             ],
@@ -358,7 +372,7 @@ class PlanCard extends ConsumerWidget {
             children: List.generate(sessions.length, (i) {
               final d = active.done.contains(i);
               return AnimatedContainer(
-                duration: AppMotion.medium,
+                duration: AppMotion.perhaps(context, AppMotion.medium),
                 width: 12,
                 height: 12,
                 decoration: BoxDecoration(
@@ -374,11 +388,11 @@ class PlanCard extends ConsumerWidget {
             Row(children: [
               InkStamp(center: '✓', color: p.accent, size: 56),
               const SizedBox(width: 10),
-              Expanded(child: Text(l10n.get('planComplete'), style: context.text.titleLarge?.copyWith(color: const Color(0xFF2E2614)))),
+              Expanded(child: Text(l10n.get('planComplete'), style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper))),
             ])
           else ...[
             Text('${l10n.get('todaySession')}: ${s.title} · ${s.minutes} ${l10n.get('minShort')}',
-                style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614))),
+                style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper)),
             const SizedBox(height: 4),
             for (final step in s.steps)
               Padding(
@@ -387,7 +401,7 @@ class PlanCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('•  ', style: TextStyle(color: plan.color, fontSize: 16)),
-                    Expanded(child: Text(step, style: context.text.bodyMedium?.copyWith(color: const Color(0xFF3B3320)))),
+                    Expanded(child: Text(step, style: context.text.bodyMedium?.copyWith(color: NoteInk.onPaper))),
                   ],
                 ),
               ),
@@ -437,14 +451,21 @@ Future<void> showPlanPicker(BuildContext context, WidgetRef ref) async {
       return SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
-          child: ListView(
+          // Lazy: plan illustrations are custom painters; only visible
+          // plans build (flutter_performance), header is item 0.
+          child: ListView.builder(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            children: [
-              Text('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
-              const SizedBox(height: 10),
-              for (var i = 0; i < trainingPlans.length; i++)
-                Padding(
+            itemCount: trainingPlans.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
+                );
+              }
+              final i = index - 1;
+              return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: () {
                     final plan = trainingPlans[i];
@@ -496,8 +517,8 @@ Future<void> showPlanPicker(BuildContext context, WidgetRef ref) async {
                       ),
                     ).animate(delay: (50 * i).ms).fadeIn(duration: 250.ms).slideY(begin: 0.06);
                   }(),
-                ),
-            ],
+                );
+            },
           ),
         ),
       );
@@ -512,7 +533,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.sm)),
         child: Text(text, style: context.text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
       );
 }

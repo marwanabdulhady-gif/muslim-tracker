@@ -109,3 +109,54 @@ extension PaletteContext on BuildContext {
   TextTheme get text => Theme.of(this).textTheme;
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
 }
+
+/// Choosing an ink that can actually be read on a given surface.
+///
+/// Written after auditing every screen from onboarding to settings and finding
+/// the same mistake in three different places: a colour was picked for text,
+/// and separately a colour was picked for the thing the text sits on, and
+/// nobody ever checked the two against each other.
+///
+/// The bottom navigation tabs were the worst of it. Their background is
+/// `Color.alphaBlend(tape, card)` — a washi-tape tint over the page's card
+/// colour — and their label was a fixed near-black. In light mode that is
+/// fine (7.6–12.6:1). In dark mode the blended tape is itself dark, and the
+/// three words you use to get anywhere in the app were being drawn at:
+///
+///     #2B2B2B on #664464  ->  1.74:1
+///     #2B2B2B on #4C5242  ->  1.75:1
+///     #2B2B2B on #72565E  ->  2.16:1
+///
+/// WCAG AA wants 4.5:1. They were not dim, they were gone.
+///
+/// So this picks the ink *from the surface*, the same way [NoteInk] does for
+/// paper notes. Given the fifteen tab surfaces the five palettes actually
+/// produce, the worst case is now 5.51:1.
+class AppInk {
+  /// Near-black, for light surfaces. Slightly off pure black so it sits with
+  /// the fountain-pen look of the rest of the app rather than punching a hole
+  /// in the page.
+  static const Color dark = Color(0xFF1A1A1A);
+
+  /// White, for dark surfaces.
+  static const Color light = Color(0xFFFFFFFF);
+
+  /// Whichever of [dark] and [light] is legible on [surface].
+  ///
+  /// The threshold is not the naive 0.5: contrast is not symmetric around mid
+  /// grey, and white reaches 4.5:1 on a darker surface than black does. 0.32
+  /// is where the two curves cross for AA purposes, so anything lighter than
+  /// that gets dark ink and anything darker gets white.
+  static Color on(Color surface) =>
+      surface.computeLuminance() > 0.32 ? dark : light;
+
+  /// WCAG contrast ratio between two opaque colours, 1.0 to 21.0.
+  ///
+  /// Kept in the app rather than in the tests alone so a widget can assert its
+  /// own legibility in debug builds if it wants to.
+  static double contrastRatio(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+  }
+}

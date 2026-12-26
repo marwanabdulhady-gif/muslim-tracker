@@ -120,4 +120,11 @@ class HomeWidgetSync {
 
   /// Taps on the widget: "muslimleader://water" adds a glass, anything else just opens the app.
   static bool isAddWater(Uri? uri) => uri?.host == 'water';
+
+  /// "muslimleader://expense" opens the quick-expense sheet from the widget.
+  static bool isAddExpense(Uri? uri) => uri?.host == 'expense';
+
+  /// Tapping today's task on the widget opens today (never completes it
+  /// silently — a stray pocket tap must not check off the main task).
+  static bool isOpenTask(Uri? uri) => uri?.host == 'task';
 }

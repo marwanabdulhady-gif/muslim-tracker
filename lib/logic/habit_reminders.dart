@@ -80,9 +80,11 @@ class TodaySoFar {
   final int waterCups;
   final int fitnessMinutes;
   final bool silatDone;
+  final bool morningAzkarDone;
+  final bool eveningAzkarDone;
   /// A living relative to name in the family nudge (never someone who passed away).
   final String? silatName;
-  const TodaySoFar({this.waterCups = 0, this.fitnessMinutes = 0, this.silatDone = false, this.silatName});
+  const TodaySoFar({this.waterCups = 0, this.fitnessMinutes = 0, this.silatDone = false, this.silatName, this.morningAzkarDone = false, this.eveningAzkarDone = false});
 }
 
 /// Plans the water / exercise / family nudges for the next [days] days

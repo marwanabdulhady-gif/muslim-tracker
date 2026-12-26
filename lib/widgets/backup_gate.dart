@@ -19,7 +19,6 @@ import '../providers/theme_mode_provider.dart';
 import '../screens/dashboard_screen.dart' show overviewModeProvider;
 import '../services/ai_coach.dart' show aiDocProvider;
 import '../services/cloud_backup.dart';
-import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import 'journal/cover.dart';
@@ -54,8 +53,10 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);
   ref.invalidate(aiDocProvider);
-  // A new install has to ask again before reminders can show.
-  if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
+  // No cold OS prompt here: restoring a journal must not ambush the user
+  // with a permission dialog they never asked for. Reminder prefs come
+  // back as saved; Settings shows honest notification state with a
+  // one-tap enable (see the "What's connected" card).
 }
 
 /// Runs the first full sync before the journal opens, so a new install starts
@@ -178,6 +179,7 @@ class BackupCard extends ConsumerStatefulWidget {
 class _BackupCardState extends ConsumerState<BackupCard> {
   bool _busy = false;
   bool _failed = false;
+  String? _verifyText;
 
   Future<void> _save() async {
     setState(() => _busy = true);
@@ -222,6 +224,36 @@ class _BackupCardState extends ConsumerState<BackupCard> {
           ),
           const SizedBox(height: 12),
           InkButton(label: l10n.get('backupNow'), loading: _busy, onPressed: _save),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    try {
+                      final r = await ref
+                          .read(cloudBackupProvider(widget.uid))
+                          .verify()
+                          .timeout(const Duration(seconds: 40));
+                      if (mounted) {
+                        setState(() => _verifyText = r.complete
+                            ? l10n.fmt('backupVerifyOk',
+                                {'days': r.cloudDays, 'docs': r.cloudDocs})
+                            : l10n.fmt('backupVerifyMissing',
+                                {'n': r.missingDays + r.missingDocs}));
+                      }
+                    } catch (e) {
+                      debugPrint('backup verify: $e');
+                      if (mounted) setState(() => _verifyText = l10n.get('backupFailed'));
+                    }
+                    if (mounted) setState(() => _busy = false);
+                  },
+            child: Text(l10n.get('backupVerify')),
+          ),
+          if (_verifyText != null) ...[
+            const SizedBox(height: 8),
+            Text(_verifyText!, style: context.text.bodyMedium),
+          ],
         ],
       ),
     );

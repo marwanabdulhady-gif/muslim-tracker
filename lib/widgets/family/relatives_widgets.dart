@@ -11,6 +11,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
 import '../journal/sketch.dart';
+import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 
@@ -65,7 +66,7 @@ class RelativesPanel extends ConsumerWidget {
         if (doc.people.isEmpty)
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: _c.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: _c.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(AppRadius.md)),
             child: Row(children: [
               const AnimatedEmoji('👵', motion: EmojiMotion.wiggle, size: 34, active: true),
               const SizedBox(width: 10),
@@ -109,27 +110,28 @@ class RelativesPanel extends ConsumerWidget {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final r in remembered)
               TapScale(
+                semanticLabel: '${r.name} — ${l10n.get('rahimahullah')}',
+                semanticHint: l10n.get('holdToEdit'),
+                semanticSelected: reached[r.id] == TieWay.duaa.name,
                 onTap: () {
                   final was = reached[r.id] == TieWay.duaa.name;
                   ref.read(relativesProvider.notifier).mark(day, r.id, TieWay.duaa);
                   if (!was) HapticFeedback.mediumImpact();
                 },
-                child: GestureDetector(
-                  onLongPress: () => showRelativeSheet(context, ref, existing: r),
-                  child: AnimatedContainer(
-                    duration: AppMotion.medium,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: reached[r.id] == TieWay.duaa.name ? const Color(0xFFEFF6F1) : p.card,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: reached[r.id] == TieWay.duaa.name ? CategoryColors.prayer : p.border),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                onLongPress: () => showRelativeSheet(context, ref, existing: r),
+                child: AnimatedContainer(
+                  duration: AppMotion.perhaps(context, AppMotion.medium),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: reached[r.id] == TieWay.duaa.name ? const Color(0xFFEFF6F1) : p.card,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: reached[r.id] == TieWay.duaa.name ? CategoryColors.prayer : p.border),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(reached[r.id] == TieWay.duaa.name ? '🤲' : '🤍', style: const TextStyle(fontSize: 15)),
                       const SizedBox(width: 5),
                       Flexible(child: Text('${r.name} — ${l10n.get('rahimahullah')}', maxLines: 2, style: context.text.labelLarge?.copyWith(color: p.ink))),
                     ]),
-                  ),
                 ),
               ),
           ]),
@@ -155,17 +157,19 @@ class _PersonChip extends StatelessWidget {
       button: true,
       selected: selected,
       label: relativeLabel(l10n, person),
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: GestureDetector(
         onLongPress: onLongPress,
         child: TapScale(
           onTap: onTap,
           child: AnimatedContainer(
-            duration: AppMotion.medium,
+            duration: AppMotion.perhaps(context, AppMotion.medium),
             curve: AppMotion.emphasized,
-            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 5, 12, 5),
             decoration: BoxDecoration(
               color: reached ? _c.withValues(alpha: 0.18) : (selected ? _c.withValues(alpha: 0.1) : p.card),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(color: selected || reached ? _c : p.border, width: selected ? 2 : 1),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -217,7 +221,7 @@ class _TodayRow extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
         color: done ? _c.withValues(alpha: 0.1) : p.cardAlt,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: done ? _c.withValues(alpha: 0.6) : p.border.withValues(alpha: 0.6)),
       ),
       child: Row(children: [
@@ -240,6 +244,9 @@ class _TodayRow extends ConsumerWidget {
             child: Tooltip(
               message: l10n.get('tie_${w.name}'),
               child: TapScale(
+                minTarget: 48,
+                semanticLabel: l10n.get('tie_${w.name}'),
+                semanticSelected: way == w.name,
                 onTap: () {
                   final wasDone = way == w.name;
                   ref.read(relativesProvider.notifier).mark(day, person.id, w);
@@ -250,7 +257,7 @@ class _TodayRow extends ConsumerWidget {
                   }
                 },
                 child: AnimatedContainer(
-                  duration: AppMotion.fast,
+                  duration: AppMotion.perhaps(context, AppMotion.fast),
                   width: 38,
                   height: 38,
                   alignment: Alignment.center,
@@ -277,6 +284,7 @@ class _TodayRow extends ConsumerWidget {
 /// Add or edit a relative.
 Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? existing}) async {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final name = TextEditingController(text: existing?.name ?? '');
   var relation = existing?.relation ?? relations.first.$1;
   var passed = existing?.passedAway ?? false;
@@ -337,8 +345,15 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                 if (existing != null)
                   TextButton(
                     onPressed: () {
-                      ref.read(relativesProvider.notifier).remove(existing.id);
+                      final n = ref.read(relativesProvider.notifier);
+                      final planDays = [
+                        for (final e in ref.read(relativesProvider).plan.entries)
+                          if (e.value.contains(existing.id)) e.key,
+                      ];
+                      n.remove(existing.id);
                       Navigator.pop(ctx);
+                      showUndoSnackBar(messenger, l10n, existing.name,
+                          () => n.restore(existing, planDays: planDays));
                     },
                     child: Text(l10n.get('delete'), style: TextStyle(color: p.margin)),
                   ),

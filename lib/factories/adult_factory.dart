@@ -6,9 +6,12 @@ import '../data/suggested_tasks.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../logic/dialect_profile.dart';
+import '../logic/self_care.dart';
 import '../models/daily_entry.dart';
+import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/self_care_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -37,6 +40,10 @@ import '../data/family/family.dart';
 import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
 import '../widgets/family/relatives_widgets.dart';
+import '../widgets/selfcare/care_card.dart';
+import '../widgets/selfcare/cycle_card.dart';
+import '../logic/cycle_care.dart';
+import '../providers/cycle_provider.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -121,6 +128,31 @@ class AdultFactory implements SectionFactory {
           summary: '$houseDone / ${householdKeys.length}',
           build: (c) => _household(c, ref, data, 3),
         ),
+      if (female && on(Habit.care))
+        SectionDef(
+          id: 'care',
+          title: l10n.get('careTitle'),
+          color: CategoryColors.pamper,
+          painter: carePainter,
+          // No progress ring on purpose: self-care is never "incomplete".
+          summary: careSummary(data, l10n, ref),
+          wide: true,
+          build: (c) => const CareSection(index: 3),
+        ),
+      // Her days. Gated on the same "care" habit rather than a new one, so
+      // nothing has to be migrated and nothing new appears for anyone who
+      // turned the women's section off. Never scored, never a streak.
+      if (female && on(Habit.care))
+        SectionDef(
+          id: 'cycle',
+          title: l10n.get('cycleTitle'),
+          color: CategoryColors.pamper,
+          painter: cyclePainter,
+          // No progress ring: these days are not something to complete.
+          summary: cycleSummary(ref.watch(cycleProvider), DateTime.now(), l10n.locale.languageCode),
+          wide: true,
+          build: (c) => const CycleSection(index: 4),
+        ),
       if (on(Habit.parents))
         SectionDef(
           id: 'parents',
@@ -191,7 +223,8 @@ class AdultFactory implements SectionFactory {
         progress: moods.length / moodSlots.length,
         summary: moods.isEmpty
             ? DialectProfile.fromCity(ref.watch(cityProvider))
-                .moodAsk(ref.watch(localeProvider).languageCode, short: true)
+                .moodAsk(ref.watch(localeProvider).languageCode,
+                    short: true, female: ref.watch(userRoleProvider) == UserRole.adultFemale)
             : [for (final s in moodSlots) moods[s.id] ?? '·'].join(' '),
         build: (c) => const MoodCard(index: 0),
       ),
@@ -418,7 +451,7 @@ class AdultFactory implements SectionFactory {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                       decoration: BoxDecoration(
                         color: const Color(0x22E5484D),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                       child: Text('↪ ${l10n.get('fromYesterday')}',
                           style: context.text.labelMedium?.copyWith(color: const Color(0xFFB4383C))),
@@ -440,7 +473,7 @@ class AdultFactory implements SectionFactory {
                       child: StatefulTextField(
                         key: ValueKey('mainTask_${data.id}'),
                         initialValue: data.mainTask,
-                        style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614)),
+                        style: context.text.titleMedium?.copyWith(color: NoteInk.onPaper),
                         decoration: InputDecoration(
                           labelText: '★ ${l10n.get('focusOfDay')}',
                           labelStyle: context.text.titleMedium?.copyWith(color: const Color(0xFF7A6A3A)),
@@ -489,6 +522,7 @@ class AdultFactory implements SectionFactory {
                   carried: todoCarried(e.key),
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
                   onDelete: () => notifier.removeRoleTask(e.key),
+                  onUndo: () => notifier.updateRoleTask(e.key, e.value),
                   onMove: e.value
                       ? null
                       : () async {
@@ -696,6 +730,7 @@ class AdultFactory implements SectionFactory {
                   color: c,
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
                   onDelete: () => notifier.removeRoleTask(e.key),
+                  onUndo: () => notifier.updateRoleTask(e.key, e.value),
                 )),
           ],
         ],
@@ -738,6 +773,7 @@ class AdultFactory implements SectionFactory {
                   color: c,
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
                   onDelete: () => notifier.removeRoleTask(e.key),
+                  onUndo: () => notifier.updateRoleTask(e.key, e.value),
                 )),
           ],
         ],
@@ -878,6 +914,42 @@ class AdultFactory implements SectionFactory {
       );
     });
   }
+
+  // ------------------------------------------------------------------ Care
+  /// Short, kind line under the "دلّعي نفسك" tile — never a score.
+  String careSummary(DailyEntry data, AppLocalizations l10n, WidgetRef ref) {
+    final lang = l10n.locale.languageCode;
+    final now = DateTime.now();
+    final rhythm = ref.watch(careRhythmProvider);
+    final due = TreatmentKind.values.where((k) => rhythm.isDue(k, now)).length;
+    final today = CareDaily.all.where((k) => data.roleSpecificTasks[k] == true).length;
+    final ar = lang != 'en';
+    if (today > 0 && due == 0) return ar ? '🤍 دلّعتي نفسك النهارده' : '🤍 You cared for yourself today';
+    if (today > 0) return ar ? '🤍 $today النهارده · 💅 $due دلع ممكن' : '🤍 $today today · 💅 $due pamper possible';
+    if (due > 0) return ar ? '💅 $due حاجة ممكن دلع خفيف' : '💅 $due gentle pamper${due == 1 ? '' : 's'} possible';
+    return l10n.get('careSummaryDefault');
+  }
+
+  // ----------------------------------------------------------------- Cycle
+  /// Short, gentle line under the "أيامك" tile. Never a countdown, never a
+  /// warning, never a number she has to live up to.
+  String cycleSummary(CycleLog log, DateTime now, String lang) {
+    final ar = lang != 'en';
+    final phase = cyclePhaseOn(log, now);
+    switch (phase) {
+      case CyclePhase.period:
+        final n = dayOfPeriod(log, now) ?? 1;
+        return ar ? '🌙 اليوم $n — خديها بالراحة' : '🌙 Day $n — take it easy';
+      case CyclePhase.after:
+        return ar ? '🤍 أيام استعادة — بالراحة' : '🤍 Recovery days — gently';
+      case CyclePhase.usual:
+        final since = daysSinceLastPeriod(log, now);
+        if (since == null) return ar ? '🌙 مكانك هنا' : '🌙 Your space is here';
+        return ar ? '🌙 آخر تسجيل من $since يوم' : '🌙 Last logged $since day${since == 1 ? '' : 's'} ago';
+      case CyclePhase.untracked:
+        return ar ? '🌙 لو احتاجتيه — موجود' : '🌙 Here if you want it';
+    }
+  }
 }
 
 /// Five stars (like "Hijab progress" in the printed journal); each star = 20%.
@@ -916,4 +988,5 @@ class StarRating extends StatelessWidget {
       }),
     );
   }
+
 }

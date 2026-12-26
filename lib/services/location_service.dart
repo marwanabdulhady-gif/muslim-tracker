@@ -14,6 +14,17 @@ class LocationResult {
 /// Gets a coarse GPS fix and turns it into a "My location" city for prayer
 /// times. Coarse accuracy is plenty for prayer times and kinder to privacy.
 class LocationService {
+  /// Whether the OS permission is already granted, without asking. Lets the
+  /// UI explain the value first (priming) only when a prompt would appear.
+  static Future<bool> hasPermission() async {
+    try {
+      final perm = await Geolocator.checkPermission().timeout(const Duration(seconds: 2), onTimeout: () => LocationPermission.denied);
+      return perm == LocationPermission.always || perm == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<LocationResult> currentCity() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {

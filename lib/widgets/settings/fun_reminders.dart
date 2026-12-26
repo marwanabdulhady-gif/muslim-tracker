@@ -110,7 +110,7 @@ class _NudgeTile extends ConsumerWidget {
     final sample = pickNudge(kind.nudge, DateTime.now(), salt: index);
 
     return AnimatedContainer(
-      duration: AppMotion.medium,
+      duration: AppMotion.perhaps(context, AppMotion.medium),
       curve: AppMotion.emphasized,
       transform: Matrix4.rotationZ(on ? (index.isEven ? -0.006 : 0.006) : 0),
       child: StickyNote(
@@ -135,13 +135,13 @@ class _NudgeTile extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(l10n.get(kind.titleKey),
-                          style: context.text.titleLarge?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+                          style: context.text.titleLarge?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
                       Text(l10n.get(kind.subKey),
-                          style: context.text.bodySmall?.copyWith(color: const Color(0xFF5A5A5A), height: 1.3)),
+                          style: context.text.bodySmall?.copyWith(color: NoteInk.mutedOnPaper, height: 1.3)),
                     ],
                   ),
                 ),
-                _MoodToggle(on: on, color: kind.color, onTap: () => _toggle(context, ref)),
+                _MoodToggle(on: on, color: kind.color, label: l10n.get(kind.titleKey), onTap: () => _toggle(context, ref)),
               ],
             ),
             AnimatedSize(
@@ -161,7 +161,7 @@ class _NudgeTile extends ConsumerWidget {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               border: Border.all(color: kind.color.withValues(alpha: 0.35)),
                             ),
                             child: Row(
@@ -171,8 +171,8 @@ class _NudgeTile extends ConsumerWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(sample.title(lang),
-                                          style: context.text.titleSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
-                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
+                                          style: context.text.titleSmall?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
+                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: NoteInk.mutedOnPaper)),
                                     ],
                                   ),
                                 ),
@@ -260,8 +260,9 @@ class _NudgeTile extends ConsumerWidget {
 class _MoodToggle extends StatelessWidget {
   final bool on;
   final Color color;
+  final String label;
   final VoidCallback onTap;
-  const _MoodToggle({required this.on, required this.color, required this.onTap});
+  const _MoodToggle({required this.on, required this.color, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -269,17 +270,27 @@ class _MoodToggle extends StatelessWidget {
     return Semantics(
       toggled: on,
       button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.medium,
+      label: label,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          // The drawn switch is 62x34; the hit area must still meet the
+          // app's 48dp touch standard (flutter_accessibility_as_code).
+          // ConstrainedBox+Center grows the target, not the visual.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              child: AnimatedContainer(
+          duration: AppMotion.perhaps(context, AppMotion.medium),
           curve: AppMotion.emphasized,
           width: 62,
           height: 34,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: on ? color : p.border.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             boxShadow: on ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 10)] : null,
           ),
           child: AnimatedAlign(
@@ -302,6 +313,9 @@ class _MoodToggle extends StatelessWidget {
               ),
             ),
           ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -319,16 +333,19 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return TapScale(
       onTap: onTap,
+      semanticLabel: label,
+      semanticSelected: selected,
+      minTarget: 48,
       child: AnimatedContainer(
-        duration: AppMotion.fast,
+        duration: AppMotion.perhaps(context, AppMotion.fast),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected ? color : Colors.white.withValues(alpha: 0.75),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: color.withValues(alpha: selected ? 1 : 0.4)),
         ),
         child: Text(label,
-            style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : const Color(0xFF2B2B2B), fontWeight: FontWeight.w700)),
+            style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : NoteInk.onPaper, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -348,6 +365,8 @@ class _TimePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TapScale(
+      semanticLabel: formatMinutes(context, minutes),
+      minTarget: 48,
       onTap: () async {
         final t = await showTimePicker(
           context: context,
@@ -359,14 +378,14 @@ class _TimePill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: color, width: 1.4),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Doodle(Icons.schedule_rounded, size: 15, color: color),
           const SizedBox(width: 4),
           Text(formatMinutes(context, minutes),
-              style: context.text.labelLarge?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+              style: context.text.labelLarge?.copyWith(color: NoteInk.onPaper, fontWeight: FontWeight.w800)),
         ]),
       ),
     );
@@ -427,16 +446,25 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
         position: Tween(begin: const Offset(0, -1.6), end: Offset.zero).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack)),
         child: Material(
           color: Colors.transparent,
-          child: GestureDetector(
+          child: Semantics(
+            button: true,
+            label: '${widget.title}. ${widget.body}',
+            hint: AppLocalizations.of(context).get('insDismiss'),
             onTap: () async {
               await _c.reverse();
               widget.onDone();
             },
-            child: Container(
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                onTap: () async {
+                  await _c.reverse();
+                  widget.onDone();
+                },
+                child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: p.card,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 border: Border.all(color: widget.color.withValues(alpha: 0.5), width: 1.5),
                 boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
               ),
@@ -457,6 +485,8 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
                   ]),
                 ),
               ]),
+                ),
+              ),
             ),
           ),
         ),

@@ -341,7 +341,19 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
       _live ??= backend.changes(fam.id).listen((_) => load());
     } catch (e) {
       debugPrint('family load failed: $e');
-      if (mounted) state = FamilyState(signedIn: true, myId: me, family: state.family, members: state.members, error: '$e');
+      // Keep everything already on screen: a failed refresh must not make
+      // today's numbers or the cheer inbox vanish as if they were gone.
+      if (mounted) {
+        state = FamilyState(
+          signedIn: true,
+          myId: me,
+          family: state.family,
+          members: state.members,
+          today: state.today,
+          inbox: state.inbox,
+          error: '$e',
+        );
+      }
     }
   }
 
@@ -351,9 +363,14 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
   Future<String?> leave() async {
     final f = state.family;
     if (f == null) return null;
-    await _live?.cancel();
-    _live = null;
-    return _run(() => backend.leave(f.id));
+    final err = await _run(() => backend.leave(f.id));
+    // Only stop listening once we are actually out: cancelling first meant
+    // a failed leave silently froze the card (no live updates, no error).
+    if (err == null) {
+      await _live?.cancel();
+      _live = null;
+    }
+    return err;
   }
 
   /// Returns null on success, or an error message.
