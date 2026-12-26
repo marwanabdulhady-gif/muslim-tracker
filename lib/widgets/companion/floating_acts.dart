@@ -34,7 +34,7 @@ enum FloatingAct {
 
   /// "All right, later."
   thumb(poseThumb, 0.04, 0.9),
-  water(poseWater, 0.14, 0.78),
+  water(poseWater, 0.04, 0.94),
   read(poseRead),
 
   /// What it does by itself, by the hour.
