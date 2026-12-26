@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/expenses.dart';
@@ -8,7 +9,10 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/bank_sms.dart';
 import '../../providers/app_providers.dart';
 import '../../services/sms_reader.dart';
+import '../../services/photos/photo_store.dart';
 import '../../theme/app_palette.dart';
+import '../companion/photos.dart';
+import '../journal/decor.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
@@ -238,6 +242,8 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
   final note = TextEditingController(text: edit?.note ?? '');
   var cat = edit?.category ?? 'food';
   String? error;
+  XFile? receipt;
+  Uint8List? shown;
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -270,6 +276,33 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                   style: context.text.titleMedium,
                   decoration: InputDecoration(label: InkText('✎ ${l10n.get('spentOn')}')),
                 ),
+                if (edit != null && receipt == null)
+                  Align(alignment: AlignmentDirectional.centerStart, child: KeptPhoto(name: receiptName(edit.id), width: 120, quiet: true)),
+                if (shown != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Polaroid(child: Image.memory(shown!, width: 120, height: 94, fit: BoxFit.cover)),
+                    ),
+                  ),
+                if (ref.read(photosSupportedProvider))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      icon: const Doodle(Icons.photo_camera_rounded, size: 22, color: moneyColor),
+                      label: Text(l10n.get('receiptPhoto'), style: const TextStyle(color: moneyColor)),
+                      onPressed: () async {
+                        final photo = await choosePhoto(context, ref);
+                        final bytes = await photo?.readAsBytes();
+                        if (photo == null || !context.mounted) return;
+                        setState(() {
+                          receipt = photo;
+                          shown = bytes;
+                        });
+                      },
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 CategoryPicker(value: cat, onChanged: (c) => setState(() => cat = c)),
                 const SizedBox(height: 16),
@@ -279,6 +312,7 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                       TextButton.icon(
                         onPressed: () {
                           ref.read(expensesProvider.notifier).remove(edit.id);
+                          ref.read(photoStoreProvider).delete(photoOwner(ref), receiptName(edit.id));
                           Navigator.pop(context);
                         },
                         icon: const Doodle(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
@@ -294,11 +328,13 @@ Future<void> showExpenseSheet(BuildContext context, WidgetRef ref, {Expense? edi
                           return;
                         }
                         final n = ref.read(expensesProvider.notifier);
+                        var id = edit?.id;
                         if (edit == null) {
-                          n.add(day, v, category: cat, note: note.text);
+                          id = n.add(day, v, category: cat, note: note.text).id;
                         } else {
                           n.update(edit.copyWith(amount: v, category: cat, note: note.text.trim()));
                         }
+                        if (receipt != null) keepReceipt(ref, id!, receipt!);
                         HapticFeedback.lightImpact();
                         Navigator.pop(context);
                       },

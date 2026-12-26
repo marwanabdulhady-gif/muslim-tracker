@@ -51,7 +51,6 @@ import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:muslim_leader/widgets/journal/ink_text.dart';
@@ -73,7 +72,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     
      // Config Google Fonts to ALLOW fetching
-    GoogleFonts.config.allowRuntimeFetching = true;
     
     // Init Intl
     await initializeDateFormatting();
@@ -291,8 +289,9 @@ void main() {
     expect(methodFor(51.5, -0.12), CalculationMethod.muslim_world_league); // London
   });
 
-  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai}) => ProviderScope(
+  Widget host(UserRole role, Widget Function(BuildContext, WidgetRef) build, {FamilyGroupNotifier? family, AiCoachClient? ai, DateTime? at}) => ProviderScope(
         overrides: [
+          if (at != null) ...clockAt(at),
           if (ai != null) aiClientProvider.overrideWithValue(ai),
           localCoachProvider.overrideWith((ref) => _FakeLocal()),
           userRoleProvider.overrideWith((ref) => UserRoleNotifier()..setRole(role)),
@@ -991,7 +990,8 @@ void main() {
         (c, ref) => SingleChildScrollView(
               child: Column(children: [const NextStepCard(), WeeklyReviewCard(weekStart: weekStart(DateTime.now()))]),
             ),
-        ai: fake));
+        ai: fake,
+        at: DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 13)))); // at night there is no next step
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     expect(fake.calls, isEmpty);

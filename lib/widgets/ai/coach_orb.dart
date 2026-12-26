@@ -7,6 +7,7 @@ import '../../logic/day_score.dart';
 import '../../logic/next_step.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -17,6 +18,7 @@ import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart';
 import 'next_step_card.dart';
+import 'quick_actions.dart';
 
 /// The coach in a round paper seal beside the tabs. The pen ring around it
 /// fills with the day; tapping opens the coach out of the circle.
@@ -42,8 +44,10 @@ class CoachOrb extends ConsumerWidget {
     return Semantics(
       button: true,
       label: AppLocalizations.of(context).get('coachTitle'),
+      onLongPressHint: AppLocalizations.of(context).get('quickActions'),
       child: TapScale(
         onTap: () => _open(context),
+        onLongPress: () => showQuickActions(context, ref),
         scale: 0.9,
         child: Container(
           width: size,
@@ -92,7 +96,7 @@ class CoachBubble extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${step.emoji} ${stepText(l10n, step)}', style: context.text.bodyLarge?.copyWith(height: 1.4)),
+                    Text('${step.emoji} ${stepText(l10n, step, her: ref.watch(speaksToHerProvider), tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name)}', style: context.text.bodyLarge?.copyWith(height: 1.4)),
                     if (step.action != null) ...[
                       const SizedBox(height: 8),
                       PaperButton(

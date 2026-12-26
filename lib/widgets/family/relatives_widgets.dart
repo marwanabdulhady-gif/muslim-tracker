@@ -7,9 +7,17 @@ import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../illustrations/animated_emoji.dart';
+import '../../logic/family_look.dart';
+import '../../screens/coach_look_screen.dart';
+import '../ui/paper_button.dart';
+import 'meetings_widgets.dart';
+import 'person_picture.dart';
+import '../companion/coach_moment.dart';
+import '../illustrations/coach_scenes.dart';
+import '../illustrations/figures.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
@@ -68,7 +76,7 @@ class RelativesPanel extends ConsumerWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: _c.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
-              const AnimatedEmoji('👵', motion: EmojiMotion.wiggle, size: 34, active: true),
+              const CoachPicture(CoachScene.hello, size: 96, doing: CoachMood.call),
               const SizedBox(width: 10),
               Expanded(child: Text(l10n.get('relativesEmpty'), style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4))),
             ]),
@@ -76,33 +84,40 @@ class RelativesPanel extends ConsumerWidget {
         if (living.isNotEmpty) ...[
           Text(l10n.get('whoToday'), style: context.text.titleSmall?.copyWith(color: p.muted)),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var i = 0; i < living.length; i++)
-                _PersonChip(
-                  person: living[i],
-                  selected: plan.contains(living[i].id),
-                  reached: reached.containsKey(living[i].id),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    ref.read(relativesProvider.notifier).togglePlan(day, living[i].id);
-                  },
-                  onLongPress: () => showRelativeSheet(context, ref, existing: living[i]),
-                ).animate(delay: (40 * i).ms).fadeIn(duration: 220.ms).scaleXY(begin: 0.8, end: 1, curve: Curves.easeOutBack),
-            ],
+          LayoutBuilder(
+            builder: (context, box) => Wrap(
+              runSpacing: 14,
+              children: [
+                for (final (i, who) in living.indexed)
+                  SizedBox(
+                    width: box.maxWidth / 3 - 0.01,
+                    child: _Portrait(
+                      person: who,
+                      ink: inkOf(doc, who),
+                      selected: plan.contains(who.id),
+                      way: reached[who.id],
+                      misses: doc.misses(who.id, day),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        ref.read(relativesProvider.notifier).togglePlan(day, who.id);
+                      },
+                      onLongPress: () => showRelativeSheet(context, ref, existing: who),
+                    ).animate(delay: (40 * i).ms).fadeIn(duration: 220.ms),
+                  ),
+              ],
+            ),
           ),
           // today's people, with how you reached them
           for (final id in plan)
             if (doc.byId(id) case final r? when !r.passedAway)
-              _TodayRow(person: r, way: reached[id], day: day).animate().fadeIn(duration: 260.ms).slideY(begin: 0.15),
+              _TodayRow(person: r, ink: inkOf(doc, r), way: reached[id], day: day).animate().fadeIn(duration: 260.ms).slideY(begin: 0.15),
           if (plan.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: InkText(l10n.get('tapToPlan'), style: context.text.labelMedium?.copyWith(color: p.muted)),
             ),
         ],
+        const MeetingsList(),
         if (remembered.isNotEmpty) ...[
           const SizedBox(height: 12),
           InkText('🤲 ${l10n.get('rememberInDuaa')}', style: context.text.titleSmall?.copyWith(color: p.muted)),
@@ -140,61 +155,58 @@ class RelativesPanel extends ConsumerWidget {
   }
 }
 
-class _PersonChip extends StatelessWidget {
+/// A relative as they are drawn, their name over a line in their colour. They
+/// are glad once you've reached them, and beckon when it's been long.
+class _Portrait extends ConsumerWidget {
   final Relative person;
-  final bool selected;
-  final bool reached;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-  const _PersonChip({required this.person, required this.selected, required this.reached, required this.onTap, required this.onLongPress});
+  final Color ink;
+  final bool selected, misses;
+  final String? way; // how they were reached today
+  final VoidCallback onTap, onLongPress;
+  const _Portrait({
+    required this.person,
+    required this.ink,
+    required this.selected,
+    required this.misses,
+    required this.way,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    final reached = way != null;
+    final relation = l10n.get('rel_${person.relation}');
+    final waits = misses && !reached;
     return Semantics(
       button: true,
       selected: selected,
       label: relativeLabel(l10n, person),
+      excludeSemantics: true,
       child: GestureDetector(
         onLongPress: onLongPress,
         child: TapScale(
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.medium,
-            curve: AppMotion.emphasized,
-            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-            decoration: BoxDecoration(
-              color: reached ? _c.withValues(alpha: 0.18) : (selected ? _c.withValues(alpha: 0.1) : p.card),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: selected || reached ? _c : p.border, width: selected ? 2 : 1),
+          child: Column(children: [
+            PersonPicture(person, ink: ink, size: 96, mood: moodOfTie(way, waits: waits), moves: reached || waits),
+            const SizedBox(height: 2),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(person.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleSmall?.copyWith(color: p.ink, fontSize: 16, height: 1.3)),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: _c.withValues(alpha: 0.12), shape: BoxShape.circle),
-                child: EmojiGlyph(person.emoji, size: (17) * 1.1),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(person.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w700, height: 1.1)),
-                  if (l10n.get('rel_${person.relation}') != person.name.trim())
-                    Text(l10n.get('rel_${person.relation}'),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.1)),
-                ]),
-              ),
-              if (reached) ...[
-                const SizedBox(width: 4),
-                const Doodle(Icons.favorite, size: 14, color: _c).animate().scale(curve: Curves.elasticOut, duration: 600.ms),
-              ],
-            ]),
-          ),
+            SizedBox(width: 56, height: 7, child: CustomPaint(painter: InkLine(ink, width: selected || reached ? 5 : 2.6))),
+            Text(
+              waits ? l10n.get(isHer(person) ? 'sheMissesYou' : 'heMissesYou', her: ref.watch(speaksToHerProvider)) : (relation == person.name.trim() ? '' : relation),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelSmall?.copyWith(color: waits ? ink : p.muted),
+            ),
+          ]),
         ),
       ),
     );
@@ -206,7 +218,8 @@ class _TodayRow extends ConsumerWidget {
   final Relative person;
   final String? way;
   final String day;
-  const _TodayRow({required this.person, required this.way, required this.day});
+  final Color ink;
+  const _TodayRow({required this.person, required this.ink, required this.way, required this.day});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -222,7 +235,7 @@ class _TodayRow extends ConsumerWidget {
         border: Border.all(color: done ? _c.withValues(alpha: 0.6) : p.border.withValues(alpha: 0.6)),
       ),
       child: Row(children: [
-        AnimatedEmoji(person.emoji, motion: done ? EmojiMotion.bounce : EmojiMotion.float, size: 24, active: done),
+        PersonPicture(person, ink: ink, size: 48, close: true),
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -232,7 +245,7 @@ class _TodayRow extends ConsumerWidget {
                   decoration: done ? TextDecoration.lineThrough : null,
                   decorationColor: _c,
                 )),
-            InkText(done ? l10n.get('tieDone_$way') : l10n.get('howWillYouReach'), style: context.text.labelSmall?.copyWith(color: done ? _c : p.muted)),
+            InkText(done ? l10n.get('tieDone_$way', her: isHer(person)) : l10n.get('howWillYouReach', her: isHer(person)), style: context.text.labelSmall?.copyWith(color: done ? _c : p.muted)),
           ]),
         ),
         for (final w in const [TieWay.call, TieWay.visit, TieWay.message])
@@ -281,6 +294,8 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
   final name = TextEditingController(text: existing?.name ?? '');
   var relation = existing?.relation ?? relations.first.$1;
   var passed = existing?.passedAway ?? false;
+  // drawn as they will be saved
+  var draft = existing ?? Relative(id: '', name: '', relation: relation);
 
   await showModalBottomSheet(
     context: context,
@@ -297,7 +312,56 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
               children: [
                 InkText(existing == null ? '💞 ${l10n.get('addRelative')}' : '✎ ${existing.name}', style: ctx.text.headlineSmall),
                 const SizedBox(height: 8),
-                TextField(controller: name, autofocus: existing == null, decoration: InputDecoration(labelText: l10n.get('relativeName'))),
+                if (!passed) ...[
+                  Row(children: [
+                    PersonPicture(draft, ink: inkOf(ref.read(relativesProvider), draft), size: 120, mood: CoachMood.wave, moves: true),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        PaperButton(
+                          label: l10n.get('dressThem'),
+                          color: _c,
+                          onTap: () => Navigator.of(ctx).push(MaterialPageRoute<void>(
+                            builder: (_) => CoachLookScreen.of(
+                              look: lookOf(draft),
+                              her: isHer(draft),
+                              title: name.text.trim().isEmpty ? l10n.get('rel_$relation') : name.text.trim(),
+                              onChanged: (look) => setState(() => draft = draft.copyWith(look: look.encode())),
+                            ),
+                          )),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(spacing: 4, runSpacing: 4, children: [
+                          for (final (i, colour) in peopleInks.indexed)
+                            Semantics(
+                              button: true,
+                              selected: inkOf(ref.read(relativesProvider), draft) == colour,
+                              label: '${l10n.get('theirColour')} ${i + 1}',
+                              child: TapScale(
+                                onTap: () => setState(() => draft = draft.copyWith(ink: i)),
+                                child: SizedBox.square(
+                                  dimension: 38,
+                                  child: Center(
+                                    child: Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: colour,
+                                        shape: BoxShape.circle,
+                                        border: inkOf(ref.read(relativesProvider), draft) == colour ? Border.all(color: p.ink, width: 3) : null,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                ],
+                TextField(controller: name, autofocus: false, decoration: InputDecoration(labelText: l10n.get('relativeName'))),
                 const SizedBox(height: 12),
                 Text(l10n.get('relation'), style: ctx.text.titleSmall),
                 const SizedBox(height: 6),
@@ -308,9 +372,25 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                       label: Text(l10n.get('rel_${r.$1}')),
                       selected: relation == r.$1,
                       selectedColor: _c.withValues(alpha: 0.18),
-                      onSelected: (_) => setState(() => relation = r.$1),
+                      onSelected: (_) => setState(() {
+                        relation = r.$1;
+                        // the clothes of the last relation may not fit this one
+                        draft = draft.copyWith(relation: relation, look: '');
+                      }),
                     ),
                 ]),
+                if (eitherRelations.contains(relation)) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, children: [
+                    for (final her in [false, true])
+                      ChoiceChip(
+                        label: Text(l10n.get(her ? 'isShe' : 'isHe')),
+                        selected: draft.her == her,
+                        selectedColor: _c.withValues(alpha: 0.18),
+                        onSelected: (_) => setState(() => draft = draft.copyWith(her: her, look: '')),
+                      ),
+                  ]),
+                ],
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -327,9 +407,9 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                     if (name.text.trim().isEmpty) return;
                     final n = ref.read(relativesProvider.notifier);
                     if (existing == null) {
-                      n.add(name.text, relation, passedAway: passed);
+                      n.add(name.text, relation, passedAway: passed, look: draft.look, ink: draft.ink, her: draft.her);
                     } else {
-                      n.update(existing.copyWith(name: name.text.trim(), relation: relation, passedAway: passed));
+                      n.update(draft.copyWith(name: name.text.trim(), relation: relation, passedAway: passed));
                     }
                     Navigator.pop(ctx);
                   },

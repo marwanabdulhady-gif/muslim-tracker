@@ -24,6 +24,7 @@ void showMicProblem(BuildContext context, WidgetRef ref, VoiceStart how) {
       VoiceStart.noVoice => 'talkNoVoice',
       _ => 'voiceFailed',
     })),
+    persist: false,
     action: switch (how) {
       VoiceStart.denied => SnackBarAction(label: l10n.get('voiceSettings'), onPressed: device.openSettings),
       VoiceStart.noVoice => SnackBarAction(label: l10n.get('talkGetVoice'), onPressed: device.getVoices),

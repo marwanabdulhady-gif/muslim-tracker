@@ -10,17 +10,24 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/relatives.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/coach_tone.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
+import '../../logic/day_light.dart';
+import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
 import '../../models/user_role.dart';
+import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/theme_mode_provider.dart';
 import '../../providers/voice_provider.dart';
 import '../../screens/section_screen.dart';
+import '../../screens/coach_look_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
 import '../../services/voice/voice_device.dart' show VoiceStart;
@@ -30,6 +37,7 @@ import '../../services/voice/speech_model.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/base.dart';
+import '../illustrations/coach_pose.dart';
 import '../illustrations/figures.dart';
 import '../journal/page_header.dart';
 import '../journal/paper.dart';
@@ -46,10 +54,18 @@ import '../journal/ink_text.dart';
 /// The coach's ink: a muted sage, like the washi tape on its note.
 const coachColor = Color(0xFF5E7D6A);
 
+/// The colour behind the coach: the sky at this hour, while the paper follows
+/// the day.
+final coachSkyProvider = Provider<Color?>((ref) {
+  if (ref.watch(paperLookProvider) != PaperLook.day) return null;
+  final light = ref.watch(dayLightProvider);
+  return Color.lerp(Color.lerp(light.skyTop, light.skyLow, 0.6), Colors.white, 0.35 * (1 - light.stars) + 0.1);
+});
+
 /// The coach for this profile: a girl in a hijab for the woman's profile,
 /// a bearded man for the man's (faceless, like the journal's figures).
-/// It shows how it feels with its body ([mood]); with [react] a tap makes it
-/// jump for joy for a moment.
+/// It shows how it feels with its body ([mood]); with [react] it answers each
+/// tap with something else.
 class CoachAvatar extends ConsumerStatefulWidget {
   final double size;
   final CoachMood mood;
@@ -61,14 +77,18 @@ class CoachAvatar extends ConsumerStatefulWidget {
 }
 
 class _CoachAvatarState extends ConsumerState<CoachAvatar> {
+  static const _reactions = [
+    CoachMood.hug, CoachMood.flower, CoachMood.clap, CoachMood.laugh, CoachMood.dates, CoachMood.jump, //
+    CoachMood.gift, CoachMood.strong, CoachMood.pour, CoachMood.thumb, CoachMood.sweep, CoachMood.money, CoachMood.come, CoachMood.shrug,
+  ];
   CoachMood? _reaction;
   int _taps = 0;
 
   void _poke() {
     HapticFeedback.lightImpact();
     final tap = ++_taps;
-    setState(() => _reaction = tap.isOdd ? CoachMood.cheer : CoachMood.happy);
-    Future.delayed(const Duration(milliseconds: 2400), () {
+    setState(() => _reaction = _reactions[(tap - 1) % _reactions.length]);
+    Future.delayed(coachLoop * 0.9, () {
       if (mounted && tap == _taps) setState(() => _reaction = null);
     });
   }
@@ -81,21 +101,19 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
       _ => FigureStyle.man,
     };
     final mood = _reaction ?? widget.mood;
-    final period = switch (mood) {
-      CoachMood.calm || CoachMood.care => const Duration(seconds: 3),
-      CoachMood.think => const Duration(milliseconds: 2400),
-      _ => const Duration(milliseconds: 1600),
-    };
     final avatar = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, a) =>
           ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: child)),
       child: Illustration(
         key: ValueKey(mood),
-        painter: coachPainter(style, mood),
+        painter: coachPainter(style,
+            mood: mood, sky: ref.watch(coachSkyProvider), look: ref.watch(coachLookProvider), close: widget.size < 60),
         color: coachColor,
         size: widget.size,
-        period: period,
+        period: coachLoop,
+        smooth: true,
+        still: coachStill,
       ),
     );
     if (!widget.react) return avatar;
@@ -115,16 +133,39 @@ CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {
       _ => CoachMood.happy,
     };
 
-/// The coach's everyday mood on the journal page, from today's page.
+/// What the coach is doing at this time of day.
+CoachMood moodForHour(DayLight light) => switch (light.part) {
+      DayPart.isha when (light.moon ?? 1) < 0.3 => CoachMood.read, // the evening
+      DayPart.night || DayPart.isha => CoachMood.sleepy,
+      DayPart.fajr || DayPart.maghrib => CoachMood.dua,
+      DayPart.duha => (light.sun ?? 0) < 0.25 ? CoachMood.wave : CoachMood.calm,
+      DayPart.dhuhr => CoachMood.read,
+      DayPart.asr => CoachMood.tea,
+    };
+
+/// The coach's everyday mood on the journal page: living the same hour as the
+/// user, and celebrating a full day.
 CoachMood moodForToday(WidgetRef ref) {
   final e = ref.watch(dailyEntryProvider);
   final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
-  final h = DateTime.now().hour;
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
-  if (fard >= 3) return CoachMood.happy;
-  if (h < 11 && fard <= 1) return CoachMood.wave;
-  return CoachMood.calm;
+  return moodForHour(ref.watch(dayLightProvider));
 }
+
+/// How the coach stands beside a suggestion: by its tone, or by what it's about.
+CoachMood moodForStep(String id, CoachTone tone) => switch (tone) {
+      CoachTone.sympathetic => pickDaily(const [CoachMood.care, CoachMood.flower], DateTime.now(), id.length),
+      CoachTone.playful => id == 'water' ? CoachMood.water : pickDaily(const [CoachMood.come, CoachMood.laugh, CoachMood.oops], DateTime.now(), id.length),
+      CoachTone.firm => CoachMood.watch,
+      CoachTone.tender => switch (id) {
+          'water' => CoachMood.water,
+          'quran' => CoachMood.read,
+          'task_set' || 'reflection' => CoachMood.write,
+          'azkar_sleep' => CoachMood.lantern,
+          _ when id.startsWith('azkar') => CoachMood.dua,
+          _ => CoachMood.point,
+        },
+    };
 
 // ---------------------------------------------------------------- shared
 
@@ -159,6 +200,7 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 /// Everything the offline coach reads, right now.
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
+  final city = ref.read(cityProvider);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -167,6 +209,7 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    dialect: DialectProfile.fromCity(city),
   );
 }
 
@@ -334,7 +377,10 @@ class WeeklyReviewCard extends ConsumerWidget {
 class CoachScreen extends ConsumerStatefulWidget {
   /// Something the user did (a voice note), to log as soon as it opens.
   final String? log;
-  const CoachScreen({super.key, this.log});
+
+  /// Opens straight into "log what I did" (the coach's quick actions).
+  final bool initialLogMode;
+  const CoachScreen({super.key, this.log, this.initialLogMode = false});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
@@ -383,6 +429,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     await _send(spoken: words);
   }
 
+  String _hello(AppLocalizations l10n) {
+    final name = ref.watch(companionPrefsProvider).name.trim();
+    final hello = l10n.get('coachHello', her: ref.watch(speaksToHerProvider));
+    return name.isEmpty ? hello : hello.replaceFirst('!', l10n.isRtl ? ' يا $name!' : ' $name!');
+  }
+
   void _logWhenReady(LocalStage stage) {
     final text = _toLog;
     if (text == null || stage != LocalStage.ready || _sending) return;
@@ -404,7 +456,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final log = await _local!.extractLog(text);
     if (!mounted) return;
     if (log == null || log.isEmpty) {
-      _answer({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.think.name});
+      _answer({'role': 'assistant', 'local': true, 'content': l10n.get('logNothing'), 'mood': CoachMood.shrug.name});
     } else {
       _answer({
         'role': 'assistant',
@@ -425,7 +477,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     ref.read(currentDateProvider.notifier).state = DateTime.now();
     log.applyTo(ref.read(dailyEntryProvider.notifier), ref.read(dailyEntryProvider), l10n,
         money: ref.read(expensesProvider.notifier), day: dayKey(DateTime.now()));
-    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logSaved'), 'mood': CoachMood.cheer.name});
+    ref.read(aiDocProvider.notifier).addChat({'role': 'assistant', 'local': true, 'content': l10n.get('logSaved'), 'mood': CoachMood.thumb.name});
     HapticFeedback.mediumImpact();
     setState(() => _pendingLog = null);
     _toEnd();
@@ -436,6 +488,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.initState();
     _voice; // needed in dispose, when ref no longer works
     _toLog = widget.log;
+    _logMode = widget.initialLogMode;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
@@ -452,6 +505,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.dispose();
   }
 
+  /// So the model says the user's name, and speaks to a woman as a woman.
+  String _who() => whoItIs(ref.read(companionPrefsProvider).name,
+      her: ref.read(speaksToHerProvider), lang: ref.read(localeProvider).languageCode);
+
   /// A typed question, answered by the model on the phone.
   Future<void> _sendLocal(String text) async {
     final l10n = AppLocalizations.of(context);
@@ -465,7 +522,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final buf = StringBuffer();
     Timer? flush;
     try {
-      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)), chat: recent)) {
+      await for (final piece in local.ask(system: localSystemPrompt(currentCoachData(ref, l10n)) + _who(), chat: recent)) {
         buf.write(piece);
         flush ??= Timer(const Duration(milliseconds: 90), () {
           flush = null;
@@ -558,8 +615,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         for (final m in ref.read(aiDocProvider).chat)
           if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
+      final city = ref.read(cityProvider);
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
+        'dialect': DialectProfile.fromCity(city).code,
         'context': currentCoachContext(ref),
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });
@@ -663,8 +722,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                     children: [
                       const Center(child: _CoachSeal()),
-                      const SizedBox(height: 10),
-                      Text(l10n.get('coachHello'),
+                      Center(
+                        child: TextButton(
+                          onPressed: () => CoachLookScreen.open(context),
+                          child: Text(l10n.get('lookTitle', her: ref.watch(speaksToHerProvider))),
+                        ),
+                      ),
+                      Text(_hello(l10n),
                           textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
                       const SizedBox(height: 16),
                       for (final id in coachPresets) Padding(padding: const EdgeInsets.only(bottom: 8), child: presetChip(id)),

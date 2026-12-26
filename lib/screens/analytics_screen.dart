@@ -11,7 +11,11 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/gamification_provider.dart';
+import '../providers/companion_provider.dart';
 import '../theme/app_palette.dart';
+import '../widgets/companion/coach_moment.dart';
+import '../widgets/illustrations/coach_scenes.dart';
+import '../widgets/illustrations/figures.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart' show formatHijri;
 import '../widgets/journal/decor.dart';
@@ -72,12 +76,16 @@ class _Body extends ConsumerWidget {
       subtitle: '${DateFormat('d MMM', lang).format(week.first)} — ${DateFormat('d MMM', lang).format(week.last)}',
     );
 
-    if (history.isEmpty) {
+    // a page of zeros says nothing: the coach stands there until there's something
+    if (history.every((e) => DayScore.of(e, role, habits: habits).percent == 0)) {
       return Column(
         children: [
           title,
           const SizedBox(height: 40),
-          EmptyState(title: l10n.get('noDataTitle'), message: l10n.get('noDataSub')),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(48, 0, 28, 0),
+            child: CoachMoment(scene: CoachScene.hello, doing: CoachMood.search, title: l10n.get('noDataTitle'), line: l10n.get('noDataSub', her: ref.watch(speaksToHerProvider))),
+          ),
           const SizedBox(height: 120),
         ],
       );

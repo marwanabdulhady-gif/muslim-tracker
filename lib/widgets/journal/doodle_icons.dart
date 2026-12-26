@@ -185,6 +185,13 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(15, 13), Offset(20, 13)]);
     p.line(const [Offset(15, 17), Offset(19, 17)]);
   },
+  Icons.timeline_rounded: (p) {
+    p.line(const [Offset(6, 3), Offset(6, 21)]);
+    p.path(Path()..addOval(Rect.fromCircle(center: const Offset(6, 12), radius: 2.6)));
+    p.line(const [Offset(11, 6), Offset(19, 6)]);
+    p.line(const [Offset(12, 12), Offset(21, 12)]);
+    p.line(const [Offset(11, 18), Offset(18, 18)]);
+  },
   Icons.edit_note_rounded: (p) {
     p.line(const [Offset(3.5, 6), Offset(13, 6)]);
     p.line(const [Offset(3.5, 10.5), Offset(13, 10.5)]);
@@ -261,6 +268,25 @@ final Map<IconData, _Draw> _glyphs = {
       ..quadraticBezierTo(19, 17.5, 19, 11));
     p.line(const [Offset(12, 17.5), Offset(12, 21.5)]);
     p.line(const [Offset(8.5, 21.5), Offset(15.5, 21.5)]);
+  },
+  Icons.volume_up_rounded: (p) {
+    p.line(const [Offset(3, 9.5), Offset(7, 9.5), Offset(12, 5), Offset(12, 19), Offset(7, 14.5), Offset(3, 14.5)], close: true);
+    p.path(Path()
+      ..moveTo(15, 9)
+      ..quadraticBezierTo(17.5, 12, 15, 15));
+    p.path(Path()
+      ..moveTo(18, 6)
+      ..quadraticBezierTo(23, 12, 18, 18));
+  },
+  Icons.photo_camera_rounded: (p) {
+    p.path(_box(2.5, 7, 21.5, 20));
+    p.line(const [Offset(8, 7), Offset(9.5, 4), Offset(14.5, 4), Offset(16, 7)]);
+    p.circle(const Offset(12, 13.5), 4);
+  },
+  Icons.photo_library_rounded: (p) {
+    p.path(_box(6, 3, 21.5, 16.5));
+    p.line(const [Offset(6, 7), Offset(2.5, 7), Offset(2.5, 20.5), Offset(17.5, 20.5), Offset(17.5, 16.5)]);
+    p.line(const [Offset(7, 15), Offset(11.5, 9.5), Offset(14.5, 12.5), Offset(17, 10), Offset(21, 14.5)]);
   },
   Icons.play_arrow_rounded: (p) => p.path(Path()..addPolygon(const [Offset(7, 4), Offset(19.5, 12), Offset(7, 20)], true), fill: true),
   Icons.pause_rounded: (p) {
@@ -838,6 +864,15 @@ final Map<String, _Glyph> _emojiGlyphs = {
     p.path(b);
     p.line(const [Offset(9, 8), Offset(9, 5), Offset(15, 5), Offset(15, 8)]);
     p.line(const [Offset(3, 13), Offset(21, 13)]);
+  }),
+  '📷': _Glyph(_wSand, (p, w) {
+    final b = _rr(2.5, 7, 21.5, 20);
+    _wash(p, b, w);
+    p.path(b);
+    p.line(const [Offset(8, 7), Offset(9.5, 4), Offset(14.5, 4), Offset(16, 7)]);
+    p.circle(const Offset(12, 13.5), 4.2);
+    p.circle(const Offset(12, 13.5), 1.6);
+    p.dot(const Offset(18.5, 10), 0.9);
   }),
   '📋': _Glyph(_wSand, (p, w) {
     final b = _rr(5, 4.5, 19, 21);

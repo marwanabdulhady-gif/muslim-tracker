@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/news.dart' show newsId;
 import '../data/cities.dart';
+import '../logic/companion.dart' show TalkLevel;
 
 /// Every habit area the Today page can show for adults.
 class Habit {
@@ -17,10 +19,24 @@ class Habit {
   static const money = 'money'; // adults: expense tracker
 
   static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money];
-
-  /// Suggested light start for new users ("start small").
-  static const starter = {prayer, quran, parents, water};
 }
+
+/// What a new user may care about most, in their words; each opens a few
+/// habit areas.
+enum Care { faith, money, body, family, work }
+
+/// The habit areas to start with. Prayer is always there.
+Set<String> habitsFor(Set<Care> cares, {required bool her}) => {
+      Habit.prayer,
+      for (final c in cares)
+        ...switch (c) {
+          Care.faith => const {Habit.quran},
+          Care.money => const {Habit.money},
+          Care.body => const {Habit.fitness, Habit.water, Habit.selfCare},
+          Care.family => {Habit.parents, if (her) Habit.household},
+          Care.work => const {Habit.tasks, Habit.knowledge},
+        },
+    };
 
 Box get _settings => Hive.box('settings');
 
@@ -99,6 +115,9 @@ class ReminderPrefs {
   final bool silat;
   final int silatDay; // DateTime.monday … DateTime.sunday
   final int silatAt; // minutes after midnight
+  final bool companion; // the coach says good morning and checks in
+  final int wakeAt; // when the good morning comes, minutes after midnight
+  final TalkLevel talk; // how much the coach talks through the day
 
   const ReminderPrefs({
     this.prayers = false,
@@ -112,9 +131,12 @@ class ReminderPrefs {
     this.silat = false,
     this.silatDay = DateTime.friday,
     this.silatAt = 19 * 60,
+    this.companion = false,
+    this.wakeAt = 7 * 60,
+    this.talk = TalkLevel.normal,
   });
 
-  bool get any => prayers || azkar || water || exercise || silat;
+  bool get any => prayers || azkar || water || exercise || silat || companion;
 
   ReminderPrefs copyWith({
     bool? prayers,
@@ -128,6 +150,9 @@ class ReminderPrefs {
     bool? silat,
     int? silatDay,
     int? silatAt,
+    bool? companion,
+    int? wakeAt,
+    TalkLevel? talk,
   }) =>
       ReminderPrefs(
         prayers: prayers ?? this.prayers,
@@ -141,6 +166,9 @@ class ReminderPrefs {
         silat: silat ?? this.silat,
         silatDay: silatDay ?? this.silatDay,
         silatAt: silatAt ?? this.silatAt,
+        companion: companion ?? this.companion,
+        wakeAt: wakeAt ?? this.wakeAt,
+        talk: talk ?? this.talk,
       );
 }
 
@@ -160,6 +188,9 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
           silat: _settings.get('remindSilat', defaultValue: false) as bool,
           silatDay: _settings.get('remindSilatDay', defaultValue: DateTime.friday) as int,
           silatAt: _settings.get('remindSilatAt', defaultValue: 19 * 60) as int,
+          companion: _settings.get('remindCompanion', defaultValue: false) as bool,
+          wakeAt: _settings.get('remindWakeAt', defaultValue: 7 * 60) as int,
+          talk: TalkLevel.values[(_settings.get('remindTalk', defaultValue: TalkLevel.normal.index) as int).clamp(0, 2)],
         ));
 
   void set(ReminderPrefs prefs) {
@@ -176,6 +207,9 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
       'remindSilat': prefs.silat,
       'remindSilatDay': prefs.silatDay,
       'remindSilatAt': prefs.silatAt,
+      'remindCompanion': prefs.companion,
+      'remindWakeAt': prefs.wakeAt,
+      'remindTalk': prefs.talk.index,
     });
   }
 }
@@ -188,6 +222,7 @@ class OnboardedNotifier extends StateNotifier<bool> {
 
   void complete() {
     state = true;
-    _settings.put('onboarded', true);
+    // everything is new to someone new
+    _settings.putAll({'onboarded': true, 'newsSeen': newsId});
   }
 }

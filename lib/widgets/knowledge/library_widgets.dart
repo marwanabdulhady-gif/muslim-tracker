@@ -10,7 +10,9 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../ai/ai_widgets.dart';
 import '../illustrations/base.dart';
+import '../illustrations/figures.dart';
 import '../illustrations/scenes.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
@@ -70,8 +72,15 @@ class LibraryShelf extends ConsumerWidget {
         if (items.isEmpty)
           StickyNote(
             angle: -0.01,
-            child: InkText(l10n.get('libraryEmpty'),
-                style: context.text.titleMedium?.copyWith(color: const Color(0xFF3B3320))),
+            child: Row(
+              children: [
+                const CoachAvatar(size: 64, mood: CoachMood.read),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: InkText(l10n.get('libraryEmpty'), style: context.text.titleMedium?.copyWith(color: const Color(0xFF3B3320))),
+                ),
+              ],
+            ),
           ),
         for (var i = 0; i < active.length; i++) ...[
           LibraryCard(item: active[i], index: i)

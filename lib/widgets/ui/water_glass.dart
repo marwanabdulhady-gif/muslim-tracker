@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_tokens.dart';
 
 import '../illustrations/crayon_canvas.dart';
+import '../illustrations/flipbook.dart';
 
 /// A glass with an animated wave whose level follows [level] (0..1).
 class WaterGlass extends StatefulWidget {
@@ -23,17 +24,8 @@ class WaterGlass extends StatefulWidget {
   State<WaterGlass> createState() => _WaterGlassState();
 }
 
-class _WaterGlassState extends State<WaterGlass> with SingleTickerProviderStateMixin {
-  late final AnimationController _wave = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 3),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _wave.dispose();
-    super.dispose();
-  }
+class _WaterGlassState extends State<WaterGlass> with FlipbookState {
+  static const _pages = 30; // one wave
 
   @override
   Widget build(BuildContext context) {
@@ -42,10 +34,10 @@ class _WaterGlassState extends State<WaterGlass> with SingleTickerProviderStateM
       duration: AppMotion.slow,
       curve: AppMotion.emphasized,
       builder: (context, level, _) => AnimatedBuilder(
-        animation: _wave,
+        animation: page,
         builder: (context, _) => CustomPaint(
           size: Size(widget.width, widget.height),
-          painter: _GlassPainter(level, _wave.value, widget.color),
+          painter: _GlassPainter(level, page.value % _pages / _pages, widget.color),
         ),
       ),
     );

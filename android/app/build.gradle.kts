@@ -70,6 +70,15 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // R8 strips unused Kotlin/Java; shrinkResources drops orphan res/.
+            // Saves a few MB and keeps the offline-coach native libs as the
+            // dominant cost. Test on a real device after the first change.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
