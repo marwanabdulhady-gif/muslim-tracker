@@ -6,23 +6,31 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:  # Allows manual trigger from GitHub UI
-  schedule:
-    - cron: '17 3 * * 1'  # weekly: keeps the signing key in the cache alive
+    inputs:
+      keep_key_only:
+        description: 'Only keep the signing key alive, build nothing (main starts this twice a week)'
+        type: boolean
+        default: false
 
 jobs:
-  # Touch the cached signing key once a week so GitHub never evicts it
-  # (unused cache entries are removed after 7 days).
+  # Touch this branch's cached signing key so GitHub never evicts it (unused
+  # cache entries are removed after 7 days). Schedules only run on main, so
+  # main's workflow starts this one. Fails if the key is gone.
   keep-signing-key:
-    if: github.event_name == 'schedule'
+    if: inputs.keep_key_only
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+    - uses: actions/checkout@v4
     - uses: actions/cache/restore@v4
       with:
         path: ~/release-key
         key: android-release-key-v1
+    - run: .github/scripts/check-signing-key.sh
 
   build:
-    if: github.event_name != 'schedule'
+    if: ${{ !inputs.keep_key_only }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to publish the APK as a GitHub Release
@@ -49,31 +57,19 @@ jobs:
     - name: Run code generation
       run: flutter pub run build_runner build --delete-conflicting-outputs
     
-    # One fixed signing key so each new APK installs over the old app.
-    # It's made on the first build and kept in this repo's private Actions
-    # cache (never in the code, never shown in logs).
+    # One fixed signing key so each new APK installs over the old app. It lives
+    # in this repo's Actions cache (never in the code, never shown in logs), and
+    # each of main and local-coach has its own.
     - name: Restore the signing key
-      id: signkey
       uses: actions/cache/restore@v4
       with:
         path: ~/release-key
         key: android-release-key-v1
 
-    - name: Create the signing key (first build only)
-      if: steps.signkey.outputs.cache-hit != 'true'
-      run: |
-        mkdir -p ~/release-key
-        openssl rand -hex 20 | tr -d '\n' > ~/release-key/password
-        PW=$(cat ~/release-key/password)
-        keytool -genkeypair -keystore ~/release-key/release.jks -alias muslimleader -keyalg RSA -keysize 2048 \
-          -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=Muslim Leader" >/dev/null 2>&1
-
-    - name: Keep the signing key
-      if: steps.signkey.outputs.cache-hit != 'true' && github.event_name == 'push'
-      uses: actions/cache/save@v4
-      with:
-        path: ~/release-key
-        key: android-release-key-v1
+    # Never make a replacement key: phones refuse an update signed with one.
+    - name: Check it is this branch's key
+      if: github.event_name != 'pull_request'
+      run: .github/scripts/check-signing-key.sh
 
     - name: Use the signing key
       run: |
