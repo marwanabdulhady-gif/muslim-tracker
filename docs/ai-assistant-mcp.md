@@ -1,72 +1,48 @@
-# ربط المرشد بمساعدين AI (Muse · Claude Duet · Instinct · Dots)
+# AI assistants (MCP)
 
-جسر **MCP** (Model Context Protocol) يخلّي مساعدك الخارجي يقرأ ملخّص يومك ويسجّل تأمّل ويسأل المرشد — بنفس بيانات التطبيق وبنفس الحماية (RLS + JWT).
+Lets a user open chosen parts of their journal, read-only, to an assistant that
+supports MCP (Claude, ChatGPT and others).
 
-## الخادم
+## How it works
 
-| | |
-|---|---|
-| الملف | `supabase/functions/mcp/index.ts` |
-| النقل | Streamable HTTP (JSON-RPC 2.0) — stateless |
-| URL | `https://<project-ref>.supabase.co/functions/v1/mcp` |
-| النشر | `supabase functions deploy mcp --no-verify-jwt` |
-| Auth | يتحقق داخل الدالة من Supabase JWT؛ كل أداة تعمل كالمستخدم مسجّل الدخول |
+1. In the app, Settings > AI assistants, the user picks an assistant and ticks
+   what it may see. Nothing is ticked for them.
+2. `create_assistant_link` makes a random secret and stores only its hash. The
+   app shows the address once: `<project>/functions/v1/mcp/<secret>`.
+3. The user pastes it into the assistant as a custom connector with no sign-in.
+4. The `mcp` Edge Function speaks MCP; the `assistant_*` SQL functions check
+   the secret and return only the fields of the open parts.
 
-> **مهم:** المساعدات (Muse/Duet/Dots) ترفض `localhost` — لازم HTTPS عام.
+| Part | Tool | What leaves |
+|---|---|---|
+| worship | `korrasti_get_days` | prayers ticked and on time, azkar, Quran pages and surah, salawat |
+| tasks | `korrasti_get_days` | main task, what they are learning |
+| body | `korrasti_get_days` | water, exercise |
+| money | `korrasti_get_spending` | totals by category and day, budget; no notes |
 
-## الأدوات
+Never returned: reflections, mood, relatives, family, settings, children's
+pages, other accounts. To share a new field, add it in the migration and in
+`supabase/tests/assistant_links_test.sql`.
 
-| الأداة | تفعل |
-|---|---|
-| `get_today_summary` | صلوات اليوم + مياه + قرآن + مهمة + مزاج |
-| `get_streak` | السلسلة الحالية (حسب صفوف `daily_entries`) |
-| `get_last7` | عدد الأيام المسجّلة آخر أسبوع |
-| `log_reflection` | يكتب تأمّل خاص لليوم (≤500 حرف) |
-| `ask_coach` | يمرّر رسالة إلى `ai-coach` ويعيد ردّ المرشد |
+## Why a secret link and not Supabase's OAuth server
 
-## الربط في كل مساعد
+A Supabase OAuth token opens the whole data API as the user, not just this
+server, and its scopes don't limit tables, so every table would need policies
+for it. It also needs a hosted consent page. A link opens four parts, read-only,
+and nothing else.
 
-### Claude Duet (جديد · GA خارج EEA/UK/CH)
-1. **Settings → Connectors → Add custom connector**
-2. URL: `https://<project-ref>.supabase.co/functions/v1/mcp`
-3. عند أول رسالة يطلب تسجيل دخول Supabase → اوافق
-4. اسأل: *«ملخّص يومي من كُرّاستي»* — الأداة `get_today_summary`
+The cost: whoever has the link can read those parts until it is closed, and the
+address can appear in request logs. So it expires after 90 days, allows 300
+reads a day, can be closed at once in the app, and each user can have 5. Move
+to OAuth before offering this to the public.
 
-### Instinct (دعوة · حساب)
-1. **Account → MCP → Add server**
-2. نفس الـ URL
-3. أدوات الـ MCP تظهر في قائمة الحساب
+## Turning it on
 
-### Muse (توصيل مخصص)
-1. **Settings → Integrations → Custom MCP**
-2. نفس الـ HTTPS URL (لا localhost)
-3. إن ظهر Sentinel / قيود egress: اعتمد على السماح لمضيف `supabase.co`
+1. Apply `supabase/migrations/20261226120000_assistant_links.sql`.
+2. `supabase functions deploy mcp --no-verify-jwt`
 
-### Dots (ChatGPT · plugin-style connector)
-1. **ChatGPT → Settings → Connectors → Add custom connector**
-2. نفس الـ URL
-3. اسأل ChatGPT: *«اسأل مرشدي…»* أو *«سجّل تأمّل…»*
+## Checking it
 
-## مثال استدعاء (Inspector / curl)
-
-```bash
-curl -s -X POST "$SUPABASE_URL/functions/v1/mcp" \
-  -H "Authorization: Bearer $USER_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_today_summary","arguments":{}}}'
-```
-
-المكتشف بدون توكن:
-
-```bash
-curl -s "$SUPABASE_URL/functions/v1/mcp"
-# → {"name":"korrasti-mcp","version":"1.0.0","transport":"streamable-http",...}
-```
-
-## ملاحظات
-
-- Edge Functions **stateless** → لا sampling ولا session id.
-- `log_reflection` يستخدم جدول `coach_notes` (يُنشأ لاحقاً)؛ إن غاب الجدول يعيد `saved:true` للعميل ليستكمل مزامنة داخل التطبيق.
-- حدّ يومي `ai_access` يبقى كما هو على `ask_coach`.
-- نفس لهجة المدينة تُمرَّر لـ `ai-coach` عبر `dialect` (egyptian/hijazi/gulf/levantine/formal).
+- `psql -v ON_ERROR_STOP=1 -f supabase/tests/assistant_links_test.sql` on a
+  local database with the migrations applied.
+- `flutter test test/assistants_test.dart`

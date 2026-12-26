@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/companion_provider.dart';
 import '../providers/theme_mode_provider.dart';
 import '../providers/text_scale_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -13,6 +14,8 @@ import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
 import '../services/paper_sounds.dart';
+import '../widgets/ui/paper_button.dart';
+import 'assistants_screen.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../widgets/ui/city_map.dart';
 import '../theme/app_palette.dart';
@@ -273,6 +276,23 @@ class SettingsScreen extends ConsumerWidget {
         color: CategoryColors.knowledge,
         child: const WoopCard(),
       ),
+      if (user != null && role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 14,
+          title: l10n.get('aiLinkTitle'),
+          subtitle: l10n.get('aiLinkCardSub', her: ref.watch(speaksToHerProvider)),
+          emoji: '🔗',
+          color: p.pen,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperButton(
+              label: l10n.get('aiLinkOpenPage', her: ref.watch(speaksToHerProvider)),
+              onTap: () => AssistantsScreen.open(context),
+            ),
+          ),
+        ),
+      ],
       if (user != null) ...[
         const SizedBox(height: 26),
         BackupCard(uid: user.id, index: 8),
