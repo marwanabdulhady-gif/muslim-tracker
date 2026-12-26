@@ -12,16 +12,19 @@ import '../../logic/coach_look.dart';
 import '../../logic/customs.dart';
 import '../../logic/dialect_profile.dart';
 import '../../logic/feast.dart';
+import '../../logic/garden.dart' show GardenGlimpse;
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
 import '../../logic/seasonal_resolver.dart' show SeasonalEvent;
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart' show moodForToday;
+import '../garden/window_route.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/coach_pose.dart' show coachLoop;
@@ -111,6 +114,7 @@ class CoachRoom extends ConsumerWidget {
             water: data.waterIntake,
             work: byId['tasks']?.progress ?? 0,
             reading: byId['quran']?.progress ?? 0,
+            garden: ref.watch(gardenGlimpseProvider),
             style: ref.watch(userRoleProvider) == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man,
             look: ref.watch(coachLookProvider),
             idle: around.eid && !resting ? CoachMood.gift : moodForToday(ref),
@@ -269,6 +273,7 @@ class _Room extends StatefulWidget {
   final List<bool> lanterns;
   final int water;
   final double work, reading;
+  final GardenGlimpse? garden;
   final FigureStyle style;
   final CoachLook look;
   final CoachMood idle;
@@ -282,6 +287,7 @@ class _Room extends StatefulWidget {
     required this.water,
     required this.work,
     required this.reading,
+    required this.garden,
     required this.style,
     required this.look,
     required this.idle,
@@ -330,6 +336,8 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
   Timer? _greeting;
   static const _purr = 30; // pages
 
+  final _floor = GlobalKey();
+
   void _tapped(Offset at) {
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
       HapticFeedback.lightImpact();
@@ -346,6 +354,11 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
       setState(() => _greeted = true);
       _greeting?.cancel();
       _greeting = Timer(coachLoop * 0.7, () => setState(() => _greeted = false));
+      return;
+    }
+    if (widget.garden != null && roomWindow.contains(at)) {
+      HapticFeedback.selectionClick();
+      openGardenThrough(_floor.currentContext!, roomGlass);
       return;
     }
     // corners overlap a little; the nearest one is meant
@@ -380,6 +393,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
         child: SizedBox.fromSize(
           size: roomSize,
           child: GestureDetector(
+            key: _floor,
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) => _tapped(d.localPosition),
             child: Stack(clipBehavior: Clip.none, children: [
@@ -394,6 +408,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
                     water: widget.water,
                     work: widget.work,
                     reading: widget.reading,
+                    garden: widget.garden,
                   ),
                 ),
               ),

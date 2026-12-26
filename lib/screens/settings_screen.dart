@@ -7,7 +7,6 @@ import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
 import '../providers/text_scale_provider.dart';
 import '../providers/preferences_provider.dart';
-import '../providers/reward_term_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
@@ -259,15 +258,6 @@ class SettingsScreen extends ConsumerWidget {
           emoji: '🌙',
           color: p.accent,
           child: const _SeasonalSettingsBody(),
-        ),
-        const SizedBox(height: 26),
-        SectionCard(
-          index: 10,
-          title: l10n.get('rewardTermTitle'),
-          subtitle: l10n.get('rewardTermSub'),
-          emoji: '✨',
-          color: p.pen,
-          child: const _RewardTermSettingsBody(),
         ),
         if (role == UserRole.adultFemale) ...[
           const SizedBox(height: 26),
@@ -544,50 +534,6 @@ class _SeasonalSettingsBody extends ConsumerWidget {
             ],
           ),
         ],
-      ],
-    );
-  }
-}
-
-class _RewardTermSettingsBody extends ConsumerWidget {
-  const _RewardTermSettingsBody();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    final current = ref.watch(rewardTermProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final term in RewardTerm.values)
-              // Big enough for older / non-technical thumbs (≥48dp height).
-              ChoiceChip(
-                label: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(l10n.get(term.l10nKey)),
-                ),
-                selected: current == term,
-                onSelected: (_) => ref.read(rewardTermProvider.notifier).set(term),
-                selectedColor: p.highlighter,
-                labelStyle: context.text.labelMedium?.copyWith(
-                  color: current == term ? p.pen : p.ink,
-                  fontWeight: current == term ? FontWeight.w800 : FontWeight.w500,
-                  fontSize: 15,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l10n.get('rewardTermNote'),
-          style: context.text.bodySmall?.copyWith(color: p.muted),
-        ),
       ],
     );
   }

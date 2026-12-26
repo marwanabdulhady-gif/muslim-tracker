@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -11,17 +10,16 @@ import '../../logic/prayer_schedule.dart' show currentTime;
 import '../../logic/light_day.dart';
 import '../../logic/day_light.dart';
 import '../../logic/day_score.dart';
+import '../../logic/garden.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
-import '../../providers/gamification_provider.dart';
-import '../../providers/reward_term_provider.dart';
 import '../../providers/seasonal_provider.dart';
-import '../../logic/deed_metaphor.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../journal/decor.dart';
+import '../garden/garden_card.dart';
 import '../journal/page_header.dart';
 import '../journal/sketch.dart';
 import '../sky/sky_strip.dart';
@@ -67,11 +65,7 @@ class HeroHeader extends ConsumerWidget {
     final data = ref.watch(dailyEntryProvider);
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
-    final stats = ref.watch(gamificationProvider);
-    final gamification = ref.read(gamificationProvider.notifier);
-    final streakGrace = gamification.streakGrace;
     final seasonal = ref.watch(seasonalProvider);
-    final rewardTerm = ref.watch(rewardTermProvider);
     ref.watch(lightDaysProvider); // the score asks for less on a light day
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
@@ -167,11 +161,7 @@ class HeroHeader extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _ScoreRing(
-                    score: score,
-                    kid: kid,
-                    label: kid ? l10n.get('stars') : l10n.get(rewardTerm.l10nKey),
-                  ),
+                  if (kid) _StarRing(score: score) else DayPlant(growth: score.progress),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -185,71 +175,24 @@ class HeroHeader extends ConsumerWidget {
                             style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.3),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel),
-                        // Growth metaphor under the XP bar (texts-based gamification).
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            stageCaption(stageForLevel(stats.level), lang),
-                            style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.3),
+                        if (!kid) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            l10n.get(PlantStage.of(score.progress).line, her: ref.watch(speaksToHerProvider)),
+                            style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.3),
                           ),
-                        ),
+                        ],
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Column(
-                    children: [
-                      InkStamp(
-                        center: '${stats.level}',
-                        ring: l10n.get('level'),
-                        color: p.accent,
-                        size: 74,
-                      ).animate().scale(
-                            begin: const Offset(1.6, 1.6),
-                            duration: 450.ms,
-                            curve: Curves.easeOutBack,
-                          ).fadeIn(duration: 200.ms),
-                      if (stats.currentStreak > 0) ...[
-                        const SizedBox(height: 8),
-                        StickyNote(
-                          angle: 0.06,
-                          edge: NoteEdge.torn,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          child: InkText(
-                            '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
-                            textAlign: TextAlign.center,
-                            style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
-                          ),
-                        ),
-                      ],
-                      // Never Miss Twice: one miss keeps the streak — soft
-                      // self-compassion note instead of a broken-chain screen.
-                      if (streakGrace && stats.currentStreak > 0) ...[
-                        const SizedBox(height: 6),
-                        Tooltip(
-                          message: l10n.get('streak66Note'),
-                          child: GestureDetector(
-                            onTap: () => gamification.acknowledgeStreakGrace(),
-                            child: Text(
-                              l10n.get('streakGraceNote'),
-                              textAlign: TextAlign.center,
-                              style: context.text.labelSmall?.copyWith(
-                                color: p.accent,
-                                height: 1.2,
-                                decoration: TextDecoration.underline,
-                                decorationColor: p.accent.withValues(alpha: 0.4),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
                   ),
                 ],
               ),
             ),
+            if (!kid)
+              const Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 12, AppSpace.page, 0),
+                child: StepStrip(),
+              ),
           ],
         ),
         // Ribbon bookmark hanging from the cover.
@@ -263,11 +206,10 @@ class HeroHeader extends ConsumerWidget {
   }
 }
 
-class _ScoreRing extends StatelessWidget {
+/// A child's stars today.
+class _StarRing extends StatelessWidget {
   final DayScore score;
-  final bool kid;
-  final String label;
-  const _ScoreRing({required this.score, required this.kid, required this.label});
+  const _StarRing({required this.score});
 
   @override
   Widget build(BuildContext context) {
@@ -283,10 +225,10 @@ class _ScoreRing extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedCount(
-            value: kid ? score.stars : score.hasanat,
+            value: score.stars,
             style: context.text.displaySmall?.copyWith(color: p.ink, height: 1, fontSize: 34),
           ),
-          Text(label, style: context.text.labelMedium?.copyWith(color: p.muted)),
+          Text(AppLocalizations.of(context).get('stars'), style: context.text.labelMedium?.copyWith(color: p.muted)),
         ],
       ),
     );
@@ -298,61 +240,6 @@ class _ScoreRing extends StatelessWidget {
     }
     return ring;
   }
-}
-
-/// Hand-drawn bar filled with marker hatching.
-class _XpBar extends StatelessWidget {
-  final double progress;
-  final int remaining;
-  const _XpBar({required this.progress, required this.remaining});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(end: progress.clamp(0.0, 1.0)),
-          duration: AppMotion.ring,
-          curve: AppMotion.emphasized,
-          builder: (context, v, _) => CustomPaint(
-            size: const Size(double.infinity, 14),
-            painter: _HatchBarPainter(v, p.accent, p.ink.withValues(alpha: 0.6),
-                Directionality.of(context) == TextDirection.rtl),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text('$remaining ${l10n.get('xpToNext')}', style: context.text.labelSmall?.copyWith(color: p.muted)),
-      ],
-    );
-  }
-}
-
-class _HatchBarPainter extends CustomPainter {
-  final double v;
-  final Color fill, outline;
-  final bool rtl;
-  _HatchBarPainter(this.v, this.fill, this.outline, this.rtl);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = (Offset.zero & size).deflate(2);
-    final w = r.width * v;
-    final fillRect = rtl ? Rect.fromLTRB(r.right - w, r.top, r.right, r.bottom) : Rect.fromLTWH(r.left, r.top, w, r.height);
-    canvas.save();
-    canvas.clipRect(fillRect);
-    final hatch = Sketch.pen(fill, width: 2.4);
-    for (double x = r.left - r.height; x < r.right; x += 5) {
-      canvas.drawLine(Offset(x, r.bottom), Offset(x + r.height, r.top), hatch);
-    }
-    canvas.restore();
-    canvas.drawPath(Sketch.rect(r, 61, amp: 0.6), Sketch.pen(outline, width: 1.4));
-  }
-
-  @override
-  bool shouldRepaint(_HatchBarPainter old) => old.v != v;
 }
 
 class _DateButton extends ConsumerWidget {

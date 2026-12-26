@@ -1,0 +1,67 @@
+import 'package:flutter/material.dart' show DateUtils;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+
+import '../logic/day_score.dart';
+import '../logic/garden.dart';
+import '../logic/light_day.dart';
+import '../logic/prayer_schedule.dart' show timeProvider;
+import '../logic/small_step.dart';
+import '../models/daily_entry.dart';
+import '../models/user_role.dart';
+import 'app_providers.dart';
+import 'preferences_provider.dart';
+import 'rukhsah_provider.dart';
+
+final _todayProvider = Provider<DateTime>((ref) => ref.watch(timeProvider.select(DateUtils.dateOnly)));
+
+/// Every saved page of this user, the open one as it is on the screen.
+final _pagesProvider = Provider<List<DailyEntry>>((ref) {
+  final open = ref.watch(dailyEntryProvider);
+  return [open, for (final e in HistoryRepo.forRole(ref.watch(userRoleProvider))) if (e.id != open.id) e];
+});
+
+/// The last four weeks as a garden, oldest first.
+final gardenProvider = Provider<List<GardenPlotData>>((ref) {
+  final role = ref.watch(userRoleProvider), habits = role == UserRole.child ? null : ref.watch(habitsProvider);
+  final today = ref.watch(_todayProvider), pages = ref.watch(_pagesProvider);
+  final rest = ref.watch(restDaysProvider);
+  ref.watch(lightDaysProvider); // the score asks for less on a light day
+  final progress = <DateTime, double>{};
+  for (final e in pages) {
+    final day = HistoryRepo.dateOf(e);
+    if (day == null || today.difference(day).inDays > 29) continue;
+    progress.putIfAbsent(DateUtils.dateOnly(day), () => DayScore.of(e, role, habits: habits).progress);
+  }
+  return buildGarden(today: today, progressByDay: progress, rested: role == UserRole.adultFemale ? rest.touches : null);
+});
+
+class SmallStepsNotifier extends StateNotifier<SmallSteps> {
+  SmallStepsNotifier() : super(SmallSteps.decode(Hive.box('settings').get(SmallSteps.key)));
+
+  void put(SmallSteps s) {
+    state = s;
+    Hive.box('settings').put(SmallSteps.key, s.encode());
+  }
+}
+
+final smallStepsProvider = StateNotifierProvider<SmallStepsNotifier, SmallSteps>((ref) => SmallStepsNotifier());
+
+/// Days done of the step under way.
+final stepDoneProvider = Provider<int>((ref) => ref.watch(smallStepsProvider).now?.doneIn(ref.watch(_pagesProvider)) ?? 0);
+
+/// The steps that can be offered now.
+final stepChoicesProvider = Provider<List<StepKind>>((ref) {
+  final habits = ref.watch(habitsProvider), resting = ref.watch(restingProvider);
+  return [
+    for (final k in StepKind.values)
+      if ((k.habit == null || habits.contains(k.habit)) && !(resting && k.waitsInRest)) k,
+  ];
+});
+
+/// What the room's window looks out on; null for children, who have no garden.
+final gardenGlimpseProvider = Provider<GardenGlimpse?>((ref) {
+  if (ref.watch(userRoleProvider) == UserRole.child) return null;
+  final steps = ref.watch(smallStepsProvider);
+  return GardenGlimpse.of(ref.watch(gardenProvider), [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i)]);
+});

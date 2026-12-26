@@ -186,7 +186,7 @@ WeeklyReview offlineReview(CoachData d, DateTime weekStartDay) {
     d.t('orFard', {'f': s.fardDone, 'fp': s.fardPossible}),
     if (rated.isNotEmpty && rated.first.$2 > 0) d.t('orBest', {'h': d.t(rated.first.$1.key), 'p': (rated.first.$2 * 100).round()}),
     if (s.quranPages > 0) d.t('orQuran', {'n': s.quranPages}),
-    if (s.fullPrayerStreak >= 2) d.t('orStreak', {'n': s.fullPrayerStreak}),
+    if (s.fullPrayerDays >= 2) d.t('orStreak', {'n': s.fullPrayerDays}),
   ].take(3).toList();
   final weak = rated.reversed.where((r) => r.$2 < 0.6).take(2).toList();
   final focus = [for (final w in weak) d.t('orFocus', {'h': d.t(w.$1.key), 'p': (w.$2 * 100).round()})];

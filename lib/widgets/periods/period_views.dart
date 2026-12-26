@@ -13,7 +13,6 @@ import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
-import '../../providers/reward_term_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
@@ -26,7 +25,7 @@ import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
 import '../journal/ink_text.dart';
-import '../ui/garden_plot.dart';
+import '../garden/garden_card.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -336,8 +335,6 @@ class WeekView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rewardTerm = ref.watch(rewardTermProvider);
-    final habits = ref.watch(habitsProvider);
     return _PeriodData(
       period: Period.week,
       builder: (context, sum, rows, role) {
@@ -354,43 +351,14 @@ class WeekView extends ConsumerWidget {
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
               if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
               if (!kid) ('${sum.tasksDone}/${sum.tasksSet}', l10n.get('tasksDone')),
-              ('${sum.hasanat}', l10n.get(kid ? 'hasanat' : rewardTerm.l10nKey)),
             ]),
             WeeklyReviewCard(weekStart: sum.days.first),
             const SizedBox(height: 18),
             _WeekGrid(sum: sum, rows: rows),
-            // حديقة الأعمال — gentle 28-day garden (Forest-like growth,
-            // empty plots are not failure; see GardenPlot docs).
+            // the same garden as today's page, four weeks of it
             if (!kid) ...[
               const SizedBox(height: 22),
-              Builder(builder: (context) {
-                final pal = context.palette;
-                final today = DateUtils.dateOnly(DateTime.now());
-                final history = HistoryRepo.forRole(role);
-                final progress = <DateTime, double>{};
-                for (var i = 0; i < 28; i++) {
-                  final d = today.subtract(Duration(days: 27 - i));
-                  final e = HistoryRepo.onDay(history, d);
-                  if (e != null) {
-                    progress[d] = DayScore.of(e, role, habits: habits).progress;
-                  }
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(l10n.get('gardenTitle'), style: context.text.titleMedium),
-                    const SizedBox(height: 6),
-                    Center(
-                      child: GardenPlot(
-                        plots: buildGarden(today: today, progressByDay: progress, days: 28),
-                        cell: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(l10n.get('gardenHint'), style: context.text.labelSmall?.copyWith(color: pal.muted)),
-                  ],
-                );
-              }),
+              const GardenCard(),
             ],
             if (!kid) ...[
               const SizedBox(height: 22),
@@ -705,9 +673,9 @@ class MonthView extends StatelessWidget {
               ('${sum.avgPercent}%', l10n.get('avgPeriod')),
               ('${sum.goodDays}', l10n.get('goodDays')),
               ('${sum.fardDone}/${sum.fardPossible}', l10n.get('fardThisWeek')),
-              ('🔥 ${sum.fullPrayerStreak}', l10n.get('prayerStreakMonth')),
+              ('${sum.fullPrayerDays}', l10n.get('fullPrayerDays')),
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
-              if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')) else ('${sum.hasanat}', l10n.get('hasanat')),
+              if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
             ]),
             const SizedBox(height: 22),
             _Titled(

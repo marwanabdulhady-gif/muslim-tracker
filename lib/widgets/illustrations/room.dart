@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import '../../logic/ambience.dart';
 import '../../logic/customs.dart';
 import '../../logic/day_light.dart';
+import '../../logic/garden.dart';
 import '../../logic/seasonal_resolver.dart';
 import 'base.dart';
 import 'crayon_canvas.dart';
+import 'garden_plants.dart';
 import 'habit_icons.dart' show heartMark;
 import 'sheep.dart';
 
@@ -55,7 +57,8 @@ class RoomPainter extends CustomPainter {
   final int hour, minute;
   final int water; // glasses today
   final double work, reading; // 0 to 1
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0});
+  final GardenGlimpse? garden; // seen from the window
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden});
 
   DayLight get light => around.light;
 
@@ -202,23 +205,25 @@ class RoomPainter extends CustomPainter {
     plain.drawCircle(orb, 8, Paint()..color = light.sun == null ? const Color(0xFFFFF1CC) : const Color(0xFFFFD562));
     if (light.sun == null) moonShade(plain, orb, 8, around.feast.day, _mix(light.skyTop, light.skyLow, 0.4));
     // the city outside
-    final far = _mix(light.skyLow, const Color(0xFF35507A), 0.5);
+    final far = _mix(light.skyLow, const Color(0xFF35507A), garden == null ? 0.5 : 0.32), up = garden == null ? 0.0 : 0.75;
     for (final (x, z, w) in const [(1.3, 4.6, 0.5), (2.0, 4.3, 0.6), (3.2, 4.5, 0.7), (3.9, 4.9, 0.3)]) {
-      plain.drawPath(_alongX(0, x - w / 2, z0, x + w / 2, z), Paint()..color = far);
+      plain.drawPath(_alongX(0, x - w / 2, z0, x + w / 2, z + up), Paint()..color = far);
     }
     plain
-      ..drawCircle(roomAt(2.6, 0, 4.25), 7, Paint()..color = far)
-      ..drawPath(_alongX(0, 2.95, z0, 3.08, 5.4), Paint()..color = far)
-      ..restore();
+      ..drawCircle(roomAt(2.6, 0, 4.25 + up), 7, Paint()..color = far)
+      ..drawPath(_alongX(0, 2.95, z0, 3.08, 5.4 + up), Paint()..color = far);
+    if (garden case final g?) _outside(c, plain, g, glass);
+    plain.restore();
     final bar = strokeP(_cream, 2.6);
     c
       ..drawLine(roomAt((x0 + x1) / 2, 0, z0), roomAt((x0 + x1) / 2, 0, z1), bar)
       ..drawLine(roomAt(x0, 0, 5.4), roomAt(x1, 0, 5.4), bar)
       ..drawPath(glass, strokeP(_cream, 2.2));
-    // curtains, tied back
+    // curtains, tied back; further when there's a garden to see
+    final wide = garden == null ? 1.0 : 0.62;
     for (final (a, side) in const [(x0 - 0.45, 1.0), (x1 + 0.45, -1.0)]) {
-      final top0 = roomAt(a, 0, z1 + 0.5), top1 = roomAt(a + side * 1.25, 0, z1 + 0.5), tie = roomAt(a + side * 0.35, 0, 5), low0 = roomAt(a, 0, z0 - 0.7), low1 = roomAt(a + side * 0.7, 0, z0 - 0.7);
-      final mid = roomAt(a + side * 1.1, 0, 5.6);
+      final top0 = roomAt(a, 0, z1 + 0.5), top1 = roomAt(a + side * 1.25 * wide, 0, z1 + 0.5), tie = roomAt(a + side * 0.35, 0, 5), low0 = roomAt(a, 0, z0 - 0.7), low1 = roomAt(a + side * 0.7, 0, z0 - 0.7);
+      final mid = roomAt(a + side * 1.1 * wide, 0, 5.6);
       c.drawPath(
           Path()
             ..moveTo(top0.dx, top0.dy)
@@ -231,6 +236,42 @@ class RoomPainter extends CustomPainter {
       c.drawLine(roomAt(a, 0, 5), tie, strokeP(_gold, 2.4));
     }
     c.drawLine(roomAt(x0 - 0.8, 0, z1 + 0.55), roomAt(x1 + 0.8, 0, z1 + 0.55), strokeP(_dark, 2.6));
+  }
+
+  /// The garden under the window: a hedge with the trees that stay, the week's
+  /// beds in front of it, and today's plant right by the sill.
+  void _outside(Canvas c, Canvas plain, GardenGlimpse g, Path glass) {
+    plain.drawPath(_alongX(0, 0.8, 3.4, 4.4, 5.0), Paint()..color = const Color(0xFFBFD39A));
+    for (var i = 0; i < 9; i++) {
+      final at = roomAt(1.0 + i * 0.42, 0, 5.0);
+      c.drawOval(Rect.fromCenter(center: at, width: 10, height: 7), fillP(i.isEven ? const Color(0xFF6FA25A) : const Color(0xFF9CC46A)));
+    }
+    for (final (i, tree) in g.trees.indexed) {
+      drawGardenTree(c, roomAt(const [3.55, 1.7, 2.62][i], 0, 4.85), 25, tree);
+    }
+    void day(double? grown, Offset at, double size) {
+      drawBed(c, at, size * 0.62);
+      if (grown != null) drawDayPlant(c, at, size, grown);
+    }
+
+    for (var i = 0; i < g.week.length - 1; i++) {
+      day(g.week[i], roomAt(1.3 + i * 0.52, 0, 4.5), 13);
+    }
+    if (g.week.isNotEmpty) day(g.week.last ?? 0, roomAt(3.3, 0, 3.9), 31);
+    if (light.stars > 0.02) {
+      plain.drawPath(
+          _alongX(0, 0.8, 3.4, 4.4, 5.9),
+          Paint()
+            ..blendMode = BlendMode.multiply
+            ..color = _mix(Colors.white, gardenNight, light.stars));
+    }
+    if (around.ramadan) {
+      for (var i = 0; i < 6; i++) {
+        final at = roomAt(1.35 + i * 0.5, 0, 6.15 - math.sin(i / 5 * math.pi) * 0.35);
+        glow(plain, at, 5, const Color(0xFFFFC65A), 1.4);
+        plain.drawCircle(at, 1.5, Paint()..color = const Color(0xFFFFD978));
+      }
+    }
   }
 
   void _desk(Canvas c) {
@@ -809,10 +850,16 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden;
 }
 
 final roomCat = roomAt(9.0, 4.4);
+
+/// The window's glass, above the desk.
+final roomWindow = Rect.fromPoints(roomAt(1.1, 0, 7.0), roomAt(4.1, 0, 4.1));
+
+/// What shows of it between the curtains, from the top left round.
+final roomGlass = [roomAt(1.5, 0, 6.9), roomAt(3.7, 0, 6.9), roomAt(3.7, 0, 3.9), roomAt(1.5, 0, 3.9)];
 
 /// Quiet days have a little table by the seat, unless a feast already put
 /// something there.

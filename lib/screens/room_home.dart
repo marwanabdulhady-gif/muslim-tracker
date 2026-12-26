@@ -20,6 +20,7 @@ import '../logic/together.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
+import '../providers/garden_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
@@ -28,6 +29,7 @@ import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
 import '../widgets/dashboard/hero_header.dart' show formatGregorian, formatHijri;
 import '../widgets/dashboard/prayer_widgets.dart' show fmtTime, setFard;
+import '../widgets/garden/window_route.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
 import '../widgets/illustrations/room.dart';
@@ -91,6 +93,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   String? _says;
   VoidCallback? _answer; // what a tap on what it says does
   int? _lighting, _petted; // the lantern a spark is flying to; the page the cat was stroked on
+  bool _leaving = false; // on the way out through the window
   int _turn = 0;
   Timer? _opening, _hush, _then;
 
@@ -307,7 +310,18 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _then = Timer(const Duration(milliseconds: 4600), () => mounted && _with == null && !_wide ? _go(null) : null);
   }
 
-  void _tapped(Offset at, List<SectionDef> sections) {
+  /// Out through the window to the garden. [floor] is the room's own box.
+  /// The tags and the speech go first, so only the room itself comes closer.
+  Future<void> _outside(BuildContext floor) async {
+    if (_leaving) return;
+    HapticFeedback.selectionClick();
+    setState(() => _leaving = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && floor.mounted) await openGardenThrough(floor, roomGlass, home: true);
+    if (mounted) setState(() => _leaving = false);
+  }
+
+  void _tapped(Offset at, List<SectionDef> sections, BuildContext floor) {
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 40, height: 28).contains(at)) {
       HapticFeedback.lightImpact();
       return setState(() => _petted = page.value);
@@ -319,6 +333,10 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       final around = ref.read(ambienceProvider), season = seasonSays(around), about = pageLines[_page ?? ''] ?? anyPageLines;
       final moods = around.resting ? const [CoachMood.flower, CoachMood.cat, CoachMood.hug] : const [CoachMood.happy, CoachMood.wave, CoachMood.cat];
       return _act(moods[_turn % 3], season.isNotEmpty && _turn.isOdd ? season : about);
+    }
+    if ((_at == null || _at == RoomNook.desk) && roomWindow.contains(at) && ref.read(gardenGlimpseProvider) != null) {
+      _outside(floor);
+      return;
     }
     final near = [
       for (final n in RoomNook.values)
@@ -379,7 +397,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             },
           ),
           _top(context, view),
-          if (!typing) _speech(view),
+          if (!typing && !_leaving) _speech(view),
           _bottom(context, view, quick),
           if (open != null && _with == null) _card(context, view, here, open),
           if (_with case final deed?) _together(context, view, deed),
@@ -396,15 +414,15 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final gentle = _with == Deed.sport && around.resting;
     final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
     final pop = _rise.isCompleted ? 1.0 : Curves.easeOutBack.transform(((_rise.value - 0.62) / 0.38).clamp(0.0, 1.0));
-    final feet = _feet, stands = _at?.stands ?? true;
+    final feet = _feet, stands = _at?.stands ?? true, garden = ref.watch(gardenGlimpseProvider);
     return SizedBox.fromSize(
       size: roomSize,
-      child: Stack(clipBehavior: Clip.none, children: [
+      child: Builder(builder: (floor) => Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
           child: ExcludeSemantics(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _tapped(d.localPosition, sections),
+              onTapUp: (d) => _tapped(d.localPosition, sections, floor),
               child: Stack(clipBehavior: Clip.none, children: [
                 Positioned.fill(
                   child: RoomStill(
@@ -416,6 +434,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                       water: data.waterIntake,
                       work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
                       reading: data.quranRead ? 1 : 0,
+                      garden: garden,
                     ),
                   ),
                 ),
@@ -452,7 +471,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             ),
           ),
         ),
-        if (_at == null && _rise.isCompleted)
+        if (_at == null && _rise.isCompleted && !_leaving)
           for (final n in RoomNook.values)
             if ([for (final s in sections) if (RoomNook.of(s.id) == n) s] case final held when held.isNotEmpty)
               Positioned(
@@ -462,7 +481,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 height: 36,
                 child: Center(child: _Tag(n, held, next: held.where((s) => s.id == next).firstOrNull, resting: around.resting, page: page, onTap: () => _go(n, held.any((s) => s.id == next) ? next : null))),
               ),
-      ]),
+        if (_at == null && _rise.isCompleted && !_leaving && garden != null)
+          Positioned(left: 192, top: 40, width: 120, height: 36, child: Center(child: _GardenTag(onTap: () => _outside(floor)))),
+      ])),
     );
   }
 
@@ -733,7 +754,7 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final next = this.next, done = held.every((s) => (s.progress ?? 0) >= 1);
+    final next = this.next, counted = held.map((s) => s.progress).nonNulls, done = counted.isNotEmpty && counted.every((v) => v >= 1);
     final icon = resting && nook == RoomNook.rug ? '🌸' : nook.icon;
     return Semantics(
       button: true,
@@ -759,6 +780,31 @@ class _Tag extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The window's tag, by the curtain: the way out to the garden.
+class _GardenTag extends StatelessWidget {
+  final VoidCallback onTap;
+  const _GardenTag({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: AppLocalizations.of(context).get('gardenOpen'),
+        excludeSemantics: true,
+        child: TapScale(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xF2FFFBF2),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [BoxShadow(color: Color(0x44352A40), blurRadius: 4, offset: Offset(0, 2))],
+            ),
+            child: const EmojiGlyph('🌳', size: 19, color: Color(0xFF3B2A22)),
+          ),
+        ),
+      );
 }
 
 class _Quick extends StatelessWidget {

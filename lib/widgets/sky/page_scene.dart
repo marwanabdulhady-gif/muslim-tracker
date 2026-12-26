@@ -16,10 +16,12 @@ import '../../logic/season_life.dart';
 import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart';
 import '../../data/together_lines.dart';
 import '../../screens/together_screen.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart' show coachColor;
+import '../garden/window_route.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/coach_pose.dart' show coachLoop;
@@ -195,6 +197,8 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   static String line(WidgetRef ref, List<Say> lines, int turn) =>
       lines[turn % lines.length].named(ref.read(companionPrefsProvider).name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider));
 
+  final _floor = GlobalKey();
+
   void _tapped(Offset at) {
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
       HapticFeedback.lightImpact();
@@ -216,6 +220,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       const answers = [CoachMood.wave, CoachMood.highFive, CoachMood.happy, CoachMood.come, CoachMood.cat];
       final mood = answers[(season.isEmpty ? n : n ~/ 2) % answers.length];
       act(mood, mood == CoachMood.highFive ? highFiveAsks : lines);
+      return;
+    }
+    if (roomWindow.contains(at) && ref.read(gardenGlimpseProvider) != null) {
+      HapticFeedback.selectionClick();
+      openGardenThrough(_floor.currentContext!, roomGlass);
       return;
     }
     // the open floor
@@ -306,6 +315,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                     );
                   },
                   child: GestureDetector(
+                    key: _floor,
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _tapped(d.localPosition),
                     child: Stack(clipBehavior: Clip.none, children: [
@@ -319,6 +329,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             water: data.waterIntake,
                             work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
                             reading: data.quranRead ? 1 : 0,
+                            garden: ref.watch(gardenGlimpseProvider),
                           ),
                         ),
                       ),

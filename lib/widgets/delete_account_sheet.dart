@@ -6,10 +6,10 @@ import '../l10n/app_localizations.dart';
 import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
-import '../providers/gamification_provider.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/care_provider.dart';
+import '../providers/garden_provider.dart' show smallStepsProvider;
 import '../providers/us_provider.dart';
 import '../services/ai_coach.dart';
 import '../services/home_widget_sync.dart';
@@ -91,7 +91,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(onboardedProvider);
     container.invalidate(khatmaPlanProvider);
     container.invalidate(hifzProvider);
-    container.invalidate(gamificationProvider);
+    container.invalidate(smallStepsProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);
   }

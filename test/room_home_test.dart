@@ -17,6 +17,7 @@ import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
+import 'package:muslim_leader/screens/garden_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/room_home.dart';
 import 'package:muslim_leader/services/paper_sounds.dart' show paperRoutes;
@@ -139,6 +140,27 @@ void main() {
       await tester.tap(find.text(l10n.get('roomMore')));
       await wait(tester);
       expect(find.text(l10n.get('hzStart')), findsOneWidget);
+      await close(tester);
+    });
+
+    for (final (size, text) in [(const Size(390, 844), 1.0), (const Size(320, 568), 1.6)]) {
+      testWidgets('out through the window to the garden, and back to the room, $size', (tester) async {
+        await open(tester, size: size, text: text);
+        final l10n = AppLocalizations(const Locale('en'));
+        await to(tester, l10n.get('gardenOpen'));
+        expect(find.byType(GardenScreen), findsOneWidget);
+        await tester.tap(find.text(l10n.get('roomBack')));
+        await wait(tester);
+        expect(find.byType(GardenScreen), findsNothing);
+        expect(find.byType(RoomHome), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.get('gardenOpen')), findsOneWidget, reason: 'the tags are back');
+        await close(tester);
+      });
+    }
+
+    testWidgets('children have no way to a garden', (tester) async {
+      await open(tester, role: UserRole.child);
+      expect(find.bySemanticsLabel(AppLocalizations(const Locale('en')).get('gardenOpen')), findsNothing);
       await close(tester);
     });
 
