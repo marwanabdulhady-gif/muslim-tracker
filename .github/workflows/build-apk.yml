@@ -106,7 +106,8 @@ jobs:
       uses: actions/setup-java@v4
       with:
         distribution: 'temurin'
-        java-version: '17'
+        # The Android plugin's lint calls Java 21 methods; the app itself targets 17.
+        java-version: '21'
     
     - name: Setup Flutter
       uses: subosito/flutter-action@v2
@@ -160,6 +161,13 @@ jobs:
           echo "ANDROID_KEY_ALIAS=muslimleader"
         } >> "$GITHUB_ENV"
 
+    # The coach's voices are downloaded and prepared once (see build_voice.sh).
+    - name: Keep the coach's voices
+      uses: actions/cache@v4
+      with:
+        path: build/coach-voice
+        key: coach-voice-${{ hashFiles('android/voice/tool/*') }}
+
     # One fat APK carries every ABI (~146 MB with the offline coach). Split per
     # ABI so phones download only their slice: arm64 is what almost everyone
     # gets (~72 MB with CPU-only llama.cpp). Keep symbols for crash reports.
@@ -172,7 +180,8 @@ jobs:
 
     - name: Analyze arm64 size (budget-gated)
       # Source: youssef336/flutter-app-size-budget pattern — fail closed when
-      # the arm64 slice grows past the offline-coach ceiling (~72 MB + headroom).
+      # the arm64 slice grows past the offline-coach ceiling (~72 MB), the
+      # coach's built-in Egyptian voices (Marwan's choice) and some headroom.
       # --tree-shake-icons is default on release; --obfuscate is on the split build.
       run: |
         mkdir -p build/size
@@ -181,13 +190,13 @@ jobs:
         APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
         BYTES=$(stat -c%s "$APK")
         MB=$((BYTES / 1024 / 1024))
-        echo "arm64 APK: ${MB} MB (budget 90 MB)"
+        echo "arm64 APK: ${MB} MB (budget 100 MB)"
         JSON=$(ls build/size/*code-size-analysis*.json 2>/dev/null | head -1 || true)
         if [ -n "$JSON" ]; then
           python3 -c "import json,sys;d=json.load(open(sys.argv[1]));c=d.get('contents') or [];[print('%.1f MB  %s'%(r.get('size',0)/1048576,r.get('name'))) for r in c[:12]]" "$JSON" || true
         fi
-        if [ "$MB" -gt 90 ]; then
-          echo "::error::arm64 APK ${MB} MB exceeds 90 MB size budget"
+        if [ "$MB" -gt 100 ]; then
+          echo "::error::arm64 APK ${MB} MB exceeds 100 MB size budget"
           exit 1
         fi
 

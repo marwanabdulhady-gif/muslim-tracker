@@ -2,6 +2,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../theme/app_tokens.dart';
 
+import '../illustrations/crayon_canvas.dart';
+import '../illustrations/flipbook.dart';
+
 /// A glass with an animated wave whose level follows [level] (0..1).
 class WaterGlass extends StatefulWidget {
   final double level;
@@ -21,17 +24,8 @@ class WaterGlass extends StatefulWidget {
   State<WaterGlass> createState() => _WaterGlassState();
 }
 
-class _WaterGlassState extends State<WaterGlass> with SingleTickerProviderStateMixin {
-  late final AnimationController _wave = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 3),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _wave.dispose();
-    super.dispose();
-  }
+class _WaterGlassState extends State<WaterGlass> with FlipbookState {
+  static const _pages = 30; // one wave
 
   @override
   Widget build(BuildContext context) {
@@ -40,10 +34,10 @@ class _WaterGlassState extends State<WaterGlass> with SingleTickerProviderStateM
       duration: AppMotion.slow,
       curve: AppMotion.emphasized,
       builder: (context, level, _) => AnimatedBuilder(
-        animation: _wave,
+        animation: page,
         builder: (context, _) => CustomPaint(
           size: Size(widget.width, widget.height),
-          painter: _GlassPainter(level, _wave.value, widget.color),
+          painter: _GlassPainter(level, page.value % _pages / _pages, widget.color),
         ),
       ),
     );
@@ -58,7 +52,8 @@ class _GlassPainter extends CustomPainter {
   _GlassPainter(this.level, this.phase, this.color);
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas real, Size size) {
+    final canvas = CrayonCanvas(real, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF22304A), hand: (phase * 12).floor() % 3);
     final w = size.width, h = size.height;
     // Tapered glass outline
     final glass = Path()
@@ -87,14 +82,7 @@ class _GlassPainter extends CustomPainter {
         canvas.drawPath(
           path,
           Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                color.withValues(alpha: layer == 0 ? 0.55 : 0.85),
-                Color.lerp(color, Colors.blue.shade900, 0.35)!.withValues(alpha: layer == 0 ? 0.6 : 0.95),
-              ],
-            ).createShader(Offset.zero & size),
+            ..color = color.withValues(alpha: layer == 0 ? 0.55 : 0.85),
         );
       }
       // bubbles

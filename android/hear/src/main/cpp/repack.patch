@@ -1,0 +1,39 @@
+--- a/src/cohere.cpp
++++ b/src/cohere.cpp
+@@ -454,6 +454,7 @@
+ // ---------------------------------------------------------------------------
+ 
+ struct cohere_model {
++    ggml_backend_buffer_t buf_cpu = nullptr;
+     cohere_hparams hparams;
+ 
+     // Feature extraction
+@@ -1223,11 +1224,18 @@
+     // Second pass: tensor data via shared helper
+     {
+         core_gguf::WeightLoad wl;
+-        if (!core_gguf::load_weights(path, backend, "cohere", wl)) {
++        // The encoder's matrices in the layout the CPU multiplies fastest. Not
++        // the convolutions': the graph reshapes those, which loses the layout.
++        const auto encoder_matrix = [](const char* name, void*) {
++            return strncmp(name, "enc.blk.", 8) == 0 && strstr(name, ".weight") != nullptr &&
++                   strstr(name, ".conv.") == nullptr;
++        };
++        if (!core_gguf::load_weights_repack(path, backend, encoder_matrix, nullptr, "cohere", wl)) {
+             return false;
+         }
+         model.ctx = wl.ctx;
+         model.buf = wl.buf;
++        model.buf_cpu = wl.buf_cpu;
+         model.tensors = std::move(wl.tensors);
+ 
+         struct ggml_tensor* tp = model.tensors["enc.proj.weight"];
+@@ -2108,6 +2116,8 @@
+         ggml_backend_buffer_free(ctx->kv_buf);
+     if (ctx->model.buf)
+         core_gguf::release_weight_buffer(ctx->model.buf);
++    if (ctx->model.buf_cpu)
++        core_gguf::release_weight_buffer(ctx->model.buf_cpu);
+     if (ctx->ggml_backend)
+         ggml_backend_free(ctx->ggml_backend);
+     if (ctx->ggml_backend_cpu && ctx->ggml_backend_cpu != ctx->ggml_backend)

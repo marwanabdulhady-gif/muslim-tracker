@@ -58,7 +58,7 @@ class CityMap extends ConsumerWidget {
                   ),
                 PositionedDirectional(
                   start: 10,
-                  bottom: 10,
+                  top: 10,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(

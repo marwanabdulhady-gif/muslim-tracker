@@ -4,6 +4,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import 'paper.dart';
 import 'sketch.dart';
+import 'ink_text.dart';
 
 /// A strip of washi tape with torn ends and a printed pattern.
 class WashiTape extends StatelessWidget {
@@ -203,7 +204,9 @@ class StickyNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // earthy, slightly faded paper like the scrapbook cut-outs
-    final base = Color.lerp(color, const Color(0xFFEAD9BC), 0.32)!;
+    var base = Color.lerp(color, const Color(0xFFEAD9BC), 0.32)!;
+    // On dark paper a bright note glares; the ink on it stays dark.
+    if (context.isDark) base = Color.lerp(base, const Color(0xFF9A8F78), 0.3)!;
     final pad = padding.add(EdgeInsets.only(
       bottom: edge == NoteEdge.zigzag || edge == NoteEdge.torn ? 5 : 0,
     )).add(EdgeInsetsDirectional.only(start: edge == NoteEdge.spiral ? 10 : 0));
@@ -278,9 +281,9 @@ class _NotePainter extends CustomPainter {
     canvas.drawPath(
         shape,
         Paint()
-          ..color = _noteInk.withValues(alpha: 0.75)
+          ..color = _noteInk.withValues(alpha: 0.28)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.3
+          ..strokeWidth = 1
           ..strokeJoin = StrokeJoin.round);
     // notebook spiral holes along the start edge
     if (edge == NoteEdge.spiral) {
@@ -291,7 +294,7 @@ class _NotePainter extends CustomPainter {
             Offset(x, y),
             2.4,
             Paint()
-              ..color = _noteInk.withValues(alpha: 0.6)
+              ..color = _noteInk.withValues(alpha: 0.35)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1);
       }
@@ -314,9 +317,9 @@ class _NotePainter extends CustomPainter {
       canvas.drawPath(
           fold,
           Paint()
-            ..color = _noteInk.withValues(alpha: 0.7)
+            ..color = _noteInk.withValues(alpha: 0.28)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.1);
+            ..strokeWidth = 1);
     }
   }
 
@@ -496,7 +499,7 @@ class BulletMark extends StatelessWidget {
         duration: AppMotion.fast,
         transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
         child: done
-            ? Text('✕', key: const ValueKey(1), style: TextStyle(color: color, fontWeight: FontWeight.w900))
+            ? InkText('✕', key: const ValueKey(1), style: TextStyle(color: color, fontWeight: FontWeight.w900))
             : Text('•', key: const ValueKey(0), style: TextStyle(color: color, fontSize: 22, height: 1)),
       ),
     );

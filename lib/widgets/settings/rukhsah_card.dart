@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/rukhsah_provider.dart';
 import '../../theme/app_palette.dart';
+import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 
 /// Private rukhsah toggle — women's tone guide + purification doc:
@@ -25,7 +26,7 @@ class RukhsahCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                const Text('🌙', style: TextStyle(fontSize: 20)),
+                const EmojiGlyph('🌙', size: 22),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(

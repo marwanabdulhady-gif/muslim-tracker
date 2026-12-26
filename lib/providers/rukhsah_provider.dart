@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../models/user_role.dart';
+import 'app_providers.dart' show userRoleProvider;
+
 /// Rukhsah (legal excuse) — menstruation / postpartum / illness rest days.
 ///
 /// Design rules from the women's tone guide + the purification doc:
@@ -37,6 +40,10 @@ class RukhsahNotifier extends StateNotifier<bool> {
 
   void toggle() => set(!state);
 }
+
+/// Whether the coach leaves prayer and Quran alone for now. Only women have the
+/// switch, so one left on under another role does nothing.
+final restingProvider = Provider<bool>((ref) => ref.watch(rukhsahProvider) && ref.watch(userRoleProvider) == UserRole.adultFemale);
 
 /// Whether the day should count as "excused" for streak / prayer UI.
 /// True when rukhsah is on for the current user session.

@@ -92,6 +92,7 @@ List<HabitRow> habitRows(UserRole role, {Set<String>? habits}) {
   }
 
   bool on(String h) => habits == null || habits.contains(h);
+  final mine = [...?habits?.where(isHabitKey)];
   return [
     HabitRow('prayers', '🕌', prayers),
     if (on('quran')) HabitRow('quran', '📖', (e) => _b(e.quranRead)),
@@ -106,6 +107,7 @@ List<HabitRow> habitRows(UserRole role, {Set<String>? habits}) {
     if (on('knowledge')) HabitRow('row_knowledge', '📚', (e) => _b(e.knowledgeCompleted)),
     if (on('fitness')) HabitRow('fitness', '🏃', (e) => (e.fitnessDuration / 30).clamp(0.0, 1.0)),
     if (on('water')) HabitRow('water', '💧', water),
+    if (mine.isNotEmpty) HabitRow('myPack', '🌱', (e) => mine.where((h) => e.roleSpecificTasks[h] == true).length / mine.length),
   ];
 }
 

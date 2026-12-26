@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
+import 'pen.dart';
+
+part 'doodle_things.dart';
 
 /// Hand-drawn icons: a drop-in for [Icon] that draws the app's icons in the
 /// same pen as the journal (wobbly strokes, round ends, a little overshoot).
@@ -13,7 +16,10 @@ class Doodle extends StatelessWidget {
   final Color? color;
   final String? semanticLabel;
 
-  const Doodle(this.icon, {super.key, this.size, this.color, this.semanticLabel});
+  /// How much of the icon is drawn, for writing it onto the page.
+  final double t;
+
+  const Doodle(this.icon, {super.key, this.size, this.color, this.semanticLabel, this.t = 1});
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +32,7 @@ class Doodle extends StatelessWidget {
     if (draw == null) return Icon(icon, size: s, color: c, semanticLabel: semanticLabel);
     final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
     final mirror = rtl && _mirrored.contains(icon);
-    Widget paint = CustomPaint(size: Size.square(s), painter: _DoodlePainter(draw, c, icon.codePoint));
+    Widget paint = CustomPaint(size: Size.square(s), painter: _DoodlePainter(_trace(icon, 0, s < 18 ? 2.4 : 2.0, draw), c, t: t));
     if (mirror) paint = Transform.flip(flipX: true, child: paint);
     return Semantics(
       label: semanticLabel,
@@ -38,89 +44,36 @@ class Doodle extends StatelessWidget {
 
 typedef _Draw = void Function(_Pen pen);
 
-/// Draws in a 24×24 box, like Material icons.
-class _Pen {
-  final Canvas canvas;
-  final Color color;
-  final math.Random rnd;
-  final double stroke;
-  _Pen(this.canvas, this.color, this.rnd, this.stroke);
+typedef _Pen = Pen;
 
-  Paint get _line => Paint()
-    ..color = color
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
+/// Finished drawings by (what, hand, stroke). A drawing is only traced once.
+final _drawn = <(Object, int, double), PenDrawing>{};
 
-  Paint get _fill => Paint()..color = color;
-
-  double _j([double a = 0.35]) => (rnd.nextDouble() - 0.5) * 2 * a;
-
-  /// A slightly wobbly polyline through [pts].
-  void line(List<Offset> pts, {bool close = false}) {
-    final p = Path()..moveTo(pts.first.dx + _j(), pts.first.dy + _j());
-    for (var i = 1; i < pts.length; i++) {
-      final a = pts[i - 1], b = pts[i];
-      final mid = Offset.lerp(a, b, 0.5)! + Offset(_j(0.45), _j(0.45));
-      p.quadraticBezierTo(mid.dx, mid.dy, b.dx + _j(), b.dy + _j());
-    }
-    if (close) p.close();
-    canvas.drawPath(p, _line);
-  }
-
-  /// A hand-drawn loop that overshoots a little.
-  void circle(Offset c, double r, {bool fill = false, double from = -1.4, double sweep = 6.6}) {
-    final p = Path();
-    const steps = 28;
-    for (var i = 0; i <= steps; i++) {
-      final a = from + sweep * i / steps;
-      final rr = r * (1 + 0.04 * math.sin(a * 3)) + _j(0.15);
-      final pt = c + Offset(math.cos(a) * rr, math.sin(a) * rr);
-      i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
-    }
-    if (fill) canvas.drawPath(p, _fill);
-    canvas.drawPath(p, _line);
-  }
-
-  void path(Path p, {bool fill = false}) {
-    if (fill) canvas.drawPath(p, _fill);
-    canvas.drawPath(p, _line);
-  }
-
-  /// Pencil shading lines inside a shape (for "filled" icons).
-  void hatch(Path clip, {double gap = 2.6}) {
-    canvas.save();
-    canvas.clipPath(clip);
-    final p = Paint()
-      ..color = color.withValues(alpha: 0.85)
-      ..strokeWidth = stroke * 0.7
-      ..strokeCap = StrokeCap.round;
-    for (double x = -24; x < 48; x += gap) {
-      canvas.drawLine(Offset(x, 26), Offset(x + 24, 2), p);
-    }
-    canvas.restore();
-  }
-
-  void dot(Offset c, double r) => canvas.drawCircle(c, r, _fill);
-}
+PenDrawing _trace(Object what, int hand, double stroke, void Function(Pen pen) draw) =>
+    _drawn.putIfAbsent((what, hand, stroke), () {
+      final pen = Pen(seed: what.hashCode * 7 + hand, stroke: stroke);
+      draw(pen);
+      return pen.finish();
+    });
 
 class _DoodlePainter extends CustomPainter {
-  final _Draw draw;
+  final PenDrawing drawing;
   final Color color;
-  final int seed;
-  _DoodlePainter(this.draw, this.color, this.seed);
+  final double t, colour;
+  _DoodlePainter(this.drawing, this.color, {this.t = 1, this.colour = 1});
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (t <= 0) return;
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
-    draw(_Pen(canvas, color, math.Random(seed), size.width < 18 ? 2.3 : 1.9));
+    drawing.paint(canvas, color, t: t, colour: colour);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_DoodlePainter old) => old.color != color || old.draw != draw;
+  bool shouldRepaint(_DoodlePainter old) =>
+      old.color != color || old.drawing != drawing || old.t != t || old.colour != colour;
 }
 
 // ------------------------------------------------------------------ glyphs
@@ -232,6 +185,13 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(15, 13), Offset(20, 13)]);
     p.line(const [Offset(15, 17), Offset(19, 17)]);
   },
+  Icons.timeline_rounded: (p) {
+    p.line(const [Offset(6, 3), Offset(6, 21)]);
+    p.path(Path()..addOval(Rect.fromCircle(center: const Offset(6, 12), radius: 2.6)));
+    p.line(const [Offset(11, 6), Offset(19, 6)]);
+    p.line(const [Offset(12, 12), Offset(21, 12)]);
+    p.line(const [Offset(11, 18), Offset(18, 18)]);
+  },
   Icons.edit_note_rounded: (p) {
     p.line(const [Offset(3.5, 6), Offset(13, 6)]);
     p.line(const [Offset(3.5, 10.5), Offset(13, 10.5)]);
@@ -300,6 +260,40 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(17, 12), Offset(17, 15.5)]);
     p.line(const [Offset(20, 12), Offset(20, 14.5)]);
   },
+  Icons.mic_rounded: (p) {
+    p.path(Path()..addRRect(RRect.fromLTRBR(8.5, 2.5, 15.5, 14, const Radius.circular(3.5))));
+    p.path(Path()
+      ..moveTo(5, 11)
+      ..quadraticBezierTo(5, 17.5, 12, 17.5)
+      ..quadraticBezierTo(19, 17.5, 19, 11));
+    p.line(const [Offset(12, 17.5), Offset(12, 21.5)]);
+    p.line(const [Offset(8.5, 21.5), Offset(15.5, 21.5)]);
+  },
+  Icons.volume_up_rounded: (p) {
+    p.line(const [Offset(3, 9.5), Offset(7, 9.5), Offset(12, 5), Offset(12, 19), Offset(7, 14.5), Offset(3, 14.5)], close: true);
+    p.path(Path()
+      ..moveTo(15, 9)
+      ..quadraticBezierTo(17.5, 12, 15, 15));
+    p.path(Path()
+      ..moveTo(18, 6)
+      ..quadraticBezierTo(23, 12, 18, 18));
+  },
+  Icons.photo_camera_rounded: (p) {
+    p.path(_box(2.5, 7, 21.5, 20));
+    p.line(const [Offset(8, 7), Offset(9.5, 4), Offset(14.5, 4), Offset(16, 7)]);
+    p.circle(const Offset(12, 13.5), 4);
+  },
+  Icons.photo_library_rounded: (p) {
+    p.path(_box(6, 3, 21.5, 16.5));
+    p.line(const [Offset(6, 7), Offset(2.5, 7), Offset(2.5, 20.5), Offset(17.5, 20.5), Offset(17.5, 16.5)]);
+    p.line(const [Offset(7, 15), Offset(11.5, 9.5), Offset(14.5, 12.5), Offset(17, 10), Offset(21, 14.5)]);
+  },
+  Icons.play_arrow_rounded: (p) => p.path(Path()..addPolygon(const [Offset(7, 4), Offset(19.5, 12), Offset(7, 20)], true), fill: true),
+  Icons.pause_rounded: (p) {
+    p.path(_box(6, 4.5, 10, 19.5), fill: true);
+    p.path(_box(14, 4.5, 18, 19.5), fill: true);
+  },
+  Icons.stop_rounded: (p) => p.path(_box(5.5, 5.5, 18.5, 18.5), fill: true),
   Icons.add_home_rounded: (p) {
     p.line(const [Offset(3, 11), Offset(12, 3.5), Offset(21, 11)]);
     p.line(const [Offset(5.5, 9), Offset(5.5, 20.5), Offset(18.5, 20.5), Offset(18.5, 9)]);
@@ -325,22 +319,42 @@ class EmojiGlyph extends StatelessWidget {
   final String emoji;
   final double size;
   final Color? color;
-  const EmojiGlyph(this.emoji, {super.key, this.size = 24, this.color});
+
+  /// How much of it is drawn, and how much of that is coloured in.
+  final double t, colour;
+
+  /// Which hand drew it: 0, 1 and 2 are the same drawing traced again, so
+  /// switching between them makes the lines move like a flip book.
+  final int hand;
+
+  /// Pressed harder, for a mark that stands among bold words.
+  final bool bold;
+
+  const EmojiGlyph(this.emoji, {super.key, this.size = 24, this.color, this.t = 1, this.colour = 1, this.hand = 0, this.bold = false});
 
   static String _key(String e) {
     final k = e.replaceAll('\uFE0F', '').trim();
     return _emojiAliases[k] ?? k;
   }
-  static bool has(String emoji) => _emojiGlyphs.containsKey(_key(emoji));
+
+  static _Glyph? _glyphFor(String e) => _emojiGlyphs[_key(e)] ?? _things[_key(e)];
+  static bool has(String emoji) => _glyphFor(emoji) != null;
 
   @override
   Widget build(BuildContext context) {
-    final g = _emojiGlyphs[_key(emoji)];
+    final g = _glyphFor(emoji);
     if (g == null) return Text(emoji, style: TextStyle(fontSize: size * 0.92, height: 1));
     final ink = color ?? Theme.of(context).extension<AppPalette>()?.ink ?? DefaultTextStyle.of(context).style.color ?? const Color(0xFF2B2B2B);
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _GlyphPainter(g, ink, emoji.hashCode)),
+      child: CustomPaint(
+        painter: _DoodlePainter(
+          _trace(g, hand, bold ? 3.2 : (size < 20 ? 1.9 : 1.6), (pen) => g.draw(pen, Paint()..color = g.wash)),
+          ink.withValues(alpha: ink.a * 0.92),
+          t: t,
+          colour: colour,
+        ),
+      ),
     );
   }
 }
@@ -351,36 +365,11 @@ class _Glyph {
   const _Glyph(this.wash, this.draw);
 }
 
-class _GlyphPainter extends CustomPainter {
-  final _Glyph g;
-  final Color ink;
-  final int seed;
-  _GlyphPainter(this.g, this.ink, this.seed);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24, size.height / 24);
-    final pen = _Pen(canvas, ink.withValues(alpha: 0.9), math.Random(seed), size.width < 20 ? 1.9 : 1.5);
-    g.draw(pen, Paint()..color = g.wash.withValues(alpha: 0.42));
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_GlyphPainter o) => o.ink != ink || o.g != g;
-}
-
 // washes
 const _wBlue = Color(0xFF7FB7D8), _wGreen = Color(0xFF8DBF9A), _wGold = Color(0xFFF0C65A), _wOrange = Color(0xFFF2A35E),
     _wPink = Color(0xFFF1A3B5), _wPurple = Color(0xFFB7A6E8), _wSand = Color(0xFFE8D2A8), _wTeal = Color(0xFF7CC4B5), _wGrey = Color(0xFFC9C4BA);
 
-void _wash(_Pen p, Path path, Paint w) {
-  // slightly offset, like a marker that missed the line
-  p.canvas.save();
-  p.canvas.translate(0.6, 0.7);
-  p.canvas.drawPath(path, w);
-  p.canvas.restore();
-}
+void _wash(_Pen p, Path path, Paint w) => p.colour(path, w.color);
 
 Path _rr(double l, double t, double r, double b, [double rad = 2]) => Path()..addRRect(RRect.fromLTRBR(l, t, r, b, Radius.circular(rad)));
 Path _ov(double cx, double cy, double rx, double ry) => Path()..addOval(Rect.fromCenter(center: Offset(cx, cy), width: rx * 2, height: ry * 2));
@@ -419,7 +408,7 @@ Path _heart([double s = 1, Offset o = Offset.zero]) {
 }
 
 void _stickFigure(_Pen p, Paint w, List<Offset> limbs, {Offset head = const Offset(13, 5)}) {
-  p.canvas.drawCircle(head, 2.6, w);
+  _wash(p, _ov(head.dx, head.dy, 2.6, 2.6), w);
   p.circle(head, 2.4);
   for (var i = 0; i + 1 < limbs.length; i += 2) {
     p.line([limbs[i], limbs[i + 1]]);
@@ -508,7 +497,7 @@ final Map<String, _Glyph> _emojiGlyphs = {
       ..quadraticBezierTo(21.5, 13.5, 20.5, 17)
       ..quadraticBezierTo(20, 19.5, 17, 19.5)
       ..close();
-    p.canvas.drawPath(cloud, Paint()..color = const Color(0xFFFFFFFF));
+    p.cover(cloud, const Color(0xFFFFFFFF));
     p.path(cloud);
   }),
   '🎯': _Glyph(_wPink, (p, w) {
@@ -688,7 +677,7 @@ final Map<String, _Glyph> _emojiGlyphs = {
     p.path(_heart());
   }),
   '❤': _Glyph(_wPink, (p, w) {
-    p.canvas.drawPath(_heart(), Paint()..color = const Color(0xFFE47A8F).withValues(alpha: 0.75));
+    p.colour(_heart(), const Color(0xFFE47A8F));
     p.path(_heart());
   }),
   '💞': _Glyph(_wPink, (p, w) {
@@ -708,7 +697,7 @@ final Map<String, _Glyph> _emojiGlyphs = {
   '👀': _Glyph(_wGrey, (p, w) {
     for (final cx in [7.5, 16.5]) {
       final e = _ov(cx, 12, 4, 5.5);
-      p.canvas.drawPath(e, Paint()..color = const Color(0xFFFFFFFF));
+      p.cover(e, const Color(0xFFFFFFFF));
       p.path(e);
       p.dot(Offset(cx - 1, 13), 1.8);
     }
@@ -780,7 +769,7 @@ final Map<String, _Glyph> _emojiGlyphs = {
         Offset(12, 14), Offset(6.5, 20.5), Offset(12, 14), Offset(17.5, 20.5),
       ], head: const Offset(12, 5))),
   '🏊': _Glyph(_wBlue, (p, w) {
-    p.canvas.drawCircle(const Offset(7, 9), 2.4, w);
+    _wash(p, _ov(7, 9, 2.4, 2.4), w);
     p.circle(const Offset(7, 9), 2.3);
     p.line(const [Offset(9.5, 10.5), Offset(17, 9.5), Offset(20, 6.5)]);
     p.path(Path()
@@ -797,17 +786,22 @@ final Map<String, _Glyph> _emojiGlyphs = {
   }),
   '💪': _Glyph(_wSand, (p, w) {
     final arm = Path()
-      ..moveTo(4, 20)
-      ..lineTo(4, 15)
-      ..quadraticBezierTo(6, 9, 10, 8)
-      ..lineTo(10, 4.5)
-      ..quadraticBezierTo(13.5, 3.5, 14, 6)
-      ..lineTo(12.5, 9.5)
-      ..quadraticBezierTo(18, 9, 20, 13.5)
-      ..quadraticBezierTo(21, 19, 15, 20)
+      ..moveTo(3, 19.6)
+      ..lineTo(3.4, 14)
+      ..quadraticBezierTo(8.6, 13.8, 11.4, 9.6)
+      ..quadraticBezierTo(10.4, 6.6, 11.6, 4.4)
+      ..quadraticBezierTo(14.6, 2.6, 17.2, 4.2)
+      ..quadraticBezierTo(18, 6, 16.6, 7.6)
+      ..lineTo(15.6, 8.2)
+      ..quadraticBezierTo(21.6, 10.6, 21, 16)
+      ..quadraticBezierTo(19, 21.4, 11, 21)
       ..close();
     _wash(p, arm, w);
     p.path(arm);
+    p.path(Path()
+      ..moveTo(9.4, 16.4)
+      ..quadraticBezierTo(12.6, 12.4, 16, 14.6));
+    p.line(const [Offset(12, 6.4), Offset(15, 6.2)]);
   }),
   '🏅': _Glyph(_wGold, (p, w) {
     p.line(const [Offset(7, 3), Offset(11, 11)]);
@@ -871,6 +865,15 @@ final Map<String, _Glyph> _emojiGlyphs = {
     p.line(const [Offset(9, 8), Offset(9, 5), Offset(15, 5), Offset(15, 8)]);
     p.line(const [Offset(3, 13), Offset(21, 13)]);
   }),
+  '📷': _Glyph(_wSand, (p, w) {
+    final b = _rr(2.5, 7, 21.5, 20);
+    _wash(p, b, w);
+    p.path(b);
+    p.line(const [Offset(8, 7), Offset(9.5, 4), Offset(14.5, 4), Offset(16, 7)]);
+    p.circle(const Offset(12, 13.5), 4.2);
+    p.circle(const Offset(12, 13.5), 1.6);
+    p.dot(const Offset(18.5, 10), 0.9);
+  }),
   '📋': _Glyph(_wSand, (p, w) {
     final b = _rr(5, 4.5, 19, 21);
     _wash(p, b, w);
@@ -918,7 +921,10 @@ final Map<String, _Glyph> _emojiGlyphs = {
 };
 
 /// Same drawing, other spellings of the emoji.
-final Map<String, String> _emojiAliases = {'🗓': '📅', '🏠': '🏡', '🧕': '👤', '🧔': '👤', '👩': '👤', '👨': '👤', '💚': '🤍', '🫶': '🤍', '📗': '📗', '📘': '📗', '📕': '📗'};
+final Map<String, String> _emojiAliases = {
+  '🗓': '📅', '🏠': '🏡', '💚': '🤍', '📘': '📗', '📕': '📗', '👨‍👩‍👧': '👨‍👩‍👧‍👦', '🌄': '🌅', '⛅': '🌤', '✎': '✏', '↩': '↪', '⛹': '🏐', '🏆': '🏅',
+  '★': '⭐', '✕': '✖', '✗': '✖',
+};
 
 /// For tests: every emoji drawn by hand.
-Iterable<String> get doodledEmojis => _emojiGlyphs.keys;
+Iterable<String> get doodledEmojis => _emojiGlyphs.keys.followedBy(_things.keys);

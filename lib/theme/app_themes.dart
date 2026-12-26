@@ -3,6 +3,7 @@ import '../logic/seasonal_resolver.dart';
 import '../models/user_role.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
+import '../widgets/ui/page_curl.dart';
 import 'seasonal_palettes.dart';
 
 /// Journal-style themes.
@@ -22,6 +23,7 @@ class AppThemes {
     SeasonalEvent season = SeasonalEvent.none,
     SeasonalPhase? phase,
     String lang = 'ar',
+    PaperTint? light,
   }) {
     final dark = brightness == Brightness.dark && role != UserRole.child;
     var spec = switch (role) {
@@ -45,7 +47,7 @@ class AppThemes {
       );
     }
     return _build(
-      spec,
+      light == null || dark ? spec : spec.under(light),
       dark ? Brightness.dark : Brightness.light,
       lang,
       season: season,
@@ -357,38 +359,16 @@ class PageTurnTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
-/// Rotates [child] around its leading edge in 3D, like a page being turned in.
+/// Lays [child] over the page before it, unfolding from the spine.
 class PageTurn extends StatelessWidget {
   final Animation<double> animation;
   final Widget child;
   const PageTurn({super.key, required this.animation, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final curved = CurvedAnimation(parent: animation, curve: AppMotion.emphasized);
-    return AnimatedBuilder(
-      animation: curved,
-      child: child,
-      builder: (context, child) {
-        final t = curved.value;
-        final angle = (1 - t) * (rtl ? -1.2 : 1.2);
-        return Transform(
-          alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0012)
-            ..rotateY(angle),
-          child: Stack(
-            children: [
-              child!,
-              // page shading while turning
-              IgnorePointer(
-                child: Container(color: Colors.black.withValues(alpha: (1 - t) * 0.25)),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: animation,
+        child: RepaintBoundary(child: child),
+        builder: (context, child) => PageCurl(fold: 1 - Curves.easeInOutCubic.transform(animation.value), child: child!),
+      );
 }
