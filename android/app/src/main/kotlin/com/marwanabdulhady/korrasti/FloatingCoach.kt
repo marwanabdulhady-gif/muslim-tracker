@@ -1078,7 +1078,7 @@ class FloatingCoachService : Service() {
     private fun home() = inside((FloatingCoach.prefs(this).getFloat("height", 0.35f) * resources.displayMetrics.heightPixels).roundToInt())
 
     private fun inside(y: Int): Int {
-        val floor = if (keysTop > 0) keysTop - dp(30) else resources.displayMetrics.heightPixels
+        val floor = if (keysTop > 0) keysTop - dp(64) else resources.displayMetrics.heightPixels
         return y.coerceIn(dp(40), (floor - orbHigh - dp(24)).coerceAtLeast(dp(40)))
     }
 
@@ -1151,7 +1151,18 @@ class FloatingCoachService : Service() {
             hour >= 17 && !FloatingAsks.fasting(this) -> listOf("tea", "calm", "read")
             else -> listOf("calm", "wave", "read")
         }
-        body.actor.play(acts.random())
+        val act = acts.random()
+        if (act == "pray") {
+            // All of it and its rug, with nothing in front.
+            comeOut()
+            body.sign.visibility = View.GONE
+            body.actor.play(act) {
+                showSign()
+                rested()
+            }
+            return liveIn(2 * LIFE)
+        }
+        body.actor.play(act)
         liveIn(LIFE)
     }
 
