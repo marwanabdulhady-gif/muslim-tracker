@@ -15,7 +15,9 @@ import '../../logic/coach_tone.dart';
 import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
+import '../../logic/ambience.dart';
 import '../../logic/day_light.dart';
+import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/period_summary.dart';
@@ -37,6 +39,8 @@ import '../../services/paper_sounds.dart';
 import '../../services/voice/speech_model.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
+import '../sky/page_air.dart';
+import '../sky/page_scene.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach_pose.dart';
 import '../illustrations/figures.dart';
@@ -88,7 +92,8 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
   void _poke() {
     HapticFeedback.lightImpact();
     final tap = ++_taps;
-    setState(() => _reaction = _reactions[(tap - 1) % _reactions.length]);
+    final can = [for (final m in _reactions) if (m != CoachMood.dates || !ref.read(ambienceProvider).fasting) m];
+    setState(() => _reaction = can[(tap - 1) % can.length]);
     Future.delayed(coachLoop * 0.9, () {
       if (mounted && tap == _taps) setState(() => _reaction = null);
     });
@@ -135,13 +140,14 @@ CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {
     };
 
 /// What the coach is doing at this time of day.
-CoachMood moodForHour(DayLight light) => switch (light.part) {
+CoachMood moodForHour(DayLight light, {bool resting = false, bool fasting = false}) => switch (light.part) {
+      DayPart.fajr || DayPart.maghrib when resting => CoachMood.tea,
       DayPart.isha when (light.moon ?? 1) < 0.3 => CoachMood.read, // the evening
       DayPart.night || DayPart.isha => CoachMood.sleepy,
       DayPart.fajr || DayPart.maghrib => CoachMood.dua,
       DayPart.duha => (light.sun ?? 0) < 0.25 ? CoachMood.wave : CoachMood.calm,
       DayPart.dhuhr => CoachMood.read,
-      DayPart.asr => CoachMood.tea,
+      DayPart.asr => fasting ? CoachMood.calm : CoachMood.tea,
     };
 
 /// The coach's everyday mood on the journal page: living the same hour as the
@@ -150,7 +156,8 @@ CoachMood moodForToday(WidgetRef ref) {
   final e = ref.watch(dailyEntryProvider);
   final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
-  return moodForHour(ref.watch(dayLightProvider));
+  final around = ref.watch(ambienceProvider);
+  return moodForHour(around.light, resting: around.resting, fasting: around.fasting);
 }
 
 /// How the coach stands beside a suggestion: by its tone, or by what it's about.
@@ -201,6 +208,7 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 /// Everything the offline coach reads, right now.
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
+  final city = ref.read(cityProvider);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -209,6 +217,7 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    dialect: DialectProfile.fromCity(city),
   );
 }
 
@@ -382,7 +391,10 @@ class WeeklyReviewCard extends ConsumerWidget {
 class CoachScreen extends ConsumerStatefulWidget {
   /// Something the user did (a voice note), to log as soon as it opens.
   final String? log;
-  const CoachScreen({super.key, this.log});
+
+  /// Opens straight into "log what I did" (the coach's quick actions).
+  final bool initialLogMode;
+  const CoachScreen({super.key, this.log, this.initialLogMode = false});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
@@ -493,6 +505,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     super.initState();
     _voice; // needed in dispose, when ref no longer works
     _toLog = widget.log;
+    _logMode = widget.initialLogMode;
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());
@@ -560,9 +573,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     }
   }
 
-  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients)
-          _scroll.animateTo(_scroll.position.maxScrollExtent, duration: AppMotion.medium, curve: AppMotion.emphasized);
+  /// The list only guesses its length until the last messages are laid out, so
+  /// the way down is looked at again on arriving.
+  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) async {
+        for (var tries = 0; tries < 3 && mounted && _scroll.hasClients; tries++) {
+          if (_scroll.position.maxScrollExtent - _scroll.offset < 1) return;
+          await _scroll.animateTo(_scroll.position.maxScrollExtent, duration: AppMotion.medium, curve: AppMotion.emphasized);
+        }
       });
 
   /// A ready question: answered on the phone, no AI.
@@ -620,8 +637,10 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         for (final m in ref.read(aiDocProvider).chat)
           if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
+      final city = ref.read(cityProvider);
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
+        'dialect': DialectProfile.fromCity(city).code,
         'context': currentCoachContext(ref),
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });
@@ -675,12 +694,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
 
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         spacing: 30,
         margin: false,
         child: Column(
         children: [
           const CoverStrip(),
+          PageScene(page: 'coach', mood: headMood),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Row(children: [
@@ -698,10 +718,6 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              if (chat.isNotEmpty) ...[
-                CoachAvatar(size: 40, mood: headMood, react: true),
-                const SizedBox(width: 8),
-              ],
               Expanded(child: InkWrite(child: Text(l10n.get('coachTitle'), style: context.text.headlineSmall))),
               if (localModelsSupported)
                 IconButton(
@@ -726,7 +742,6 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                 ? ListView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                     children: [
-                      const Center(child: _CoachSeal()),
                       Center(
                         child: TextButton(
                           onPressed: () => CoachLookScreen.open(context),
@@ -937,36 +952,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
             ),
         ],
         ),
-      ),
-    );
-  }
-}
-
-/// The coach at the top of an empty chat, in the same round seal as beside
-/// the tabs.
-class _CoachSeal extends StatelessWidget {
-  const _CoachSeal();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      width: 136,
-      height: 136,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: p.card,
-        boxShadow: [BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-      child: SketchRing(
-        progress: 1,
-        size: 136,
-        stroke: 3,
-        color: p.accent,
-        track: p.border,
-        seed: 24,
-        child: const ClipOval(child: CoachAvatar(size: 118, mood: CoachMood.wave, react: true)),
-      ),
+      )),
     );
   }
 }

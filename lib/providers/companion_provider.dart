@@ -52,7 +52,7 @@ final talkNowProvider = StateProvider<bool>((ref) => false);
 
 /// The last thing the user told the coach today, once it's two hours old.
 final toldEarlierProvider = Provider<Told?>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final last = ref
       .watch(momentsProvider)
       .on(dayKey(now))
@@ -66,7 +66,7 @@ bool wasLow(HeartDoc heart, DateTime day, String slot) => moodScore(heart.moodsO
 
 /// Whether today, or last night, was hard on the user: the coach is only kind.
 final gentleProvider = Provider<bool>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final heart = ref.watch(heartProvider);
   return wasLow(heart, now, 'morning') || wasLow(heart, now, 'night') || wasLow(heart, DateTime(now.year, now.month, now.day - 1), 'night');
 });
@@ -75,7 +75,7 @@ final gentleProvider = Provider<bool>((ref) {
 final coachToneProvider = Provider.family<CoachTone, String>((ref, id) {
   final role = ref.watch(userRoleProvider);
   if (role == UserRole.child) return CoachTone.tender;
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   ref.watch(dailyEntryProvider);
   final history = HistoryRepo.forRole(role);
   return toneFor(id, missesBefore(id, now, (d) => HistoryRepo.onDay(history, d)),
@@ -104,7 +104,7 @@ final visitsProvider = StateNotifierProvider<VisitsNotifier, Set<String>>((ref) 
 /// The visit waiting for the user now, if any. Adults only.
 final visitProvider = Provider<Visit?>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child) return null;
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   ref.watch(visitsProvider);
   final visit = visitAt(PrayerSchedule.of(ref.watch(cityProvider), now), now);
   return visit == null || ref.read(visitsProvider.notifier).met(visit, now) ? null : visit;
@@ -124,7 +124,7 @@ final asksNameProvider = Provider<bool>(
 
 /// The main task, while it's today's and open.
 final openTaskProvider = Provider<String>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final entry = ref.watch(dailyEntryProvider);
   return dayKey(ref.watch(currentDateProvider)) == dayKey(now) && !entry.mainTaskCompleted ? entry.mainTask.trim() : '';
 });
@@ -133,7 +133,7 @@ final openTaskProvider = Provider<String>((ref) {
 final openingProvider = Provider<Say?>((ref) {
   final visit = ref.watch(noteVisitProvider);
   if (visit == null) return null;
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   return opening(
     visit,
     day: now,

@@ -5,6 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/plans.dart';
 import '../data/docs/relatives.dart';
+import '../logic/coach_tone.dart' show mayBeExcused;
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
 import '../logic/next_step.dart';
@@ -13,7 +14,9 @@ import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
 import 'my_habits_provider.dart';
+import 'seasonal_provider.dart';
 import 'preferences_provider.dart';
+import 'rukhsah_provider.dart';
 
 /// Steps the user put off, and until when. Kept on this phone only.
 final stepSnoozeProvider = StateNotifierProvider<StepSnoozeNotifier, Map<String, DateTime>>((ref) => StepSnoozeNotifier());
@@ -55,7 +58,7 @@ final pinnedStepProvider = StateProvider<String?>((ref) => null);
 /// What to suggest now, most useful first. Always about today, whichever day
 /// is open, and refreshed as the day goes on.
 final nextStepsProvider = Provider<List<NextStep>>((ref) {
-  final now = ref.watch(nowProvider).value ?? DateTime.now();
+  final now = ref.watch(timeProvider);
   final role = ref.watch(userRoleProvider);
   final open = ref.watch(currentDateProvider);
   final page = ref.watch(dailyEntryProvider);
@@ -69,6 +72,7 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     role: role,
     schedule: PrayerSchedule.of(ref.watch(cityProvider), now),
     now: now,
+    fasting: ref.watch(fastingProvider),
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),
     plan: activePlan(ref.watch(plansProvider)),
     mine: role == UserRole.child ? const [] : ref.watch(habitTimesProvider),
@@ -82,9 +86,10 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     ),
   );
   final pinned = ref.watch(pinnedStepProvider);
+  final resting = ref.watch(restingProvider);
   final waiting = [
     for (final s in steps)
-      if (!(snoozed[s.id]?.isAfter(now) ?? false)) s,
+      if (!(snoozed[s.id]?.isAfter(now) ?? false) && !(resting && mayBeExcused(s.id))) s,
   ];
   return [...waiting.where((s) => s.id == pinned), ...waiting.where((s) => s.id != pinned)];
 });

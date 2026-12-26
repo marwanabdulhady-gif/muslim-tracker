@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: write
 
     steps:
     - name: Checkout code
@@ -47,11 +48,48 @@ jobs:
 
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
+    # On failure, post the analyzer output as a PR comment so we can read it
+    # without downloading job logs (blob host is unreachable from some nets).
     - name: Analyze
-      run: flutter analyze --no-fatal-infos
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set +e
+        OUT=$(flutter analyze --no-fatal-infos 2>&1)
+        CODE=$?
+        echo "$OUT"
+        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          {
+            echo "### flutter analyze failed (exit $CODE)"
+            echo '```'
+            echo "$OUT" | grep -E "error •|warning •|error -|warning -" | head -n 80
+            echo '--- last 40 lines ---'
+            echo "$OUT" | tail -n 40
+            echo '```'
+          } > /tmp/analyze-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/analyze-comment.md || true
+        fi
+        exit $CODE
 
     - name: Test
       run: flutter test
+
+    # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
+    # Official google/osv-scanner-action — install.sh was removed in v2.x, so
+    # we use the published Docker action instead of curling raw.githubusercontent.com.
+    # Missing lockfile fails closed (a silent clean is worse than a red check).
+    - name: Scan dependencies (OSV-Scanner)
+      if: hashFiles('pubspec.lock') != ''
+      uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
+      with:
+        scan-args: |-
+          --lockfile=./pubspec.lock
+
+    - name: Fail if lockfile missing
+      if: hashFiles('pubspec.lock') == ''
+      run: |
+        echo "::error::pubspec.lock missing — OSV scan cannot run (failing closed)."
+        exit 1
 
   build:
     needs: checks
@@ -123,30 +161,77 @@ jobs:
           echo "ANDROID_KEY_ALIAS=muslimleader"
         } >> "$GITHUB_ENV"
 
-    - name: Build APK
-      run: flutter build apk --release
-    
-    - name: Name the APK
-      run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/muslim-leader.apk
+    # One fat APK carries every ABI (~146 MB with the offline coach). Split per
+    # ABI so phones download only their slice: arm64 is what almost everyone
+    # gets (~72 MB with CPU-only llama.cpp). Keep symbols for crash reports.
+    # Note: Flutter does not allow --analyze-size with --split-per-abi or
+    # --split-debug-info, so size analysis runs as its own step below.
+    - name: Build APK (split per ABI)
+      run: |
+        flutter build apk --release --split-per-abi \
+          --obfuscate --split-debug-info=build/symbols
+
+    - name: Analyze arm64 size (budget-gated)
+      # Source: youssef336/flutter-app-size-budget pattern — fail closed when
+      # the arm64 slice grows past the offline-coach ceiling (~72 MB + headroom).
+      # --tree-shake-icons is default on release; --obfuscate is on the split build.
+      run: |
+        mkdir -p build/size
+        flutter build apk --release --target-platform android-arm64 \
+          --analyze-size --code-size-directory=build/size
+        APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+        BYTES=$(stat -c%s "$APK")
+        MB=$((BYTES / 1024 / 1024))
+        echo "arm64 APK: ${MB} MB (budget 90 MB)"
+        JSON=$(ls build/size/*code-size-analysis*.json 2>/dev/null | head -1 || true)
+        if [ -n "$JSON" ]; then
+          python3 -c "import json,sys;d=json.load(open(sys.argv[1]));c=d.get('contents') or [];[print('%.1f MB  %s'%(r.get('size',0)/1048576,r.get('name'))) for r in c[:12]]" "$JSON" || true
+        fi
+        if [ "$MB" -gt 90 ]; then
+          echo "::error::arm64 APK ${MB} MB exceeds 90 MB size budget"
+          exit 1
+        fi
+
+    - name: Name the APKs
+      run: |
+        cd build/app/outputs/flutter-apk
+        cp app-arm64-v8a-release.apk korrasti-arm64-v8a.apk
+        cp app-armeabi-v7a-release.apk korrasti-armeabi-v7a.apk
+        cp app-x86_64-release.apk korrasti-x86_64.apk
+        echo "APK sizes:"
+        ls -lh korrasti-*.apk
 
     - name: Upload APK artifact
       uses: actions/upload-artifact@v4
       with:
-        name: muslim-leader-apk
-        path: build/app/outputs/flutter-apk/muslim-leader.apk
+        name: korrasti-apks
+        path: |
+          build/app/outputs/flutter-apk/korrasti-*.apk
+          build/symbols/**
+          build/size/**
         retention-days: 7
 
-    # On main, publish the APK as a GitHub Release so it can be downloaded
+    # On main, publish the APKs as a GitHub Release so they can be downloaded
     # straight to a phone (artifacts need a GitHub login and come zipped).
-    - name: Publish APK as a release
+    - name: Publish APKs as a release
       if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
       uses: softprops/action-gh-release@v2
       with:
         tag_name: build-${{ github.run_number }}
         name: Korrasti — build ${{ github.run_number }}
         body: |
-          Android APK built from ${{ github.sha }}.
-          Download `muslim-leader.apk` on your phone and open it to install
-          (allow "Install unknown apps" for your browser if asked).
-        files: build/app/outputs/flutter-apk/muslim-leader.apk
+          Android APKs built from ${{ github.sha }}.
+
+          | File | For |
+          |---|---|
+          | `korrasti-arm64-v8a.apk` | Almost every phone made after ~2017 (download this) |
+          | `korrasti-armeabi-v7a.apk` | Older 32-bit phones |
+          | `korrasti-x86_64.apk` | Emulators / Chromebooks |
+
+          Open the file on your phone and allow "Install unknown apps" if asked.
+          Symbols for crash reports and size JSON are in the `korrasti-apks` artifact of this run.
+        files: |
+          build/app/outputs/flutter-apk/korrasti-arm64-v8a.apk
+          build/app/outputs/flutter-apk/korrasti-armeabi-v7a.apk
+          build/app/outputs/flutter-apk/korrasti-x86_64.apk
         make_latest: true

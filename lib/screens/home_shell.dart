@@ -10,6 +10,8 @@ import 'dashboard_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/rukhsah_provider.dart';
+import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
@@ -34,7 +36,7 @@ import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
-import '../widgets/sky/window_light.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
 import 'package:home_widget/home_widget.dart';
@@ -278,6 +280,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         page: isToday ? data : null,
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
+        resting: ref.read(restingProvider),
+        hijriOffset: ref.read(hijriOffsetProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
@@ -323,6 +327,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
+    ref.listen(restingProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();
@@ -362,7 +367,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
               child: NotebookPages(index: _index, pages: _pages),
             ),
           ),
-          const Positioned.fill(child: WindowLight()),
+          const Positioned.fill(child: PageAir()),
           if (said != null)
             PositionedDirectional(
               start: 56,

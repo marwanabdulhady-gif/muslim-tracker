@@ -15,6 +15,7 @@ import '../widgets/illustrations/figures.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 
@@ -139,7 +140,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
     final bare = !her && (look.head < 0 ? own.head : look.head) == CoachLook.heads - 1;
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         child: SafeArea(
           child: Column(
             children: [
@@ -256,7 +257,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

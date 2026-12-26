@@ -45,3 +45,22 @@ class InkText extends StatelessWidget {
     return Text.rich(TextSpan(children: spans), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow);
   }
 }
+
+/// [style] made only as small as it takes for the longest word of [text] to
+/// fit in [width]: a name is never broken over two lines.
+TextStyle wholeWords(BuildContext context, String text, TextStyle style, double width) {
+  final full = DefaultTextStyle.of(context).style.merge(style);
+  var widest = 0.0;
+  for (final word in text.split(RegExp(r'\s+'))) {
+    final painter = TextPainter(
+      text: TextSpan(text: word, style: full),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    if (painter.width > widest) widest = painter.width;
+    painter.dispose();
+  }
+  if (widest <= width) return style;
+  return style.copyWith(fontSize: (full.fontSize ?? 14) * width / widest * 0.98);
+}
