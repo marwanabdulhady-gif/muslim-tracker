@@ -13,6 +13,7 @@ import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
 import '../services/paper_sounds.dart';
+import '../widgets/settings/adhan_settings.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../widgets/ui/city_map.dart';
 import '../theme/app_palette.dart';
@@ -139,6 +140,7 @@ class SettingsScreen extends ConsumerWidget {
               checked: ref.watch(remindersProvider).prayerTime,
               onTap: () => _toggleReminder(context, ref, prayerTime: !ref.read(remindersProvider).prayerTime),
             ),
+            const AdhanSettings(),
             CheckRow(
               emoji: '🕌',
               label: l10n.get('prayerReminders'),

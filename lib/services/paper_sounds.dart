@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'adhan.dart';
+
 /// The notebook's sounds, from quietest to loudest.
 enum PaperSound {
   /// A pencil scratch while typing.
@@ -45,7 +47,7 @@ class PaperSounds {
       _lastWrite = now;
     }
     played++;
-    if (muted || !supported || !enabled) return;
+    if (muted || !supported || !enabled || Adhan.sounding.value != null) return;
     _ch.invokeMethod<void>('play', sound.name).catchError((Object e) => debugPrint('sound: $e'));
   }
 

@@ -1,6 +1,7 @@
 package com.marwanabdulhady.korrasti
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -19,11 +20,13 @@ class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
     private var sounds: PaperSounds? = null
     private var voice: Voice? = null
+    private var adhan: AdhanBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
+        adhan = AdhanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         // Keeps the screen on while a model for the offline coach downloads.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/screen").setMethodCallHandler { call, result ->
             if (call.method == "keepOn") {
@@ -77,7 +80,20 @@ class MainActivity : FlutterActivity() {
         sounds = null
         voice?.release()
         voice = null
+        adhan?.release()
+        adhan = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        adhan?.onNewIntent(intent)
+    }
+
+    @Deprecated("The Flutter activity has no newer way")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == AdhanBridge.PICK_CODE) adhan?.onPicked(resultCode, data)
     }
 
     private fun granted(): Boolean =

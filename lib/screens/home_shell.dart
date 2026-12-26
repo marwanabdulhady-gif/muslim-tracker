@@ -13,6 +13,9 @@ import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
+import '../logic/adhan_plan.dart';
+import '../providers/adhan_provider.dart';
+import '../services/adhan.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
 import '../logic/hifz.dart';
@@ -179,7 +182,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
@@ -192,7 +195,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) TogetherScreen.open(context, ref, deed);
         });
-      case 'meeting':
+      case _ when about == 'meeting' || about.startsWith('adhan:'):
         openToday(ref);
         setState(() => _index = 0);
       case 'morning' when ref.read(userRoleProvider) != UserRole.child:
@@ -281,7 +284,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           habits: ref.read(habitsProvider),
         ));
       }
+      final adhan = ref.read(adhanPrefsProvider), resting = ref.read(restingProvider);
+      Adhan.plan(
+        prefs: adhan,
+        calls: adhanCalls(city: ref.read(cityProvider), now: today, prefs: adhan, loggedToday: logged, resting: resting),
+        lang: ref.read(localeProvider).languageCode,
+      );
+      if (resting) Adhan.stop();
       NotificationService.reschedule(
+        adhanFor: Adhan.works.value && adhan.ready ? adhan.prayers : const {},
         city: ref.read(cityProvider),
         prefs: prefs,
         loggedToday: logged,
@@ -342,6 +353,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
+    ref.listen(adhanPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(meetingsProvider, (_, __) => _scheduleReminders());
     ref.listen(myHabitsProvider, (_, __) => _scheduleReminders());

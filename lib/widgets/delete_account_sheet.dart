@@ -13,6 +13,8 @@ import '../providers/care_provider.dart';
 import '../providers/us_provider.dart';
 import '../services/ai_coach.dart';
 import '../services/home_widget_sync.dart';
+import '../providers/adhan_provider.dart';
+import '../services/adhan.dart';
 import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import 'journal/doodle_icons.dart';
@@ -78,6 +80,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     if (navigator.mounted) navigator.pop();
     messenger.showSnackBar(SnackBar(content: Text(l10n.get('deleteAccountDone'))));
     await NotificationService.cancelAll();
+    await Adhan.clear();
     await HomeWidgetSync.clear();
     // Forget what is still in memory, so the next account starts empty.
     container.invalidate(userRoleProvider);
@@ -88,6 +91,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(cityProvider);
     container.invalidate(prayerRulesProvider);
     container.invalidate(remindersProvider);
+    container.invalidate(adhanPrefsProvider);
     container.invalidate(onboardedProvider);
     container.invalidate(khatmaPlanProvider);
     container.invalidate(hifzProvider);
