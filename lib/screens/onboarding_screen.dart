@@ -22,7 +22,9 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../widgets/settings/coach_dialect_picker.dart';
 import '../widgets/ui/city_map.dart';
+import 'coach_look_screen.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/paper.dart';
@@ -32,9 +34,10 @@ import '../services/location_service.dart';
 import '../services/paper_sounds.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
+import '../logic/prayer_settings.dart';
 
 /// One question on each page.
-enum _Ask { who, name, cares, city, talk }
+enum _Ask { who, name, cares, city, coach, talk }
 
 /// The first pages of a new journal: the coach gets to know its owner, one
 /// question a page. Everything can be changed later in the settings.
@@ -264,6 +267,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [CityMap(height: 180), SizedBox(height: 14), CityPicker(), SizedBox(height: 18), PrayerTimesPreview()],
+          ),
+        );
+      case _Ask.coach:
+        return _Question(
+          title: l10n.get('askCoach', her: her),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (ref.watch(localeProvider).languageCode == 'ar')
+                const CoachDialectPicker(big: true)
+              else
+                const Center(child: CoachPicture(CoachScene.hello, size: 180)),
+              const SizedBox(height: 18),
+              Text(l10n.get('askCoachWear', her: her), style: context.text.titleLarge?.copyWith(color: p.ink)),
+              const SizedBox(height: 8),
+              const CoachPeoplePicker(),
+              TextButton(onPressed: () => CoachLookScreen.open(context), child: Text(l10n.get('askCoachMore'))),
+            ],
           ),
         );
       case _Ask.talk:
@@ -500,7 +521,7 @@ class PrayerTimesPreview extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final lang = ref.watch(localeProvider).languageCode;
     final city = ref.watch(cityProvider);
-    final s = PrayerSchedule.of(city, DateTime.now());
+    final s = PrayerSchedule.of(city, DateTime.now(), rules: ref.watch(prayerRulesProvider));
     final rows = [
       ('fajr', s.fajr),
       ('dhuhr', s.dhuhr),

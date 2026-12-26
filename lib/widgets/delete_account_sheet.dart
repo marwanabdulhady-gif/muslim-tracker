@@ -3,17 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
 import '../l10n/app_localizations.dart';
+import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/gamification_provider.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
+import '../providers/care_provider.dart';
 import '../providers/us_provider.dart';
 import '../services/ai_coach.dart';
 import '../services/home_widget_sync.dart';
 import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import 'journal/doodle_icons.dart';
+import '../logic/prayer_settings.dart';
 
 Future<void> showDeleteAccountSheet(BuildContext context) => showModalBottomSheet(
       context: context,
@@ -81,10 +84,13 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(habitsProvider);
     container.invalidate(habitPrefsProvider);
     container.invalidate(usProvider);
+    container.invalidate(careProvider);
     container.invalidate(cityProvider);
+    container.invalidate(prayerRulesProvider);
     container.invalidate(remindersProvider);
     container.invalidate(onboardedProvider);
     container.invalidate(khatmaPlanProvider);
+    container.invalidate(hifzProvider);
     container.invalidate(gamificationProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);

@@ -15,10 +15,11 @@ class Habit {
   static const knowledge = 'knowledge';
   static const fitness = 'fitness';
   static const selfCare = 'selfCare';
+  static const care = 'care'; // women only: time for herself
   static const water = 'water';
   static const money = 'money'; // adults: expense tracker
 
-  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, water, money];
+  static const all = [prayer, quran, tasks, household, parents, knowledge, fitness, selfCare, care, water, money];
 }
 
 /// What a new user may care about most, in their words; each opens a few
@@ -32,7 +33,7 @@ Set<String> habitsFor(Set<Care> cares, {required bool her}) => {
         ...switch (c) {
           Care.faith => const {Habit.quran},
           Care.money => const {Habit.money},
-          Care.body => const {Habit.fitness, Habit.water, Habit.selfCare},
+          Care.body => {Habit.fitness, Habit.water, Habit.selfCare, if (her) Habit.care},
           Care.family => {Habit.parents, if (her) Habit.household},
           Care.work => const {Habit.tasks, Habit.knowledge},
         },
@@ -57,6 +58,11 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
         _settings.put('habitsSeenMoney', true);
         _settings.put('habits', set.toList());
       }
+      if (_settings.get('habitsSeenCare') != true) {
+        set.add(Habit.care);
+        _settings.put('habitsSeenCare', true);
+        _settings.put('habits', set.toList());
+      }
       return set;
     }
     return Habit.all.toSet();
@@ -73,6 +79,7 @@ class HabitsNotifier extends StateNotifier<Set<String>> {
     state = {...habits, Habit.prayer};
     _settings.put('habits', state.toList());
     _settings.put('habitsSeenMoney', true);
+    _settings.put('habitsSeenCare', true);
   }
 }
 
@@ -105,6 +112,7 @@ class CityNotifier extends StateNotifier<City> {
 /// Reminder preferences (both off until the user opts in).
 class ReminderPrefs {
   final bool prayers;
+  final bool prayerTime; // a silent note as each prayer comes in
   final bool azkar;
   // light habit nudges
   final bool water;
@@ -121,6 +129,7 @@ class ReminderPrefs {
 
   const ReminderPrefs({
     this.prayers = false,
+    this.prayerTime = false,
     this.azkar = false,
     this.water = false,
     this.waterEvery = 2,
@@ -136,10 +145,11 @@ class ReminderPrefs {
     this.talk = TalkLevel.normal,
   });
 
-  bool get any => prayers || azkar || water || exercise || silat || companion;
+  bool get any => prayers || prayerTime || azkar || water || exercise || silat || companion;
 
   ReminderPrefs copyWith({
     bool? prayers,
+    bool? prayerTime,
     bool? azkar,
     bool? water,
     int? waterEvery,
@@ -156,6 +166,7 @@ class ReminderPrefs {
   }) =>
       ReminderPrefs(
         prayers: prayers ?? this.prayers,
+        prayerTime: prayerTime ?? this.prayerTime,
         azkar: azkar ?? this.azkar,
         water: water ?? this.water,
         waterEvery: waterEvery ?? this.waterEvery,
@@ -178,6 +189,7 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
   RemindersNotifier()
       : super(ReminderPrefs(
           prayers: _settings.get('remindPrayers', defaultValue: false) as bool,
+          prayerTime: _settings.get('remindPrayerTime', defaultValue: false) as bool,
           azkar: _settings.get('remindAzkar', defaultValue: false) as bool,
           water: _settings.get('remindWater', defaultValue: false) as bool,
           waterEvery: _settings.get('remindWaterEvery', defaultValue: 2) as int,
@@ -197,6 +209,7 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
     state = prefs;
     _settings.putAll({
       'remindPrayers': prefs.prayers,
+      'remindPrayerTime': prefs.prayerTime,
       'remindAzkar': prefs.azkar,
       'remindWater': prefs.water,
       'remindWaterEvery': prefs.waterEvery,

@@ -43,6 +43,9 @@ enum CoachMood {
   /// Resting with a glass of tea.
   tea(poseTea),
 
+  /// Sitting quietly, breathing.
+  breathe(poseBreathe),
+
   /// Nodding off.
   sleepy(poseSleepy),
 

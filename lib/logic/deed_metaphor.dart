@@ -82,8 +82,8 @@ const List<DeedMetaphor> deedMetaphors = [
     id: 'sunbulah',
     ar: 'مثل المؤمن مثل السنبلة تستقيم مرة وتخر مرة',
     en: 'Like the ear of wheat: it stands, it bends — and stands again',
-    sourceAr: 'صحيح الجامع ٥٨٤٤ · حسن',
-    sourceEn: 'Sahih al-Jami 5844 · Hasan',
+    sourceAr: 'صحيح الجامع ٥٨٤٤ · صحيح',
+    sourceEn: 'Sahih al-Jami 5844 · Sahih',
   ),
   DeedMetaphor(
     stage: GrowthStage.palm,

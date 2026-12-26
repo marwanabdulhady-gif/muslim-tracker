@@ -129,7 +129,16 @@ class LibraryNotifier extends SyncedDocNotifier<List<LibItem>> {
 
   void add(LibItem item) => save([item, ...state]);
 
-  void remove(String id) => save(state.where((e) => e.id != id).toList());
+  /// What comes back undoes it.
+  void Function() remove(String id) {
+    final at = state.indexWhere((e) => e.id == id);
+    if (at < 0) return () {};
+    final gone = state[at];
+    save(state.where((e) => e.id != id).toList());
+    return () {
+      if (mounted && state.every((e) => e.id != id)) save(putAt(state, at, gone));
+    };
+  }
 
   void edit(LibItem item) => save([for (final e in state) e.id == item.id ? item : e]);
 

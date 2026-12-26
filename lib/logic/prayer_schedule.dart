@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/cities.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import 'prayer_settings.dart';
 
 enum PrayerState { upcoming, current, passed }
 
@@ -20,8 +21,10 @@ class PrayerSchedule {
 
   PrayerSchedule._(this.day, this.fajr, this.sunrise, this.dhuhr, this.asr, this.maghrib, this.isha, this.nextFajr);
 
-  factory PrayerSchedule.of(City city, DateTime day) {
-    final params = city.method.getParameters()..madhab = Madhab.shafi;
+  /// By the user's saved [rules], so every page, reminder and the widget agree.
+  factory PrayerSchedule.of(City city, DateTime day, {PrayerRules? rules}) {
+    final r = rules ?? PrayerRules.saved();
+    final params = (r.method.method ?? city.method).getParameters()..madhab = r.school.madhab;
     final coords = Coordinates(city.lat, city.lng);
     final d = DateTime(day.year, day.month, day.day);
     final t = PrayerTimes(coords, DateComponents.from(d), params);
@@ -80,6 +83,13 @@ class PrayerSchedule {
   }
 }
 
+/// The obligatory prayers of [s] still to come in after [now], without the ones
+/// already in the journal ([logged]: travellers join two).
+List<(String, DateTime)> prayersComingIn(PrayerSchedule s, DateTime now, Set<String> logged) => [
+      for (final k in const ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'])
+        if (!logged.contains(k) && s.timeOf(k)!.isAfter(now)) (k, s.timeOf(k)!),
+    ];
+
 /// Ticks every 30 seconds so countdowns and "missed" states stay fresh.
 final nowProvider = StreamProvider<DateTime>((ref) async* {
   yield DateTime.now();
@@ -95,7 +105,7 @@ DateTime currentTime(WidgetRef ref) => ref.watch(timeProvider);
 final scheduleProvider = Provider<PrayerSchedule>((ref) {
   final city = ref.watch(cityProvider);
   final day = ref.watch(currentDateProvider);
-  return PrayerSchedule.of(city, day);
+  return PrayerSchedule.of(city, day, rules: ref.watch(prayerRulesProvider));
 });
 
 bool isSameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;

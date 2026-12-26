@@ -13,6 +13,9 @@ class StepAction {
   static const doHabit = 'do_habit'; // value: the habit's id
   static const finishTask = 'finish_task';
   static const together = 'together'; // value: the name of a Deed
+  static const night = 'night'; // last night's, made up in the morning
+  static const lightDay = 'light_day'; // asks for how long
+  static const swapDone = 'swap_done';
   static const restStart = 'rest_start';
   static const restEnd = 'rest_end';
   static const readAzkar = 'read_azkar'; // value: morning, evening or sleep
@@ -32,7 +35,11 @@ class NextStep {
   /// answered, it stays away for the rest of the day.
   final bool isInsight;
 
-  const NextStep(this.id, this.emoji, this.key, {this.args = const {}, this.action, this.lead, this.weight = 0, this.isInsight = false});
+  /// Days it stays away once put off; 0 is two hours.
+  final int daysOff;
+
+  const NextStep(this.id, this.emoji, this.key, {this.args = const {}, this.action, this.lead, this.weight = 0, this.isInsight = false, int? daysOff})
+      : daysOff = daysOff ?? (isInsight ? 1 : 0);
 }
 
 /// One of the user's small habits: what the coach says about it, and the
@@ -58,6 +65,10 @@ List<NextStep> findNextSteps({
   List<Insight> insights = const [],
   List<HabitTime> mine = const [],
   bool fasting = false,
+  bool night = false,
+  bool hifz = false,
+  bool offerLight = false,
+  String? swap,
 }) {
   final kid = role == UserRole.child;
   bool on(String habit) => kid || habits == null || habits.contains(habit);
@@ -115,6 +126,20 @@ List<NextStep> findNextSteps({
   if (!kid && !now.isBefore(schedule.isha) && today.reflection.trim().isEmpty) {
     out.add(const NextStep('reflection', '✍️', 'nsReflection',
         action: CoachAction('open_section', 'nsWriteLine', 'reflection'), weight: 82));
+  }
+
+  if (offerLight) {
+    out.add(const NextStep('light_offer', '🛋️', 'nsLightOffer', action: CoachAction(StepAction.lightDay, 'nsLightYes', ''), weight: 92, daysOff: 7));
+  }
+  if (night) {
+    out.add(const NextStep('night', '🌙', 'nsNight', action: CoachAction(StepAction.night, 'nsNightYes', ''), weight: 88, daysOff: 1));
+  }
+  if (hifz) {
+    out.add(const NextStep('hifz', '📖', 'nsHifz', action: CoachAction('open_section', 'nsHifzYes', 'hifz'), weight: 78, daysOff: 1));
+  }
+  if (swap != null) {
+    // says only the good half: the note can be read over a shoulder
+    out.add(NextStep('swap', '🤝', 'nsSwap', args: {'d': swap}, action: const CoachAction(StepAction.swapDone, 'nsHabitDone', ''), weight: 79, daysOff: 1));
   }
 
   final minute = now.hour * 60 + now.minute;

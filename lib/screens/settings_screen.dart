@@ -29,9 +29,13 @@ import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
+import '../providers/companion_provider.dart';
+import '../widgets/settings/coach_dialect_picker.dart';
 import '../widgets/settings/fun_reminders.dart';
+import '../widgets/settings/prayer_rules_picker.dart';
 import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
+import '../widgets/settings/worship_tools.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -112,9 +116,12 @@ class SettingsScreen extends ConsumerWidget {
             CityPicker(),
             SizedBox(height: 16),
             PrayerTimesPreview(),
+            SizedBox(height: 16),
+            PrayerRulesPicker(),
           ],
         ),
       ),
+      if (role != UserRole.child) ...[const SizedBox(height: 26), const WorshipToolsCard(index: 10)],
       const SizedBox(height: 26),
       SectionCard(
         index: 6,
@@ -124,6 +131,14 @@ class SettingsScreen extends ConsumerWidget {
         color: CategoryColors.morning,
         child: Column(
           children: [
+            CheckRow(
+              emoji: '⏰',
+              label: l10n.get('prayerTimeNotice', her: role == UserRole.adultFemale),
+              subtitle: l10n.get('prayerTimeNoticeSub'),
+              color: CategoryColors.prayer,
+              checked: ref.watch(remindersProvider).prayerTime,
+              onTap: () => _toggleReminder(context, ref, prayerTime: !ref.read(remindersProvider).prayerTime),
+            ),
             CheckRow(
               emoji: '🕌',
               label: l10n.get('prayerReminders'),
@@ -192,6 +207,17 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (lang == 'ar') ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 12,
+          title: l10n.get('coachDialect'),
+          subtitle: l10n.get('coachDialectSub', her: ref.watch(speaksToHerProvider)),
+          emoji: '💬',
+          color: p.pen,
+          child: const CoachDialectPicker(),
+        ),
+      ],
       const SizedBox(height: 26),
       SectionCard(
         index: 2,
@@ -352,8 +378,8 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// Turning a reminder on asks the phone for notification permission first.
-Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? azkar}) async {
-  final turningOn = (prayers ?? false) || (azkar ?? false);
+Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? prayerTime, bool? azkar}) async {
+  final turningOn = (prayers ?? false) || (prayerTime ?? false) || (azkar ?? false);
   if (turningOn && !await NotificationService.requestPermission()) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
@@ -361,7 +387,7 @@ Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers
     return;
   }
   final cur = ref.read(remindersProvider);
-  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, azkar: azkar));
+  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, prayerTime: prayerTime, azkar: azkar));
 }
 
 /// Option drawn as a box on paper; the chosen one is circled and highlighted.

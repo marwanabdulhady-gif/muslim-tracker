@@ -9,11 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/settings/coach_dialect_picker.dart';
 import 'package:muslim_leader/widgets/journal/ink_text.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/screens/news_screen.dart';
 import 'package:muslim_leader/screens/ideas_screen.dart';
 import 'package:muslim_leader/screens/agreed_screen.dart';
+import 'package:muslim_leader/logic/dialect_profile.dart';
 import 'package:muslim_leader/logic/family_look.dart';
 import 'package:muslim_leader/data/ideas.dart';
 import 'package:muslim_leader/logic/day_score.dart';
@@ -319,6 +321,11 @@ void main() {
       await go('Home and family');
       await go('Continue');
       await go('Continue'); // the city
+      expect(find.byType(CoachDialectPicker), findsNothing); // only for Arabic
+      await tester.ensureVisible(find.text('Moroccan'));
+      await go('Moroccan');
+      expect(c.read(coachLookProvider).person, 2);
+      await go('Continue'); // the coach
       await go('Not now');
       await go('Open my journal');
       expect(c.read(onboardedProvider), isTrue);
@@ -326,6 +333,20 @@ void main() {
       expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
       expect(c.read(remindersProvider).companion, isFalse);
       expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('the coach speaks the dialect picked, Egyptian until then', (tester) async {
+      Hive.box('settings').putAll({'locale': 'ar', 'cityId': 'jeddah'});
+      Hive.box('settings').delete('coachDialect');
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: CoachDialectPicker())), morning);
+      expect(c.read(coachDialectProvider), Dialect.egyptian);
+      expect(find.text('عامل إيه النهارده؟'), findsOneWidget);
+      await tester.tap(find.text('شامية'));
+      await settle(tester);
+      expect(find.text('كيف كان نهارك؟'), findsOneWidget);
+      expect(CoachDialectNotifier().state, Dialect.levantine); // kept
+      Hive.box('settings').delete('coachDialect');
       await close(tester);
     });
 

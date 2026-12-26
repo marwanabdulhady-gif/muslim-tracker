@@ -19,6 +19,7 @@ import '../journal/sketch.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../ui/undo.dart';
 import '../journal/ink_text.dart';
 
 /// Ink colors to tell library items apart.
@@ -164,7 +165,7 @@ class LibraryCard extends ConsumerWidget {
                       n.markFinished(item.id, true);
                       Celebration.burst(context);
                     }
-                    if (v == 'delete') n.remove(item.id);
+                    if (v == 'delete') offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('removedNamed', {'what': item.title}), n.remove(item.id));
                     if (v == 'link') _editLink(context, ref, item);
                   },
                   itemBuilder: (_) => [

@@ -12,6 +12,8 @@ import '../logic/day_log.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
 import '../logic/offline_coach.dart';
+import '../logic/dialect_profile.dart';
+import '../models/user_role.dart';
 import 'local_model/platform.dart';
 
 export 'local_model/platform.dart' show localModelsSupported;
@@ -445,7 +447,7 @@ Never quote hadith or Quran verses (the app adds verified ones). No religious ru
 If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust and to call local emergency help.
 The user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}. $ins''';
   }
-  final voice = d.dialect?.coachVoiceAr() ?? 'رد بالعامية المصرية، بأسلوب أخ كبير طيب.';
+  final voice = (d.dialect ?? const DialectProfile.of(Dialect.egyptian)).coachVoiceAr(her: d.role == UserRole.adultFemale);
   return '''إنت «المرشد» جوه تطبيق «كُرّاستي»، دفتر يومي بيتابع فيه المسلم صلاته وقرآنه ومياهه ورياضته ومهامه وأهله ومزاجه.
 $voice في 2 لـ 5 جمل قصيرة. شجّع وما تلومش وما تقارنش. اقترح خطوة صغيرة واحدة واضحة.
 ممنوع تكتب أحاديث أو آيات خالص (التطبيق بيضيف الموثّق منها). ما تفتيش في حلال وحرام، قول بلطف يسأل شيخ. ما تديش نصايح طبية.
