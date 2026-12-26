@@ -16,7 +16,7 @@ import '../../providers/companion_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../ai/ai_widgets.dart' show coachColor, moodForToday;
+import '../ai/ai_widgets.dart' show moodForToday;
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/coach_pose.dart' show coachLoop;
@@ -26,7 +26,7 @@ import '../illustrations/room.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
-import '../sky/page_scene.dart' show RoomStill;
+import '../sky/page_scene.dart' show CoachWhole, RoomStill;
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import 'day_line_view.dart';
@@ -34,7 +34,7 @@ import 'overview.dart';
 
 /// A corner of the room and the section of the day it stands for.
 enum RoomCorner {
-  prayer('prayer', 2.6, 7.2, CoachMood.dua, Rect.fromLTRB(20, 130, 140, 290)),
+  prayer('prayer', 2.6, 7.2, CoachMood.pray, Rect.fromLTRB(20, 130, 140, 290)),
   reading('quran', 2.45, 4.45, CoachMood.read, Rect.fromLTRB(90, 60, 165, 235)),
   work('tasks', 3.0, 2.9, CoachMood.write, Rect.fromLTRB(170, 40, 262, 210), stands: true),
   water('water', 6.0, 2.9, CoachMood.water, Rect.fromLTRB(240, 80, 304, 235), stands: true),
@@ -53,6 +53,7 @@ enum RoomCorner {
   /// What the coach does here now. Nobody drinks while the fast is on, and on
   /// rest days it all goes gently.
   CoachMood moodIn(Ambience around) => switch (this) {
+        prayer when around.resting => CoachMood.dua,
         reading when around.resting => CoachMood.listen,
         fitness when around.resting => CoachMood.stretch,
         water when around.fasting => CoachMood.pour,
@@ -367,15 +368,13 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
                 animation: _walk,
                 builder: (context, child) => Positioned(left: _at.dx - _coach / 2, top: _at.dy - _coach * _feet, child: child!),
                 child: IgnorePointer(
-                  child: Illustration(
-                    key: ValueKey(mood),
-                    painter: coachPainter(widget.style,
-                        mood: mood, sky: const Color(0x00000000), look: widget.look, full: true, sits: walking || widget.corner == null ? null : !widget.corner!.stands),
-                    color: coachColor,
+                  child: CoachWhole(
+                    style: widget.style,
+                    look: widget.look,
+                    mood: mood,
                     size: _coach,
-                    period: walking ? coachLoop * 0.6 : coachLoop,
-                    smooth: true,
-                    still: coachStill,
+                    sits: walking || widget.corner == null || mood == CoachMood.pray ? null : !widget.corner!.stands,
+                    room: true,
                   ),
                 ),
               ),

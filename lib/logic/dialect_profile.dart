@@ -91,6 +91,8 @@ class DialectProfile {
   static Dialect _dialectForLatLng(double lat, double lng) {
     bool box(double la1, double la2, double lo1, double lo2) =>
         lat >= la1 && lat <= la2 && lng >= lo1 && lng <= lo2;
+    // Gaza, inside the Egyptian box
+    if (box(31.2, 31.7, 34.25, 34.9)) return Dialect.levantine;
     // Egypt
     if (box(22, 31.7, 24.7, 34.9)) return Dialect.egyptian;
     // Libya (east of Tunisia, west of Egypt)
@@ -101,6 +103,9 @@ class DialectProfile {
     if (box(27.5, 36.1, -13.2, -1.0)) return Dialect.moroccan;
     // Algeria (between Morocco and Tunisia)
     if (box(18.9, 37.5, -8.7, 7.5)) return Dialect.algerian;
+    // Palestine and western Jordan, then Lebanon and Syria: before Hejaz,
+    // whose box reaches over them
+    if (box(29.4, 33.4, 34.2, 36.3) || box(32.0, 37.4, 34.9, 42.0)) return Dialect.levantine;
     // Hejaz / western Saudi
     if (box(16, 32.5, 34.5, 42.0)) return Dialect.hijazi;
     // Gulf

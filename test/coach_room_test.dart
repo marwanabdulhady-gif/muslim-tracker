@@ -131,6 +131,14 @@ void main() {
     expect(RoomCorner.water.moodIn(Ambience(light: light, resting: true)), CoachMood.water);
   });
 
+  test('the coach prays on the rug, but never on rest days', () {
+    final light = DayLight.at(PrayerSchedule.of(cityById(null), DateTime(2027, 2, 15)), DateTime(2027, 2, 15, 11));
+    expect(RoomCorner.prayer.moodIn(Ambience(light: light)), CoachMood.pray);
+    for (final corner in RoomCorner.values) {
+      expect(corner.moodIn(Ambience(light: light, resting: true)), isNot(CoachMood.pray));
+    }
+  });
+
   testWidgets('rest days are gentle, and never say why', (t) async {
     final c = await open(t, role: UserRole.adultFemale);
     c.read(rukhsahProvider.notifier).set(true);

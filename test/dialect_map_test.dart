@@ -45,6 +45,20 @@ void main() {
       }
     });
 
+    test('GPS in the Levant is levantine, not Hijazi or Egyptian', () {
+      const places = {
+        'Amman': (31.95, 35.93),
+        'Jerusalem': (31.78, 35.22),
+        'Gaza': (31.50, 34.47),
+        'Beirut': (33.89, 35.50),
+        'Damascus': (33.51, 36.29),
+      };
+      places.forEach((name, at) => expect(DialectProfile.fromCity(City.custom(at.$1, at.$2)).dialect, Dialect.levantine, reason: name));
+      // Neighbours keep their own.
+      expect(DialectProfile.fromCity(City.custom(28.38, 36.57)).dialect, Dialect.hijazi, reason: 'Tabuk');
+      expect(DialectProfile.fromCity(City.custom(31.13, 33.80)).dialect, Dialect.egyptian, reason: 'Arish');
+    });
+
     test('GPS in Maghreb boxes → matching dialect', () {
       // Algiers
       expect(DialectProfile.fromCity(City.custom(36.7538, 3.0588)).dialect, Dialect.algerian);
