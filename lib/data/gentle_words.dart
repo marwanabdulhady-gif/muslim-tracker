@@ -11,6 +11,10 @@ class Quote {
 /// For her care corner.
 const bodyRight = Quote('فَإِنَّ لِجَسَدِكَ عَلَيْكَ حَقًّا', 'Your body has a right over you.', 'رواه البخاري 1975', 'al-Bukhari 1975');
 
+/// Said by the Prophet ﷺ often: what holds people back, all named in one dua.
+const heldBackDua = Quote('اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْجُبْنِ وَالْبُخْلِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ',
+    'O God, I seek refuge in You from worry and grief, from incapacity and laziness, from cowardice and miserliness, from the weight of debt and from being overpowered by people.', 'رواه البخاري 6369', 'al-Bukhari 6369');
+
 const hijabWords = [
   Quote('وَلِبَاسُ ٱلتَّقۡوَىٰ ذَٰلِكَ خَيۡرٞ', 'The clothing of mindfulness of God, that is best.', 'الأعراف 26', 'Quran 7:26', quran: true),
   Quote('الْحَيَاءُ لاَ يَأْتِي إِلاَّ بِخَيْرٍ', 'Modesty brings nothing but good.', 'رواه البخاري 6117', 'al-Bukhari 6117'),

@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_palette.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart';
+import 'held_back_sheet.dart';
 
 /// What a long press on the coach's circle offers: talk, write what I did,
 /// a glass of water, or ninety seconds until an urge passes.
@@ -27,6 +29,7 @@ Future<void> showQuickActions(BuildContext context, WidgetRef ref) {
         ref.read(dailyEntryProvider.notifier).updateWaterIntake((cups + 1).clamp(0, 30));
       }
     ),
+    if (ref.read(userRoleProvider) != UserRole.child) ('🧩', l10n.get('heldTitle'), () => showHeldBack(context, ref)),
     ('🌿', l10n.get('urgeTitle'), () => _sheet(context, (_) => const UrgeTimer())),
   ];
   return _sheet(

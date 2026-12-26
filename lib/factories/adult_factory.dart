@@ -40,6 +40,7 @@ import '../widgets/ui/water_glass.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../screens/make_up_screen.dart' show MakeUpDoor;
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
 import '../widgets/fitness/fitness_widgets.dart';
@@ -452,7 +453,11 @@ class AdultFactory implements SectionFactory {
       color: c,
       progress: fardProgress(data),
       subtitle: '${fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length} / 5 ${l10n.get('fard')}',
-      child: PrayerTimeline(color: c),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PrayerTimeline(color: c),
+        const SizedBox(height: 18),
+        const MakeUpDoor(),
+      ]),
     );
   }
 

@@ -11,6 +11,7 @@ import '../../logic/coach_tone.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
 import '../../logic/together.dart';
+import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
@@ -25,6 +26,7 @@ import '../companion/companion_card.dart' show openToday, scrollHere;
 import '../companion/coach_moment.dart';
 import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
+import 'held_back_sheet.dart';
 import '../journal/ink_text.dart';
 
 /// The suggestion as a sentence, firmer when the same thing keeps being left.
@@ -235,6 +237,13 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                                     },
                                     child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
                                   ),
+                                  // left for days: ask what got in the way
+                                  if (ref.watch(userRoleProvider) != UserRole.child && ref.watch(coachToneProvider(step.id)) != CoachTone.tender)
+                                    TextButton(
+                                      style: TextButton.styleFrom(foregroundColor: soft),
+                                      onPressed: () => showHeldBack(context, ref),
+                                      child: Text(l10n.get('heldTitle')),
+                                    ),
                                 ],
                               ),
                             ],
