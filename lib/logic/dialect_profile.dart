@@ -1,4 +1,5 @@
 import '../data/cities.dart';
+import 'customs.dart';
 
 /// How the coach (المرشد) speaks Arabic. The user picks it in Settings;
 /// Egyptian until they do. Where someone lives doesn't tell how they talk, so
@@ -122,19 +123,25 @@ class DialectProfile {
 
   /// Sentence the local coach appends to its system prompt (Arabic path).
   /// English users get a neutral warm English voice.
+  ///
+  /// The example words were checked against people's own speech, not guessed:
+  /// Algiers and Damascus in the PADIC corpus, the dictionary
+  /// awras/algerian-darija-dictionary-v1, a ledger approved by a native Libyan
+  /// speaker (it rejects كيفاش and وقتاش), and published word lists for the rest.
   String coachVoiceAr({bool her = false}) {
     final who = her ? 'بأسلوب أخت كبيرة طيبة، وكلّمها بصيغة المؤنث' : 'بأسلوب أخ كبير طيب، وكلّمه بصيغة المذكر';
-    return switch (dialect) {
-      Dialect.egyptian => 'رد بالعامية المصرية، $who.',
-      Dialect.hijazi => 'رد باللهجة الحجازية اللطيفة، $who.',
-      Dialect.gulf => 'رد باللهجة الخليجية اللطيفة، $who.',
-      Dialect.levantine => 'رد باللهجة الشامية اللطيفة، $who.',
-      Dialect.algerian => 'رد بالدارجة الجزائرية اللطيفة، $who. كلمات بسيطة مثل: لاباس، بزاف، واش، كاين.',
-      Dialect.moroccan => 'رد بالدارجة المغربية اللطيفة، $who. كلمات بسيطة مثل: لاباس، بزاف، دابا، واش، شنو.',
-      Dialect.tunisian => 'رد باللهجة التونسية اللطيفة، $who. كلمات بسيطة مثل: لاباس، برشا، توّا، شنوة، فمّة.',
-      Dialect.libyan => 'رد باللهجة الليبية اللطيفة، $who. كلمات بسيطة مثل: لاباس، توّا، شنو، هكي.',
+    final voice = switch (dialect) {
+      Dialect.egyptian => 'رد بالعامية المصرية، $who. كلمات مثل: إيه، ليه، دلوقتي، أوي، كويس، عايز.',
+      Dialect.hijazi => 'رد باللهجة الحجازية اللطيفة، $who. كلمات مثل: إيش، ليش، فين، دحين، مرّة (بمعنى جدًا)، أبغى.',
+      Dialect.gulf => 'رد باللهجة الخليجية اللطيفة، $who. كلمات مثل: شلونك، ليش، وين، وايد، زين، أبي.',
+      Dialect.levantine => 'رد باللهجة الشامية اللطيفة، $who. كلمات مثل: شو، ليش، هلّق، كتير، منيح، بدّي.',
+      Dialect.algerian => 'رد بالدارجة الجزائرية اللطيفة، $who. كلمات مثل: واش، علاش، كيفاش، ضرك (الآن)، بزاف، مليح، كاين. لا تستعمل كلمات مغربية مثل: دابا، شنو.',
+      Dialect.moroccan => 'رد بالدارجة المغربية اللطيفة، $who. كلمات مثل: شنو، علاش، دابا، بزاف، مزيان، واخا.',
+      Dialect.tunisian => 'رد باللهجة التونسية اللطيفة، $who. كلمات مثل: شنوّة، علاش، توّا، برشا، باهي، يعيشك.',
+      Dialect.libyan => 'رد باللهجة الليبية اللطيفة، $who. كلمات مثل: شنو، علاش، توّا، هلبة، باهي، على خاطر، نبي. لا تستعمل: كيفاش، وقتاش، زادة، برشا.',
       Dialect.formal => 'رد بالعربية الفصحى المبسطة الدافئة، $who.',
     };
+    return '$voice ${Customs.of(dialect).forCoach}';
   }
 
   String get code => dialect.name;
@@ -207,7 +214,7 @@ class DialectProfile {
   String moodAsk(String lang, {bool short = false, bool her = false}) {
     final said = _moodAsk(lang, short: short);
     if (!her || lang != 'ar') return said;
-    return said.replaceFirst('عامل ', 'عاملة ').replaceFirst(RegExp('اختا?ر '), 'اختاري ');
+    return said.replaceFirst('عامل ', 'عاملة ').replaceFirst('واش راك ', 'واش راكي ').replaceFirst('كيداير ', 'كيدايرة ').replaceFirst(RegExp('اختا?ر '), 'اختاري ');
   }
 
   String _moodAsk(String lang, {required bool short}) {
@@ -218,19 +225,19 @@ class DialectProfile {
       case Dialect.egyptian:
         return short ? 'عامل إيه النهارده؟' : 'عامل إيه؟ اختار وش لكل جزء من اليوم.';
       case Dialect.hijazi:
-        return short ? 'كيف كان يومك؟' : 'كيف كان يومك؟ اختر وجهاً لكل جزء من اليوم.';
+        return short ? 'كيف كان يومك؟' : 'كيف كان يومك؟ اختار وجه لكل جزء من اليوم.';
       case Dialect.gulf:
-        return short ? 'شلون كان يومك؟' : 'شلون كان يومك؟ اختر وجهاً لكل جزء من اليوم.';
+        return short ? 'شلون كان يومك؟' : 'شلون كان يومك؟ اختار وجه لكل جزء من اليوم.';
       case Dialect.levantine:
-        return short ? 'كيف كان نهارك؟' : 'كيف كان نهارك؟ اختر وجهاً لكل جزء من اليوم.';
+        return short ? 'كيف كان نهارك؟' : 'كيف كان نهارك؟ اختار وجه لكل جزء من اليوم.';
       case Dialect.algerian:
-        return short ? 'لاباس على نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
+        return short ? 'واش راك اليوم؟' : 'واش راك اليوم؟ لاباس؟ اختار وجه لكل جزء من النهار.';
       case Dialect.moroccan:
-        return short ? 'لاباس على نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
+        return short ? 'كيداير اليوم؟' : 'كيداير اليوم؟ لاباس؟ اختار وجه لكل جزء من النهار.';
       case Dialect.tunisian:
         return short ? 'شنوة أحوال نهارك؟' : 'شنوة أحوال نهارك؟ اختار وجه لكل جزء من النهار.';
       case Dialect.libyan:
-        return short ? 'كيف كان نهارك؟' : 'لاباس؟ اختار وش لكل جزء من النهار.';
+        return short ? 'كيف كان نهارك؟' : 'كيف كان نهارك؟ اختار وجه لكل جزء من النهار.';
       case Dialect.formal:
         return short ? 'كيف حالك اليوم؟' : 'كيف كان يومك؟ اختر وجهًا لكل جزء من اليوم.';
     }

@@ -108,6 +108,12 @@ void main() {
         expect(p.moodAsk('ar', her: true), contains('اختاري '), reason: dialect.name);
       }
       expect(const DialectProfile.of(Dialect.egyptian).moodAsk('ar', short: true, her: true), 'عاملة إيه النهارده؟');
+      expect(const DialectProfile.of(Dialect.algerian).moodAsk('ar', short: true, her: true), startsWith('واش راكي'));
+      expect(const DialectProfile.of(Dialect.moroccan).moodAsk('ar', short: true, her: true), startsWith('كيدايرة'));
+      // «وش» is a face in Egypt only
+      for (final dialect in Dialect.values.where((d) => d != Dialect.egyptian)) {
+        expect(DialectProfile.of(dialect).moodAsk('ar'), isNot(contains(' وش ')), reason: dialect.name);
+      }
       expect(d.code, 'egyptian');
     });
 

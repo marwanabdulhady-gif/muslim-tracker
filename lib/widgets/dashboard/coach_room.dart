@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,8 +9,12 @@ import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
+import '../../logic/customs.dart';
+import '../../logic/dialect_profile.dart';
+import '../../logic/feast.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/seasonal_resolver.dart' show SeasonalEvent;
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
@@ -23,6 +28,7 @@ import '../illustrations/coach_pose.dart' show coachLoop;
 import '../illustrations/figures.dart' show FigureStyle;
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
+import '../illustrations/sheep.dart' show sheepWidth;
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
@@ -124,7 +130,7 @@ class CoachRoom extends ConsumerWidget {
                     ? Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Text(
-                          AppLocalizations.of(context).get('roomHint', her: ref.watch(speaksToHerProvider)),
+                          feastLine(around.feast, AppLocalizations.of(context)) ?? AppLocalizations.of(context).get('roomHint', her: ref.watch(speaksToHerProvider)),
                           textAlign: TextAlign.center,
                           style: context.text.bodyMedium?.copyWith(color: p.muted),
                         ),
@@ -151,6 +157,20 @@ class CoachRoom extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The season in one line, in the words of the coach's people; null on
+/// ordinary days.
+String? feastLine(Feast f, AppLocalizations l) {
+  final ar = l.locale.languageCode == 'ar', who = f.customs ?? Customs.of(Dialect.egyptian);
+  if (f.sharing || (f.sheep != null && f.left == 0)) return ar ? who.wish : l.get('feastEid');
+  if (f.sheep != null) {
+    if (!ar) return l.fmt(f.left == 1 ? 'feastSheepOne' : 'feastSheep', {'n': '${f.left}'});
+    return '${who.adha} ${switch (f.left) { 1 => 'بكرة', 2 => 'بعد يومين', <= 10 => 'بعد ${f.left} أيام', _ => 'بعد ${f.left} يوم' }}. الخروف يكبر كل يوم.';
+  }
+  if (f.event == SeasonalEvent.eidFitr) return ar ? '${who.wish}. على السفرة ${who.sweetName}.' : l.get('feastEid');
+  if (f.ramadan) return ar ? 'اليوم ${f.day} من رمضان. كل يوم ينوّر فانوس.' : l.fmt('feastRamadan', {'n': '${f.day}'});
+  return null;
 }
 
 /// What the day holds in the chosen corner, and the way into it.
@@ -305,6 +325,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
   }
 
   int? _petted; // the page the cat was stroked on
+  int? _loved; // and the sheep
   bool _greeted = false;
   Timer? _greeting;
   static const _purr = 30; // pages
@@ -313,6 +334,11 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
       HapticFeedback.lightImpact();
       setState(() => _petted = page.value);
+      return;
+    }
+    if (widget.around.feast.sheep case final double g when Rect.fromCenter(center: roomSheep + Offset(0, -14 - g * 8), width: math.max(44, sheepWidth(g)), height: 34 + g * 20).contains(at)) {
+      HapticFeedback.lightImpact();
+      setState(() => _loved = page.value);
       return;
     }
     if (Rect.fromLTWH(_at.dx - 24, _at.dy - 98, 48, 96).contains(at) && !_walk.isAnimating) {
@@ -332,6 +358,23 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final walking = _walk.isAnimating;
     final mood = walking ? CoachMood.walk : _greeted ? (widget.around.resting ? CoachMood.flower : CoachMood.wave) : widget.corner?.moodIn(widget.around) ?? widget.idle;
+    // whoever stands nearer is drawn last
+    final behind = _to.dy > roomSheep.dy;
+    final sheep = widget.around.feast.sheep == null
+        ? const SizedBox.shrink()
+        : Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: page,
+                  builder: (context, _) {
+                    final p = _loved == null ? null : (page.value - _loved!) / _purr;
+                    return CustomPaint(painter: roomSheepPainter(widget.around, still ? 12 : page.value, loved: p == null || p > 1 ? null : p));
+                  },
+                ),
+              ),
+            ),
+          );
     return ExcludeSemantics(
       child: LayoutBuilder(builder: (context, box) => FittedBox(
         child: SizedBox.fromSize(
@@ -359,11 +402,12 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
                   child: AnimatedBuilder(
                     animation: page,
                     builder: (context, _) => CustomPaint(
-                      painter: RoomLifePainter(petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
+                      painter: RoomLifePainter(sheep: false, petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
                     ),
                   ),
                 ),
               ),
+              if (behind) sheep,
               AnimatedBuilder(
                 animation: _walk,
                 builder: (context, child) => Positioned(left: _at.dx - _coach / 2, top: _at.dy - _coach * _feet, child: child!),
@@ -378,6 +422,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
                   ),
                 ),
               ),
+              if (!behind) sheep,
             ]),
           ),
         ),

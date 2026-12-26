@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/feast_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import 'day_light.dart';
+import 'feast.dart';
 import 'prayer_schedule.dart';
 import 'seasonal_resolver.dart';
 
@@ -55,6 +57,9 @@ class Ambience {
 
   /// The coach neither eats nor drinks.
   final bool fasting;
+
+  /// How far along the season is: the sheep, Ramadan's lanterns, the moon.
+  final Feast feast;
   const Ambience({
     required this.light,
     this.season = SeasonalEvent.none,
@@ -62,6 +67,7 @@ class Ambience {
     this.friday = false,
     this.resting = false,
     this.fasting = false,
+    this.feast = const Feast(),
   });
 
   bool get eid => season == SeasonalEvent.eidFitr || season == SeasonalEvent.eidAdha;
@@ -87,10 +93,10 @@ class Ambience {
   @override
   bool operator ==(Object other) =>
       other is Ambience && other.light == light && other.season == season && other.weather == weather && other.friday == friday && other.resting == resting &&
-      other.fasting == fasting;
+      other.fasting == fasting && other.feast == feast;
 
   @override
-  int get hashCode => Object.hash(light, season, weather, friday, resting, fasting);
+  int get hashCode => Object.hash(light, season, weather, friday, resting, fasting, feast);
 }
 
 final ambienceProvider = Provider<Ambience>((ref) {
@@ -102,6 +108,7 @@ final ambienceProvider = Provider<Ambience>((ref) {
     weather: ref.watch(timeProvider.select((t) => Weather.of(t.month))),
     friday: ref.watch(timeProvider.select((t) => t.weekday == DateTime.friday)),
     resting: resting,
+    feast: ref.watch(feastProvider),
     // also when the look of Ramadan was picked by hand
     fasting: ref.watch(fastingProvider) || (ramadan && !resting && (light.part == DayPart.fajr || light.sun != null)),
   );

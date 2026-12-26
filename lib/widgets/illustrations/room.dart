@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../logic/ambience.dart';
+import '../../logic/customs.dart';
 import '../../logic/day_light.dart';
 import '../../logic/seasonal_resolver.dart';
 import 'base.dart';
 import 'crayon_canvas.dart';
 import 'habit_icons.dart' show heartMark;
+import 'sheep.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
@@ -198,7 +200,7 @@ class RoomPainter extends CustomPainter {
     final u = light.sun ?? light.moon ?? 0.5;
     final orb = roomAt(x0 + 0.5 + u * 2, 0, 5.2 + math.sin(u * math.pi) * 1.1);
     plain.drawCircle(orb, 8, Paint()..color = light.sun == null ? const Color(0xFFFFF1CC) : const Color(0xFFFFD562));
-    if (light.sun == null) plain.drawCircle(orb + const Offset(4, -2.5), 7, Paint()..color = _mix(light.skyTop, light.skyLow, 0.4));
+    if (light.sun == null) moonShade(plain, orb, 8, around.feast.day, _mix(light.skyTop, light.skyLow, 0.4));
     // the city outside
     final far = _mix(light.skyLow, const Color(0xFF35507A), 0.5);
     for (final (x, z, w) in const [(1.3, 4.6, 0.5), (2.0, 4.3, 0.6), (3.2, 4.5, 0.7), (3.9, 4.9, 0.3)]) {
@@ -269,7 +271,11 @@ class RoomPainter extends CustomPainter {
   void _counter(Canvas c) {
     const x0 = 4.95, x1 = 7.35, y1 = 1.6;
     // a shelf of cups above
-    if (!_picture(c)) {
+    if (around.feast.ramadan) {
+      _calendar(c);
+    } else if (around.season == SeasonalEvent.eidFitr) {
+      _newClothes(c);
+    } else if (!_picture(c)) {
       _box(c, 5.1, 0, 5.1, 7.2, 0.6, 5.3, _wood);
       for (final (i, col) in const [_clay, _cream, _green, _gold].indexed) {
         _cup(c, roomAt(5.4 + i * 0.5, 0.3, 5.3), col, 0.8);
@@ -415,7 +421,8 @@ class RoomPainter extends CustomPainter {
   void _dressUp(Canvas c, Canvas plain) {
     final eid = around.eid;
     final ramadan = around.season == SeasonalEvent.ramadan || around.season == SeasonalEvent.lastTenNights;
-    if (eid || ramadan) _bunting(c, eid ? const [_red, _gold, _green, _blue, Color(0xFF8C6A9C)] : const [_gold, Color(0xFF55509A), _red]);
+    if (ramadan) _tentCloth(c);
+    if (eid) _bunting(c, const [_red, _gold, _green, _blue, Color(0xFF8C6A9C)]);
     if (ramadan) {
       _fanous(c, plain, roomAt(9.6, 3.0), 1.15);
       if (around.season == SeasonalEvent.lastTenNights) {
@@ -423,9 +430,10 @@ class RoomPainter extends CustomPainter {
         _fanous(c, plain, roomAt(1.1, 8.65), 0.62);
       }
     }
-    if (ramadan || around.season == SeasonalEvent.eidFitr) _plate(c, roomAt(7.4, 4.6), ramadan ? const Color(0xFF7A4427) : const Color(0xFFD9A35C));
+    if (ramadan) _iftar(c, roomTable);
+    if (around.season == SeasonalEvent.eidFitr) _sweets(c, roomTable);
+    if (around.feast.sharing) _forNeighbours(c, roomTable);
     if (eid) _gift(c, roomAt(9.6, 3.1));
-    if (around.season == SeasonalEvent.eidAdha) _sheep(c, roomAt(7.5, 4.9));
     if (around.friday) {
       _burner(c, roomBurner);
       // fresh flowers on the desk
@@ -478,12 +486,171 @@ class RoomPainter extends CustomPainter {
       ..drawCircle(p(0, -40), 3.4 * k, strokeP(_gold, 1.8));
   }
 
-  void _plate(Canvas c, Offset at, Color food) {
+  /// Appliqué cloth along the top of the wall, as Ramadan tents are made of.
+  void _tentCloth(Canvas c) {
+    const red = Color(0xFFB8413A), blue = Color(0xFF2F4E86);
+    Offset p(double x, double z) => roomAt(x, 0.02, z);
+    c.drawPath(_alongX(0.02, 0.05, 7.35, 9.95, 7.95), fillP(red));
+    for (var i = 0; i < 11; i++) {
+      final a = 0.05 + i * 0.9, m = a + 0.45, z = a + 0.9;
+      final l = p(a, 7.35), r = p(z, 7.35), low = p(m, 6.55);
+      final scallop = Path()
+        ..moveTo(l.dx, l.dy)
+        ..quadraticBezierTo(l.dx + 1, low.dy - 1, low.dx, low.dy)
+        ..quadraticBezierTo(r.dx - 1, low.dy + 3, r.dx, r.dy)
+        ..close();
+      c
+        ..drawPath(scallop, fillP(i.isEven ? blue : _gold))
+        ..drawPath(scallop, strokeP(_cream, 1.1))
+        ..drawPath(_poly([p(m, 7.85), p(m + 0.24, 7.65), p(m, 7.45), p(m - 0.24, 7.65)]), fillP(i.isEven ? _gold : _cream));
+      sparkle(c, p(m, 7.08), 2.6, i.isEven ? _cream : red);
+    }
+    c.drawLine(p(0.05, 7.35), p(9.95, 7.35), strokeP(_cream, 1.4));
+  }
+
+  /// Thirty little lanterns on a board; [RoomLifePainter] lights one for every
+  /// day gone by.
+  void _calendar(Canvas c) {
     c
-      ..drawOval(Rect.fromCenter(center: at, width: 27, height: 14), fillP(_cream))
-      ..drawOval(Rect.fromCenter(center: at, width: 21, height: 10), strokeP(_green, 1.2));
-    for (final (dx, dy) in const [(-6.0, 0.0), (0.0, 1.6), (6.0, 0.0), (-3.0, -3.4), (3.4, -3.4), (0.0, -6.6)]) {
-      c.drawOval(Rect.fromCenter(center: at + Offset(dx, dy), width: 7, height: 5), fillP(food));
+      ..drawPath(_alongX(0, 4.85, 3.55, 7.45, 6.35), fillP(_gold))
+      ..drawPath(_alongX(0.02, 5.0, 3.7, 7.3, 6.2), fillP(const Color(0xFF27365F)));
+    for (var i = 0; i < 30; i++) {
+      c.drawOval(Rect.fromCenter(center: roomDay(i), width: 4.6, height: 5.6), fillP(const Color(0xFF55659A)));
+    }
+  }
+
+  /// New clothes hung up for the morning of Eid.
+  void _newClothes(Canvas c) {
+    c.drawLine(roomAt(4.95, 0, 6.2), roomAt(7.45, 0, 6.2), strokeP(_dark, 2.6));
+    for (final (x, cloth, trim) in const [(5.6, Color(0xFFF7F1E4), _gold), (6.75, Color(0xFF6FA596), _cream)]) {
+      final top = roomAt(x, 0, 5.95);
+      Offset p(double dx, double dy) => top + Offset(dx, dy + dx * 0.5);
+      c
+        ..drawArc(Rect.fromCenter(center: top + const Offset(0, -3), width: 5, height: 6), math.pi * 0.9, math.pi * 1.2, false, strokeP(_dark, 1.4))
+        ..drawPath(_poly([p(-3, 0), p(3, 0), p(8, 3), p(13, 14), p(8.5, 16), p(6.5, 11), p(8, 32), p(-8, 32), p(-6.5, 11), p(-8.5, 16), p(-13, 14), p(-8, 3)]), fillP(cloth))
+        ..drawLine(p(0, 1), p(0, 13), strokeP(trim, 1.6))
+        ..drawLine(p(-7.6, 29), p(7.6, 29), strokeP(trim, 1.6));
+    }
+  }
+
+  /// A low round table to sit round.
+  void _low(Canvas c, Offset at) {
+    for (final x in const [-15.0, 15.0, 0.0]) {
+      c.drawLine(at + Offset(x, x == 0 ? 0 : -4), at + Offset(x, x == 0 ? 9 : 5), strokeP(_dark, 3));
+    }
+    c
+      ..drawOval(Rect.fromCenter(center: at + const Offset(0, -3.5), width: 50, height: 25), fillP(_dark))
+      ..drawOval(Rect.fromCenter(center: at + const Offset(0, -6), width: 50, height: 25), fillP(_wood))
+      ..drawOval(Rect.fromCenter(center: at + const Offset(0, -6), width: 43, height: 20), strokeP(_gold, 1.2));
+  }
+
+  void _dish(Canvas c, Offset at, double w, [Color rim = _cream]) => c
+    ..drawOval(Rect.fromCenter(center: at + const Offset(0, 1.2), width: w, height: w * 0.5), fillP(_shade(rim)))
+    ..drawOval(Rect.fromCenter(center: at, width: w, height: w * 0.5), fillP(rim));
+
+  /// Laid and covered while the fast is on, and served after it.
+  void _iftar(Canvas c, Offset at) {
+    _low(c, at);
+    final top = at + const Offset(0, -6);
+    // dates are ready first
+    _dish(c, top + const Offset(-13, 1), 13);
+    for (final (x, y) in const [(-16.0, 0.0), (-12.6, 1.4), (-9.8, -0.4), (-14.2, -2.6), (-11.2, -3.0)]) {
+      c.drawOval(Rect.fromCenter(center: top + Offset(x, y), width: 4.6, height: 3), fillP(const Color(0xFF7A4427)));
+    }
+    final juice = around.fasting ? const Color(0xFFF1EBDD) : const Color(0xFFE58B3A);
+    for (final x in const [10.0, 16.5]) {
+      final g = top + Offset(x, x == 10 ? 4 : 0);
+      c.drawPath(_poly([g + const Offset(-2.8, -9), g + const Offset(2.8, -9), g + const Offset(2.2, 0), g + const Offset(-2.2, 0)]), fillP(juice));
+    }
+    final pot = top + const Offset(0, -2);
+    if (around.fasting) {
+      c
+        ..drawPath(
+            Path()
+              ..moveTo(pot.dx - 9, pot.dy)
+              ..cubicTo(pot.dx - 9, pot.dy - 15, pot.dx + 9, pot.dy - 15, pot.dx + 9, pot.dy)
+              ..close(),
+            fillP(const Color(0xFFB9C2C8)))
+        ..drawCircle(pot + const Offset(0, -12.5), 2, fillP(_gold));
+    } else {
+      c
+        ..drawPath(_poly([pot + const Offset(-9.5, -6), pot + const Offset(9.5, -6), pot + const Offset(6, 2.5), pot + const Offset(-6, 2.5)]), fillP(_red))
+        ..drawOval(Rect.fromCenter(center: pot + const Offset(0, -6), width: 19, height: 8), fillP(const Color(0xFFE0A04A)))
+        ..drawOval(Rect.fromCenter(center: pot + const Offset(-2, -6), width: 4, height: 2), fillP(_leaf));
+    }
+  }
+
+  /// What this coach's people bake for the Eid.
+  void _sweets(Canvas c, Offset at) {
+    _low(c, at);
+    final top = at + const Offset(0, -7);
+    _dish(c, top, 33);
+    final sweet = around.feast.customs?.sweet ?? EidSweet.kahk;
+    const dough = Color(0xFFDDAA63), brown = Color(0xFFB9772F), sugar = Color(0xFFFFFDF6);
+    if (sweet == EidSweet.dabyaza) {
+      c
+        ..drawOval(Rect.fromCenter(center: top + const Offset(0, -2), width: 26, height: 12), fillP(const Color(0xFFCB6A2C)))
+        ..drawOval(Rect.fromCenter(center: top + const Offset(0, -3), width: 20, height: 8), fillP(const Color(0xFFE28A3E)));
+      for (final (x, y, col) in const [(-6.0, -4.0, sugar), (1.0, -1.6, Color(0xFF8DB171)), (6.0, -4.4, sugar), (-1.0, -5.4, brown), (-9.0, -1.6, brown), (9.0, -1.8, Color(0xFF8DB171))]) {
+        c.drawOval(Rect.fromCenter(center: top + Offset(x, y), width: 3.8, height: 2.4), fillP(col));
+      }
+      return;
+    }
+    for (final (x, y) in const [(-9.0, -1.0), (0.0, 2.0), (9.0, -1.0), (-5.0, -6.0), (5.0, -6.0), (0.0, -10.5)]) {
+      final p = top + Offset(x, y);
+      switch (sweet) {
+        case EidSweet.kahk:
+          c
+            ..drawOval(Rect.fromCenter(center: p, width: 11, height: 7.4), fillP(dough))
+            ..drawOval(Rect.fromCenter(center: p + const Offset(0, -1.3), width: 8.6, height: 4.4), fillP(sugar));
+        case EidSweet.maamoul:
+          c
+            ..drawPath(
+                Path()
+                  ..moveTo(p.dx - 5.4, p.dy + 2.4)
+                  ..quadraticBezierTo(p.dx, p.dy - 10, p.dx + 5.4, p.dy + 2.4)
+                  ..close(),
+                fillP(dough))
+            ..drawLine(p + const Offset(-2.4, 1), p + const Offset(-0.8, -3), strokeP(brown, 0.9))
+            ..drawLine(p + const Offset(2.4, 1), p + const Offset(0.8, -3), strokeP(brown, 0.9));
+        case EidSweet.makroud:
+          c
+            ..drawPath(_poly([p + const Offset(-6, 0), p + const Offset(-1.5, -4), p + const Offset(6, -2), p + const Offset(1.5, 2.6)]), fillP(const Color(0xFFD08A35)))
+            ..drawLine(p + const Offset(-3, -1.4), p + const Offset(3, 0), strokeP(const Color(0xFF6B3A20), 1.7));
+        case EidSweet.gazelleHorn:
+          c.drawPath(
+              Path()
+                ..moveTo(p.dx - 6, p.dy + 2)
+                ..quadraticBezierTo(p.dx, p.dy - 9, p.dx + 6, p.dy + 2)
+                ..quadraticBezierTo(p.dx, p.dy - 2.4, p.dx - 6, p.dy + 2)
+                ..close(),
+              fillP(const Color(0xFFEBCB93)));
+        case EidSweet.sfenz:
+          c
+            ..drawOval(Rect.fromCenter(center: p, width: 11, height: 7), fillP(brown))
+            ..drawOval(Rect.fromCenter(center: p + const Offset(0, -0.8), width: 7, height: 3.6), fillP(dough));
+        case EidSweet.dabyaza:
+      }
+    }
+  }
+
+  /// Covered plates, on their way to the neighbours.
+  void _forNeighbours(Canvas c, Offset at) {
+    _low(c, at);
+    for (final (x, y, cloth) in const [(-12.0, -6.0, _red), (12.0, -6.0, _blue), (0.0, -2.0, _green)]) {
+      final p = at + Offset(x, y);
+      _dish(c, p, 21);
+      c
+        ..drawPath(
+            Path()
+              ..moveTo(p.dx - 8.5, p.dy)
+              ..cubicTo(p.dx - 8, p.dy - 11, p.dx + 8, p.dy - 11, p.dx + 8.5, p.dy)
+              ..close(),
+            fillP(cloth))
+        ..drawPath(_poly([p + const Offset(0, -8), p + const Offset(-5, -13), p + const Offset(-1, -14)]), fillP(cloth))
+        ..drawPath(_poly([p + const Offset(0, -8), p + const Offset(5, -13), p + const Offset(1, -14)]), fillP(cloth))
+        ..drawCircle(p + const Offset(-3.5, -3.5), 1.1, fillP(_cream))
+        ..drawCircle(p + const Offset(3, -4.5), 1.1, fillP(_cream));
     }
   }
 
@@ -496,26 +663,6 @@ class RoomPainter extends CustomPainter {
       ..drawLine(at + const Offset(6.5, -8), at + const Offset(6.5, 6), strokeP(_gold, 2.6))
       ..drawOval(Rect.fromCenter(center: at + const Offset(-5, -15), width: 9, height: 6), strokeP(_gold, 2.2))
       ..drawOval(Rect.fromCenter(center: at + const Offset(5, -15), width: 9, height: 6), strokeP(_gold, 2.2));
-  }
-
-  void _sheep(Canvas c, Offset at) {
-    const face = Color(0xFF5A4A48), wool = Color(0xFFF7F0E2);
-    for (final x in const [-7.0, -2.5, 4.0, 8.0]) {
-      c.drawLine(at + Offset(x, -5), at + Offset(x, 3), strokeP(face, 2.4));
-    }
-    var fleece = Path()..addOval(Rect.fromCenter(center: at + const Offset(1, -11), width: 25, height: 15));
-    for (final (dx, dy) in const [(-9.0, -14.0), (-3.0, -18.0), (5.0, -18.0), (11.0, -14.0), (12.0, -8.0), (6.0, -4.5), (-2.0, -4.0), (-9.0, -7.0)]) {
-      fleece = Path.combine(PathOperation.union, fleece, Path()..addOval(Rect.fromCircle(center: at + Offset(dx, dy), radius: 5)));
-    }
-    final h = at + const Offset(-14, -15);
-    c
-      ..drawPath(fleece, fillP(wool))
-      ..drawPath(fleece, strokeP(const Color(0xFF9C8A74), 1.2))
-      ..drawOval(Rect.fromCenter(center: h + const Offset(6, -1), width: 7, height: 3.6), fillP(face))
-      ..drawOval(Rect.fromCenter(center: h, width: 10, height: 13), fillP(face))
-      ..drawOval(Rect.fromCenter(center: h + const Offset(1, -6), width: 11, height: 6.5), fillP(wool))
-      ..drawCircle(h + const Offset(-2, 0), 1, fillP(Colors.white))
-      ..drawCircle(h + const Offset(2.2, 0), 1, fillP(Colors.white));
   }
 
   /// Incense for Friday; its smoke is drawn with what moves.
@@ -671,6 +818,46 @@ final roomCat = roomAt(9.0, 4.4);
 /// something there.
 bool roomTray(Ambience d) => d.resting && !const [SeasonalEvent.ramadan, SeasonalEvent.lastTenNights, SeasonalEvent.eidFitr, SeasonalEvent.eidAdha].contains(d.season);
 
+/// Where the season's low table stands, and the sheep.
+final roomTable = roomAt(7.5, 4.7), roomSheep = roomAt(9.0, 6.7);
+
+/// One of the thirty lanterns of Ramadan, from the right as Arabic reads.
+Offset roomDay(int i) => roomAt(7.08 - (i % 6) * 0.37, 0.02, 5.9 - (i ~/ 6) * 0.48);
+
+/// How the sheep is, at [frame] pages: mostly eating, and hopping about when
+/// it has just been stroked.
+SheepPainter roomSheepPainter(Ambience around, int frame, {double? loved}) => SheepPainter(
+      at: roomSheep,
+      growth: around.feast.sheep ?? 0,
+      t: frame / 10 * around.pace,
+      mood: loved != null && !around.resting ? SheepMood.hopping : SheepMood.chewing,
+      ribbon: around.feast.dressed,
+      henna: around.feast.dressed && (around.feast.customs?.henna ?? false),
+      kohl: around.feast.dressed && (around.feast.customs?.kohl ?? false),
+      loved: loved,
+      width: roomSize.width,
+    );
+
+/// Covers the part of the moon that isn't lit on [day] of the Hijri month:
+/// it fills from the right until the middle of the month, then empties.
+void moonShade(Canvas c, Offset at, double r, int day, Color sky) {
+  if (day == 0) {
+    c.drawCircle(at + Offset(r * 0.5, -r * 0.31), r * 0.875, Paint()..color = sky);
+    return;
+  }
+  // 0 at the new moon, 1 when full, 2 at the next new moon
+  final phase = ((day / 14.75).clamp(0.12, 1.88)).toDouble(), lit = phase <= 1 ? phase : 2 - phase;
+  if (lit > 0.96) return;
+  final s = phase <= 1 ? -1.0 : 1.0, box = Rect.fromCircle(center: at, radius: r + 0.6), bulge = (1 - 2 * lit) * (r + 0.6);
+  // the dark half, and as much of the bright one as is still to come
+  final half = Path()
+    ..moveTo(at.dx, box.top)
+    ..arcTo(box, -math.pi / 2, s * math.pi, false)
+    ..close();
+  final edge = Path()..addOval(Rect.fromCenter(center: at, width: bulge.abs() * 2, height: box.height));
+  c.drawPath(Path.combine(bulge >= 0 ? PathOperation.union : PathOperation.difference, half, edge), Paint()..color = sky);
+}
+
 /// Where Friday's incense stands.
 final roomBurner = roomAt(4.75, 5.95);
 
@@ -705,7 +892,11 @@ class RoomLifePainter extends CustomPainter {
   final int frame;
   final double? petted; // 0 to 1 after the cat was stroked
   final Ambience around;
-  const RoomLifePainter({required this.around, required this.lanterns, required this.frame, this.petted});
+
+  /// Whether to draw the sheep here; a page that puts someone behind it draws
+  /// it by itself, with [roomSheepPainter].
+  final bool sheep;
+  const RoomLifePainter({required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
 
   double get night => around.light.stars;
 
@@ -747,8 +938,23 @@ class RoomLifePainter extends CustomPainter {
 
     if (!around.fasting) smoke(roomAt(5.55, 0.65, 2.75) + const Offset(-15, -14), 17, Colors.white);
     if (around.friday) smoke(roomBurner + const Offset(0, -19), 26, const Color(0xFF9A93A6));
+    if (around.feast.ramadan) {
+      _days(canvas, t);
+      if (!around.fasting) smoke(roomTable + const Offset(-2, -15), 14, Colors.white);
+    }
     _cat(c, roomCat, t);
     canvas.restore();
+    if (sheep && around.feast.sheep != null) roomSheepPainter(around, frame).paint(canvas, size);
+  }
+
+  /// A light for every day gone by, and today's coming on.
+  void _days(Canvas plain, double t) {
+    final lit = around.feast.lamps;
+    for (var i = 0; i <= lit && i < 30; i++) {
+      final at = roomDay(i), today = i == lit, on = today ? 0.45 + math.sin(t * 2.4) * 0.35 : 0.9 + math.sin(t * 1.7 + i * 2.1) * 0.1;
+      glow(plain, at, today ? 9 : 6, const Color(0xFFFFC24A), on);
+      plain.drawOval(Rect.fromCenter(center: at, width: 4.8, height: 5.8), Paint()..color = const Color(0xFFFFDD7A).withValues(alpha: on.clamp(0.0, 1.0)));
+    }
   }
 
   void _balloons(Canvas c, double t) {
@@ -836,5 +1042,5 @@ class RoomLifePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.petted != petted || old.around != around || old.lanterns != lanterns;
+  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.petted != petted || old.around != around || old.lanterns != lanterns || old.sheep != sheep;
 }
