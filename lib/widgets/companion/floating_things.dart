@@ -11,7 +11,7 @@ const _ink = Color(0xFF2B2A3A), _gold = Color(0xFFE0A93B), _cream = Color(0xFFFF
 /// What each thing the coach offers is about: its own colour and drawing.
 enum _Thing {
   prayer(Color(0xFF2F8F6B), _drawRug),
-  azkar(Color(0xFFC9803A), _drawBeads),
+  azkar(Color(0xFFC9803A), _drawSunMoon),
   quran(Color(0xFF3E7C5A), _drawQuran),
   water(Color(0xFF3D8FC4), _drawGlass),
   talk(Color(0xFFD9698A), _drawTalk);
@@ -64,28 +64,24 @@ void _drawRug(Canvas canvas) {
   canvas.drawCircle(const Offset(50, 48), 7, fillP(_gold));
 }
 
-/// A string of beads with its tassel.
-void _drawBeads(Canvas canvas) {
-  const n = 13;
-  Offset at(int i) => Offset(50 + 32 * math.sin(i * 2 * math.pi / n), 40 + 31 * math.cos(i * 2 * math.pi / n));
-  for (var i = 1; i < n; i++) {
-    canvas.drawCircle(at(i), 8, fillP(_Thing.azkar.color));
-    canvas.drawCircle(at(i), 8, strokeP(_ink, 3.2));
-    canvas.drawCircle(at(i) + const Offset(-2.5, -2.5), 1.8, fillP(_cream));
+/// The sun of the morning adhkar behind the moon of the evening's.
+void _drawSunMoon(Canvas canvas) {
+  const sun = Offset(40, 42);
+  for (var i = 0; i < 10; i++) {
+    final way = Offset.fromDirection(i * math.pi / 5);
+    canvas.drawLine(sun + way * 30, sun + way * 38, strokeP(_Thing.azkar.color, 5));
   }
+  canvas.drawCircle(sun, 23, fillP(_gold));
+  canvas.drawCircle(sun, 23, strokeP(_ink, 4));
   _shape(
     canvas,
-    Path()
-      ..moveTo(46, 74)
-      ..lineTo(54, 74)
-      ..lineTo(60, 97)
-      ..lineTo(40, 97)
-      ..close(),
-    const Color(0xFF2F8F6B),
-    3.2,
+    Path.combine(
+      PathOperation.difference,
+      Path()..addOval(Rect.fromCircle(center: const Offset(66, 66), radius: 28)),
+      Path()..addOval(Rect.fromCircle(center: const Offset(79, 55), radius: 23)),
+    ),
+    _cream,
   );
-  canvas.drawCircle(const Offset(50, 71), 8.5, fillP(_gold));
-  canvas.drawCircle(const Offset(50, 71), 8.5, strokeP(_ink, 3.2));
 }
 
 /// An open Quran on its stand.

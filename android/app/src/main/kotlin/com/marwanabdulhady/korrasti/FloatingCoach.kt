@@ -919,32 +919,38 @@ class FloatingCoachService : Service() {
     private fun addProbe() {
         if (probe != null) return
         val view = View(this)
-        val new = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val at = WindowManager.LayoutParams(
             1, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                if (new) WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN else 0,
+                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.TOP or Gravity.LEFT }
-        if (new) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             at.fitInsetsTypes = 0
-            view.setOnApplyWindowInsetsListener { _, insets ->
-                val keys = if (insets.isVisible(WindowInsets.Type.ime())) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
-                saw(!insets.isVisible(WindowInsets.Type.statusBars()), if (keys > 0) resources.displayMetrics.heightPixels - keys else 0)
-                insets
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            at.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-                val spot = IntArray(2)
-                v.getLocationOnScreen(spot)
-                val seen = Rect().also { v.getWindowVisibleDisplayFrame(it) }
-                val high = resources.displayMetrics.heightPixels
-                saw(spot[1] == 0 && seen.top == 0, if (seen.bottom < high * 3 / 4) seen.bottom else 0)
-            }
+            at.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
+        // Each version of Android tells of it in another of these ways.
+        view.setOnApplyWindowInsetsListener { v, insets ->
+            v.post { look(v) }
+            insets
+        }
+        view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { look(v) } }
+        @Suppress("DEPRECATION")
+        view.setOnSystemUiVisibilityChangeListener { view.post { look(view) } }
         if (add(view, at)) probe = view
+    }
+
+    /** Is there a keyboard, and are the bars at the top gone? */
+    private fun look(v: View) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val insets = v.rootWindowInsets ?: return
+            val keys = if (insets.isVisible(WindowInsets.Type.ime())) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            saw(!insets.isVisible(WindowInsets.Type.statusBars()), if (keys > 0) v.height - keys else 0)
+        } else {
+            val high = resources.displayMetrics.heightPixels
+            val seen = Rect().also { v.getWindowVisibleDisplayFrame(it) }
+            saw(seen.top == 0, if (seen.bottom < high * 3 / 4) seen.bottom else 0)
+        }
     }
 
     private fun saw(whole: Boolean, keys: Int) {
