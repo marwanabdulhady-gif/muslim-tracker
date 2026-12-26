@@ -13,6 +13,7 @@ import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
 import 'my_habits_provider.dart';
+import 'seasonal_provider.dart';
 import 'preferences_provider.dart';
 import 'rukhsah_provider.dart';
 import '../logic/prayer_settings.dart';
@@ -71,6 +72,7 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     role: role,
     schedule: PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider)),
     now: now,
+    fasting: ref.watch(fastingProvider),
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),
     mine: role == UserRole.child ? const [] : ref.watch(habitTimesProvider),
     insights: findInsights(

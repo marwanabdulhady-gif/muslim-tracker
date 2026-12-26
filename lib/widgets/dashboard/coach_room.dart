@@ -6,16 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
-import '../../logic/day_light.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
-import '../../logic/seasonal_resolver.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
-import '../../providers/rukhsah_provider.dart';
-import '../../providers/seasonal_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -54,18 +51,14 @@ enum RoomCorner {
 
   /// What the coach does here now. Nobody drinks while the fast is on, and on
   /// rest days it all goes gently.
-  CoachMood moodIn({required bool fasting, required bool resting}) => switch (this) {
-        reading when resting => CoachMood.listen,
-        fitness when resting => CoachMood.stretch,
-        water when fasting && !resting => CoachMood.pour,
-        rest when fasting && !resting => CoachMood.sleepy,
+  CoachMood moodIn(Ambience around) => switch (this) {
+        reading when around.resting => CoachMood.listen,
+        fitness when around.resting => CoachMood.stretch,
+        water when around.fasting => CoachMood.pour,
+        rest when around.fasting => CoachMood.sleepy,
         _ => doing,
       };
 }
-
-/// From Fajr to Maghrib in Ramadan.
-bool fastingHours(SeasonalEvent season, DayPart part) =>
-    (season == SeasonalEvent.ramadan || season == SeasonalEvent.lastTenNights) && const [DayPart.fajr, DayPart.duha, DayPart.dhuhr, DayPart.asr].contains(part);
 
 /// Where the coach was last sent; null in the middle of the room.
 final roomCornerProvider = StateProvider<RoomCorner?>((ref) => null);
@@ -82,7 +75,7 @@ class CoachRoom extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final byId = {for (final s in sections) s.id: s};
-    final resting = ref.watch(restingProvider), light = ref.watch(dayLightProvider), season = ref.watch(seasonalProvider).event;
+    final around = ref.watch(ambienceProvider), resting = around.resting;
     final corners = [for (final c in resting ? _restOrder : RoomCorner.values) if (byId.containsKey(c.section)) c];
     var chosen = ref.watch(roomCornerProvider);
     if (!corners.contains(chosen)) chosen = null; // its habit was put away
@@ -104,17 +97,15 @@ class CoachRoom extends ConsumerWidget {
             corner: chosen,
             corners: corners,
             onTap: go,
-            light: light,
+            around: around,
             now: now,
-            dress: (season: season, friday: now.weekday == DateTime.friday, weather: RoomWeather.of(now), resting: resting),
-            fasting: fastingHours(season, light.part),
             lanterns: [for (final k in fardPrayers) data.prayerStatus[k]?.fard == true],
             water: data.waterIntake,
             work: byId['tasks']?.progress ?? 0,
             reading: byId['quran']?.progress ?? 0,
             style: ref.watch(userRoleProvider) == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man,
             look: ref.watch(coachLookProvider),
-            idle: season == SeasonalEvent.eidFitr || season == SeasonalEvent.eidAdha ? CoachMood.gift : moodForToday(ref),
+            idle: around.eid && !resting ? CoachMood.gift : moodForToday(ref),
           ),
         ),
         const SizedBox(height: 14),
@@ -251,7 +242,7 @@ class _Room extends StatefulWidget {
   final RoomCorner? corner;
   final List<RoomCorner> corners;
   final ValueChanged<RoomCorner> onTap;
-  final DayLight light;
+  final Ambience around;
   final DateTime now;
   final List<bool> lanterns;
   final int water;
@@ -259,15 +250,11 @@ class _Room extends StatefulWidget {
   final FigureStyle style;
   final CoachLook look;
   final CoachMood idle;
-  final RoomDress dress;
-  final bool fasting;
   const _Room({
-    required this.dress,
-    required this.fasting,
     required this.corner,
     required this.corners,
     required this.onTap,
-    required this.light,
+    required this.around,
     required this.now,
     required this.lanterns,
     required this.water,
@@ -342,7 +329,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
   Widget build(BuildContext context) {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final walking = _walk.isAnimating;
-    final mood = walking ? CoachMood.walk : _greeted ? (widget.dress.resting ? CoachMood.flower : CoachMood.wave) : widget.corner?.moodIn(fasting: widget.fasting, resting: widget.dress.resting) ?? widget.idle;
+    final mood = walking ? CoachMood.walk : _greeted ? (widget.around.resting ? CoachMood.flower : CoachMood.wave) : widget.corner?.moodIn(widget.around) ?? widget.idle;
     return ExcludeSemantics(
       child: FittedBox(
         child: SizedBox.fromSize(
@@ -355,13 +342,12 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
                 child: RepaintBoundary(
                   child: CustomPaint(
                     painter: RoomPainter(
-                      light: widget.light,
+                      around: widget.around,
                       hour: widget.now.hour,
                       minute: widget.now.minute,
                       water: widget.water,
                       work: widget.work,
                       reading: widget.reading,
-                      dress: widget.dress,
                     ),
                   ),
                 ),
@@ -371,7 +357,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
                   child: AnimatedBuilder(
                     animation: page,
                     builder: (context, _) => CustomPaint(
-                      painter: RoomLifePainter(petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, dress: widget.dress, steam: !widget.fasting, lanterns: widget.lanterns, night: widget.light.stars, frame: still ? 12 : page.value),
+                      painter: RoomLifePainter(petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
                     ),
                   ),
                 ),

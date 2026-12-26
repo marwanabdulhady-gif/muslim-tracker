@@ -9,10 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/day_light.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/seasonal_resolver.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
@@ -41,11 +43,8 @@ class SkyStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final light = ref.watch(dayLightProvider);
-    final now = currentTime(ref);
-    // The Hijri day turns at Maghrib.
-    final night = light.part == DayPart.maghrib || light.part == DayPart.isha ? now.add(const Duration(days: 1)) : now;
-    final moonDay = HijriCalendar.fromDate(night).hDay;
+    final around = ref.watch(ambienceProvider), light = around.light;
+    final moonDay = tonightsMoon(light, currentTime(ref));
     if (low) return ExcludeSemantics(child: SkyPicture(light: light, moonDay: moonDay));
     final (prayers, water) = ref.watch(dailyEntryProvider.select((e) => (e.prayerStatus, e.waterIntake)));
     final picture = ExcludeSemantics(
@@ -55,11 +54,9 @@ class SkyStrip extends ConsumerWidget {
         roof: Roof(
           lanterns: [for (final k in fardPrayers) prayers[k]?.fard == true],
           water: water,
-          coach: switch (ref.watch(userRoleProvider)) {
-            UserRole.adultFemale => FigureStyle.woman,
-            UserRole.child => FigureStyle.kid,
-            _ => FigureStyle.man,
-          },
+          season: around.season,
+          resting: around.resting,
+          coach: coachFigure(ref),
           mood: moodForToday(ref),
           look: ref.watch(coachLookProvider),
         ),
@@ -81,7 +78,7 @@ class SkyStrip extends ConsumerWidget {
             duration: AppMotion.medium,
             child: says == null
                 ? const SizedBox.shrink()
-                : _Speech(key: ValueKey(says), text: says, onTap: () => ref.read(showNoteProvider.notifier).state++),
+                : SkySpeech(key: ValueKey(says), text: says, onTap: () => ref.read(showNoteProvider.notifier).state++),
           ),
         ),
       ]),
@@ -89,27 +86,41 @@ class SkyStrip extends ConsumerWidget {
   }
 }
 
+/// The day of the Hijri month whose moon is up. That day turns at Maghrib.
+int tonightsMoon(DayLight light, DateTime now) => HijriCalendar.fromDate(
+      light.part == DayPart.maghrib || light.part == DayPart.isha ? now.add(const Duration(days: 1)) : now,
+    ).hDay;
+
+/// The coach's own figure for the user.
+FigureStyle coachFigure(WidgetRef ref) => switch (ref.watch(userRoleProvider)) {
+      UserRole.adultFemale => FigureStyle.woman,
+      UserRole.child => FigureStyle.kid,
+      _ => FigureStyle.man,
+    };
+
 /// What the coach on the roof is saying, on a slip of paper. Tapping it goes
 /// to the note where it can be answered.
-class _Speech extends StatelessWidget {
+class SkySpeech extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
-  const _Speech({super.key, required this.text, required this.onTap});
+  final bool coachOnLeft;
+  final int lines;
+  const SkySpeech({super.key, required this.text, required this.onTap, this.coachOnLeft = false, this.lines = 3});
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.centerRight,
+        alignment: coachOnLeft ? Alignment.centerLeft : Alignment.centerRight,
         child: Semantics(
           button: true,
           child: TapScale(
             onTap: onTap,
             child: CustomPaint(
-              painter: _SpeechPainter(),
+              painter: _SpeechPainter(coachOnLeft),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 9, 24, 10),
+                padding: EdgeInsets.fromLTRB(coachOnLeft ? 24 : 14, 9, coachOnLeft ? 14 : 24, 10),
                 child: InkText(
                   text,
-                  maxLines: 3,
+                  maxLines: lines,
                   overflow: TextOverflow.ellipsis,
                   style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614), height: 1.35),
                 ),
@@ -117,12 +128,19 @@ class _Speech extends StatelessWidget {
             ),
           ),
         ),
-      ).animate().fadeIn(delay: 500.ms, duration: 260.ms).scaleXY(begin: 0.7, delay: 500.ms, duration: 420.ms, curve: Curves.easeOutBack, alignment: Alignment.centerRight);
+      ).animate().fadeIn(delay: 500.ms, duration: 260.ms).scaleXY(begin: 0.7, delay: 500.ms, duration: 420.ms, curve: Curves.easeOutBack, alignment: coachOnLeft ? Alignment.centerLeft : Alignment.centerRight);
 }
 
 class _SpeechPainter extends CustomPainter {
+  final bool flipped;
+  _SpeechPainter(this.flipped);
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (flipped) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
     const tail = 11.0;
     final body = Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width - tail, size.height), const Radius.circular(15)));
     final y = size.height / 2;
@@ -135,7 +153,7 @@ class _SpeechPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SpeechPainter old) => false;
+  bool shouldRepaint(_SpeechPainter old) => old.flipped != flipped;
 }
 
 /// What's on the coach's roof.
@@ -145,14 +163,39 @@ class Roof {
   final FigureStyle coach;
   final CoachMood mood;
   final CoachLook look;
-  const Roof({required this.lanterns, required this.water, required this.coach, required this.mood, this.look = const CoachLook()});
+
+  /// Hung between the lanterns.
+  final SeasonalEvent season;
+
+  /// Paper flowers on the rope instead of lanterns waiting to be lit.
+  final bool resting;
+
+  /// Where the coach and the plant are, across the picture; no plant if null.
+  final double coachAt;
+  final double? plantAt;
+
+  const Roof({
+    required this.lanterns,
+    required this.water,
+    required this.coach,
+    required this.mood,
+    this.look = const CoachLook(),
+    this.season = SeasonalEvent.none,
+    this.resting = false,
+    this.coachAt = 0.78,
+    this.plantAt = 0.10,
+  });
 }
 
 class SkyPicture extends StatefulWidget {
   final DayLight light;
   final int moonDay; // day of the Hijri month
   final Roof? roof;
-  const SkyPicture({super.key, required this.light, required this.moonDay, this.roof});
+  final double? height;
+
+  /// The coach was tapped; it waves back either way.
+  final VoidCallback? onCoach;
+  const SkyPicture({super.key, required this.light, required this.moonDay, this.roof, this.height, this.onCoach});
 
   @override
   State<SkyPicture> createState() => _SkyPictureState();
@@ -178,6 +221,7 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
 
   void _poke() {
     HapticFeedback.lightImpact();
+    widget.onCoach?.call();
     setState(() => _greeted = true);
     Future.delayed(coachLoop * 0.8, () {
       if (mounted) setState(() => _greeted = false);
@@ -196,8 +240,9 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
             builder: (context, _) => CustomPaint(painter: painter(still ? 40 : _frame)),
           ),
         );
+    final height = widget.height ?? (roof == null ? SkyStrip.lowHeight : SkyStrip.height);
     return SizedBox(
-      height: roof == null ? SkyStrip.lowHeight : SkyStrip.height,
+      height: height,
       width: double.infinity,
       child: ClipRect(
         child: LayoutBuilder(
@@ -209,12 +254,12 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
               RepaintBoundary(child: CustomPaint(painter: _CityPainter(light, paper, roof != null))),
               if (roof != null) ...[
                 Positioned(
-                  left: box.maxWidth * 0.78 - 62,
-                  top: SkyStrip.height * 0.33,
+                  left: box.maxWidth * roof.coachAt - 62,
+                  top: height * _wallTop - 106,
                   child: GestureDetector(
                     onTap: _poke,
                     child: Illustration(
-                      key: ValueKey(_greeted),
+                      key: ValueKey((_greeted, roof.mood)),
                       painter: _cutOut(coachPainter(roof.coach, mood: _greeted ? CoachMood.wave : roof.mood, sky: const Color(0x00000000), look: roof.look)),
                       color: coachColor,
                       size: 124,
@@ -225,7 +270,7 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
                   ),
                 ),
                 IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _RoofPainter(light, paper)))),
-                IgnorePointer(child: moving((f) => _LanternsPainter(light, roof.lanterns, Map.of(_litAt), roof.water, rtl, f))),
+                IgnorePointer(child: moving((f) => _LanternsPainter(light, roof, Map.of(_litAt), rtl, f))),
               ],
             ],
           ),
@@ -595,17 +640,24 @@ class _RoofPainter extends CustomPainter {
 /// plant on the wall.
 class _LanternsPainter extends CustomPainter {
   final DayLight l;
-  final List<bool> on;
+  final Roof roof;
   final Map<int, int> litAt;
-  final int water;
   final bool rtl;
   final int frame;
-  _LanternsPainter(this.l, this.on, this.litAt, this.water, this.rtl, this.frame);
+  _LanternsPainter(this.l, this.roof, this.litAt, this.rtl, this.frame);
+
+  List<bool> get on => roof.lanterns;
+  int get water => roof.water;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, t = frame / 10;
     Offset rope(double u) => Offset(w * u, 10 + 22 * math.sin(math.pi * u));
+    // On a low strip they keep clear of the coach's face.
+    final low = size.height < SkyStrip.height, first = low ? 0.06 : 0.11, step = low ? 0.145 : 0.17;
+    double place(double i) => low
+        ? (rtl ? 1 - first - i * step : first + i * step)
+        : (rtl ? 0.87 - i * step : first + i * step);
     final line = Path()..moveTo(0, 10);
     for (var i = 1; i <= 25; i++) {
       line.lineTo(rope(i / 25).dx, rope(i / 25).dy);
@@ -618,16 +670,72 @@ class _LanternsPainter extends CustomPainter {
         ..color = _mix(_deep(l), Colors.white, l.stars * 0.5).withValues(alpha: 0.75),
     );
     for (var i = 0; i < on.length; i++) {
-      final at = rope(rtl ? 0.87 - i * 0.17 : 0.11 + i * 0.17);
+      final at = rope(place(i.toDouble()));
       canvas.save();
       canvas.translate(at.dx, at.dy);
       final age = litAt[i] == null ? null : (frame - litAt[i]!) / 14; // 0 to 1 while it's being lit
       final fresh = age != null && age >= 0 && age < 1;
       canvas.rotate(math.sin(t * 1.1 + i * 1.3) * (fresh ? 0.07 + 0.16 * (1 - age) : 0.07));
-      _lantern(canvas, on[i], t + i, fresh ? age : null);
+      roof.resting ? _flower(canvas, i) : _lantern(canvas, on[i], t + i, fresh ? age : null);
       canvas.restore();
     }
-    _plant(canvas, Offset(w * 0.10, size.height * _wallTop - 8), t);
+    if (roof.season != SeasonalEvent.none) {
+      for (var i = low ? 1 : 0; i < (low ? 5 : 6); i++) {
+        final at = rope(place(i - 0.5));
+        canvas.save();
+        canvas.translate(at.dx, at.dy);
+        canvas.rotate(math.sin(t * 1.4 + i * 1.9) * 0.12);
+        _ornament(canvas, i, t);
+        canvas.restore();
+      }
+    }
+    if (roof.plantAt case final x?) _plant(canvas, Offset(w * x, size.height * _wallTop - 8), t);
+  }
+
+  static const _petals = [Color(0xFFF0A8A4), Color(0xFFF7D3A0), Color(0xFFC9B3DE), Color(0xFFF3BFC9), Color(0xFFA9CDBE)];
+
+  /// A flower cut from paper, on a short thread.
+  void _flower(Canvas canvas, int i) {
+    const c = Offset(0, 17);
+    canvas.drawLine(Offset.zero, const Offset(0, 9), Paint()..color = _mix(_deep(l), Colors.white, 0.4)..strokeWidth = 1.2);
+    final petal = _mix(_petals[i % _petals.length], const Color(0xFF6A6C9A), l.stars * 0.35);
+    var p = Path();
+    for (var k = 0; k < 6; k++) {
+      p = _union(p, Path()..addOval(Rect.fromCircle(center: c + Offset.fromDirection(k * math.pi / 3 + i * 0.4, 5.6), radius: 4.6)));
+    }
+    _sheet(canvas, p, petal, from: const Offset(0, 1.5), moves: true);
+    canvas.drawCircle(c, 3.4, Paint()..color = const Color(0xFFFFE3A1));
+  }
+
+  /// The season's own small decoration, hung between the lanterns.
+  void _ornament(Canvas canvas, int i, double t) {
+    final gold = _mix(const Color(0xFFE2AE45), const Color(0xFFFFDD8A), l.stars);
+    void thread(double to) => canvas.drawLine(Offset.zero, Offset(0, to), Paint()..color = _mix(_deep(l), Colors.white, 0.4)..strokeWidth = 1);
+    Path star(Offset c, double r, int points) => Path()
+      ..addPolygon([
+        for (var k = 0; k < points * 2; k++) c + Offset.fromDirection(k * math.pi / points - math.pi / 2, k.isEven ? r : r * 0.5),
+      ], true);
+    switch (roof.season) {
+      case SeasonalEvent.none:
+        break;
+      case SeasonalEvent.eidFitr || SeasonalEvent.eidAdha:
+        const cloth = [Color(0xFFE58A6F), Color(0xFFF2C75C), Color(0xFF6FAE9A), Color(0xFF8FA6DB), Color(0xFFE79BB0)];
+        final flag = Path()..addPolygon(const [Offset(-7, 0), Offset(7, 0), Offset(0, 15)], true);
+        _sheet(canvas, flag, _mix(cloth[i % cloth.length], const Color(0xFF4A5388), l.stars * 0.35), from: const Offset(0, 1.5), moves: true);
+      case SeasonalEvent.dhulHijjah:
+        thread(8);
+        _sheet(canvas, star(const Offset(0, 14), 6.5, 8), gold, from: const Offset(0, 1.5), moves: true);
+      case SeasonalEvent.israMiraj || SeasonalEvent.lastTenNights:
+        thread(8);
+        final glow = 0.5 + 0.5 * math.sin(t * 2 + i * 2.1);
+        canvas.drawCircle(const Offset(0, 14), 11, Paint()..color = gold.withValues(alpha: 0.12 + 0.16 * glow * l.stars));
+        _sheet(canvas, star(const Offset(0, 14), 6.8, 5), gold, from: const Offset(0, 1.5), moves: true);
+      case SeasonalEvent.ramadan || SeasonalEvent.muharram:
+        thread(7);
+        i.isEven
+            ? _sheet(canvas, moonShape(const Offset(0, 14), 7, 6), gold, from: const Offset(0, 1.5), moves: true)
+            : _sheet(canvas, star(const Offset(0, 13), 5.6, 5), gold, from: const Offset(0, 1.5), moves: true);
+    }
   }
 
   void _lantern(Canvas canvas, bool lit, double t, double? age) {
@@ -693,7 +801,14 @@ class _LanternsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LanternsPainter old) =>
-      old.frame != frame || old.l != l || old.water != water || old.rtl != rtl || !listEquals(old.on, on);
+      old.frame != frame ||
+      old.l != l ||
+      old.water != water ||
+      old.rtl != rtl ||
+      old.roof.season != roof.season ||
+      old.roof.resting != roof.resting ||
+      old.roof.plantAt != roof.plantAt ||
+      !listEquals(old.on, on);
 }
 
 /// The lit part of the moon on [day] of the Hijri month: a thin crescent at

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../logic/ambience.dart';
 import '../../logic/day_light.dart';
 import '../../logic/seasonal_resolver.dart';
 import 'base.dart';
@@ -44,30 +45,17 @@ Rect _disc(Offset at, double r) => Rect.fromCenter(center: at, width: r * 48, he
 /// Five lanterns hang on the left wall, one for each prayer.
 Offset roomLantern(int i) => roomAt(0, 1.0 + i * 1.95, 7.1 - math.sin((i + 0.5) / 5 * math.pi) * 0.3);
 
-/// The time of year outside, for what stands on the floor.
-enum RoomWeather {
-  winter,
-  spring,
-  summer,
-  autumn;
-
-  static RoomWeather of(DateTime day) => switch (day.month) { 12 || 1 || 2 => winter, 3 || 4 || 5 => spring, 6 || 7 || 8 || 9 => summer, _ => autumn };
-}
-
-/// What the room is dressed up for. [resting] makes it softer without saying
-/// why: a screen can be seen by others.
-typedef RoomDress = ({SeasonalEvent season, bool friday, RoomWeather weather, bool resting});
-
-const plainDress = (season: SeasonalEvent.none, friday: false, weather: RoomWeather.autumn, resting: false);
-
 /// The still room: walls, floor and furniture.
 class RoomPainter extends CustomPainter {
-  final DayLight light;
+  /// The hour, the season and the rest of what the room is dressed up for.
+  /// Quiet days make it softer without saying why: a screen can be seen by others.
+  final Ambience around;
   final int hour, minute;
   final int water; // glasses today
   final double work, reading; // 0 to 1
-  final RoomDress dress;
-  const RoomPainter({this.dress = plainDress, required this.light, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0});
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0});
+
+  DayLight get light => around.light;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -202,7 +190,7 @@ class RoomPainter extends CustomPainter {
       ..clipPath(glass)
       ..drawRect(glass.getBounds(), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light.skyTop, light.skyLow]).createShader(glass.getBounds()));
     if (light.stars > 0.1) {
-      final many = dress.season == SeasonalEvent.lastTenNights || dress.season == SeasonalEvent.israMiraj;
+      final many = around.season == SeasonalEvent.lastTenNights || around.season == SeasonalEvent.israMiraj;
       for (final (x, z) in [(1.5, 6.5), (2.3, 5.8), (3.7, 6.6), (3.4, 5.2), (1.7, 5.1), if (many) ...[(1.3, 5.8), (2.0, 6.7), (2.8, 6.5), (3.2, 5.9), (3.9, 5.9), (2.2, 5.0)]]) {
         sparkle(plain, roomAt(x, 0, z), 3, const Color(0xFFFFEFC2).withValues(alpha: light.stars));
       }
@@ -343,7 +331,7 @@ class RoomPainter extends CustomPainter {
       c.drawPath(_poly([roomAt(a, 2.3, 0.45), roomAt(a + 0.14, 2.3, 0.68), roomAt(a + 0.28, 2.3, 0.45), roomAt(a + 0.14, 2.3, 0.22)]), fillP(i.isEven ? _gold : _cream));
     }
     c.drawPath(_flat(7.9, 0.75, 9.75, 2.1, 0.9), strokeP(_cream, 1.4));
-    if (!dress.resting) return;
+    if (!around.resting) return;
     // a soft blanket over it, down to the floor
     const wool = Color(0xFFE9B7BE);
     c
@@ -377,7 +365,7 @@ class RoomPainter extends CustomPainter {
   /// A framed picture over the counter for the days that have one.
   bool _picture(Canvas c) {
     const x0 = 5.15, x1 = 7.15, z0 = 4.1, z1 = 6.3;
-    final sky = switch (dress.season) {
+    final sky = switch (around.season) {
       SeasonalEvent.dhulHijjah || SeasonalEvent.eidAdha => const Color(0xFFF6D79A),
       SeasonalEvent.israMiraj => const Color(0xFF2F3670),
       SeasonalEvent.muharram => const Color(0xFF2F6B5A),
@@ -388,7 +376,7 @@ class RoomPainter extends CustomPainter {
     c
       ..drawPath(_alongX(0, x0, z0, x1, z1), fillP(_gold))
       ..drawPath(_alongX(0, x0 + 0.16, z0 + 0.16, x1 - 0.16, z1 - 0.16), fillP(sky));
-    switch (dress.season) {
+    switch (around.season) {
       case SeasonalEvent.israMiraj:
         // the Dome of the Rock under the stars
         final l = p(5.7, 5.05), r = p(6.6, 5.05), top = p(6.15, 5.85);
@@ -425,20 +413,20 @@ class RoomPainter extends CustomPainter {
   }
 
   void _dressUp(Canvas c, Canvas plain) {
-    final eid = dress.season == SeasonalEvent.eidFitr || dress.season == SeasonalEvent.eidAdha;
-    final ramadan = dress.season == SeasonalEvent.ramadan || dress.season == SeasonalEvent.lastTenNights;
+    final eid = around.eid;
+    final ramadan = around.season == SeasonalEvent.ramadan || around.season == SeasonalEvent.lastTenNights;
     if (eid || ramadan) _bunting(c, eid ? const [_red, _gold, _green, _blue, Color(0xFF8C6A9C)] : const [_gold, Color(0xFF55509A), _red]);
     if (ramadan) {
       _fanous(c, plain, roomAt(9.6, 3.0), 1.15);
-      if (dress.season == SeasonalEvent.lastTenNights) {
+      if (around.season == SeasonalEvent.lastTenNights) {
         _fanous(c, plain, roomAt(4.75, 5.95), 0.62);
         _fanous(c, plain, roomAt(1.1, 8.65), 0.62);
       }
     }
-    if (ramadan || dress.season == SeasonalEvent.eidFitr) _plate(c, roomAt(7.4, 4.6), ramadan ? const Color(0xFF7A4427) : const Color(0xFFD9A35C));
+    if (ramadan || around.season == SeasonalEvent.eidFitr) _plate(c, roomAt(7.4, 4.6), ramadan ? const Color(0xFF7A4427) : const Color(0xFFD9A35C));
     if (eid) _gift(c, roomAt(9.6, 3.1));
-    if (dress.season == SeasonalEvent.eidAdha) _sheep(c, roomAt(7.5, 4.9));
-    if (dress.friday) {
+    if (around.season == SeasonalEvent.eidAdha) _sheep(c, roomAt(7.5, 4.9));
+    if (around.friday) {
       _burner(c, roomBurner);
       // fresh flowers on the desk
       final at = roomAt(1.75, 1.35, 2.55);
@@ -448,19 +436,19 @@ class RoomPainter extends CustomPainter {
       }
       c.drawPath(_poly([at + const Offset(-4, -10), at + const Offset(4, -10), at + const Offset(5, 0), at + const Offset(-5, 0)]), fillP(_blue));
     }
-    if (roomTray(dress)) _tray(c, plain, roomAt(9.6, 3.1));
-    switch (dress.weather) {
-      case RoomWeather.winter:
+    if (roomTray(around)) _tray(c, plain, roomAt(9.6, 3.1));
+    switch (around.weather) {
+      case Weather.winter:
         _heater(c, plain, roomAt(4.6, 9.4));
-      case RoomWeather.spring:
+      case Weather.spring:
         final at = roomAt(4.6, 9.4);
         leaves(c, at + const Offset(0, -9), 0, 0.75);
         for (final (dx, dy, col) in const [(-9.0, -24.0, Color(0xFFE58A9B)), (9.0, -25.0, _gold), (0.0, -30.0, Color(0xFFE58A9B))]) {
           flower(c, at + Offset(dx, dy), 4.2, col);
         }
         c.drawPath(_poly([at + const Offset(-8, -11), at + const Offset(8, -11), at + const Offset(5.5, 2), at + const Offset(-5.5, 2)]), fillP(_blue));
-      case RoomWeather.summer: // the fan turns, so it's drawn with what moves
-      case RoomWeather.autumn:
+      case Weather.summer: // the fan turns, so it's drawn with what moves
+      case Weather.autumn:
         break;
     }
   }
@@ -674,14 +662,14 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.dress != dress || old.light != light || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading;
 }
 
 final roomCat = roomAt(9.0, 4.4);
 
 /// Quiet days have a little table by the seat, unless a feast already put
 /// something there.
-bool roomTray(RoomDress d) => d.resting && !const [SeasonalEvent.ramadan, SeasonalEvent.lastTenNights, SeasonalEvent.eidFitr, SeasonalEvent.eidAdha].contains(d.season);
+bool roomTray(Ambience d) => d.resting && !const [SeasonalEvent.ramadan, SeasonalEvent.lastTenNights, SeasonalEvent.eidFitr, SeasonalEvent.eidAdha].contains(d.season);
 
 /// Where Friday's incense stands.
 final roomBurner = roomAt(4.75, 5.95);
@@ -714,24 +702,24 @@ void leaves(Canvas c, Offset at, double sway, [double k = 1]) {
 /// cat.
 class RoomLifePainter extends CustomPainter {
   final List<bool> lanterns; // Fajr first
-  final double night; // 0 to 1
   final int frame;
-  final bool steam; // the kettle is on
   final double? petted; // 0 to 1 after the cat was stroked
-  final RoomDress dress;
-  const RoomLifePainter({this.steam = true, this.petted, this.dress = plainDress, required this.lanterns, required this.night, required this.frame});
+  final Ambience around;
+  const RoomLifePainter({required this.around, required this.lanterns, required this.frame, this.petted});
+
+  double get night => around.light.stars;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / roomSize.width);
     final c = CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: (frame ~/ 2) % 3);
-    final t = frame / 10 * (dress.resting ? 0.6 : 1); // quiet days are slower
+    final t = frame / 10 * around.pace;
     leaves(c, roomAt(0.6, 2.3, 4.9), math.sin(t * 0.8) * 0.05);
     leaves(c, roomAt(0.75, 9.3) + const Offset(0, -13), math.sin(t * 0.7 + 1) * 0.06, 1.5);
-    if (dress.season == SeasonalEvent.eidFitr) _balloons(c, t);
-    if (dress.weather == RoomWeather.summer) _fan(c, roomAt(4.6, 9.4), t);
-    if (roomTray(dress)) {
+    if (around.season == SeasonalEvent.eidFitr) _balloons(c, t);
+    if (around.weather == Weather.summer) _fan(c, roomAt(4.6, 9.4), t);
+    if (roomTray(around)) {
       final flame = roomAt(9.6, 3.1) + const Offset(-7, -28);
       canvas.drawPath(
           Path()
@@ -743,7 +731,7 @@ class RoomLifePainter extends CustomPainter {
     }
     for (var i = 0; i < lanterns.length; i++) {
       // Fajr hangs nearest the reader's right, where Arabic starts
-      _lantern(canvas, c, roomLantern(i), lanterns[i] || dress.resting, t + i, dress.resting && !lanterns[i] ? 0.45 : 1);
+      _lantern(canvas, c, roomLantern(i), lanterns[i] || around.resting, t + i, around.resting && !lanterns[i] ? 0.45 : 1);
     }
     void smoke(Offset from, double high, Color color) {
       for (var i = 0; i < 2; i++) {
@@ -757,10 +745,9 @@ class RoomLifePainter extends CustomPainter {
       }
     }
 
-    if (steam) smoke(roomAt(5.55, 0.65, 2.75) + const Offset(-15, -14), 17, Colors.white);
-    if (dress.friday) smoke(roomBurner + const Offset(0, -19), 26, const Color(0xFF9A93A6));
+    if (!around.fasting) smoke(roomAt(5.55, 0.65, 2.75) + const Offset(-15, -14), 17, Colors.white);
+    if (around.friday) smoke(roomBurner + const Offset(0, -19), 26, const Color(0xFF9A93A6));
     _cat(c, roomCat, t);
-    _drift(canvas, t);
     canvas.restore();
   }
 
@@ -792,30 +779,6 @@ class RoomLifePainter extends CustomPainter {
     c
       ..drawCircle(hub, 13.5, strokeP(const Color(0xFF6B7686), 1.5))
       ..drawCircle(hub, 2.4, fillP(_red));
-  }
-
-  /// Dust in the sunlight by day; by night little lights, more of them in the
-  /// last ten nights; petals on quiet days.
-  void _drift(Canvas plain, double t) {
-    final many = dress.season == SeasonalEvent.lastTenNights ? 16 : 9;
-    for (var i = 0; i < many; i++) {
-      final u = (t * 0.035 * (1 + i % 3 * 0.4) + i * 0.137) % 1, show = math.sin(u * math.pi);
-      final x = 1.2 + (i * 2.71) % 7.6 + math.sin(t * 0.5 + i) * 0.35, y = 1.8 + (i * 1.93) % 6.2;
-      if (dress.resting) {
-        final at = roomAt(x, y, 5.5 * (1 - u));
-        plain
-          ..save()
-          ..translate(at.dx, at.dy)
-          ..rotate(t * 0.7 + i)
-          ..drawOval(Rect.fromCenter(center: Offset.zero, width: 6, height: 3.4), Paint()..color = const Color(0xFFE58A9B).withValues(alpha: 0.75 * show))
-          ..restore();
-        continue;
-      }
-      final at = roomAt(x, y, 0.8 + u * 4);
-      final colour = Color.lerp(const Color(0xFFFFFFFF), const Color(0xFFFFD86B), night)!;
-      if (night > 0.5) glow(plain, at, 7, colour, show * (0.7 + 0.3 * math.sin(t * 3 + i)));
-      plain.drawCircle(at, 1.3, Paint()..color = colour.withValues(alpha: 0.85 * show));
-    }
   }
 
   void _lantern(Canvas plain, Canvas c, Offset at, bool on, double t, double strength) {
@@ -873,5 +836,5 @@ class RoomLifePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.steam != steam || old.petted != petted || old.dress != dress || old.night != night || old.lanterns != lanterns;
+  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.petted != petted || old.around != around || old.lanterns != lanterns;
 }

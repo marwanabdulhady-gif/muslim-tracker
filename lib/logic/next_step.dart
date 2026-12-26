@@ -54,6 +54,7 @@ List<NextStep> findNextSteps({
   Set<String>? habits,
   List<Insight> insights = const [],
   List<HabitTime> mine = const [],
+  bool fasting = false,
 }) {
   final kid = role == UserRole.child;
   bool on(String habit) => kid || habits == null || habits.contains(habit);
@@ -102,7 +103,7 @@ List<NextStep> findNextSteps({
     }
   }
 
-  if (on('water') && waterPace(now) - today.waterIntake >= 2) {
+  if (on('water') && !fasting && waterPace(now) - today.waterIntake >= 2) {
     out.add(NextStep('water', '💧', 'nsWater',
         args: {'n': today.waterIntake}, action: const CoachAction(StepAction.addWater, 'nsAddCup', ''), weight: 60));
   }

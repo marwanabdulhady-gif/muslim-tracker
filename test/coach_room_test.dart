@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/data/cities.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/logic/ambience.dart';
 import 'package:muslim_leader/logic/day_light.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/logic/seasonal_resolver.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
@@ -121,16 +124,11 @@ void main() {
   });
 
   test('nobody drinks while the fast is on', () {
-    for (final part in DayPart.values) {
-      final day = const [DayPart.fajr, DayPart.duha, DayPart.dhuhr, DayPart.asr].contains(part);
-      expect(fastingHours(SeasonalEvent.ramadan, part), day);
-      expect(fastingHours(SeasonalEvent.lastTenNights, part), day);
-      expect(fastingHours(SeasonalEvent.eidFitr, part), isFalse);
-    }
+    final light = DayLight.at(PrayerSchedule.of(cityById(null), DateTime(2027, 2, 15)), DateTime(2027, 2, 15, 11));
     for (final corner in RoomCorner.values) {
-      expect(corner.moodIn(fasting: true, resting: false), isNot(anyOf(CoachMood.tea, CoachMood.water, CoachMood.dates)));
+      expect(corner.moodIn(Ambience(light: light, fasting: true)), isNot(anyOf(CoachMood.tea, CoachMood.water, CoachMood.dates)));
     }
-    expect(RoomCorner.water.moodIn(fasting: true, resting: true), CoachMood.water);
+    expect(RoomCorner.water.moodIn(Ambience(light: light, resting: true)), CoachMood.water);
   });
 
   testWidgets('rest days are gentle, and never say why', (t) async {
