@@ -5,7 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart' show fardPrayers;
 import '../logic/make_up.dart';
+import '../logic/prayer_schedule.dart' show timeProvider;
+import '../logic/rest_days.dart';
+import '../models/user_role.dart';
+import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
+import '../providers/rukhsah_provider.dart';
+import '../providers/seasonal_provider.dart' show hijriOffsetProvider;
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -30,6 +36,12 @@ const _datesColor = Color(0xFF4F9C95);
   final paint = lanternPainter(lanternGlass[i]);
   return ((canvas, size, t, done, c) => paint(canvas, size, t, 1, c), lanternGlass[i]); // always lit: no lamp is out here
 }
+
+/// Fasts of Ramadan her days of rest already added up. They're counted there
+/// and only shown here, so nobody writes them twice.
+final _owedProvider = Provider<int>((ref) => ref.watch(userRoleProvider) != UserRole.adultFemale
+    ? 0
+    : ref.watch(restDaysProvider).owed(ref.watch(timeProvider), offset: ref.watch(hijriOffsetProvider)));
 
 String _name(AppLocalizations l10n, String kind) => l10n.get(kind == MakeUp.fasting ? 'mkFasting' : kind);
 
@@ -76,12 +88,24 @@ class MakeUpScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final log = ref.watch(makeUpProvider), her = ref.watch(speaksToHerProvider);
-    final open = [for (final k in MakeUp.kinds) if (log.leftOf(k) > 0) k];
+    final owed = ref.watch(_owedProvider);
+    int left(String k) => log.leftOf(k) + (k == MakeUp.fasting ? owed : 0);
+    final open = [for (final k in MakeUp.kinds) if (left(k) > 0) k];
 
     void one(String kind) {
       HapticFeedback.lightImpact();
       PaperSounds.play(PaperSound.check);
-      final back = ref.read(makeUpProvider.notifier).one(kind);
+      final VoidCallback back;
+      if (kind == MakeUp.fasting && owed > 0) {
+        final days = ref.read(restDaysProvider.notifier);
+        void add(int n) => days.put(RestDays.saved().makeUp(n));
+        add(1);
+        back = () {
+          if (days.mounted) add(-1); // also once the page is closed
+        };
+      } else {
+        back = ref.read(makeUpProvider.notifier).one(kind);
+      }
       offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('mkWritten', {'k': _name(l10n, kind)}), back);
     }
 
@@ -111,7 +135,7 @@ class MakeUpScreen extends ConsumerWidget {
                     look: _look(k),
                     seed: MakeUp.kinds.indexOf(k),
                     label: _name(l10n, k),
-                    line: l10n.fmt('mkLeft', {'n': log.leftOf(k)}),
+                    line: l10n.fmt('mkLeft', {'n': left(k)}),
                     button: l10n.get(k == MakeUp.fasting ? 'mkOneDay' : 'mkOne'),
                     onTap: () => one(k),
                   ),
@@ -181,6 +205,10 @@ class _NumbersState extends ConsumerState<_Numbers> {
         padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(l10n.get('mkAbout', her: ref.watch(speaksToHerProvider)), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.4)),
+          if (ref.watch(_owedProvider) case final n when n > 0) ...[
+            const SizedBox(height: 6),
+            Text(l10n.fmt('mkOwed', {'n': n}), textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.4)),
+          ],
           const SizedBox(height: 10),
           for (final k in MakeUp.kinds)
             Row(children: [

@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/held_back.dart';
 import 'package:muslim_leader/logic/make_up.dart';
+import 'package:muslim_leader/logic/rest_days.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/screens/make_up_screen.dart';
@@ -132,6 +133,26 @@ void main() {
     await tap(t, 'تراجع');
     expect(find.text('باقي 3'), findsOneWidget);
     expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('fasts her days of rest added up are shown, not written again', (t) async {
+    Hive.box('settings').put(RestDays.key, const RestDays(madeUp: -2).encode()); // two, added by hand
+    MakeUpNotifier('guest').write(MakeUp.fasting, 1);
+    await open(t, const MakeUpScreen(), role: UserRole.adultFemale);
+    expect(find.text('باقي 3'), findsOneWidget);
+    await tap(t, 'صمت يوم');
+    expect((RestDays.saved().madeUp, MakeUpNotifier('guest').state.leftOf(MakeUp.fasting)), (-1, 1));
+    await tap(t, 'تراجع');
+    expect(RestDays.saved().madeUp, -2);
+    await tap(t, 'صمت يوم');
+    await tap(t, 'صمت يوم');
+    await tap(t, 'صمت يوم');
+    expect((RestDays.saved().madeUp, MakeUpNotifier('guest').state.leftOf(MakeUp.fasting)), (0, 0));
+    expect(t.takeException(), isNull);
+    await close(t);
+    await open(t, const MakeUpScreen());
+    expect(find.text('صمت يوم'), findsNothing);
     await close(t);
   });
 }
