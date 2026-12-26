@@ -26,6 +26,7 @@ import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
+import '../widgets/quran/recitation_card.dart';
 import '../widgets/fitness/fitness_widgets.dart';
 import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
@@ -342,6 +343,8 @@ class AdultFactory implements SectionFactory {
           ),
           const SizedBox(height: 16),
           SalawatCounter(color: c),
+          const SizedBox(height: 16),
+          const RecitationCard(),
         ],
       ),
     );
@@ -386,9 +389,15 @@ class AdultFactory implements SectionFactory {
         yesterday.mainTask.trim().isNotEmpty &&
         yesterday.mainTask.trim() == data.mainTask.trim();
     bool todoCarried(String k) => yesterday?.roleSpecificTasks[k] == false;
-    void moved() => ScaffoldMessenger.of(context)
+    void moved({VoidCallback? undo}) => ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('↪ ${l10n.get('movedToTomorrow')}')));
+      ..showSnackBar(SnackBar(
+        duration: Duration(seconds: undo == null ? 4 : 6),
+        content: Text('↪ ${l10n.get('movedToTomorrow')}'),
+        action: undo == null
+            ? null
+            : SnackBarAction(label: l10n.get('undo'), onPressed: undo),
+      ));
     final done = (data.mainTaskCompleted ? 1 : 0) + custom.where((e) => e.value).length;
     final total = 1 + custom.length;
 
@@ -461,8 +470,9 @@ class AdultFactory implements SectionFactory {
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
                       onPressed: () async {
+                        final text = data.mainTask;
                         await notifier.moveMainTaskToTomorrow();
-                        moved();
+                        moved(undo: () => notifier.updateMainTask(text));
                       },
                       icon: const Text('↪'),
                       label: Text(l10n.get('moveToTomorrow'),
@@ -488,12 +498,28 @@ class AdultFactory implements SectionFactory {
                   color: c,
                   carried: todoCarried(e.key),
                   onToggle: () => notifier.updateRoleTask(e.key, !e.value),
-                  onDelete: () => notifier.removeRoleTask(e.key),
+                  onDelete: () {
+                    final label = e.key;
+                    final wasDone = e.value;
+                    notifier.removeRoleTask(label);
+                    // Grandmother test: deleting a to-do is reversible.
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
+                        duration: const Duration(seconds: 6),
+                        content: Text(l10n.fmt('taskRemoved', {'t': label})),
+                        action: SnackBarAction(
+                          label: l10n.get('undo'),
+                          onPressed: () => notifier.updateRoleTask(label, wasDone),
+                        ),
+                      ));
+                  },
                   onMove: e.value
                       ? null
                       : () async {
-                          await notifier.moveTodoToTomorrow(e.key);
-                          moved();
+                          final label = e.key;
+                          await notifier.moveTodoToTomorrow(label);
+                          moved(undo: () => notifier.updateRoleTask(label, false));
                         },
                 )),
           const SizedBox(height: 6),

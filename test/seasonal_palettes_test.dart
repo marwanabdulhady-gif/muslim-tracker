@@ -134,4 +134,73 @@ void main() {
       }
     });
   });
+
+  group('Seasonal intensity (deeper themes)', () {
+    test('ramadan ramps up through the month', () {
+      final d1 = seasonalIntensity(SeasonalEvent.ramadan, const SeasonalPhase(hijriMonth: 9, hijriDay: 1));
+      final d10 = seasonalIntensity(SeasonalEvent.ramadan, const SeasonalPhase(hijriMonth: 9, hijriDay: 10));
+      final d20 = seasonalIntensity(SeasonalEvent.ramadan, const SeasonalPhase(hijriMonth: 9, hijriDay: 20));
+      expect(d1, lessThan(d10));
+      expect(d10, lessThan(d20));
+      expect(d20, lessThanOrEqualTo(1.0));
+    });
+
+    test('last ten: odd nights glow brighter than even', () {
+      const odd = SeasonalPhase(hijriMonth: 9, hijriDay: 27, oddNight: true);
+      const even = SeasonalPhase(hijriMonth: 9, hijriDay: 26, oddNight: false);
+      expect(
+        seasonalIntensity(SeasonalEvent.lastTenNights, odd),
+        greaterThan(seasonalIntensity(SeasonalEvent.lastTenNights, even)),
+      );
+    });
+
+    test('none season is zero, isra miraj is full', () {
+      expect(seasonalIntensity(SeasonalEvent.none, SeasonalPhase.none), 0);
+      expect(seasonalIntensity(SeasonalEvent.israMiraj, SeasonalPhase.none), 1.0);
+    });
+
+    test('theme decor carries intensity and oddNight', () {
+      const phase = SeasonalPhase(hijriMonth: 9, hijriDay: 27, oddNight: true);
+      final theme = AppThemes.getTheme(
+        UserRole.adultMale,
+        season: SeasonalEvent.lastTenNights,
+        phase: phase,
+      );
+      final decor = theme.extension<SeasonalDecor>()!;
+      expect(decor.intensity, greaterThan(0.8));
+      expect(decor.oddNight, isTrue);
+    });
+  });
+
+  group('Grandmother + adhan l10n coverage', () {
+    test('new keys exist in both locales', () {
+      final ar = AppLocalizations(const Locale('ar'));
+      final en = AppLocalizations(const Locale('en'));
+      for (final key in [
+        'notifAdhanTitle',
+        'notifAdhanBody',
+        'adhanReminders',
+        'habitHidden',
+        'taskRemoved',
+        'todayStepTitle',
+        'todayStepTap',
+        'todayStepDone',
+        'recitationTitle',
+        'recitationSub',
+        'recitationPlay',
+        'recitationPause',
+        'recitationMore',
+        'recitationNeedsNet',
+        'recitationNeedsNetNote',
+      ]) {
+        // get() falls back to the key itself — so assert the real string exists.
+        expect(ar.get(key), isNot(key), reason: 'ar $key missing');
+        expect(en.get(key), isNot(key), reason: 'en $key missing');
+        expect(ar.get(key), isNotEmpty, reason: 'ar $key');
+        expect(en.get(key), isNotEmpty, reason: 'en $key');
+      }
+      expect(en.get('notifAdhanTitle'), contains('{p}'));
+      expect(ar.get('notifAdhanTitle'), contains('{p}'));
+    });
+  });
 }

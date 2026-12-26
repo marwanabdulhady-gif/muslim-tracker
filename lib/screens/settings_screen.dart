@@ -85,11 +85,31 @@ class SettingsScreen extends ConsumerWidget {
           subtitle: l10n.get('myHabitsSub'),
           emoji: '✅',
           color: p.pen,
-          child: HabitGrid(
-            metas: HabitMeta.forRole(female: role == UserRole.adultFemale),
-            selected: ref.watch(habitsProvider),
-            onToggle: ref.read(habitsProvider.notifier).toggle,
-          ),
+          child: Builder(builder: (context) {
+            final selected = ref.watch(habitsProvider);
+            return HabitGrid(
+              metas: HabitMeta.forRole(female: role == UserRole.adultFemale),
+              selected: selected,
+              onToggle: (id) {
+                if (id == 'prayer') return;
+                final wasOn = selected.contains(id);
+                ref.read(habitsProvider.notifier).toggle(id);
+                // Grandmother test: hiding a habit is reversible, and says so.
+                if (wasOn) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(
+                      duration: const Duration(seconds: 6),
+                      content: Text(l10n.fmt('habitHidden', {'h': l10n.get('habit_$id')})),
+                      action: SnackBarAction(
+                        label: l10n.get('undo'),
+                        onPressed: () => ref.read(habitsProvider.notifier).toggle(id),
+                      ),
+                    ));
+                }
+              },
+            );
+          }),
         ),
       ],
       const SizedBox(height: 26),

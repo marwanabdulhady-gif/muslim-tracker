@@ -210,6 +210,36 @@ class SeasonalDress {
   }
 }
 
+/// How strongly the ornament should glow / fill (0..1) for this phase.
+/// Pure function so tests can pin the curve without painting.
+double seasonalIntensity(SeasonalEvent event, SeasonalPhase? phase) {
+  double clamp01(num v) => v.toDouble().clamp(0.0, 1.0).toDouble();
+  switch (event) {
+    case SeasonalEvent.none:
+      return 0;
+    case SeasonalEvent.ramadan:
+      final d = (phase?.ramadanDay ?? 1).clamp(1, 20).toInt();
+      return clamp01(0.35 + (d / 20) * 0.5);
+    case SeasonalEvent.lastTenNights:
+      final n = (phase?.lastTenNight ?? 21).clamp(21, 30).toInt();
+      var v = 0.7 + ((n - 21) / 9) * 0.25;
+      if (phase?.oddNight == true) v += 0.15;
+      return clamp01(v);
+    case SeasonalEvent.eidFitr:
+    case SeasonalEvent.eidAdha:
+      return 0.9;
+    case SeasonalEvent.dhulHijjah:
+      final d = (phase?.hijriDay ?? 1).clamp(1, 9).toInt();
+      return clamp01(0.4 + d / 9 * 0.5 + (phase?.isArafah == true ? 0.1 : 0.0));
+    case SeasonalEvent.muharram:
+      final d = (phase?.hijriDay ?? 1).clamp(1, 10).toInt();
+      final v = 0.9 - (d - 1) * 0.05;
+      return v.clamp(0.4, 1.0).toDouble();
+    case SeasonalEvent.israMiraj:
+      return 1.0;
+  }
+}
+
 /// Which ornament to draw. All vector / CustomPainter — no image assets.
 enum SeasonalOrnament {
   none,
@@ -234,6 +264,8 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
     required this.isSeasonal,
     this.isArafah = false,
     this.tashreeqDay = false,
+    this.intensity = 0,
+    this.oddNight = false,
   });
 
   final SeasonalEvent event;
@@ -243,6 +275,12 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
   final bool isSeasonal;
   final bool isArafah;
   final bool tashreeqDay;
+
+  /// 0..1 — how far into the season we are (lanterns light up, stars multiply).
+  final double intensity;
+
+  /// Odd night of the last ten — ornaments glow a little brighter.
+  final bool oddNight;
 
   static const plain = SeasonalDecor(
     event: SeasonalEvent.none,
@@ -267,6 +305,8 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
     bool? isSeasonal,
     bool? isArafah,
     bool? tashreeqDay,
+    double? intensity,
+    bool? oddNight,
   }) =>
       SeasonalDecor(
         event: event ?? this.event,
@@ -276,6 +316,8 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
         isSeasonal: isSeasonal ?? this.isSeasonal,
         isArafah: isArafah ?? this.isArafah,
         tashreeqDay: tashreeqDay ?? this.tashreeqDay,
+        intensity: intensity ?? this.intensity,
+        oddNight: oddNight ?? this.oddNight,
       );
 
   @override
@@ -289,6 +331,8 @@ class SeasonalDecor extends ThemeExtension<SeasonalDecor> {
       isSeasonal: t < 0.5 ? isSeasonal : other.isSeasonal,
       isArafah: t < 0.5 ? isArafah : other.isArafah,
       tashreeqDay: t < 0.5 ? tashreeqDay : other.tashreeqDay,
+      intensity: intensity + (other.intensity - intensity) * t,
+      oddNight: t < 0.5 ? oddNight : other.oddNight,
     );
   }
 }

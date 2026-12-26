@@ -582,3 +582,51 @@ Muhasabah prompts أعمق · 30-day consistency UI · khushoo · riya mode · p
 - تعليق analyze صار يطبع **error/warning أولاً** ثم tail — لأن `tail -n 120` كان يخفي التحذيرات وسط معلومات deprecation.
 - `actionTextStyle` غير موجود على `SnackBarThemeData` في Flutter الحالي → أُزيل، واللون عبر `SnackBarAction.textColor`.
 - بعد ذلك: analyze أخضر · 199/200 tests — سقوط واحد = سطر تونسي طويل بلا «شنوة» → أُصلح النص والاختبار.
+
+---
+
+## 22) دمج #32 + undo الجدة + أذان صامت + تعميق المواسم (2026-12-25)
+
+### 22.1 دمج
+- **PR #32 اتدمج في `main`** (`54baa4a`) — checks + build SUCCESS، `mergeStateStatus=CLEAN`.
+
+### 22.2 Grandmother UX — تكملة
+| بند | تفاصيل |
+|---|---|
+| **إخفاء عادة** | SnackBar 6ث + «تراجع» يرجّعها (`habitHidden`) |
+| **حذف to-do** | SnackBar + تراجع يعيد النص وحالة الإنجاز (`taskRemoved`) |
+| **نقل مهمة لبكرة** | SnackBar + تراجع يعيد النص لليوم |
+| **تركيز النهارده** | `TodayStepStrip` تحت `NextPrayerCard` — زر كبير ≥56dp: فتح ← ضغطة ← تم |
+
+### 22.3 أخف أذان (بدون صوت = بدون حجم)
+- كان قناة `adhan_channel` بتتتعمل **من غير ما يتجدول عليها أي إشعار**.
+- دلوقتي مع `remindPrayers`:
+  1. **عند وقت الصلاة بالظبط** → إشعار `adhan_channel` صامت + اهتزاز (`notifAdhanTitle/Body`)
+  2. **بعد 20 دقيقة** → «صلّيت {p}؟» زي الأول
+- جاهز لملف صوت لاحقًا (تعليق في `notification_service.dart` + لازم مسح القناة مرة عشان أندرويد يغيّر الصوت).
+
+### 22.4 تعميق ثيمات المواسم
+- `SeasonalDecor.intensity` (0..1) + `oddNight` — من `seasonalIntensity(event, phase)`
+- رمضان يصعد من ليلة 1→20 · العشر الأواخر +15% في الليالي الفردية
+- الرسام: توهّج أكبر + نجوم أكثر + فوانيس أضواء مع عمق الشهر
+
+### 22.5 اختبارات
+- intensity ramp + odd-night boost + theme decor flags
+- تغطية مفاتيح l10n الجديدة ar/en (get() يرجّع المفتاح لو ناقص — الاختبار بيتأكد `isNot(key)`)
+
+---
+
+## 23) أخف تلاوة — stream من mp3quran (2026-12-25)
+
+| بند | تفاصيل |
+|---|---|
+| **السبب** | tilawa/ONZX = 25–68 MB — مؤجّل؛ المطلوب أخف مسار |
+| **المصدر** | mp3quran.net API v3 — عام، بدون مفتاح. URL = `{server}{NNN}.mp3` |
+| **الحجم في APK** | ~0 (لا ملفات صوت) + `just_audio` فقط |
+| **القراء الافتراضيون** | العفاسي · الحصري · الغامدي · عبد الباسط (murattal، 114 سورة) |
+| **الجدّة** | 4 chips سور قصيرة أولًا (الفاتحة، الإخلاص، الفلق، الناس…) + زر ≥52dp + ملاحظة «يحتاج نت» |
+| **الشبكة** | HTTPS فقط (موجود أصلًا) · fallback لأسماء السور الـ builtin لو API وقع |
+| **حدود مقصودة** | سورة واحدة في المرة · بدون تنزيل · بدون إشعارات وسائط · بدون background playback |
+| **ملفات** | `logic/recitation.dart` · `widgets/quran/recitation_card.dart` · `test/recitation_test.dart` |
+| **إذن الاستخدام** | موقع mp3quran يذكر أن المادة والروابط متاحة لأي مطوّر — النسخ والمصدر ظاهر في الكارت |
+| **للطفل** | نفس `RecitationCard` داخل قسم القرآن في `child_factory` — السماع مناسب للصغير |

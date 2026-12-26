@@ -13,6 +13,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/dashboard/hero_header.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
+import '../widgets/dashboard/today_step_strip.dart';
 import '../widgets/dashboard/saved_days_note.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
@@ -47,6 +48,7 @@ class DashboardScreen extends ConsumerWidget {
 
     final top = <Widget>[
       if (adult) const NextPrayerCard(),
+      if (adult) ...[const SizedBox(height: 12), const TodayStepStrip()],
       if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
     ];
 

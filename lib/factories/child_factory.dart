@@ -21,6 +21,7 @@ import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import '../widgets/quran/recitation_card.dart';
 import 'section_factory.dart';
 
 /// The children's journal: a sticker book with big tiles, marker colors,
@@ -203,6 +204,8 @@ class ChildFactory implements SectionFactory {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          const RecitationCard(),
         ],
       ),
     );

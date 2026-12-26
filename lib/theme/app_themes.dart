@@ -233,6 +233,8 @@ class AppThemes {
       isSeasonal: season != SeasonalEvent.none,
       isArafah: phase?.isArafah ?? false,
       tashreeqDay: phase?.tashreeqDay ?? false,
+      intensity: seasonalIntensity(season, phase),
+      oddNight: phase?.oddNight ?? false,
     );
 
     return ThemeData(

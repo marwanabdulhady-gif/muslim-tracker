@@ -12,6 +12,8 @@ class SeasonalOrnamentPainter extends CustomPainter {
     this.accent,
     this.isArafah = false,
     this.tashreeqDay = false,
+    this.intensity = 0.5,
+    this.oddNight = false,
   });
 
   final SeasonalOrnament ornament;
@@ -23,6 +25,12 @@ class SeasonalOrnamentPainter extends CustomPainter {
   /// 0..1 — e.g. how much of today's plan is done (lights up lanterns).
   final double progress;
 
+  /// 0..1 — day-of-season ramp (more stars / brighter glow as the month deepens).
+  final double intensity;
+
+  /// Odd night of the last ten — extra glow around the motif.
+  final bool oddNight;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (ornament == SeasonalOrnament.none) return;
@@ -30,11 +38,17 @@ class SeasonalOrnamentPainter extends CustomPainter {
     final center = Offset(size.width * 0.82, size.height * 0.48);
     final r = (size.shortestSide * 0.24).clamp(10.0, 28.0);
 
-    // Soft glow behind the motif.
+    // Soft glow behind the motif — grows with the season (and on odd nights).
+    final glowBoost = oddNight ? 1.35 : 1.0;
+    final glowAlpha = ((0.55 + intensity * 0.45) * glowBoost).clamp(0.0, 1.0).toDouble();
+    final glowSigma = (10 + intensity * 10 + (oddNight ? 4.0 : 0.0)).toDouble();
     final glowPaint = Paint()
-      ..color = glow
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
-    canvas.drawCircle(center, r * 1.6, glowPaint);
+      ..color = glow.withValues(alpha: glowAlpha)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, glowSigma);
+    canvas.drawCircle(center, r * (1.4 + intensity * 0.6), glowPaint);
+
+    // More stars as the season deepens.
+    final extraStars = (intensity * 6).round() + (oddNight ? 2 : 0);
 
     switch (ornament) {
       case SeasonalOrnament.none:
@@ -42,12 +56,12 @@ class SeasonalOrnamentPainter extends CustomPainter {
 
       case SeasonalOrnament.crescentStars:
         _crescent(canvas, center, r, gold);
-        _stars(canvas, size, gold, count: 7);
+        _stars(canvas, size, gold, count: 7 + extraStars);
         break;
 
       case SeasonalOrnament.lanterns:
-        _lanternRow(canvas, size, gold, lit: progress);
-        _stars(canvas, size, gold, count: 5);
+        _lanternRow(canvas, size, gold, lit: (progress + intensity * 0.25).clamp(0.0, 1.0).toDouble());
+        _stars(canvas, size, gold, count: 5 + extraStars);
         break;
 
       case SeasonalOrnament.eidFitr:
@@ -201,7 +215,9 @@ class SeasonalOrnamentPainter extends CustomPainter {
       old.progress != progress ||
       old.accent != accent ||
       old.isArafah != isArafah ||
-      old.tashreeqDay != tashreeqDay;
+      old.tashreeqDay != tashreeqDay ||
+      old.intensity != intensity ||
+      old.oddNight != oddNight;
 }
 
 /// Tiny deterministic star placement so repaints don't shimmer.
@@ -239,6 +255,8 @@ class SeasonalOrnamentLayer extends StatelessWidget {
                   progress: progress,
                   isArafah: decor.isArafah,
                   tashreeqDay: decor.tashreeqDay,
+                  intensity: decor.intensity,
+                  oddNight: decor.oddNight,
                 ),
               ),
             ),
