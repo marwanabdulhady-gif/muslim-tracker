@@ -33,7 +33,8 @@ const gardenColor = Color(0xFF4C8250);
 
 /// The garden itself, as wide as it's given.
 class GardenView extends ConsumerWidget {
-  const GardenView({super.key});
+  final int shown; // of the trees, with room left at the end of the hedge
+  const GardenView({super.key, this.shown = GardenPainter.most});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +51,7 @@ class GardenView extends ConsumerWidget {
               hand: (c) => CrayonCanvas(c, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0),
               plots: plots,
               trees: [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i)],
+              shown: shown,
               rtl: Directionality.of(context) == TextDirection.rtl,
             ),
           ),

@@ -13,11 +13,13 @@ import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/companion/coach_moment.dart';
 import '../widgets/garden/garden_card.dart';
+import '../widgets/garden/garden_scene.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart' show CoachMood;
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/garden_plants.dart';
 import '../widgets/journal/paper.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/picture_card.dart';
 import '../widgets/ui/quote_card.dart';
@@ -59,22 +61,22 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
     Text line(String text) => Text(text, textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.5));
     Text head(String key) => Text(l10n.get(key, her: her), textAlign: TextAlign.center, style: context.text.headlineSmall?.copyWith(color: p.ink));
 
+    final justPlanted = _planted != null && steps.now == null && steps.planted.isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.get('gardenTitle'))),
-      body: SingleChildScrollView(
-        child: PaperBackground(
+      body: Airy(child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (!justPlanted) const GardenScene(),
+          PaperBackground(
           kind: PaperKind.ruled,
           margin: false,
           child: Container(
             constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height),
             padding: const EdgeInsets.fromLTRB(AppSpace.page, 12, AppSpace.page, 60),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (_planted case final kind? when steps.now == null && steps.planted.isNotEmpty)
-                ..._justPlanted(kind, steps, line)
+              if (justPlanted)
+                ..._justPlanted(_planted!, steps, line)
               else ...[
-                const Center(child: CoachPicture(CoachScene.hello, size: 150, doing: CoachMood.pour)),
-                const GardenView(),
-                const SizedBox(height: 8),
                 Text(gardenCount(l10n, ref.watch(gardenProvider)), textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),
                 const SizedBox(height: 4),
                 line(l10n.get('gardenHint')),
@@ -105,7 +107,8 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
             ]),
           ),
         ),
-      ),
+        ]),
+      )),
     );
   }
 

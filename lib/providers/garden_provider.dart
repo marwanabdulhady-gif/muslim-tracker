@@ -58,3 +58,10 @@ final stepChoicesProvider = Provider<List<StepKind>>((ref) {
       if ((k.habit == null || habits.contains(k.habit)) && !(resting && k.waitsInRest)) k,
   ];
 });
+
+/// What the room's window looks out on; null for children, who have no garden.
+final gardenGlimpseProvider = Provider<GardenGlimpse?>((ref) {
+  if (ref.watch(userRoleProvider) == UserRole.child) return null;
+  final steps = ref.watch(smallStepsProvider);
+  return GardenGlimpse.of(ref.watch(gardenProvider), [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i)]);
+});

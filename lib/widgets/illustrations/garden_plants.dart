@@ -9,6 +9,9 @@ import 'base.dart';
 const _soil = Color(0xFF9A6B45), _soilDark = Color(0xFF7A5134), _leaf = Color(0xFF6FA25A), _deep = Color(0xFF4C8250), _young = Color(0xFF9CC46A);
 const _trunk = Color(0xFFA9774A), _trunkDark = Color(0xFF7F5636), _date = Color(0xFFB5622E), _grass = Color(0xFFBFD39A);
 
+/// What the night leaves of the garden's colours.
+const gardenNight = Color(0xFF7C9AB8);
+
 /// A heap of soil [w] wide, with its top on [at].
 void drawBed(Canvas c, Offset at, double w) {
   c
@@ -172,14 +175,15 @@ IlloPainterFn gardenTreePainter(GardenTree tree) => (canvas, s, t, done, c) {
 /// nearest, and behind them the trees that stay.
 class GardenPainter extends CustomPainter {
   static const size = Size(360, 302);
-  static const shown = 5; // of the trees; the rest are listed under it
+  static const most = 5; // of the trees; the rest are listed under it
   static const _back = 78.0;
 
   final Canvas Function(Canvas) hand;
   final List<GardenPlotData> plots;
   final List<GardenTree> trees;
   final bool rtl;
-  const GardenPainter({required this.hand, required this.plots, required this.trees, required this.rtl});
+  final int shown; // of the trees; the place of any fewer than [most] stays free
+  const GardenPainter({required this.hand, required this.plots, required this.trees, required this.rtl, this.shown = most});
 
   /// Where the bed of plot [i] is, and how big things are there.
   static (Offset, double) bed(int i, int count, bool rtl) {
@@ -209,7 +213,7 @@ class GardenPainter extends CustomPainter {
     }
     final last = trees.length > shown ? trees.sublist(trees.length - shown) : trees;
     for (var i = 0; i < last.length; i++) {
-      final x = 180 + (i - (last.length - 1) / 2) * 62 * (rtl ? -1 : 1);
+      final x = 180 + ((i - (last.length - 1) / 2) - (most - shown) / 2) * 62 * (rtl ? -1 : 1);
       drawGardenTree(c, Offset(x, _back + 6), 78, last[i]);
     }
     for (var i = 0; i < plots.length; i++) {

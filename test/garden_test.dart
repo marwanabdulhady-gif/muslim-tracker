@@ -100,6 +100,20 @@ void main() {
     expect(CloudBackup.isBackedUp(SmallSteps.key), isTrue);
   });
 
+  test('the window shows the last week and the newest trees', () {
+    final plots = buildGarden(today: noon, progressByDay: {ago(0): 0.4, ago(1): 1, ago(20): 1});
+    final seen = GardenGlimpse.of(plots, GardenTree.values);
+    expect(seen.week, [null, null, null, null, null, 1, 0.4]);
+    expect(seen.trees, GardenTree.values.sublist(GardenTree.values.length - 3));
+    expect(seen, GardenGlimpse.of(plots, GardenTree.values), reason: 'so the room is not drawn again for nothing');
+  });
+
+  testWidgets('children have no garden at the window', (t) async {
+    final c = await open(t, const SizedBox(), role: UserRole.child);
+    expect(c.read(gardenGlimpseProvider), isNull);
+    await close(t);
+  });
+
   test('a day of rest looks like any light day', () {
     final rest = RestDays(spans: [RestSpan(ago(5), to: ago(2))]);
     final plots = buildGarden(today: noon, progressByDay: {ago(4): 0.6}, days: 7, rested: rest.touches);

@@ -1,3 +1,7 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
+import 'small_step.dart' show GardenTree;
+
 /// One day in the garden.
 ///
 /// Grown from Forest's idea, without its punishment: a day that was missed is
@@ -60,4 +64,23 @@ GardenPlotData _plot(DateTime day, Map<DateTime, double> progress, bool Function
   if (p > 0) return GardenPlotData(day, GardenPlotState.light, p);
   if (rested?.call(day) ?? false) return GardenPlotData(day, GardenPlotState.light, _restGrowth);
   return GardenPlotData(day, GardenPlotState.empty);
+}
+
+/// As much of the garden as shows from the room's window: the last week's
+/// beds, today's the nearest, and the newest of the trees that stay.
+class GardenGlimpse {
+  final List<double?> week; // how far each day grew, today last; null is an empty bed
+  final List<GardenTree> trees;
+  const GardenGlimpse({this.week = const [], this.trees = const []});
+
+  factory GardenGlimpse.of(List<GardenPlotData> plots, List<GardenTree> trees) => GardenGlimpse(
+        week: [for (final p in plots.length > 7 ? plots.sublist(plots.length - 7) : plots) p.grown ? p.growth : null],
+        trees: trees.length > 3 ? trees.sublist(trees.length - 3) : trees,
+      );
+
+  @override
+  bool operator ==(Object other) => other is GardenGlimpse && listEquals(other.week, week) && listEquals(other.trees, trees);
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(week), Object.hashAll(trees));
 }

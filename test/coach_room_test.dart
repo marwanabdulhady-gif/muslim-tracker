@@ -15,6 +15,7 @@ import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/providers/rukhsah_provider.dart';
 import 'package:muslim_leader/providers/seasonal_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
+import 'package:muslim_leader/screens/garden_screen.dart';
 import 'package:muslim_leader/screens/section_screen.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/dashboard/coach_room.dart';
@@ -90,6 +91,27 @@ void main() {
     expect(t.widget<SectionScreen>(find.byType(SectionScreen)).initialId, 'prayer');
     await close(t);
   });
+
+  for (final still in [false, true]) {
+    testWidgets('the window looks out on the garden, and a tap goes there and back, still: $still', (t) async {
+      await open(t, still: still);
+      final room = t.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == roomSize.width && w.height == roomSize.height));
+      await t.tapAt(room.topLeft + roomWindow.center * (room.width / roomSize.width));
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(GardenScreen), findsOneWidget);
+      expect(find.byType(SectionScreen), findsNothing);
+      expect(t.getRect(find.byType(GardenScreen)).size, t.view.physicalSize);
+      Navigator.of(t.element(find.byType(GardenScreen))).pop();
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(GardenScreen), findsNothing);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
 
   testWidgets('with animations off the coach is simply there', (t) async {
     final c = await open(t, still: true);
