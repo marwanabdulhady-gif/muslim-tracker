@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../logic/together.dart';
+import '../../screens/together_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart';
 import '../../models/daily_entry.dart';
@@ -166,12 +168,20 @@ class NextPrayerCard extends ConsumerWidget {
         label = l10n.get('timeNow');
         title = l10n.get(current);
         sub = '${l10n.get('timeLeft')} ${fmtLeft(end.difference(now), l10n)}';
-        action = PaperButton(
-          label: '✓ ${l10n.get('prayedIt')}',
-          color: const Color(0xFF3F6350),
-          filled: true,
-          onTap: () => setFard(context, ref, current, true),
-        );
+        action = Column(mainAxisSize: MainAxisSize.min, children: [
+          PaperButton(
+            label: '✓ ${l10n.get('prayedIt')}',
+            color: const Color(0xFF3F6350),
+            filled: true,
+            onTap: () => setFard(context, ref, current, true),
+          ),
+          if (ref.watch(deedProvider('prayer')) == Deed.prayer)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350), visualDensity: VisualDensity.compact),
+              onPressed: () => TogetherScreen.open(context, ref, Deed.prayer),
+              child: Text(l10n.get('tgPrayer')),
+            ),
+        ]);
       } else if (next != null) {
         doodle = prayerDoodle(next);
         label = l10n.get('nextPrayer');

@@ -15,6 +15,7 @@ import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
+import 'package:muslim_leader/widgets/sky/coach_stage.dart';
 import 'package:muslim_leader/widgets/sky/page_air.dart';
 import 'package:muslim_leader/widgets/sky/page_scene.dart';
 import 'package:muslim_leader/widgets/sky/sky_strip.dart';
@@ -110,7 +111,7 @@ void main() {
         await tester.pumpWidget(app(Column(children: [PageScene(key: ValueKey(lang), page: 'tasks')]), lang: lang, text: 1.5));
         await tester.pump();
         expect(find.byType(SkySpeech), findsNothing);
-        await tester.tapAt(Offset(320 * (lang == 'ar' ? 0.2 : 0.8), 80));
+        await tester.tapAt(tester.state<PageSceneState>(find.byType(PageScene)).coachRect!.center);
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(SkySpeech), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -120,13 +121,108 @@ void main() {
       }
     });
 
-    testWidgets('it notices what is recorded', (tester) async {
-      await tester.pumpWidget(app(const Column(children: [PageScene(page: 'water')])));
+    testWidgets('it comes down beside what is recorded, and goes back to its room', (tester) async {
+      await tester.pumpWidget(app(
+        CoachStage(
+          page: 'water',
+          child: Column(children: [
+            const PageScene(page: 'water'),
+            Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () => ref.read(dailyEntryProvider.notifier).updateWaterIntake(ref.read(dailyEntryProvider).waterIntake + 1),
+                child: const Text('cup'),
+              ),
+            ),
+          ]),
+        ),
+        still: false,
+      ));
+      await tester.pump(const Duration(milliseconds: 100));
+      final stage = tester.state<CoachStageState>(find.byType(CoachStage));
+      expect(find.byType(CoachWhole), findsOneWidget);
+      await tester.tap(find.text('cup'));
       await tester.pump();
-      final box = ProviderScope.containerOf(tester.element(find.byType(PageScene)));
-      box.read(dailyEntryProvider.notifier).updateWaterIntake(1);
+      expect(stage.out.value, isTrue);
+      expect(find.byType(CoachWhole), findsOneWidget); // never two of them
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(SkySpeech), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(stage.out.value, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('praying together is recorded once it is over, and not when put off', (tester) async {
+      final noonToday = PrayerSchedule.of(cities.first, DateTime.now()).dhuhr.add(const Duration(minutes: 5));
+      Hive.box('settings').put('rukhsahActive', false);
+      Hive.box('settings').put('locale', 'ar');
+      Hive.box('settings').put('userRole', UserRole.adultMale.index);
+      final scope = ProviderContainer(overrides: [nowProvider.overrideWith((ref) => Stream.value(noonToday))]);
+      addTearDown(scope.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+          theme: AppThemes.getTheme(UserRole.adultMale, lang: 'ar'),
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
+          home: const Scaffold(body: CoachStage(page: 'prayer', child: Column(children: [PageScene(page: 'prayer')]))),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      bool fard() => scope.read(dailyEntryProvider).prayerStatus['dhuhr']?.fard == true;
+      Future<void> settle() async {
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      expect(fard(), isFalse);
+      await tester.tap(find.text('نصلّي سوا'));
+      await settle();
+      await tester.tap(find.text('مش دلوقتي'));
+      await settle();
+      expect(fard(), isFalse);
+      await tester.tap(find.text('نصلّي سوا'));
+      await settle();
+      await tester.tap(find.text('صلّيت الحمد لله'));
+      await settle();
+      expect(fard(), isTrue);
+      expect(find.text('نصلّي سوا'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('it comes once to invite, and not for prayer on a day of rest', (tester) async {
+      Future<bool> comes(String page, {bool resting = false}) async {
+        Hive.box('settings').put('rukhsahActive', resting);
+        Hive.box('settings').put('userRole', resting ? UserRole.adultFemale.index : UserRole.adultMale.index);
+        await tester.pumpWidget(app(CoachStage(key: ValueKey((page, resting)), page: page, unfinished: true, child: Column(children: [PageScene(page: page)])), still: false));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(seconds: 10));
+        final out = tester.state<CoachStageState>(find.byType(CoachStage)).out.value;
+        await tester.pumpWidget(const SizedBox());
+        return out;
+      }
+
+      expect(await comes('tasks'), isTrue);
+      expect(await comes('prayer', resting: true), isFalse);
+      Hive.box('settings').delete('rukhsahActive');
+      Hive.box('settings').delete('userRole');
+    });
+
+    testWidgets('it stays in its room when animations are off, but is still glad', (tester) async {
+      await tester.pumpWidget(app(const CoachStage(page: 'water', child: Column(children: [PageScene(page: 'water')]))));
+      await tester.pump();
+      ProviderScope.containerOf(tester.element(find.byType(PageScene))).read(dailyEntryProvider.notifier).updateWaterIntake(3);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.state<CoachStageState>(find.byType(CoachStage)).out.value, isFalse);
       expect(find.byType(SkySpeech), findsOneWidget);
       await tester.pump(const Duration(seconds: 9));
     });

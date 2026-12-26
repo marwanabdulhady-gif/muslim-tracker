@@ -134,10 +134,16 @@ enum CoachMood {
   brush(poseBrush),
 
   /// "Oh no."
-  oops(poseOops);
+  oops(poseOops),
+
+  /// Praying on its rug, seen from the side when the whole coach is drawn.
+  pray(posePray);
 
   final CoachPose Function(double t) pose;
   const CoachMood(this.pose);
+
+  /// How long one loop of it takes.
+  Duration get loop => switch (this) { pray => prayLoop, walk => coachLoop * 0.6, _ => coachLoop };
 }
 
 /// The moment of the loop that says the most, when nothing may move.
@@ -164,7 +170,8 @@ class CrayonPage {
 
 /// The coach on its disc of light. [sky] is that light when it follows the
 /// time of day; without colour there is no disc. [close] shows head and
-/// shoulders, for small sizes; [full] the whole coach, down to the shoes. Meant for a loop of [coachLoop].
+/// shoulders, for small sizes; [full] the whole coach, down to the shoes, and [sits] has it sit on the floor or stand in a pose it
+/// usually does the other way. [slope]: see [CoachPose.slope]. Meant for a loop of [coachLoop].
 IlloPainterFn coachPainter(
   FigureStyle style, {
   CoachMood mood = CoachMood.calm,
@@ -172,6 +179,8 @@ IlloPainterFn coachPainter(
   CoachLook look = const CoachLook(),
   bool close = false,
   bool full = false,
+  bool? sits,
+  double slope = 0,
 }) {
   final her = style == FigureStyle.woman;
   final light = sky ?? (her ? const Color(0xFFF1E3E1) : const Color(0xFFDDE8E4));
@@ -197,7 +206,10 @@ IlloPainterFn coachPainter(
       plain.scale(1.3);
       plain.translate(-50, -40);
     }
-    paintCoach(plain, mood.pose(t), look, her: her, full: full);
+    final pose = mood.pose(t);
+    if (sits != null) pose.sits = sits;
+    pose.slope = slope;
+    paintCoach(plain, pose, look, her: her, full: full);
     plain.restore();
     _sign(plain, mood, t, light, c);
     doneSparkles(canvas, done, c.accent, center: const Offset(50, 48), radius: 44);

@@ -71,7 +71,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
           'words': lines(a.key),
           'yes': l10n.get(_yes(a.about)),
           'later': l10n.get('askLater'),
-          'together': a.about == 'azkar' ? l10n.get('askTogether') : '',
+          'together': l10n.get(_together(a.about)),
           // A woman may not be praying these days, and needn't say why.
           'skip': a.about != 'prayer' ? l10n.get('askSkip') : (her ? l10n.get('askSkipPrayer') : ''),
           'warnings': [for (final e in a.warnings) e.id],
@@ -100,7 +100,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     for (final e in encouragements) 'verse_${e.id}': (FloatingVerse(e, lang: lang), note),
     for (final about in const ['prayer', 'azkar', 'quran']) 'yes_$about': (FloatingButtonLabel(l10n.get(_yes(about)), filled: true), button),
     'not_yet': (FloatingButtonLabel(l10n.get('askLater')), button),
-    'together': (FloatingButtonLabel(l10n.get('askTogether')), button),
+    for (final about in const ['prayer', 'azkar', 'quran']) 'together_$about': (FloatingButtonLabel(l10n.get(_together(about))), button),
     if (her) ...{
       'skip_prayer': (FloatingButtonLabel(l10n.get('askSkipPrayer')), button),
       'rest': (FloatingQuestion(words: l10n.get('restAsk')), note),
@@ -161,6 +161,9 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
 }
 
 String _yes(String about) => switch (about) { 'azkar' => 'askYesAzkar', 'quran' => 'askYesQuran', _ => 'askYesPrayer' };
+
+/// Doing it with the coach, in the app.
+String _together(String about) => switch (about) { 'azkar' => 'askTogether', 'quran' => 'tgQuran', _ => 'tgPrayer' };
 
 String askName(AppLocalizations l10n, String key) =>
     l10n.get(switch (key) { 'azkar_morning' => 'morningAzkar', 'azkar_evening' => 'eveningAzkar', _ => key });

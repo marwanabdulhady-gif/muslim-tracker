@@ -41,7 +41,7 @@ object FloatingActs {
 
     /** How long a frame stays. */
     fun hold(act: String): Long = when (act) {
-        "calm", "read", "sleepy" -> 200
+        "calm", "read", "sleepy", "dua", "pray" -> 200
         "held" -> 60
         else -> 85
     }

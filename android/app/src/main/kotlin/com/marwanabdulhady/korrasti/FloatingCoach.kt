@@ -637,7 +637,8 @@ class FloatingCoachService : Service() {
                 addButton(FloatingCoach.picture(context, "yes_${ask.about}"), ask.yes) {
                     FloatingAsks.answer(context, ask, tone, tell = false)
                     untold = true
-                    coach?.play("jump")
+                    // Glad along with them, in the way that suits it.
+                    coach?.play(when (ask.about) { "prayer" -> "dua"; "quran" -> "read"; else -> "jump" })
                     reply(into, listOf("done_${ask.key}_$tone"), 6000)
                     into.addView(
                         row().apply {
@@ -658,9 +659,9 @@ class FloatingCoachService : Service() {
                     into.stagger()
                 }
                 if (ask.together.isNotEmpty()) {
-                    addButton(FloatingCoach.picture(context, "together"), ask.together) {
+                    addButton(FloatingCoach.picture(context, "together_${ask.about}"), ask.together) {
                         FloatingAsks.asked(context, ask)
-                        FloatingAsks.openLater(context, ask.key)
+                        FloatingAsks.openLater(context, if (ask.about == "azkar") ask.key else "together_${ask.about}")
                         closeQuestion()
                         closeCard()
                         openApp()
@@ -1143,6 +1144,7 @@ class FloatingCoachService : Service() {
         showQuiet() // it may have just ended
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val acts = when {
+            FloatingAsks.open(this).firstOrNull()?.about == "prayer" -> listOf("pray", "come")
             FloatingAsks.open(this).isNotEmpty() -> listOf("watch", "come")
             hour < 5 || hour >= 23 -> listOf("sleepy")
             hour < 10 -> listOf("stretch", "calm", "wave")
