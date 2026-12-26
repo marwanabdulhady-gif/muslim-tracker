@@ -36,6 +36,7 @@ import 'hifz_screen.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
+import 'room_home.dart';
 import 'together_screen.dart';
 import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
@@ -45,6 +46,7 @@ import '../widgets/sky/coach_stage.dart';
 import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
+import '../widgets/ui/paper_button.dart';
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -97,7 +99,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     _speakOnReturn = false;
     final step = ref.read(nextStepsProvider).firstOrNull;
     if (!mounted || step == null) return;
-    if (_index == 0 && _scrolled < 420) return;
+    if (_index == 0 && (_scrolled < 420 || !ref.read(dayListProvider))) return;
     final answered = ref.read(stepSnoozeProvider.notifier).lastAnswered;
     if (answered != null && DateTime.now().difference(answered) < const Duration(seconds: 5)) return;
     PaperSounds.play(PaperSound.crinkle);
@@ -123,9 +125,19 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (_speakOnReturn) _speak();
   }
 
+  late final AppLifecycleListener _life;
+  DateTime? _gone;
+
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(
+      onHide: () => _gone = DateTime.now(),
+      onShow: () {
+        // the app opens on the room; a tapped message may still ask for the list after this
+        if (_gone != null && DateTime.now().difference(_gone!) > awhile && NotificationService.opened.value == null) ref.read(dayListProvider.notifier).state = false;
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
       _back = backAfterAWhile(DateTime.now()) && ref.read(userRoleProvider) != UserRole.child;
@@ -194,6 +206,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         });
       case 'meeting':
         openToday(ref);
+        ref.read(dayListProvider.notifier).state = true;
         setState(() => _index = 0);
       case 'morning' when ref.read(userRoleProvider) != UserRole.child:
         if (_greeting) return;
@@ -208,10 +221,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       default:
         openToday(ref);
         if (about.startsWith('step:')) {
+          ref.read(dayListProvider.notifier).state = false; // the coach says it in the room
           ref.read(pinnedStepProvider.notifier).state = about.substring(5);
         } else {
           ref.read(talkNowProvider.notifier).state = true;
-          ref.read(showNoteProvider.notifier).state++;
+          ref.read(dayListProvider.notifier).state = true;
+          // the note is there to be shown once the list is
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) ref.read(showNoteProvider.notifier).state++;
+          });
         }
         setState(() {
           _index = 0;
@@ -251,6 +269,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
 
   @override
   void dispose() {
+    _life.dispose();
     paperRoutes.unsubscribe(this);
     NotificationService.opened.removeListener(_onNotification);
     _hushTimer?.cancel();
@@ -336,7 +355,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         ));
   }
 
-  static const _pages = [DashboardScreen(), AnalyticsScreen(), SettingsScreen()];
+  /// Back in the room, standing as it was left.
+  void _toRoom() {
+    PaperSounds.play(PaperSound.page);
+    ref.read(dayListProvider.notifier).state = false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -382,11 +405,18 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       _TabSpec('⚙️', l10n.get('settings')),
     ];
     final said = _said;
+    final grown = ref.watch(userRoleProvider) != UserRole.child, list = !grown || ref.watch(dayListProvider);
+    final room = _index == 0 && !list, shut = room && !ref.watch(bookOpenProvider);
+    final below = _BottomBar.height + MediaQuery.viewPaddingOf(context).bottom;
 
-    return Scaffold(
+    return PopScope(
+      canPop: _index != 0 || room || !grown,
+      onPopInvokedWithResult: (popped, _) => popped || room ? null : _toRoom(),
+      child: Scaffold(
       extendBody: true,
       body: CoachStage(
         circle: true,
+        away: room,
         page: 'today',
         child: Stack(
         children: [
@@ -396,10 +426,23 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
                 if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled = n.metrics.pixels;
                 return false;
               },
-              child: NotebookPages(index: _index, pages: _pages),
+              child: NotebookPages(index: _index, pages: [
+                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : RoomHome(below: below)),
+                const AnalyticsScreen(),
+                const SettingsScreen(),
+              ]),
             ),
           ),
           const Positioned.fill(child: PageAir()),
+          if (_index == 0 && list && grown)
+            PositionedDirectional(
+              start: AppSpace.page,
+              bottom: below + 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: context.palette.card, borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: context.palette.shadow, blurRadius: 8, offset: const Offset(0, 3))]),
+                child: PaperButton(label: l10n.get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: _toRoom),
+              ),
+            ),
           if (said != null)
             PositionedDirectional(
               start: 56,
@@ -409,11 +452,18 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             ),
         ],
       )),
-      bottomNavigationBar: _BottomBar(
+      bottomNavigationBar: AnimatedSlide(
+        offset: Offset(0, shut ? 1.2 : 0),
+        duration: AppMotion.slow,
+        curve: AppMotion.emphasized,
+        child: _BottomBar(
         tabs: tabs,
         index: _index,
         onTap: (i) {
-          if (i == _index) return;
+          if (i == _index) {
+            if (i == 0 && list && grown) _toRoom();
+            return;
+          }
           PaperSounds.play(PaperSound.page);
           _hushTimer?.cancel();
           setState(() {
@@ -422,8 +472,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             _said = null;
           });
         },
-      ),
-    );
+      )),
+    ));
   }
 }
 
