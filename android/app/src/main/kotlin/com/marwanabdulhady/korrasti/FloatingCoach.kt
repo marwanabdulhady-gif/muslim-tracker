@@ -969,7 +969,7 @@ class FloatingCoachService : Service() {
                         if (over != caught) {
                             caught = over
                             v.tick()
-                            target?.animate()?.scaleX(if (over) 1.2f else 1f)?.scaleY(if (over) 1.2f else 1f)?.setDuration(140)?.start()
+                            door?.getChildAt(0)?.animate()?.scaleX(if (over) 1.2f else 1f)?.scaleY(if (over) 1.2f else 1f)?.setDuration(140)?.start()
                             v.animate().scaleX(if (over) 0.65f else 1f).scaleY(if (over) 0.65f else 1f).setDuration(140).start()
                         }
                         val spot = targetSpot()
@@ -1065,10 +1065,10 @@ class FloatingCoachService : Service() {
         target = view
         view.animate().cancel()
         view.alpha = 1f
-        view.scaleX = 1f
-        view.scaleY = 1f
         view.visibility = View.VISIBLE
         view.getChildAt(0).apply {
+            scaleX = 1f
+            scaleY = 1f
             translationY = dp(80).toFloat()
             animate().translationY(0f).setDuration(260).setInterpolator(OvershootInterpolator(1.4f)).start()
         }
