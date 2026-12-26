@@ -12,8 +12,11 @@ import '../../logic/coach_look.dart';
 import '../../logic/companion.dart' show Say;
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../data/together_lines.dart';
+import '../../screens/together_screen.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart' show coachColor;
 import '../illustrations/base.dart';
@@ -22,6 +25,7 @@ import '../illustrations/coach_pose.dart' show coachLoop;
 import '../illustrations/figures.dart';
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
+import '../ui/paper_button.dart';
 import 'coach_stage.dart';
 import 'sky_strip.dart' show SkySpeech, coachFigure;
 
@@ -94,7 +98,10 @@ class PageScene extends ConsumerStatefulWidget {
 
   /// Lower, to leave room for what is being read.
   final bool small;
-  const PageScene({super.key, required this.page, this.mood, this.corner, this.small = false});
+
+  /// Taller, and the coach stays at what it's doing.
+  final bool together;
+  const PageScene({super.key, required this.page, this.mood, this.corner, this.small = false, this.together = false});
 
   @override
   ConsumerState<PageScene> createState() => PageSceneState();
@@ -120,7 +127,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     });
   CoachStageState? _stage;
 
-  Offset get _look => Offset.lerp(_lookFrom, _place.look, Curves.easeInOutCubic.transform(_pan.value))!;
+  Offset get _look => widget.together ? Offset(_place.spot.dx, _place.look.dy) : Offset.lerp(_lookFrom, _place.look, Curves.easeInOutCubic.transform(_pan.value))!;
   Offset get _at => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -191,6 +198,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       setState(() => _petted = page.value);
       return;
     }
+    if (widget.together) return;
     if (Rect.fromLTWH(_at.dx - 26, _at.dy - 100, 52, 100).contains(at)) {
       if (_walk.isAnimating || (_stage?.out.value ?? false)) return;
       HapticFeedback.lightImpact();
@@ -245,9 +253,10 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
     final fards = [for (final k in fardPrayers) prayers[k]?.fard == true];
     final walking = _walk.isAnimating;
     final mood = walking ? CoachMood.walk : _now ?? (_wandered ? CoachMood.calm : widget.mood ?? moodForPage(widget.page, resting: around.resting, fasting: around.fasting));
+    final deed = widget.together ? null : ref.watch(deedProvider(widget.page));
     final stands = _wandered || _now == CoachMood.jump || _place.stands;
     final figure = coachFigure(ref), look = ref.watch(coachLookProvider);
-    final high = PageScene.heightOn(MediaQuery.sizeOf(context).height);
+    final screen = MediaQuery.sizeOf(context).height, high = widget.together ? screen * 0.52 : PageScene.heightOn(screen);
     return AnimatedContainer(
       duration: _still ? Duration.zero : AppMotion.medium,
       curve: AppMotion.emphasized,
@@ -285,7 +294,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                     child: Stack(clipBehavior: Clip.none, children: [
                       Positioned.fill(
                         child: RoomStill(
-                          scale: _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context),
+                          scale: math.min(5, _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context)),
                           painter: RoomPainter(
                             around: around,
                             hour: now.hour,
@@ -313,7 +322,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                         child: AnimatedBuilder(
                           animation: _walk,
                           builder: (context, child) => Positioned(left: _at.dx - _coach / 2, top: _at.dy - _coach * _feet, child: child!),
-                          child: IgnorePointer(child: CoachWhole(style: figure, look: look, mood: mood, size: _coach, sits: walking ? null : !stands)),
+                          child: IgnorePointer(child: CoachWhole(style: figure, look: look, mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true)),
                         ),
                       ),
                     ]),
@@ -323,6 +332,17 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
             ),
           ),
           if (widget.corner != null) PositionedDirectional(start: 12, top: 10, child: widget.corner!),
+          if (deed != null)
+            PositionedDirectional(
+              end: 12,
+              top: 10,
+              child: PaperButton(
+                label: deedWords[deed]!.ask.of(ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider)),
+                color: const Color(0xFF3F6350),
+                filled: true,
+                onTap: () => TogetherScreen.open(context, ref, deed),
+              ),
+            ),
           _speech(size, zoom),
         ]);
       }),
@@ -353,15 +373,17 @@ class CoachWhole extends StatelessWidget {
   final CoachMood mood;
   final double size;
   final bool? sits;
-  const CoachWhole({super.key, required this.style, required this.look, required this.mood, required this.size, this.sits});
+  final Duration? period; // to do it quicker than usual
+  final bool room; // it stands in the room, whose floor is seen from a corner
+  const CoachWhole({super.key, required this.style, required this.look, required this.mood, required this.size, this.sits, this.period, this.room = false});
 
   @override
   Widget build(BuildContext context) => Illustration(
         key: ValueKey((mood, sits)),
-        painter: coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look, full: true, sits: sits),
+        painter: coachPainter(style, mood: mood, sky: const Color(0x00000000), look: look, full: true, sits: sits, slope: room ? 0.5 : 0),
         color: coachColor,
         size: size,
-        period: mood == CoachMood.walk ? coachLoop * 0.6 : coachLoop,
+        period: period ?? mood.loop,
         smooth: true,
         still: coachStill,
       );

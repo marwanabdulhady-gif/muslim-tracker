@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/coach_look.dart';
 import '../providers/companion_provider.dart';
+import '../providers/rukhsah_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../widgets/companion/coach_moment.dart';
@@ -152,7 +153,10 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                     button: true,
                     label: l10n.get('lookMove', her: toHer),
                     child: TapScale(
-                      onTap: () => setState(() => _doing = CoachMood.values[(_doing.index + 1) % CoachMood.values.length]),
+                      onTap: () => setState(() {
+                        final moves = [for (final m in CoachMood.values) if (m != CoachMood.pray || !ref.read(restingProvider)) m];
+                        _doing = moves[(_doing.index + 1) % moves.length];
+                      }),
                       child: CoachPicture(CoachScene.hello, size: MediaQuery.sizeOf(context).height < 700 ? 150 : 200, doing: _doing, look: other, her: other == null ? null : her),
                     ),
                   ),

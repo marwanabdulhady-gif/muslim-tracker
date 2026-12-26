@@ -63,12 +63,60 @@ class CoachPose {
   // Only seen when the whole coach is drawn.
   bool sits = false; // cross-legged on the floor
   Offset leftFoot = Offset.zero, rightFoot = Offset.zero; // moved from where they stand; up is negative
+  SideStance? side; // seen from the side, on its rug, instead of all of the above
+  double slope = 0; // the floor falls to the right by this, as in the room, where there's a rug already
 
   /// Weight on both feet in turn, [by] units off the ground, [step] from -1 to 1.
   void tread(double step, double by, [double apart = 0]) {
     leftFoot = Offset(-apart, -math.max(0.0, step) * by);
     rightFoot = Offset(apart, -math.max(0.0, -step) * by);
   }
+}
+
+/// The body from its side, facing left on a floor at 150, by its joints.
+class SideStance {
+  final Offset ankle, knee, hip, shoulder, head, elbow, wrist;
+  final double face; // how far the head bows, radians
+  final double foot, hand; // where the toes and the fingers point
+  const SideStance({required this.ankle, required this.knee, required this.hip, required this.shoulder, required this.head, required this.elbow, required this.wrist, required this.face, required this.foot, required this.hand});
+
+  static const stand = SideStance(ankle: Offset(68, 145), knee: Offset(67, 126), hip: Offset(68, 104), shoulder: Offset(66, 67), head: Offset(63, 38), elbow: Offset(75, 86), wrist: Offset(62.5, 80), face: 0.22, foot: math.pi, hand: math.pi + 0.16);
+  static const raise = SideStance(ankle: Offset(68, 145), knee: Offset(67, 126), hip: Offset(68, 104), shoulder: Offset(66, 67), head: Offset(64, 37.4), elbow: Offset(58, 85), wrist: Offset(57, 62), face: 0.1, foot: math.pi, hand: math.pi * 1.5);
+  static const bow = SideStance(ankle: Offset(68, 145), knee: Offset(68, 126), hip: Offset(75, 104), shoulder: Offset(40, 99), head: Offset(12, 98), elbow: Offset(50, 115), wrist: Offset(62, 122), face: 1.42, foot: math.pi, hand: 1.9);
+  static const kneel = SideStance(ankle: Offset(76, 142), knee: Offset(50, 142), hip: Offset(56, 118), shoulder: Offset(47, 82), head: Offset(41, 54), elbow: Offset(50, 104), wrist: Offset(43, 121), face: 0.45, foot: 1.9, hand: 1.9);
+  static const prostrate = SideStance(ankle: Offset(76, 142), knee: Offset(54, 142), hip: Offset(64, 117), shoulder: Offset(33, 124), head: Offset(9.5, 133.5), elbow: Offset(38, 139), wrist: Offset(22, 147), face: 1.8, foot: 1.7, hand: math.pi);
+  static const sit = SideStance(ankle: Offset(79, 144), knee: Offset(45, 142), hip: Offset(69, 131), shoulder: Offset(63, 95), head: Offset(59, 66), elbow: Offset(66, 116), wrist: Offset(52, 128), face: 0.3, foot: 1.2, hand: math.pi - 0.2);
+
+  /// On a floor that falls to the right by [slope]: only the places move, so
+  /// the body keeps its shape.
+  SideStance on(double slope) {
+    Offset at(Offset o, [double down = 0]) => o + Offset(0, (o.dx - 56) * slope + down * slope);
+    // a bowing back still looks level
+    final bow = (1 - (face - 1.42).abs() / 1.42).clamp(0.0, 1.0) * ((117 - hip.dy) / 13).clamp(0.0, 1.0);
+    return SideStance(
+        ankle: at(ankle),
+        knee: at(knee),
+        hip: at(hip),
+        shoulder: at(shoulder, bow * 17),
+        head: at(head, bow * 34),
+        elbow: at(elbow, bow * 6),
+        wrist: at(wrist),
+        face: face - slope * 0.6 * (face / 1.8).clamp(0, 1),
+        foot: foot,
+        hand: hand);
+  }
+
+  SideStance to(SideStance b, double x) => SideStance(
+      ankle: _mix(ankle, b.ankle, x),
+      knee: _mix(knee, b.knee, x),
+      hip: _mix(hip, b.hip, x),
+      shoulder: _mix(shoulder, b.shoulder, x),
+      head: _mix(head, b.head, x),
+      elbow: _mix(elbow, b.elbow, x),
+      wrist: _mix(wrist, b.wrist, x),
+      face: _lerp(face, b.face, x),
+      foot: _lerp(foot, b.foot, x),
+      hand: _lerp(hand, b.hand, x));
 }
 
 /// Where the elbow falls, for a shoulder and a wrist. [out] picks the side.
@@ -169,6 +217,34 @@ CoachPose poseCare(double t) {
     ..tilt = 0.15 + p.tilt * 0.6
     ..nod = 0.8 + p.nod;
 }
+
+/// One rak'ah on the rug, unhurried: meant for a loop of [prayLoop].
+CoachPose posePray(double t) {
+  const steps = [
+    (0.0, 0.05, SideStance.raise),
+    (0.07, 0.11, SideStance.stand),
+    (0.3, 0.35, SideStance.bow),
+    (0.44, 0.48, SideStance.stand),
+    (0.52, 0.56, SideStance.kneel),
+    (0.555, 0.6, SideStance.prostrate),
+    (0.7, 0.74, SideStance.sit),
+    (0.79, 0.83, SideStance.prostrate),
+    (0.92, 0.955, SideStance.kneel),
+    (0.95, 1.0, SideStance.stand),
+  ];
+  var at = SideStance.stand;
+  for (final (from, to, stance) in steps) {
+    if (t > from) at = at.to(stance, _ease(t, from, to));
+  }
+  return CoachPose()
+    ..breath = 0.5 - 0.5 * math.cos(t * 6 * 2 * math.pi)
+    ..nod = 1.6
+    ..left = const Offset(45.5, 80)
+    ..right = const Offset(55, 78.6)
+    ..side = at;
+}
+
+const prayLoop = Duration(seconds: 26);
 
 /// Opens its arms wide, brings both hands to the heart, and rocks gently.
 CoachPose poseHug(double t) {
