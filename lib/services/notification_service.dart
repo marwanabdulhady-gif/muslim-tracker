@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -254,6 +255,22 @@ class NotificationService {
             ? CoachTone.tender
             : toneFor(step, missesAhead(step, day, first, pageOf), gentle: kind, her: her);
         final s = PrayerSchedule.of(city, day);
+        if (prefs.prayerTime && !resting) {
+          for (final (i, (k, t)) in prayersComingIn(s, now, offset == 0 ? loggedToday : const {}).indexed) {
+            await _plugin.zonedSchedule(
+              id: 2400 + offset * 5 + i,
+              title: l10n.fmt('prayerInTitle', {'p': l10n.get(k)}),
+              body: l10n.fmt('prayerInBody', {'t': DateFormat('h:mm a', lang).format(t)}),
+              scheduledDate: tz.TZDateTime.from(t.toUtc(), tz.UTC),
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              notificationDetails: NotificationDetails(
+                android: AndroidNotificationDetails('adhan_channel', l10n.get('prayerTimeNotice'),
+                    importance: Importance.max, priority: Priority.high, playSound: false),
+                iOS: const DarwinNotificationDetails(presentSound: false),
+              ),
+            );
+          }
+        }
         if (prayers) {
           for (final k in fardPrayers) {
             if (offset == 0 && loggedToday.contains(k)) {

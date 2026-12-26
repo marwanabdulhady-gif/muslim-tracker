@@ -112,6 +112,7 @@ class CityNotifier extends StateNotifier<City> {
 /// Reminder preferences (both off until the user opts in).
 class ReminderPrefs {
   final bool prayers;
+  final bool prayerTime; // a silent note as each prayer comes in
   final bool azkar;
   // light habit nudges
   final bool water;
@@ -128,6 +129,7 @@ class ReminderPrefs {
 
   const ReminderPrefs({
     this.prayers = false,
+    this.prayerTime = false,
     this.azkar = false,
     this.water = false,
     this.waterEvery = 2,
@@ -143,10 +145,11 @@ class ReminderPrefs {
     this.talk = TalkLevel.normal,
   });
 
-  bool get any => prayers || azkar || water || exercise || silat || companion;
+  bool get any => prayers || prayerTime || azkar || water || exercise || silat || companion;
 
   ReminderPrefs copyWith({
     bool? prayers,
+    bool? prayerTime,
     bool? azkar,
     bool? water,
     int? waterEvery,
@@ -163,6 +166,7 @@ class ReminderPrefs {
   }) =>
       ReminderPrefs(
         prayers: prayers ?? this.prayers,
+        prayerTime: prayerTime ?? this.prayerTime,
         azkar: azkar ?? this.azkar,
         water: water ?? this.water,
         waterEvery: waterEvery ?? this.waterEvery,
@@ -185,6 +189,7 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
   RemindersNotifier()
       : super(ReminderPrefs(
           prayers: _settings.get('remindPrayers', defaultValue: false) as bool,
+          prayerTime: _settings.get('remindPrayerTime', defaultValue: false) as bool,
           azkar: _settings.get('remindAzkar', defaultValue: false) as bool,
           water: _settings.get('remindWater', defaultValue: false) as bool,
           waterEvery: _settings.get('remindWaterEvery', defaultValue: 2) as int,
@@ -204,6 +209,7 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
     state = prefs;
     _settings.putAll({
       'remindPrayers': prefs.prayers,
+      'remindPrayerTime': prefs.prayerTime,
       'remindAzkar': prefs.azkar,
       'remindWater': prefs.water,
       'remindWaterEvery': prefs.waterEvery,

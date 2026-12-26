@@ -132,6 +132,14 @@ class SettingsScreen extends ConsumerWidget {
         child: Column(
           children: [
             CheckRow(
+              emoji: '⏰',
+              label: l10n.get('prayerTimeNotice', her: role == UserRole.adultFemale),
+              subtitle: l10n.get('prayerTimeNoticeSub'),
+              color: CategoryColors.prayer,
+              checked: ref.watch(remindersProvider).prayerTime,
+              onTap: () => _toggleReminder(context, ref, prayerTime: !ref.read(remindersProvider).prayerTime),
+            ),
+            CheckRow(
               emoji: '🕌',
               label: l10n.get('prayerReminders'),
               color: CategoryColors.prayer,
@@ -370,8 +378,8 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// Turning a reminder on asks the phone for notification permission first.
-Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? azkar}) async {
-  final turningOn = (prayers ?? false) || (azkar ?? false);
+Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? prayerTime, bool? azkar}) async {
+  final turningOn = (prayers ?? false) || (prayerTime ?? false) || (azkar ?? false);
   if (turningOn && !await NotificationService.requestPermission()) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
@@ -379,7 +387,7 @@ Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers
     return;
   }
   final cur = ref.read(remindersProvider);
-  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, azkar: azkar));
+  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, prayerTime: prayerTime, azkar: azkar));
 }
 
 /// Option drawn as a box on paper; the chosen one is circled and highlighted.

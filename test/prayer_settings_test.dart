@@ -30,6 +30,24 @@ void main() {
 
   final cairo = cityById('cairo'), day = DateTime(2026, 6, 21);
 
+  test('told as each prayer comes in: only those ahead, and not one already in the journal', () {
+    final s = PrayerSchedule.of(cairo, day);
+    List<String> at(DateTime now, [Set<String> logged = const {}]) => [for (final (k, _) in prayersComingIn(s, now, logged)) k];
+    expect(at(day), ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+    expect(at(s.dhuhr), ['asr', 'maghrib', 'isha']);
+    expect(at(s.dhuhr, {'dhuhr', 'asr'}), ['maghrib', 'isha']);
+    expect(at(s.isha), isEmpty);
+    expect(prayersComingIn(s, s.asr, const {}).first.$2, s.maghrib);
+  });
+
+  test('the prayer time notice is off until asked for, then stays on, on a new phone too', () {
+    expect(RemindersNotifier().state.any, isFalse);
+    RemindersNotifier().set(const ReminderPrefs(prayerTime: true));
+    final later = RemindersNotifier().state;
+    expect((later.prayerTime, later.prayers, later.any), (true, false, true));
+    expect(CloudBackup.isBackedUp('remindPrayerTime'), isTrue);
+  });
+
   group('prayer times', () {
     test('nothing moves until a choice is made', () {
       final now = PrayerSchedule.of(cairo, day), before = PrayerSchedule.of(cairo, day, rules: const PrayerRules());
