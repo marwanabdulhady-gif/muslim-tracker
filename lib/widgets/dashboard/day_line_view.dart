@@ -8,6 +8,7 @@ import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_line.dart';
 import '../../logic/prayer_schedule.dart';
+import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
@@ -16,6 +17,7 @@ import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
 import '../../screens/agreed_screen.dart';
 import '../../screens/section_screen.dart';
+import '../../screens/together_screen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/next_step_card.dart';
@@ -200,7 +202,15 @@ class _PrayNow extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 10),
-          PaperButton(label: '✓ ${l10n.get('prayedIt')}', color: const Color(0xFF3F6350), filled: true, onTap: () => setFard(context, ref, prayer, true)),
+          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            PaperButton(label: '✓ ${l10n.get('prayedIt')}', color: const Color(0xFF3F6350), filled: true, onTap: () => setFard(context, ref, prayer, true)),
+            if (ref.watch(deedProvider('prayer')) == Deed.prayer)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFF3F6350)),
+                onPressed: () => TogetherScreen.open(context, ref, Deed.prayer),
+                child: Text(l10n.get('tgPrayer')),
+              ),
+          ]),
         ],
       ),
     );

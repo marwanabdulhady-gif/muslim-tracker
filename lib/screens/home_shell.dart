@@ -16,6 +16,7 @@ import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
 import '../logic/next_step.dart';
+import '../logic/together.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../providers/us_provider.dart';
@@ -32,6 +33,7 @@ import 'adhkar_screen.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
+import 'together_screen.dart';
 import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/journal/sketch.dart';
@@ -174,11 +176,19 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      // together_prayer, together_quran, ...: straight to doing it
+      case _ when about.startsWith('together_') && Deed.values.asNameMap().containsKey(about.substring(9)):
+        openToday(ref);
+        final deed = Deed.values.byName(about.substring(9));
+        if (ref.read(restingProvider) && (deed == Deed.prayer || deed == Deed.quran)) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) TogetherScreen.open(context, ref, deed);
+        });
       case 'meeting':
         openToday(ref);
         setState(() => _index = 0);
