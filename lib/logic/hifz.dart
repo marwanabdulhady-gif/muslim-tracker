@@ -117,6 +117,13 @@ class Hifz {
   List<HifzPart> reviewsOn(DateTime now, {int more = 0}) =>
       waiting(now).take(math.max(0, mostReviews + more - reviewedOn(now))).toList();
 
+  /// How much of today's share is done, 0 to 1.
+  double doneOn(DateTime now) {
+    final did = math.min(reviewedOn(now), mostReviews) + (learnedOn == dayKey(now) ? 1 : 0);
+    final left = reviewsOn(now).length + (newOn(now) == null ? 0 : 1);
+    return left == 0 ? 1 : did / (did + left);
+  }
+
   bool doneFor(DateTime now) => newOn(now) == null && reviewsOn(now).isEmpty;
 
   Hifz _with({List<HifzPart>? parts, int? next, String? learnedOn, bool finished = false}) => Hifz(

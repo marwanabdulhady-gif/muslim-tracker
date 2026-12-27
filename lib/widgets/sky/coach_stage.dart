@@ -27,6 +27,24 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 /// Whether the coach has left its circle beside the tabs for the page.
 final coachOutProvider = StateProvider<bool>((ref) => false);
 
+/// What the coach does and says about something added to the day; no lines when
+/// it was taken back, and null when it's nothing to it.
+({CoachMood mood, List<Say>? lines})? answerTo(WidgetRef ref, DailyEntry? before, DailyEntry after, {bool worship = false, int turn = 0}) {
+  if (before == null || before.id != after.id) return null;
+  if (finishedNow(before, after) != null) return null; // the bigger celebration comes by itself
+  final role = ref.read(userRoleProvider), habits = role == UserRole.child ? null : ref.read(habitsProvider);
+  final was = DayScore.of(before, role, habits: habits).hasanat, now = DayScore.of(after, role, habits: habits).hasanat;
+  if (now == was) return null;
+  worship = worship ||
+      before.quranRead != after.quranRead ||
+      before.quranPages != after.quranPages ||
+      before.azkar.toString() != after.azkar.toString() ||
+      fardPrayers.any((k) => before.prayerStatus[k]?.fard != after.prayerStatus[k]?.fard);
+  if (now < was) return (mood: worship ? CoachMood.care : CoachMood.shrug, lines: null);
+  final act = actNow(ref, before, after), glad = gladMoods(ref.read(ambienceProvider));
+  return (mood: act?.move ?? (worship ? CoachMood.happy : glad[turn % glad.length]), lines: act?.says ?? (worship ? acceptedLines : recordedLines));
+}
+
 /// A page the coach can come out into. When something is recorded it jumps
 /// down beside it, does the same along with the user ([actFor]), and goes back where it was: to the room on
 /// top ([PageScene]), or to its circle beside the tabs. Left alone for a while
@@ -41,8 +59,11 @@ class CoachStage extends ConsumerStatefulWidget {
 
   /// The circle beside the tabs is its home here, rather than a room.
   final bool circle;
+
+  /// Something else on the page shows the coach already.
+  final bool away;
   final Widget child;
-  const CoachStage({super.key, required this.page, required this.child, this.unfinished = false, this.circle = false});
+  const CoachStage({super.key, required this.page, required this.child, this.unfinished = false, this.circle = false, this.away = false});
 
   static CoachStageState? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<_Stage>()?.state;
 
@@ -144,19 +165,14 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
 
   /// Something was added to the day, or taken back, on this page.
   void _recorded(DailyEntry? before, DailyEntry after) {
-    if (before == null || before.id != after.id || !_free) return;
-    if (finishedNow(before, after) != null) return; // the bigger celebration comes by itself
-    final role = ref.read(userRoleProvider), habits = role == UserRole.child ? null : ref.read(habitsProvider);
-    final was = DayScore.of(before, role, habits: habits).hasanat, now = DayScore.of(after, role, habits: habits).hasanat;
-    if (now == was) return;
-    final worship = _worship || _worshipChanged(before, after);
-    if (now < was) {
-      _room?.act(worship ? CoachMood.care : CoachMood.shrug);
+    if (widget.away || !_free) return;
+    final answer = answerTo(ref, before, after, worship: _worship, turn: _turn);
+    if (answer == null) return;
+    final (:mood, :lines) = answer;
+    if (lines == null) {
+      _room?.act(mood);
       return;
     }
-    final act = actNow(ref, before, after);
-    final mood = act?.move ?? (worship ? CoachMood.happy : _glad());
-    final lines = act?.says ?? (worship ? acceptedLines : recordedLines);
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
       _room?.act(mood, lines);
@@ -168,14 +184,6 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     // beside what was touched, on the side with more room
     visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines);
   }
-
-  CoachMood _glad() {
-    final all = gladMoods(ref.read(ambienceProvider));
-    return all[_turn % all.length];
-  }
-
-  static bool _worshipChanged(DailyEntry a, DailyEntry b) =>
-      a.quranRead != b.quranRead || a.quranPages != b.quranPages || a.azkar.toString() != b.azkar.toString() || fardPrayers.any((k) => a.prayerStatus[k]?.fard != b.prayerStatus[k]?.fard);
 
   Rect? get _from {
     final box = context.findRenderObject() as RenderBox?;

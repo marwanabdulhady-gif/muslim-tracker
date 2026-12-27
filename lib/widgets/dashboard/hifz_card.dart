@@ -4,75 +4,49 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/quran_data.dart';
-import '../l10n/app_localizations.dart';
-import '../logic/hifz.dart';
-import '../logic/prayer_schedule.dart' show currentTime;
-import '../providers/app_providers.dart';
-import '../providers/companion_provider.dart';
-import '../services/notification_service.dart';
-import '../services/paper_sounds.dart';
-import '../theme/app_palette.dart';
-import '../theme/app_tokens.dart';
-import '../widgets/companion/coach_moment.dart';
-import '../widgets/dashboard/door_pill.dart';
-import '../widgets/habits/my_habits_card.dart' show clockOf;
-import '../widgets/illustrations/base.dart';
-import '../widgets/illustrations/coach.dart' show CoachMood;
-import '../widgets/illustrations/coach_scenes.dart';
-import '../widgets/illustrations/habit_icons.dart' show mushafPainter;
-import '../widgets/illustrations/hifz_icons.dart';
-import '../widgets/journal/paper.dart';
-import '../widgets/journal/sketch.dart';
-import '../widgets/ui/motion.dart';
-import '../widgets/ui/paper_button.dart';
-import '../widgets/ui/picture_card.dart';
-import '../widgets/ui/undo.dart';
+import '../../data/quran_data.dart';
+import '../../l10n/app_localizations.dart';
+import '../../logic/hifz.dart';
+import '../../logic/prayer_schedule.dart' show currentTime;
+import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
+import '../../services/notification_service.dart';
+import '../../services/paper_sounds.dart';
+import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
+import '../companion/coach_moment.dart';
+import '../habits/my_habits_card.dart' show clockOf;
+import '../illustrations/base.dart';
+import '../illustrations/coach.dart' show CoachMood;
+import '../illustrations/coach_scenes.dart';
+import '../illustrations/habit_icons.dart' show mushafPainter;
+import '../illustrations/hifz_icons.dart';
+import '../journal/sketch.dart';
+import '../ui/cards.dart';
+import '../ui/motion.dart';
+import '../ui/paper_button.dart';
+import '../ui/picture_card.dart';
+import '../ui/undo.dart';
 
 const hifzColor = Color(0xFF3F8F6B);
 
 String _verses(AppLocalizations l10n, int a, int b) => a == b ? l10n.fmt('hzVerse', {'a': a}) : l10n.fmt('hzVerses', {'a': a, 'b': b});
 
-/// The way in from the Quran section.
-class HifzDoor extends ConsumerWidget {
-  const HifzDoor({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final key = ref.watch(hifzProvider).isEmpty ? 'hzDoor' : (ref.watch(hifzDueProvider) ? 'hzDoorDue' : 'hzTitle');
-    return DoorPill(
-      painter: booksPainter,
-      color: hifzColor,
-      label: l10n.get(key, her: ref.watch(speaksToHerProvider)),
-      seed: 47,
-      onTap: () => HifzScreen.open(context),
-    );
-  }
-}
-
 /// «الحفظ والمراجعة»: a few verses a day, and the old ones brought back before
-/// they slip. The verses themselves are read from the user's own mushaf.
-class HifzScreen extends ConsumerStatefulWidget {
-  const HifzScreen({super.key});
-
-  static Future<void> open(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HifzScreen()));
+/// they slip. The verses themselves are read from the user's own mushaf. A
+/// section of the day, on the room's bookshelf.
+class HifzCard extends ConsumerStatefulWidget {
+  final int index;
+  const HifzCard({super.key, this.index = 0});
 
   @override
-  ConsumerState<HifzScreen> createState() => _HifzScreenState();
+  ConsumerState<HifzCard> createState() => _HifzCardState();
 }
 
-class _HifzScreenState extends ConsumerState<HifzScreen> {
+class _HifzCardState extends ConsumerState<HifzCard> {
   int _more = 0; // reviews asked for beyond today's share
   String? _said; // the coach's answer to the last tap
   CoachMood? _mood;
-  final _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
 
   void _set(Hifz next, {String? said, CoachMood? mood}) {
     ref.read(hifzProvider.notifier).set(next);
@@ -81,7 +55,7 @@ class _HifzScreenState extends ConsumerState<HifzScreen> {
       _mood = mood;
     });
     // up to the coach, who has something to say about it
-    if (said != null && _scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+    if (said != null) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
   }
 
   void _undoTo(Hifz was, String text) {
@@ -121,27 +95,19 @@ class _HifzScreenState extends ConsumerState<HifzScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final h = ref.watch(hifzProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.get('hzTitle'))),
-      body: SingleChildScrollView(
-        controller: _scroll,
-        child: PaperBackground(
-          kind: PaperKind.ruled,
-          margin: false,
-          child: Container(
-            constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height),
-            padding: const EdgeInsets.fromLTRB(AppSpace.page, 12, AppSpace.page, 70),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: h.isEmpty ? _empty(context) : _today(context, h)),
-          ),
-        ),
-      ),
+    return SectionCard(
+      index: widget.index,
+      title: l10n.get('hzTitle'),
+      emoji: '📖',
+      color: hifzColor,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: h.isEmpty ? _empty(context) : _today(context, h)),
     );
   }
 
   List<Widget> _empty(BuildContext context) {
     final l10n = AppLocalizations.of(context), p = context.palette, her = ref.watch(speaksToHerProvider);
     return [
-      const Center(child: CoachPicture(CoachScene.hello, size: 210, doing: CoachMood.read)),
+      const Center(child: CoachPicture(CoachScene.hello, size: 170, doing: CoachMood.read)),
       const SizedBox(height: 10),
       Text(l10n.get('hzStart'), textAlign: TextAlign.center, style: bigTitle(context)),
       const SizedBox(height: 8),
@@ -161,7 +127,7 @@ class _HifzScreenState extends ConsumerState<HifzScreen> {
     final done = reviews.isEmpty && fresh == null;
     final title = _said ?? l10n.get(done ? 'hzDone' : (reviews.isNotEmpty ? 'hzReviewFirst' : 'hzNewTime'));
     return [
-      Center(child: CoachPicture(done ? CoachScene.proud : CoachScene.hello, size: 180, doing: _mood ?? (done ? null : CoachMood.read))),
+      Center(child: CoachPicture(done ? CoachScene.proud : CoachScene.hello, size: 160, doing: _mood ?? (done ? null : CoachMood.read))),
       const SizedBox(height: 8),
       Semantics(liveRegion: true, child: Text(title, textAlign: TextAlign.center, style: bigTitle(context, size: 25))),
       if (done) ...[

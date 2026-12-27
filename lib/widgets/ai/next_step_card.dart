@@ -6,7 +6,6 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
-import '../../screens/hifz_screen.dart';
 import '../../screens/night_screen.dart';
 import '../../screens/together_screen.dart';
 import '../../logic/coach_tone.dart';
@@ -95,8 +94,6 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
     case StepAction.together:
       openToday(ref);
       await TogetherScreen.open(context, ref, Deed.values.byName(action.value));
-    case StepAction.hifz:
-      await HifzScreen.open(context);
     case StepAction.night:
       await NightScreen.open(context);
     case StepAction.lightDay:
@@ -124,6 +121,16 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
   }
 }
 
+final _scheduledFor = <String>{}; // one notification per day per app run
+
+/// The day's one notification from the coach, for later today.
+void scheduleCoachNote(WidgetRef ref, AppLocalizations l10n) {
+  if (!_scheduledFor.add(dayKey(DateTime.now()))) return;
+  final note = offlineNudge(currentCoachData(ref, l10n));
+  final at = note.when(DateTime.now());
+  if (at != null) NotificationService.setAiNudge(at, note.title, note.body);
+}
+
 /// One note with the most useful next step, on top of the ones after it.
 /// Answering it slides the next one up.
 class NextStepCard extends ConsumerStatefulWidget {
@@ -136,20 +143,12 @@ class NextStepCard extends ConsumerStatefulWidget {
 }
 
 class _NextStepCardState extends ConsumerState<NextStepCard> {
-  static final _scheduledFor = <String>{}; // one notification per day per app run
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleNote());
-  }
-
-  /// The day's one notification from the coach, for later today.
-  void _scheduleNote() {
-    if (!mounted || !_scheduledFor.add(dayKey(DateTime.now()))) return;
-    final note = offlineNudge(currentCoachData(ref, AppLocalizations.of(context)));
-    final at = note.when(DateTime.now());
-    if (at != null) NotificationService.setAiNudge(at, note.title, note.body);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) scheduleCoachNote(ref, AppLocalizations.of(context));
+    });
   }
 
   @override

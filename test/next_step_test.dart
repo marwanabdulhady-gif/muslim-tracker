@@ -194,7 +194,10 @@ void main() {
     testWidgets('the coach stays in its circle on every tab and speaks up when the next step changes', (tester) async {
       final c = await open(tester, const HomeShell());
       expect(find.byType(CoachOrb), findsOneWidget);
-      // on Today the note itself is in view
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500)); // the cover turns
+      }
+      // on Today the coach says it in its room
       c.read(steps.notifier).state = [relative];
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CoachBubble), findsNothing);

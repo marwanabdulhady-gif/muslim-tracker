@@ -10,9 +10,9 @@ import 'package:muslim_leader/logic/coach_tone.dart';
 import 'package:muslim_leader/logic/hifz.dart';
 import 'package:muslim_leader/logic/light_day.dart';
 import 'package:muslim_leader/models/user_role.dart';
-import 'package:muslim_leader/screens/hifz_screen.dart';
 import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/dashboard/hifz_card.dart';
 
 import 'helpers/test_helper.dart';
 
@@ -39,7 +39,7 @@ void main() {
       var h = const Hifz().start(67, 7);
       expect((h.newOn(day), h.daysLeft), ((1, 7), 5));
       h = h.learn(day);
-      expect(h.newOn(day), isNull);
+      expect((h.newOn(day), h.doneOn(day), h.doneOn(after(1))), (null, 1, 0));
       expect(h.learn(day).parts.length, 1);
       for (var i = 1; i < 4; i++) {
         h = h.learn(after(i));
@@ -177,7 +177,7 @@ void main() {
   }
 
   testWidgets('from choosing a surah to learning today’s verses, with an undo', (t) async {
-    await open(t, const HifzScreen());
+    await open(t, const Scaffold(body: SingleChildScrollView(child: HifzCard())));
     await t.tap(find.text('أبدأ سورة'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
@@ -203,7 +203,7 @@ void main() {
 
   testWidgets('a review answered «needs work» comes back tomorrow', (t) async {
     HifzNotifier().set(const Hifz().know(114, day));
-    await open(t, const HifzScreen(), at: after(1), role: UserRole.adultFemale);
+    await open(t, const Scaffold(body: SingleChildScrollView(child: HifzCard())), at: after(1), role: UserRole.adultFemale);
     expect(find.text('اقفلي المصحف وسمّعيها لنفسك أو لحد جنبك'), findsOneWidget);
     await t.tap(find.text('محتاجة تثبيت'));
     await t.pump();
@@ -219,7 +219,7 @@ void main() {
         h = h.know(s, day);
       }
       HifzNotifier().set(h);
-      await open(t, const HifzScreen(), at: after(9), lang: lang);
+      await open(t, const Scaffold(body: SingleChildScrollView(child: HifzCard())), at: after(9), lang: lang);
       expect(t.takeException(), isNull);
       await open(t, const SurahPicker(known: true), lang: lang);
       expect(t.takeException(), isNull);
