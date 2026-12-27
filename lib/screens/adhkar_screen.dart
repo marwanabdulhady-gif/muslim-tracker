@@ -74,7 +74,6 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     Hive.box('settings').put(_key, {'for': '$_day $_part', ..._said});
     if (_isDone(d)) {
       HapticFeedback.mediumImpact();
-      PaperSounds.play(PaperSound.check);
       if (_list.every(_isDone)) _record();
       final page = _page;
       Future.delayed(const Duration(milliseconds: 650), () {
@@ -82,7 +81,6 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
       });
     } else {
       HapticFeedback.selectionClick();
-      PaperSounds.play(PaperSound.write);
     }
   }
 
@@ -90,7 +88,6 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     // A page skipped on the way comes back before the end.
     final open = _list.indexWhere((d) => !_isDone(d), _page + 1);
     final to = open >= 0 ? open : (_firstOpen >= 0 && _page == _list.length - 1 ? _firstOpen : (_firstOpen < 0 ? _list.length : _page + 1));
-    PaperSounds.play(PaperSound.page);
     _pages.animateToPage(to, duration: const Duration(milliseconds: 480), curve: Curves.easeInOutCubic);
   }
 
@@ -107,7 +104,7 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final done = _list.where(_isDone).length;
-    return Scaffold(
+    return QuietPlace(child: Scaffold(
       backgroundColor: p.paper,
       body: PaperBackground(
         margin: false,
@@ -146,7 +143,7 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

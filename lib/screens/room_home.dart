@@ -403,7 +403,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     return PopScope(
       canPop: _place == _Place.window && !long,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
-      child: LayoutBuilder(builder: (context, box) {
+      child: QuietPlace(on: _place == _Place.corner && const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(_with?.page ?? open?.id), child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
         // a small page or large writing needs more of the screen
         final base = math.min(size.height - top - 60, size.height * (0.56 + 0.12 * (large - 1).clamp(0.0, 1.0) + (size.height < 640 ? 0.08 : 0)));
@@ -457,7 +457,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             ]),
           ),
         );
-      }),
+      })),
     );
   }
 
