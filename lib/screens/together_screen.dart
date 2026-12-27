@@ -122,7 +122,7 @@ class _TogetherScreenState extends ConsumerState<TogetherScreen> {
                           // prayer isn't timed
                           if (deed != Deed.prayer) ...[
                             const SizedBox(height: 12),
-                            Flip(builder: (context, _, __) {
+                            Flip(of: (_) => DateTime.now().difference(_since).inSeconds, builder: (context, _, __) {
                               final s = DateTime.now().difference(_since).inSeconds;
                               return Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', textDirection: TextDirection.ltr, style: context.text.headlineMedium?.copyWith(color: p.pen));
                             }),

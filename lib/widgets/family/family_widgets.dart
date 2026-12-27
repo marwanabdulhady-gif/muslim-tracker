@@ -8,6 +8,8 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
+import '../illustrations/base.dart' show pingPong;
+import '../illustrations/flipbook.dart';
 import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
@@ -257,11 +259,18 @@ class _FamilyBody extends ConsumerWidget {
             ),
             if (state.unseen > 0) ...[
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(10)),
-                child: Text('${state.unseen}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-              ).animate(onPlay: (c) => c.repeat(reverse: true)).scaleXY(end: 1.15, duration: 600.ms),
+              FlipMove(
+                smooth: true, // rests with the drawings
+                move: (beat) {
+                  final k = 1 + 0.15 * pingPong(beat % 36 / 36);
+                  return Matrix4.diagonal3Values(k, k, 1);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(color: familyColor, borderRadius: BorderRadius.circular(10)),
+                  child: Text('${state.unseen}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                ),
+              ),
             ],
           ]),
           const SizedBox(height: 8),

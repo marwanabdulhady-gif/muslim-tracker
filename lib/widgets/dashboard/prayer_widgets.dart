@@ -205,8 +205,8 @@ class NextPrayerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Flip(
-                  builder: (context, page, child) => Transform.translate(offset: Offset(0, 1.5 * math.cos(page / 13 * math.pi) - 1.5), child: child),
+                FlipMove(
+                  move: (page) => Matrix4.translationValues(0, 1.5 * math.cos(page / 13 * math.pi) - 1.5, 0),
                   child: AnimatedEmoji(doodle, motion: EmojiMotion.still, size: 32, active: true, color: const Color(0xFF2E2614)),
                 ),
                 const SizedBox(width: 12),
