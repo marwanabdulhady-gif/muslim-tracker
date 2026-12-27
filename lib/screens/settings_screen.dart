@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../models/user_role.dart';
 import '../providers/app_providers.dart';
+import '../providers/companion_provider.dart' show speaksToHerProvider;
 import '../providers/theme_mode_provider.dart';
 import '../providers/text_scale_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -14,6 +15,7 @@ import '../services/notification_service.dart';
 import '../services/paper_sounds.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../widgets/ui/city_map.dart';
+import '../widgets/room/room_picture.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/journal/decor.dart';
@@ -121,6 +123,17 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       if (role != UserRole.child) ...[const SizedBox(height: 26), const WorshipToolsCard(index: 10)],
+      if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 13,
+          title: l10n.get('roomLook'),
+          subtitle: l10n.get('roomLookSub', her: ref.watch(speaksToHerProvider)),
+          emoji: '🏠',
+          color: CategoryColors.gold,
+          child: const RoomLookPicker(),
+        ),
+      ],
       const SizedBox(height: 26),
       SectionCard(
         index: 6,

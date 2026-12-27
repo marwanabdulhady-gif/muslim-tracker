@@ -60,6 +60,11 @@ const awhile = Duration(minutes: 10);
 /// Whether today is shown as a list, rather than as the room.
 final dayListProvider = StateProvider<bool>((ref) => false);
 
+/// The page the room is asked to open from outside it, such as 'prayer' from a
+/// tapped notification, or 'book' and 'room' for the window seat and the whole
+/// room; null once it's open.
+final roomPageProvider = StateProvider<String?>((ref) => null);
+
 /// Where the user is: on the seat by the window with the day's page, at a
 /// corner of the room with its page, or looking around with the notebook down.
 enum _Place { window, corner, around }
@@ -140,7 +145,20 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (!DateUtils.isSameDay(ref.read(currentDateProvider), ref.read(timeProvider))) openToday(ref);
       setPeriod(ref, Period.day);
       scheduleCoachNote(ref, AppLocalizations.of(context));
+      _asked(ref.read(roomPageProvider));
     });
+  }
+
+  /// Opens [page] at its corner, past the cover.
+  void _asked(String? page) {
+    if (!mounted || page == null) return;
+    ref.read(roomPageProvider.notifier).state = null;
+    final place = switch (page) { 'book' => _Place.window, 'room' => _Place.around, _ => null };
+    if (place == null && !_sections().any((s) => s.id == page)) return;
+    _opening?.cancel();
+    _cover.value = 1;
+    if (place != null) return place == _place ? null : _move(place);
+    _go(RoomNook.of(page), page);
   }
 
   @override
@@ -384,6 +402,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     ref.listen(dailyEntryProvider, _recorded);
+    ref.listen(roomPageProvider, (_, page) => _asked(page));
     if (_cover.value == 0 && _opening == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
       _opening = Timer(const Duration(milliseconds: 450), () {
         _opening = null;
@@ -498,10 +517,6 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         asksName: ref.watch(asksNameProvider),
         onNamed: (name) => _say(pleased(name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)), CoachMood.happy),
         onWriting: (w) => mounted ? setState(() => _writing = w) : null,
-        onList: () {
-          PaperSounds.play(PaperSound.page);
-          ref.read(dayListProvider.notifier).state = true;
-        },
         onInsights: widget.onInsights,
         onSettings: widget.onSettings,
         onRest: () => _go(RoomNook.rug, 'prayer'),
@@ -569,7 +584,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               ),
             ),
           // the curtain between the window and the room
-          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const CustomPaint(painter: _CurtainPainter())),
+          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const RoomCurtain()),
         ]);
       },
     );
@@ -634,7 +649,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               top: -roomSize.height,
               width: roomSize.width * all,
               height: roomSize.height * all,
-              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars))),
+              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look))),
             ),
             Positioned.fill(
               child: RepaintBoundary(
@@ -769,33 +784,4 @@ class _NameLine extends CustomPainter {
 
   @override
   bool shouldRepaint(_NameLine old) => old.next != next;
-}
-
-/// The curtain that is passed when the head turns from the window to the room.
-class _CurtainPainter extends CustomPainter {
-  const _CurtainPainter();
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final edge = Path()..moveTo(6, 0);
-    for (var y = 0.0; y <= s.height; y += 20) {
-      edge.lineTo(6 + math.sin(y * 0.02) * 4, y);
-    }
-    for (var y = s.height; y >= 0; y -= 20) {
-      edge.lineTo(s.width - 6 + math.sin(y * 0.02 + 1) * 4, y);
-    }
-    edge.close();
-    canvas.drawPath(edge, Paint()..color = const Color(0xFFB84A5C));
-    for (final x in const [18.0, 31.0, 45.0]) {
-      final fold = Path()..moveTo(x, 0);
-      for (var y = 0.0; y <= s.height; y += 24) {
-        fold.lineTo(x + math.sin(y * 0.02 + x) * 3, y);
-      }
-      canvas.drawPath(fold, strokeP(const Color(0x55702438), 4));
-    }
-    canvas.drawPath(edge, strokeP(const Color(0xFF3B2A22), 1.6));
-  }
-
-  @override
-  bool shouldRepaint(_CurtainPainter old) => false;
 }

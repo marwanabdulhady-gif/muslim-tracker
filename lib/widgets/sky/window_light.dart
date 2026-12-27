@@ -61,15 +61,16 @@ class _WindowPainter extends CustomPainter {
     }
     final edge = (side.abs() * 2).clamp(0.0, 1.0);
     // Shade around the panes, softest at noon, then the light itself.
-    canvas.saveLayer(rect, Paint());
-    canvas.drawRect(rect, Paint()..color = const Color(0xFF5B6A94).withValues(alpha: 0.035 + 0.02 * edge));
+    // The shade is drawn with the panes left out of it: cut out of a layer by a
+    // blurred shape instead, some phones clear the whole box around it.
     canvas.drawPath(
-      panes,
+      Path.from(panes)
+        ..fillType = PathFillType.evenOdd
+        ..addRect(rect.inflate(40)),
       Paint()
-        ..blendMode = BlendMode.clear
+        ..color = const Color(0xFF5B6A94).withValues(alpha: 0.035 + 0.02 * edge)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
-    canvas.restore();
     canvas.drawPath(
       panes,
       Paint()

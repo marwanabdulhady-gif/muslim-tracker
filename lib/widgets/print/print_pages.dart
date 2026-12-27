@@ -5,6 +5,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/ambience.dart';
+import '../../logic/coach_look.dart';
 import '../../logic/day_score.dart';
 import '../../logic/period_summary.dart';
 import '../../models/daily_entry.dart';
@@ -20,9 +22,13 @@ import '../journal/paper.dart';
 import '../journal/sketch.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
+import '../room/room_picture.dart';
 
 /// Logical size of one printed sheet (A4 proportions).
 const printPageSize = Size(620, 877);
+
+/// How much wider the rest is laid out beside the room, then made smaller to fit.
+const _roomier = 1.18;
 
 /// Everything a printed page shows. Pure data: no providers.
 class PrintData {
@@ -34,6 +40,8 @@ class PrintData {
   final HeartDoc heart;
   final DateTime anchor;
   final bool blank;
+  final Ambience? room; // drawn on the page when given
+  final CoachLook coach;
 
   const PrintData({
     required this.l10n,
@@ -44,6 +52,8 @@ class PrintData {
     required this.anchor,
     this.habits,
     this.blank = false,
+    this.room,
+    this.coach = const CoachLook(),
   });
 
   String t(String k) => l10n.get(k);
@@ -75,6 +85,8 @@ class _Sheet extends StatelessWidget {
   final String subtitle;
   final double? score;
   final PaperKind paper;
+  final Widget? lead; // beside the room, or before the rest when it isn't drawn
+  final List<DailyEntry> days; // that the room shows
   final Widget child;
   final bool fill; // child fills the sheet itself (no shrink-to-fit)
   const _Sheet({
@@ -85,11 +97,25 @@ class _Sheet extends StatelessWidget {
     this.score,
     this.paper = PaperKind.ruled,
     this.fill = false,
+    this.lead,
+    this.days = const [],
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final all = days.length, mostly = [for (final k in fardPrayers) all > 0 && days.where((e) => e.prayerStatus[k]?.fard == true).length * 2 >= all];
+    final room = data.room == null
+        ? null
+        : RoomPicture(
+            around: data.room!,
+            figure: data.figure,
+            coach: data.coach,
+            lanterns: mostly,
+            water: all == 0 ? 0 : (days.fold(0, (n, e) => n + e.waterIntake) / all).round(),
+            work: all > 0 && days.any((e) => e.mainTaskCompleted) ? 1 : 0,
+            reading: all > 0 && days.any((e) => e.quranRead) ? 1 : 0,
+          );
     return PaperBackground(
       kind: paper,
       margin: true,
@@ -101,49 +127,33 @@ class _Sheet extends StatelessWidget {
             start: 120,
             child: WashiTape(color: p.tapes[0], width: 90, height: 22, angle: -0.05, pattern: 0),
           ),
-          PositionedDirectional(
-            top: 10,
-            end: 26,
-            child: InkStamp(center: '☾', ring: data.t('appTitle'), color: p.accent, size: 70, angle: 0.12),
-          ),
+          if (room != null) PositionedDirectional(top: 6, end: 8, width: fill ? 158 : 252, height: fill ? 156 : 250, child: room),
+          if (room == null)
+            PositionedDirectional(
+              top: 10,
+              end: 26,
+              child: InkStamp(center: '☾', ring: data.t('appTitle'), color: p.accent, size: 70, angle: 0.12),
+            ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(56, 30, 26, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (score != null) ...[
-                      SketchRing(
-                        progress: score!,
-                        size: 58,
-                        stroke: 3,
-                        color: p.pen,
-                        track: p.border.withValues(alpha: 0.5),
-                        seed: 3,
-                        child: Text('${(score! * 100).round()}%',
-                            style: context.text.titleMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w800)),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Highlight(
-                            color: p.highlighter,
-                            child: Text(title, style: context.text.headlineMedium?.copyWith(color: p.ink, height: 1.1)),
-                          ),
-                          const SizedBox(height: 2),
-                          InkText('☾ $subtitle', style: context.text.titleSmall?.copyWith(color: p.pen)),
-                        ],
-                      ),
+                if (room != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: fill ? 132 : 226),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(end: fill ? 134 : 228),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _title(context)),
+                        if (lead != null) lead!,
+                      ]),
                     ),
-                    const SizedBox(width: 80),
-                  ],
-                ),
-                Squiggle(color: p.margin.withValues(alpha: 0.7), width: 140, seed: 5),
+                  )
+                else ...[
+                  ..._title(context),
+                  if (lead != null) ...[const SizedBox(height: 10), lead!]
+                ],
                 const SizedBox(height: 10),
                 Expanded(
                   child: fill
@@ -153,7 +163,8 @@ class _Sheet extends StatelessWidget {
                           builder: (c, box) => FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.topCenter,
-                            child: SizedBox(width: box.maxWidth, child: child),
+                            // the room takes from the height, so the rest is a little smaller
+                            child: SizedBox(width: box.maxWidth * (room == null ? 1 : _roomier), child: child),
                           ),
                         ),
                 ),
@@ -167,6 +178,44 @@ class _Sheet extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  List<Widget> _title(BuildContext context) {
+    final p = context.palette, room = data.room;
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (score != null) ...[
+            SketchRing(
+              progress: score!,
+              size: 58,
+              stroke: 3,
+              color: p.pen,
+              track: p.border.withValues(alpha: 0.5),
+              seed: 3,
+              child: Text('${(score! * 100).round()}%', style: context.text.titleMedium?.copyWith(color: p.pen, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Highlight(
+                  color: p.highlighter,
+                  child: Text(title, style: context.text.headlineMedium?.copyWith(color: p.ink, height: 1.1)),
+                ),
+                const SizedBox(height: 2),
+                InkText('☾ $subtitle', style: context.text.titleSmall?.copyWith(color: p.pen)),
+              ],
+            ),
+          ),
+          if (room == null) const SizedBox(width: 80),
+        ],
+      ),
+      Squiggle(color: p.margin.withValues(alpha: 0.7), width: 140, seed: 5),
+    ];
   }
 }
 
@@ -208,9 +257,7 @@ class _Note extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w800)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w800)),
                   ),
                   if (progress != null)
                     SketchRing(
@@ -299,8 +346,7 @@ Widget _field(BuildContext context, String label, String? value, {double width =
       Container(
         width: width,
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.border, width: 1))),
-        child: Text(value ?? ' ',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: p.ink, height: 1.1)),
+        child: Text(value ?? ' ', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: p.ink, height: 1.1)),
       ),
     ],
   );
@@ -311,8 +357,7 @@ Widget _lines(BuildContext context, int n, {double gap = 24}) {
   final p = context.palette;
   return Column(
     children: [
-      for (var i = 0; i < n; i++)
-        Container(height: gap, decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.8))))),
+      for (var i = 0; i < n; i++) Container(height: gap, decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.8))))),
     ],
   );
 }
@@ -331,10 +376,7 @@ Widget _sticky(BuildContext context, String value, String label, int i) {
         FittedBox(
           child: InkText(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
         ),
-        Text(label,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            style: context.text.labelSmall?.copyWith(color: const Color(0xFF4A4A4A), height: 1.1)),
+        Text(label, maxLines: 2, textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: const Color(0xFF4A4A4A), height: 1.1)),
       ]),
     ),
   );
@@ -375,7 +417,7 @@ class DayPrintPage extends StatelessWidget {
     final title = DateFormat(d.lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', d.lang).format(day);
     var n = 0;
 
-    Widget half(Widget w) => SizedBox(width: (printPageSize.width - 56 - 26 - 12) / 2, child: w);
+    Widget half(Widget w) => SizedBox(width: ((printPageSize.width - 56 - 26) * (d.room == null ? 1 : _roomier) - 12) / 2, child: w);
 
     final prayers = _Note(
       index: n++,
@@ -414,29 +456,28 @@ class DayPrintPage extends StatelessWidget {
       ),
     );
 
-    final legend = Text('▫ ${d.t('sunnahBefore')} · ${d.t('onTime')} · ${d.t('sunnahAfter')}',
-        style: context.text.labelSmall?.copyWith(color: p.muted));
+    final legend = Text('▫ ${d.t('sunnahBefore')} · ${d.t('onTime')} · ${d.t('sunnahAfter')}', style: context.text.labelSmall?.copyWith(color: p.muted));
 
     final notes = <Widget>[
       half(_Note(
-          index: n++,
-          title: d.t('quranZone'),
-          color: CategoryColors.quran,
-          painter: mushafPainter,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _check(context, v(e?.quranRead), d.t('quranWord'), CategoryColors.quran, seed: 1),
-            const SizedBox(height: 3),
-            Wrap(spacing: 8, runSpacing: 3, children: [
-              _field(context, d.t('pages'), e == null ? null : '${e.quranPages}', width: 34),
-              _field(context, d.t('juz'), e == null || e.quranJuz == 0 ? null : '${e.quranJuz}', width: 30),
-            ]),
-            const SizedBox(height: 3),
-            Row(children: [
-              Expanded(child: _check(context, v(e?.azkar['morning']), '🌅 ${d.t('morningAzkar')}', CategoryColors.morning, seed: 2)),
-            ]),
-            _check(context, v(e?.azkar['evening']), '🌙 ${d.t('eveningAzkar')}', CategoryColors.evening, seed: 3),
+        index: n++,
+        title: d.t('quranZone'),
+        color: CategoryColors.quran,
+        painter: mushafPainter,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _check(context, v(e?.quranRead), d.t('quranWord'), CategoryColors.quran, seed: 1),
+          const SizedBox(height: 3),
+          Wrap(spacing: 8, runSpacing: 3, children: [
+            _field(context, d.t('pages'), e == null ? null : '${e.quranPages}', width: 34),
+            _field(context, d.t('juz'), e == null || e.quranJuz == 0 ? null : '${e.quranJuz}', width: 30),
           ]),
-        )),
+          const SizedBox(height: 3),
+          Row(children: [
+            Expanded(child: _check(context, v(e?.azkar['morning']), '🌅 ${d.t('morningAzkar')}', CategoryColors.morning, seed: 2)),
+          ]),
+          _check(context, v(e?.azkar['evening']), '🌙 ${d.t('eveningAzkar')}', CategoryColors.evening, seed: 3),
+        ]),
+      )),
       if (d.kid)
         half(_Note(
           index: n++,
@@ -470,10 +511,9 @@ class DayPrintPage extends StatelessWidget {
                 ),
               ),
             ]),
-            for (final t in (e == null
-                    ? List.generate(2, (_) => const MapEntry(' ', false))
-                    : e.roleSpecificTasks.entries.where((x) => isCustomTodoKey(x.key)).take(3))
-                .toList())
+            for (final t
+                in (e == null ? List.generate(2, (_) => const MapEntry(' ', false)) : e.roleSpecificTasks.entries.where((x) => isCustomTodoKey(x.key)).take(3))
+                    .toList())
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 12, top: 3),
                 child: Row(children: [
@@ -587,12 +627,11 @@ class DayPrintPage extends StatelessWidget {
       title: title,
       subtitle: _hijri(day, d.lang),
       score: score?.progress,
+      days: [if (e != null) e],
+      lead: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [prayers, legend]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          prayers,
-          legend,
-          const SizedBox(height: 8),
           Wrap(spacing: 12, runSpacing: 10, children: notes),
           const SizedBox(height: 10),
           Row(children: [
@@ -605,7 +644,7 @@ class DayPrintPage extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(reflection, maxLines: 3, overflow: TextOverflow.ellipsis, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
             ),
-          _lines(context, 7),
+          _lines(context, d.room == null ? 7 : 4),
         ],
       ),
     );
@@ -646,19 +685,19 @@ class WeekPrintPage extends StatelessWidget {
       subtitle: '${_hijri(days.first, d.lang)} – ${_hijri(days.last, d.lang)}',
       score: d.blank ? null : sum.avgPercent / 100,
       paper: PaperKind.dots,
+      days: sum.entries.values.whereType<DailyEntry>().toList(),
+      lead: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+        _sticky(context, d.blank ? ' ' : '${sum.fardDone}/${sum.fardPossible}', d.t('fardThisWeek'), 0),
+        if (d.kid)
+          _sticky(context, d.blank ? ' ' : '⭐ ${sum.stars}', d.t('stars'), 1)
+        else
+          _sticky(context, d.blank ? ' ' : '${sum.quranPages}', d.t('totalPages'), 1),
+        if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.fitnessMinutes}', d.t('fitnessMinutes'), 2),
+        if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.tasksDone}/${sum.tasksSet}', d.t('tasksDone'), 3),
+      ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            _sticky(context, d.blank ? ' ' : '${sum.fardDone}/${sum.fardPossible}', d.t('fardThisWeek'), 0),
-            if (d.kid)
-              _sticky(context, d.blank ? ' ' : '⭐ ${sum.stars}', d.t('stars'), 1)
-            else
-              _sticky(context, d.blank ? ' ' : '${sum.quranPages}', d.t('totalPages'), 1),
-            if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.fitnessMinutes}', d.t('fitnessMinutes'), 2),
-            if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.tasksDone}/${sum.tasksSet}', d.t('tasksDone'), 3),
-          ]),
-          const SizedBox(height: 12),
           _Note(
             index: 1,
             title: d.t('habitGrid'),
@@ -705,8 +744,8 @@ class WeekPrintPage extends StatelessWidget {
                 child: Row(children: [
                   SizedBox(
                     width: 92,
-                    child: InkText('🙂 ${d.t('moodRow')}',
-                        style: context.text.labelLarge?.copyWith(color: const Color(0xFFEC4899), fontWeight: FontWeight.w700)),
+                    child:
+                        InkText('🙂 ${d.t('moodRow')}', style: context.text.labelLarge?.copyWith(color: const Color(0xFFEC4899), fontWeight: FontWeight.w700)),
                   ),
                   for (final day in days)
                     Expanded(
@@ -817,8 +856,7 @@ class MonthPrintPage extends StatelessWidget {
               track: p.border.withValues(alpha: 0.6),
               seed: day.day + 3,
               child: Text('${day.day}',
-                  style: context.text.titleSmall?.copyWith(
-                      color: (!d.blank && day.isAfter(today)) ? p.muted : p.ink, fontWeight: FontWeight.w700)),
+                  style: context.text.titleSmall?.copyWith(color: (!d.blank && day.isAfter(today)) ? p.muted : p.ink, fontWeight: FontWeight.w700)),
             ),
           ),
         ),
@@ -833,6 +871,17 @@ class MonthPrintPage extends StatelessWidget {
       subtitle: '${_hijri(days.first, d.lang)} – ${_hijri(days.last, d.lang)}',
       score: d.blank ? null : sum.avgPercent / 100,
       paper: PaperKind.grid,
+      days: sum.entries.values.whereType<DailyEntry>().toList(),
+      lead: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+        _sticky(context, d.blank ? ' ' : '${sum.goodDays}', d.t('goodDays'), 0),
+        _sticky(context, d.blank ? ' ' : '${sum.fardDone}/${sum.fardPossible}', d.t('fardThisWeek'), 1),
+        _sticky(context, d.blank ? ' ' : '${sum.fullPrayerDays}', d.t('fullPrayerDays'), 2),
+        if (d.kid)
+          _sticky(context, d.blank ? ' ' : '⭐ ${sum.stars}', d.t('stars'), 3)
+        else
+          _sticky(context, d.blank ? ' ' : '${sum.quranPages}', d.t('totalPages'), 3),
+        if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.fitnessMinutes}', d.t('fitnessMinutes'), 4),
+      ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -859,16 +908,6 @@ class MonthPrintPage extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 12),
-          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            _sticky(context, d.blank ? ' ' : '${sum.goodDays}', d.t('goodDays'), 0),
-            _sticky(context, d.blank ? ' ' : '${sum.fardDone}/${sum.fardPossible}', d.t('fardThisWeek'), 1),
-            _sticky(context, d.blank ? ' ' : '${sum.fullPrayerDays}', d.t('fullPrayerDays'), 2),
-            if (d.kid)
-              _sticky(context, d.blank ? ' ' : '⭐ ${sum.stars}', d.t('stars'), 3)
-            else
-              _sticky(context, d.blank ? ' ' : '${sum.quranPages}', d.t('totalPages'), 3),
-            if (!d.kid) _sticky(context, d.blank ? ' ' : '${sum.fitnessMinutes}', d.t('fitnessMinutes'), 4),
-          ]),
           const SizedBox(height: 12),
           _Note(
             index: 1,
@@ -900,8 +939,7 @@ class MonthPrintPage extends StatelessWidget {
                     SizedBox(
                       width: 40,
                       child: Text(d.blank ? '' : '${(sum.rowRate(r) * 100).round()}%',
-                          textAlign: TextAlign.end,
-                          style: context.text.labelLarge?.copyWith(color: _rowColor(r.key), fontWeight: FontWeight.w800)),
+                          textAlign: TextAlign.end, style: context.text.labelLarge?.copyWith(color: _rowColor(r.key), fontWeight: FontWeight.w800)),
                     ),
                   ]),
                 ),
@@ -975,8 +1013,7 @@ class MonthTrackerPrintPage extends StatelessWidget {
                       SizedBox(
                         width: labelW,
                         child: Text('${day.day} ${shortWeekday(day, d.lang, DateFormat('E', d.lang).format)}',
-                            style: context.text.labelMedium?.copyWith(
-                                color: day.weekday == DateTime.friday ? p.margin : p.muted, fontWeight: FontWeight.w700)),
+                            style: context.text.labelMedium?.copyWith(color: day.weekday == DateTime.friday ? p.margin : p.muted, fontWeight: FontWeight.w700)),
                       ),
                       for (final r in rows)
                         Expanded(
@@ -987,9 +1024,7 @@ class MonthTrackerPrintPage extends StatelessWidget {
                             if (!d.blank && day.isAfter(today)) return Text('·', style: TextStyle(color: p.muted));
                             if (v >= 1) {
                               return Container(
-                                  width: size,
-                                  height: size,
-                                  decoration: BoxDecoration(color: _rowColor(r.key).withValues(alpha: 0.8), shape: BoxShape.circle));
+                                  width: size, height: size, decoration: BoxDecoration(color: _rowColor(r.key).withValues(alpha: 0.8), shape: BoxShape.circle));
                             }
                             return SketchRing(
                                 progress: v, size: size, stroke: 1.4, color: _rowColor(r.key), track: p.border.withValues(alpha: 0.8), seed: day.day);

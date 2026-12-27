@@ -27,6 +27,8 @@ import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
+import '../logic/period_summary.dart' show Period;
+import '../widgets/periods/period_views.dart' show periodProvider;
 import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/photos.dart';
@@ -190,7 +192,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
@@ -203,6 +205,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) TogetherScreen.open(context, ref, deed);
         });
+      // adhan:asr, ...: the prayer page, at the lanterns
+      case _ when about.startsWith('adhan:'):
+        openToday(ref);
+        final room = ref.read(userRoleProvider) != UserRole.child;
+        ref.read(dayListProvider.notifier).state = !room;
+        if (room && !ref.read(restingProvider)) ref.read(roomPageProvider.notifier).state = 'prayer';
+        setState(() => _index = 0);
       case 'meeting':
         openToday(ref);
         ref.read(dayListProvider.notifier).state = true;
@@ -443,14 +452,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             ),
           ),
           const Positioned.fill(child: PageAir()),
-          if (_index == 0 && list && grown)
+          // the day's page has its own way back, in the row of its looks
+          if (_index == 0 && list && grown && ref.watch(periodProvider) != Period.day)
             PositionedDirectional(
               start: AppSpace.page,
               bottom: below + 2,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: context.palette.card, borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: context.palette.shadow, blurRadius: 8, offset: const Offset(0, 3))]),
-                child: PaperButton(label: l10n.get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: _toRoom),
-              ),
+              child: PaperButton(filled: true, label: l10n.get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: _toRoom),
             ),
           if (said != null)
             PositionedDirectional(
