@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../logic/coach_look.dart';
 import 'coach_pose.dart';
 
+part 'coach_side.dart';
+
 /// The coach as a person: natural proportions, clothes from home, ink lines
 /// with flat paint and crisp folds, and no face. The body moves from its
 /// joints ([CoachPose]). Drawn in a 100×100 box,
@@ -900,6 +902,7 @@ void _lap(Canvas canvas, _Style s) {
 /// the floor at 95.
 void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, bool full = false}) {
   final s = _Style(look, her);
+  if (full && p.side != null) return _paintSide(canvas, p, p.side!, s);
   final up = p.breath * 0.7;
   final broad = look.build + (s.kid ? -1.2 : 0.0);
   final sx = (her ? 17.6 : 20.4) + broad * 1.8; // half the shoulders

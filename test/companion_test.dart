@@ -603,7 +603,7 @@ void main() {
       final c = await open(tester, const HomeShell(), s.dhuhr.add(minute));
       c.read(visitsProvider.notifier).close(Visit.noon, now);
       await settle(tester);
-      expect(find.byType(CompanionCard), findsOneWidget);
+      expect(find.byType(CompanionCard), findsNothing); // the day opens on the room
       expect(find.byType(AnswerChip), findsNothing);
       NotificationService.opened.value = 'talk';
       await settle(tester);

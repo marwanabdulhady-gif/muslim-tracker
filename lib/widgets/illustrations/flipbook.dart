@@ -17,6 +17,17 @@ class Flipbook with WidgetsBindingObserver {
   /// How long the drawings go on after the last touch.
   static const patience = Duration(seconds: 30);
 
+  /// The same while something is done together, with the phone put down.
+  static const longPatience = Duration(minutes: 20);
+  int _staying = 0;
+
+  static void stay() {
+    _hand._staying++;
+    if (!_hand._empty) _hand._wake();
+  }
+
+  static void leave() => _hand._staying--;
+
   final _books = <VoidCallback>{}, _smooth = <VoidCallback>{};
   Timer? _timer;
   bool _quick = false; // the timer beats, rather than turning pages
@@ -76,7 +87,7 @@ class Flipbook with WidgetsBindingObserver {
     final step = _quick ? 1 : _beats;
     _untouched += step;
     _beat += step;
-    if (_untouched * page.inMilliseconds > patience.inMilliseconds * _beats) return _rest();
+    if (_untouched * page.inMilliseconds > (_staying > 0 ? longPatience : patience).inMilliseconds * _beats) return _rest();
     for (final turn in [..._smooth, if (_beat % _beats < step) ..._books]) {
       turn();
     }

@@ -15,6 +15,7 @@ import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
 import '../../logic/ambience.dart';
+import '../../logic/season_life.dart';
 import '../../logic/day_light.dart';
 import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
@@ -82,7 +83,7 @@ class CoachAvatar extends ConsumerStatefulWidget {
 class _CoachAvatarState extends ConsumerState<CoachAvatar> {
   static const _reactions = [
     CoachMood.hug, CoachMood.flower, CoachMood.clap, CoachMood.laugh, CoachMood.dates, CoachMood.jump, //
-    CoachMood.gift, CoachMood.strong, CoachMood.pour, CoachMood.thumb, CoachMood.sweep, CoachMood.money, CoachMood.come, CoachMood.shrug,
+    CoachMood.highFive, CoachMood.cat, CoachMood.gift, CoachMood.strong, CoachMood.pour, CoachMood.thumb, CoachMood.sweep, CoachMood.money, CoachMood.come, CoachMood.shrug,
   ];
   CoachMood? _reaction;
   int _taps = 0;
@@ -155,7 +156,7 @@ CoachMood moodForToday(WidgetRef ref) {
   final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
   final around = ref.watch(ambienceProvider);
-  return moodForHour(around.light, resting: around.resting, fasting: around.fasting);
+  return seasonMood(around) ?? moodForHour(around.light, resting: around.resting, fasting: around.fasting);
 }
 
 /// How the coach stands beside a suggestion: by its tone, or by what it's about.
@@ -386,14 +387,17 @@ class CoachScreen extends ConsumerStatefulWidget {
 
   /// Opens straight into "log what I did" (the coach's quick actions).
   final bool initialLogMode;
-  const CoachScreen({super.key, this.log, this.initialLogMode = false});
+
+  /// A question the user wrote elsewhere, ready to send.
+  final String? ask;
+  const CoachScreen({super.key, this.log, this.initialLogMode = false, this.ask});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
 }
 
 class _CoachScreenState extends ConsumerState<CoachScreen> {
-  final _input = TextEditingController();
+  late final _input = TextEditingController(text: widget.ask);
   final _scroll = ScrollController();
   bool _sending = false;
   String? _streaming; // the on-device coach's answer while it writes it

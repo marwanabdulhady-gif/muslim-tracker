@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/news.dart' show newsId;
 import '../data/cities.dart';
 import '../logic/companion.dart' show TalkLevel;
+import '../logic/room_look.dart';
 
 /// Every habit area the Today page can show for adults.
 class Habit {
@@ -101,6 +102,24 @@ class CityNotifier extends StateNotifier<City> {
     }
   }
 }
+
+/// The look of the room picked by hand; null goes with the city.
+final roomLookChoiceProvider = StateNotifierProvider<RoomLookNotifier, RoomLook?>((ref) => RoomLookNotifier());
+
+class RoomLookNotifier extends StateNotifier<RoomLook?> {
+  RoomLookNotifier() : super(RoomLook.values.asNameMap()[_settings.get('roomLook')]);
+
+  void set(RoomLook? look) {
+    state = look;
+    look == null ? _settings.delete('roomLook') : _settings.put('roomLook', look.name);
+  }
+}
+
+final roomLookProvider = Provider<RoomLook>((ref) {
+  final city = ref.watch(cityProvider);
+  // Makkah stands in for whoever hasn't said where they are
+  return ref.watch(roomLookChoiceProvider) ?? (_settings.get('cityId') == null ? RoomLook.korrasti : RoomLook.of(city));
+});
 
 /// Reminder preferences (both off until the user opts in).
 class ReminderPrefs {

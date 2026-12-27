@@ -5,6 +5,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
+import 'crayon.dart';
 import 'motion.dart';
 import 'paper_motion.dart';
 import '../journal/doodle_icons.dart';
@@ -113,23 +114,21 @@ class TitlePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final onPill = context.isDark && !p.isKid ? p.paper : Colors.white;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 3, 30, 5),
-            decoration: BoxDecoration(
-              color: context.isDark && !p.isKid ? p.ink : color,
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4, offset: const Offset(0, 2))],
-            ),
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.titleLarge?.copyWith(color: onPill, height: 1.2),
+          // written in ink, over a patch of the section's own crayon
+          child: CustomPaint(
+            painter: SwashPainter(check.withValues(alpha: context.isDark ? 0.34 : 0.26), seed: title.length + 7, rtl: Directionality.of(context) == TextDirection.rtl),
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(14, 4, progress == null ? 14 : 32, 6),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.2),
+              ),
             ),
           ),
         ),
@@ -139,11 +138,7 @@ class TitlePill extends StatelessWidget {
             child: Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(
-                color: p.card,
-                shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4)],
-              ),
+              decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
               child: Stack(
                 alignment: Alignment.center,
                 children: [

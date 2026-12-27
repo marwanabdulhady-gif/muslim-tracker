@@ -37,6 +37,13 @@ enum Held {
   call,
   money,
   brush,
+  drum,
+  iftar,
+  kahk(behind: true),
+  envelope,
+  clover,
+  balloons,
+  cat,
   book(behind: true),
   notebook(behind: true),
   key(behind: true);
@@ -58,17 +65,66 @@ class CoachPose {
   Hand leftShape = Hand.rest, rightShape = Hand.rest;
   bool rightOver = true;
   Held held = Held.nothing;
+  double full = 1; // the glass
   double act = 0; // what the held thing does: tipping, or how far the pen got
 
   // Only seen when the whole coach is drawn.
   bool sits = false; // cross-legged on the floor
   Offset leftFoot = Offset.zero, rightFoot = Offset.zero; // moved from where they stand; up is negative
+  SideStance? side; // seen from the side, on its rug, instead of all of the above
+  double slope = 0; // the floor falls to the right by this, as in the room, where there's a rug already
 
   /// Weight on both feet in turn, [by] units off the ground, [step] from -1 to 1.
   void tread(double step, double by, [double apart = 0]) {
     leftFoot = Offset(-apart, -math.max(0.0, step) * by);
     rightFoot = Offset(apart, -math.max(0.0, -step) * by);
   }
+}
+
+/// The body from its side, facing left on a floor at 150, by its joints.
+class SideStance {
+  final Offset ankle, knee, hip, shoulder, head, elbow, wrist;
+  final double face; // how far the head bows, radians
+  final double foot, hand; // where the toes and the fingers point
+  const SideStance({required this.ankle, required this.knee, required this.hip, required this.shoulder, required this.head, required this.elbow, required this.wrist, required this.face, required this.foot, required this.hand});
+
+  static const stand = SideStance(ankle: Offset(68, 145), knee: Offset(67, 126), hip: Offset(68, 104), shoulder: Offset(66, 67), head: Offset(63, 38), elbow: Offset(75, 86), wrist: Offset(62.5, 80), face: 0.22, foot: math.pi, hand: math.pi + 0.16);
+  static const raise = SideStance(ankle: Offset(68, 145), knee: Offset(67, 126), hip: Offset(68, 104), shoulder: Offset(66, 67), head: Offset(64, 37.4), elbow: Offset(58, 85), wrist: Offset(57, 62), face: 0.1, foot: math.pi, hand: math.pi * 1.5);
+  static const bow = SideStance(ankle: Offset(68, 145), knee: Offset(68, 126), hip: Offset(75, 104), shoulder: Offset(40, 99), head: Offset(12, 98), elbow: Offset(50, 115), wrist: Offset(62, 122), face: 1.42, foot: math.pi, hand: 1.9);
+  static const kneel = SideStance(ankle: Offset(76, 142), knee: Offset(50, 142), hip: Offset(56, 118), shoulder: Offset(47, 82), head: Offset(41, 54), elbow: Offset(50, 104), wrist: Offset(43, 121), face: 0.45, foot: 1.9, hand: 1.9);
+  static const prostrate = SideStance(ankle: Offset(76, 142), knee: Offset(54, 142), hip: Offset(64, 117), shoulder: Offset(33, 124), head: Offset(9.5, 133.5), elbow: Offset(38, 139), wrist: Offset(22, 147), face: 1.8, foot: 1.7, hand: math.pi);
+  static const sit = SideStance(ankle: Offset(79, 144), knee: Offset(45, 142), hip: Offset(69, 131), shoulder: Offset(63, 95), head: Offset(59, 66), elbow: Offset(66, 116), wrist: Offset(52, 128), face: 0.3, foot: 1.2, hand: math.pi - 0.2);
+
+  /// On a floor that falls to the right by [slope]: only the places move, so
+  /// the body keeps its shape.
+  SideStance on(double slope) {
+    Offset at(Offset o, [double down = 0]) => o + Offset(0, (o.dx - 56) * slope + down * slope);
+    // a bowing back still looks level
+    final bow = (1 - (face - 1.42).abs() / 1.42).clamp(0.0, 1.0) * ((117 - hip.dy) / 13).clamp(0.0, 1.0);
+    return SideStance(
+        ankle: at(ankle),
+        knee: at(knee),
+        hip: at(hip),
+        shoulder: at(shoulder, bow * 17),
+        head: at(head, bow * 34),
+        elbow: at(elbow, bow * 6),
+        wrist: at(wrist),
+        face: face - slope * 0.6 * (face / 1.8).clamp(0, 1),
+        foot: foot,
+        hand: hand);
+  }
+
+  SideStance to(SideStance b, double x) => SideStance(
+      ankle: _mix(ankle, b.ankle, x),
+      knee: _mix(knee, b.knee, x),
+      hip: _mix(hip, b.hip, x),
+      shoulder: _mix(shoulder, b.shoulder, x),
+      head: _mix(head, b.head, x),
+      elbow: _mix(elbow, b.elbow, x),
+      wrist: _mix(wrist, b.wrist, x),
+      face: _lerp(face, b.face, x),
+      foot: _lerp(foot, b.foot, x),
+      hand: _lerp(hand, b.hand, x));
 }
 
 /// Where the elbow falls, for a shoulder and a wrist. [out] picks the side.
@@ -169,6 +225,34 @@ CoachPose poseCare(double t) {
     ..tilt = 0.15 + p.tilt * 0.6
     ..nod = 0.8 + p.nod;
 }
+
+/// One rak'ah on the rug, unhurried: meant for a loop of [prayLoop].
+CoachPose posePray(double t) {
+  const steps = [
+    (0.0, 0.05, SideStance.raise),
+    (0.07, 0.11, SideStance.stand),
+    (0.3, 0.35, SideStance.bow),
+    (0.44, 0.48, SideStance.stand),
+    (0.52, 0.56, SideStance.kneel),
+    (0.555, 0.6, SideStance.prostrate),
+    (0.7, 0.74, SideStance.sit),
+    (0.79, 0.83, SideStance.prostrate),
+    (0.92, 0.955, SideStance.kneel),
+    (0.95, 1.0, SideStance.stand),
+  ];
+  var at = SideStance.stand;
+  for (final (from, to, stance) in steps) {
+    if (t > from) at = at.to(stance, _ease(t, from, to));
+  }
+  return CoachPose()
+    ..breath = 0.5 - 0.5 * math.cos(t * 6 * 2 * math.pi)
+    ..nod = 1.6
+    ..left = const Offset(45.5, 80)
+    ..right = const Offset(55, 78.6)
+    ..side = at;
+}
+
+const prayLoop = Duration(seconds: 26);
 
 /// Opens its arms wide, brings both hands to the heart, and rocks gently.
 CoachPose poseHug(double t) {
@@ -484,10 +568,25 @@ CoachPose posePhone(double t) {
     ..nod = p.nod * (1 - up) + up * 1.7;
 }
 
-/// A glass of water, and lighter for it.
-CoachPose poseWater(double t) => poseTea(t)
-  ..sits = false
-  ..held = Held.water;
+/// Raises a glass of water to the user first, then drinks it down.
+CoachPose poseWater(double t) {
+  final p = _alive(t);
+  final cheers = _hold(t, 0.06, 0.18, 0.3, 0.42), drink = _hold(t, 0.3, 0.42, 0.72, 0.86), sip = _hold(t, 0.42, 0.5, 0.68, 0.74);
+  final up = math.max(cheers, drink), after = _hold(t, 0.72, 0.8, 0.88, 0.97);
+  const low = Offset(66, 80), out = Offset(84, 57), mouth = Offset(62.5, 53.5);
+  return p
+    ..held = Held.water
+    ..full = 1 - _ease(t, 0.46, 0.7) * 0.85 + _ease(t, 0.93, 1) * 0.85
+    ..act = sip * 1.5
+    ..rightElbow = _mix(const Offset(79, 84.5), _mix(const Offset(82, 78), const Offset(79, 75), drink), up)
+    ..right = low + (out - low) * cheers + (mouth - low) * drink
+    ..rightHand = _lerp(math.pi + 0.3, _lerp(3 * math.pi / 2 - 0.2, math.pi + 0.9, drink), up)
+    ..rightShape = Hand.grip
+    ..left = const Offset(43, 89)
+    ..nod = p.nod * (1 - up) - cheers * 0.6 - sip * 2.4 + after
+    ..turn = _lerp(p.turn, 0.35, up)
+    ..tilt = p.tilt * (1 - up) + cheers * 0.08 + after * 0.07;
+}
 
 /// Out in the night with a lantern, lighting one side and the other.
 CoachPose poseLantern(double t) {
@@ -591,6 +690,161 @@ CoachPose posePour(double t) {
 CoachPose _with(CoachPose p, void Function(CoachPose p) change) {
   change(p);
   return p;
+}
+
+/// Walks the streets before dawn in Ramadan, beating a small drum.
+CoachPose poseDrum(double t) {
+  final p = _alive(t);
+  final on = _hold(t, 0.03, 0.1, 0.9, 0.98), step = _sin(t, 4);
+  final beat = math.pow(_sin(t, 7).abs(), 3).toDouble() * on; // two short beats and up again
+  return p
+    ..held = Held.drum
+    ..act = beat
+    ..left = const Offset(33, 87)
+    ..leftElbow = const Offset(18, 82)
+    ..leftHand = 0.1
+    ..leftShape = Hand.grip
+    ..rightElbow = Offset(81, 80 - beat * 1.5)
+    ..right = Offset(66 + beat * 3, 72 - beat * 7)
+    ..rightHand = math.pi + 0.5
+    ..rightShape = Hand.grip
+    ..turn = p.turn + _hold(t, 0.4, 0.5, 0.68, 0.78) * 0.9
+    ..nod = p.nod + beat * 0.8 - _hold(t, 0.44, 0.5, 0.66, 0.74) * 1.6
+    ..lean = p.lean + step * 0.02
+    ..tread(step, 3);
+}
+
+/// Breaks the fast: a date from the plate, slowly, and thanks for it.
+CoachPose poseIftar(double t) {
+  final p = _alive(t);
+  final up = _hold(t, 0.14, 0.3, 0.42, 0.54), chew = _sin(t, 12) * _hold(t, 0.36, 0.4, 0.62, 0.68);
+  final after = _hold(t, 0.62, 0.7, 0.86, 0.96);
+  return p
+    ..sits = true
+    ..held = Held.iftar
+    ..act = t > 0.13 && t < 0.38 ? 1 : 0
+    ..left = const Offset(35, 84)
+    ..leftElbow = const Offset(20, 86)
+    ..leftHand = -0.05
+    ..leftShape = Hand.grip
+    ..rightElbow = _mix(_mix(const Offset(76, 88), const Offset(77, 78), up), const Offset(78, 82.6), after)
+    ..right = _mix(_mix(const Offset(49, 80), const Offset(57.5, 54.5), up), const Offset(58.6, 71.6), after)
+    ..rightHand = _lerp(_lerp(math.pi, math.pi + 0.8, up), math.pi + 0.34, after)
+    ..rightShape = after > 0.5 ? Hand.rest : Hand.grip
+    ..nod = p.nod * 0.5 + 0.8 - up * 1.4 + chew * 0.35 + after * 1.2
+    ..tilt = p.tilt + after * 0.1;
+}
+
+/// Dusts a tray of kahk with sugar.
+CoachPose poseKahk(double t) {
+  final p = _alive(t);
+  final dust = _hold(t, 0.12, 0.2, 0.6, 0.68), shake = _sin(t, 14) * dust, show = _hold(t, 0.68, 0.78, 0.9, 0.98);
+  return p
+    ..held = Held.kahk
+    ..act = dust
+    ..left = Offset(34, 85 - show * 4)
+    ..leftElbow = const Offset(18, 85)
+    ..leftHand = 0
+    ..leftShape = Hand.grip
+    ..rightElbow = _mix(const Offset(80, 87), const Offset(82, 74), dust)
+    ..right = _mix(Offset(66, 85 - show * 4), Offset(57 + _sin(t, 2) * 7 + shake, 66 + shake.abs() * 1.6), dust)
+    ..rightHand = _lerp(math.pi, math.pi - 0.7, dust)
+    ..rightShape = Hand.grip
+    ..turn = p.turn * 0.4
+    ..tilt = p.tilt + show * 0.12
+    ..nod = 1.4 * (1 - show) + p.nod
+    ..hop = show * 1.2;
+}
+
+/// An Eid gift of money in its envelope: a peek inside, then it's yours.
+CoachPose poseEidi(double t) {
+  final p = _alive(t);
+  final peek = _hold(t, 0.08, 0.16, 0.28, 0.36), out = _hold(t, 0.32, 0.46, 0.84, 0.96), wag = _sin(t, 8) * _hold(t, 0.5, 0.54, 0.66, 0.7);
+  return p
+    ..held = Held.envelope
+    ..act = wag
+    ..full = peek
+    ..rightElbow = _mix(const Offset(79, 84), const Offset(83, 80), out)
+    ..right = _mix(Offset(60, 78 - peek * 4), Offset(80 + wag * 0.8, 66), out)
+    ..rightHand = _lerp(3 * math.pi / 2 - 0.25, 3 * math.pi / 2 + 0.15, out)
+    ..rightShape = Hand.grip
+    ..left = _mix(const Offset(43, 89), const Offset(41.6, 73), out)
+    ..leftElbow = _mix(const Offset(21.5, 84.5), const Offset(22, 83), out)
+    ..leftHand = _lerp(0.22, -0.34, out)
+    ..nod = p.nod + peek * 1.6 - out * 0.3
+    ..tilt = p.tilt + out * 0.13
+    ..hop = wag.abs() * 1.6;
+}
+
+/// Holds out a bunch of clover, low, for whoever is hungry.
+CoachPose poseClover(double t) {
+  final p = _alive(t);
+  final out = _hold(t, 0.05, 0.18, 0.8, 0.94), nibble = _sin(t, 10) * _hold(t, 0.26, 0.32, 0.66, 0.74);
+  return _with(p, (p) => _hip(p, out))
+    ..held = Held.clover
+    ..act = nibble * 0.09
+    ..rightElbow = _mix(const Offset(80, 85), const Offset(85, 86), out)
+    ..right = _mix(const Offset(66, 82), Offset(91, 96 + nibble * 0.7), out)
+    ..rightHand = _lerp(3 * math.pi / 2, 0.5, out)
+    ..rightShape = Hand.grip
+    ..turn = out * 0.8
+    ..tilt = p.tilt + out * 0.1
+    ..nod = p.nod * 0.5 + out * 1.8
+    ..lean = p.lean + out * 0.09;
+}
+
+/// Holds on to its balloons, which would rather go up.
+CoachPose poseBalloons(double t) {
+  final p = _alive(t);
+  final pull = _sin(t, 3), up = math.max(0.0, pull);
+  return p
+    ..held = Held.balloons
+    ..act = _sin(t, 2, 0.1)
+    ..rightElbow = Offset(83, 76 - up)
+    ..right = Offset(82 + pull * 0.6, 57 - up * 3)
+    ..rightHand = 3 * math.pi / 2
+    ..rightShape = Hand.grip
+    ..left = const Offset(43, 89.6)
+    ..turn = 0.35 + p.turn * 0.4
+    ..nod = p.nod - 0.9
+    ..tilt = p.tilt + 0.06
+    ..hop = up * 3.4
+    ..leftFoot = Offset(-1.4 * up, 0)
+    ..rightFoot = Offset(1.4 * up, -up);
+}
+
+/// A hand up, waiting for yours.
+CoachPose poseHighFive(double t) {
+  final p = _alive(t);
+  final up = _hold(t, 0.03, 0.12, 0.84, 0.95), push = _sin(t, 5).abs() * _hold(t, 0.2, 0.24, 0.72, 0.8);
+  return _with(p, (p) => _hip(p, up))
+    ..rightElbow = _mix(const Offset(78.5, 84.5), const Offset(83, 74), up)
+    ..right = _mix(p.right, Offset(82 + push, 50 - push * 3), up) + Offset(math.sin(up * math.pi) * 8, 0)
+    ..rightHand = _lerp(math.pi - 0.22, 3 * math.pi / 2, up)
+    ..rightShape = up > 0.45 ? Hand.open : Hand.rest
+    ..turn = 0.15 + p.turn * 0.4
+    ..tilt = p.tilt + up * 0.13
+    ..nod = p.nod - push * 0.8
+    ..hop = push * 1.8;
+}
+
+/// The cat in its arms, stroked.
+CoachPose poseCat(double t) {
+  final p = _alive(t);
+  final stroke = _sin(t, 4), rock = _sin(t, 2);
+  return p
+    ..held = Held.cat
+    ..act = stroke
+    ..left = const Offset(38, 88)
+    ..leftElbow = const Offset(20, 87)
+    ..leftHand = 0.05
+    ..rightElbow = Offset(79 + stroke, 82)
+    ..right = Offset(60 + stroke * 4.6, 75 - stroke * 0.6)
+    ..rightHand = math.pi + 0.05
+    ..turn = -0.25
+    ..tilt = -0.12 + rock * 0.02
+    ..nod = 1.7
+    ..lean = rock * 0.02;
 }
 
 /// "Well done": a thumb up, pushed twice.
@@ -849,20 +1103,25 @@ void paintHeld(Canvas canvas, CoachPose p) {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.rotate(-p.act * 0.55);
+      if (water) canvas.scale(1.55); // clear water is easily missed
       final glass = Path()
         ..moveTo(-3.2, -6)
         ..quadraticBezierTo(-2, -1, -2.8, 4.8)
         ..quadraticBezierTo(0, 5.8, 2.8, 4.8)
         ..quadraticBezierTo(2, -1, 3.2, -6)
         ..close();
-      canvas.drawPath(glass, _fill(const Color(0xCCFDF6EA)));
+      canvas.drawPath(glass, _fill(water ? const Color(0xE6F1FAFF) : const Color(0xCCFDF6EA)));
       canvas.save();
       canvas.clipPath(glass);
-      canvas.drawRect(const Rect.fromLTRB(-5, -3.2, 5, 7), _fill(water ? const Color(0xFFA9D8EC) : const Color(0xFFC9682F)));
-      canvas.drawRect(const Rect.fromLTRB(0.8, -3.2, 5, 7), _fill(water ? const Color(0xFF83C0DC) : const Color(0xFFA64E22)));
+      if (water) {
+        canvas.rotate(p.act * 0.4); // stays level as the glass tips
+        canvas.translate(0, (1 - p.full) * 8.4);
+      }
+      canvas.drawRect(const Rect.fromLTRB(-9, -3.2, 9, 12), _fill(water ? const Color(0xFF6FC0E6) : const Color(0xFFC9682F)));
+      canvas.drawRect(const Rect.fromLTRB(0.8, -3.2, 9, 12), _fill(water ? const Color(0xFF45A3D3) : const Color(0xFFA64E22)));
       canvas.drawLine(const Offset(-1.6, -4.8), const Offset(-1.3, 3), _pen(const Color(0x99FFFFFF), 0.7));
       canvas.restore();
-      canvas.drawPath(glass, _pen(const Color(0xFF6A5548), 0.5));
+      canvas.drawPath(glass, _pen(water ? const Color(0xFF2F6E93) : const Color(0xFF6A5548), 0.5));
       canvas.restore();
     case Held.gift:
       final m = (p.left + p.right) / 2 + const Offset(0, -6);
@@ -980,6 +1239,140 @@ void paintHeld(Canvas canvas, CoachPose p) {
           canvas.drawCircle(p.right + Offset(dx, dy), r, _pen(const Color(0xFF9CC3D4), 0.5));
         }
       }
+    case Held.drum:
+      const m = Offset(43, 86), skin = Color(0xFFFBEBCB), wood = Color(0xFFB8564B), ink = Color(0xFF5A2A26);
+      canvas.drawPath(Path()..moveTo(31, 62)..quadraticBezierTo(33, 72, 32, 80), _pen(const Color(0xFF7A5536), 1.6));
+      canvas.drawPath(Path()..moveTo(63, 61)..quadraticBezierTo(60, 72, 55, 80), _pen(const Color(0xFF7A5536), 1.6));
+      final body = Path()
+        ..moveTo(m.dx - 14, m.dy - 5)
+        ..quadraticBezierTo(m.dx - 13, m.dy + 12, m.dx - 5, m.dy + 13)
+        ..lineTo(m.dx + 5, m.dy + 13)
+        ..quadraticBezierTo(m.dx + 13, m.dy + 12, m.dx + 14, m.dy - 5)
+        ..close();
+      canvas.drawPath(body, _fill(wood));
+      canvas.drawPath(body, _pen(ink, 0.7));
+      for (var i = -2; i <= 2; i++) {
+        canvas.drawLine(m + Offset(i * 5.6, -1), m + Offset(i * 3.6, 11), _pen(const Color(0xFFF0C25A), 0.9));
+      }
+      final top = Rect.fromCenter(center: m + const Offset(0, -5), width: 28, height: 9);
+      canvas.drawOval(top, _fill(skin));
+      canvas.drawOval(top, _pen(ink, 0.8));
+      final tip = m + Offset(5 + p.act * 2, -5.4 - p.act * 13);
+      canvas.drawLine(p.right + const Offset(3, -1), tip, _pen(ink, 2.4));
+      canvas.drawLine(p.right + const Offset(3, -1), tip, _pen(const Color(0xFFD9A35C), 1.4));
+      canvas.drawCircle(tip, 1.9, _fill(const Color(0xFFD9A35C)));
+      canvas.drawCircle(tip, 1.9, _pen(ink, 0.5));
+      if (p.act < 0.2 && p.right.dx > 60) {
+        for (final (x, y, a) in const [(-19.0, -10.0, 3.6), (0.0, -15.0, 4.71), (19.0, -10.0, 5.8)]) {
+          canvas.drawLine(m + Offset(x, y), m + Offset(x, y) + Offset.fromDirection(a, 4), _pen(const Color(0xFFE2AC48), 1.2));
+        }
+      }
+    case Held.iftar:
+      final m = p.left + const Offset(9, 2);
+      void date(Offset at) {
+        final r = Rect.fromCenter(center: at, width: 6.2, height: 4.6);
+        canvas.drawOval(r, _fill(const Color(0xFF7A4226)));
+        canvas.drawOval(r, _pen(const Color(0xFF3B1D12), 0.5));
+      }
+      for (final (x, y) in const [(-6.0, -4.0), (0.0, -4.4), (6.0, -4.0), (-3.0, -7.6), (3.0, -7.6)]) {
+        date(m + Offset(x, y));
+      }
+      final plate = Path()..moveTo(m.dx - 12, m.dy - 2.6)..lineTo(m.dx + 12, m.dy - 2.6)..quadraticBezierTo(m.dx + 8, m.dy + 4, m.dx, m.dy + 4)..quadraticBezierTo(m.dx - 8, m.dy + 4, m.dx - 12, m.dy - 2.6)..close();
+      canvas.drawPath(plate, _fill(const Color(0xFFF4F8FA)));
+      canvas.drawPath(plate, _pen(const Color(0xFF4F6F86), 0.7));
+      if (p.act > 0.5) date(p.right + Offset.fromDirection(p.rightHand, 8));
+    case Held.kahk:
+      final m = Offset((p.left.dx + 66) / 2, p.left.dy - 1);
+      const tin = Color(0xFF8E9AA6), ink = Color(0xFF7A4F24);
+      final tray = Path()..addPolygon([m + const Offset(-19, -8), m + const Offset(19, -8), m + const Offset(22, 4), m + const Offset(-22, 4)], true);
+      canvas.drawPath(tray, _fill(tin));
+      canvas.drawPath(tray, _pen(const Color(0xFF4A5460), 0.8));
+      for (var row = 0; row < 2; row++) {
+        for (var i = 0; i < 4; i++) {
+          final at = m + Offset((i - 1.5) * (9 + row * 1.0), -4.8 + row * 5.6), r = Rect.fromCenter(center: at, width: 8.2, height: 5.2);
+          canvas.drawOval(r, _fill(const Color(0xFFE3B06A)));
+          canvas.drawOval(r, _pen(ink, 0.6));
+          canvas.drawOval(r.deflate(1.4), _fill(const Color(0xFFFFFDF6)));
+          canvas.drawCircle(at, 0.7, _fill(ink));
+        }
+      }
+      if (p.act > 0.5) {
+        final from = p.right + Offset.fromDirection(p.rightHand, 8);
+        for (var i = 0; i < 7; i++) {
+          final fall = (i / 7 + p.breath * 3) % 1;
+          canvas.drawCircle(from + Offset((i % 4 - 1.5) * 2.4 * (0.5 + fall), 2 + fall * 13), 0.9, _fill(Colors.white));
+          canvas.drawCircle(from + Offset((i % 4 - 1.5) * 2.4 * (0.5 + fall), 2 + fall * 13), 0.9, _pen(const Color(0xFFB9AE97), 0.3));
+        }
+      }
+    case Held.envelope:
+      final at = p.right + Offset.fromDirection(p.rightHand, 9);
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate(p.rightHand + math.pi / 2 + p.act * 0.12);
+      const green = Color(0xFF3F8A72), ink = Color(0xFF1F4A3D), gold = Color(0xFFF0C25A);
+      const paper = Rect.fromLTRB(-11.5, -11, 11.5, 5);
+      if (p.full > 0.02) {
+        final note = Rect.fromLTRB(-9, -11 - p.full * 7, 9, -2);
+        canvas.drawRect(note, _fill(const Color(0xFFCFE3B8)));
+        canvas.drawRect(note, _pen(const Color(0xFF5E7D46), 0.6));
+        canvas.drawCircle(Offset(0, -8 - p.full * 5), 2, _pen(const Color(0xFF5E7D46), 0.6));
+      }
+      canvas.drawRect(paper, _fill(green));
+      canvas.drawRect(paper, _pen(ink, 0.8));
+      canvas.drawPath(Path()..moveTo(-11.5, -11)..lineTo(0, -2)..lineTo(11.5, -11), _pen(ink, 0.7));
+      canvas.drawCircle(const Offset(0, -2.4), 3, _fill(gold));
+      canvas.drawCircle(const Offset(0, -2.4), 3, _pen(const Color(0xFF8E6420), 0.5));
+      canvas.restore();
+    case Held.clover:
+      final at = p.right + Offset.fromDirection(p.rightHand, 5);
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate(p.rightHand + math.pi / 2 + p.act);
+      const green = Color(0xFF6E9A5E), ink = Color(0xFF3D6138);
+      for (var i = -2; i <= 2; i++) {
+        final tip = Offset(i * 4.0, -13 - (2 - i.abs()) * 2.4);
+        canvas.drawLine(const Offset(0, 6), tip, _pen(ink, 1));
+        for (var k = 0; k < 3; k++) {
+          final leaf = tip + Offset.fromDirection(-math.pi / 2 + (k - 1) * 1.5, 2.3);
+          canvas.drawCircle(leaf, 2.1, _fill(i.isEven ? green : const Color(0xFF8DB171)));
+          canvas.drawCircle(leaf, 2.1, _pen(ink, 0.4));
+        }
+      }
+      canvas.drawLine(const Offset(-2.4, 0), const Offset(2.4, 0), _pen(const Color(0xFFB8564B), 1.8));
+      canvas.restore();
+    case Held.balloons:
+      final hand = p.right + const Offset(0, -4);
+      for (final (i, (dx, dy, col)) in const [(-12.0, -29.0, Color(0xFFD9706B)), (10.0, -31.0, Color(0xFFF0C25A)), (-1.0, -41.0, Color(0xFF5E9A82))].indexed) {
+        final at = hand + Offset(dx + p.act * (2 + i), dy + (i - 1) * p.act);
+        canvas.drawPath(Path()..moveTo(at.dx, at.dy + 9)..quadraticBezierTo(at.dx, hand.dy - 8, hand.dx, hand.dy), _pen(const Color(0xFF6A5548), 0.6));
+        final r = Rect.fromCenter(center: at, width: 15, height: 18);
+        canvas.drawOval(r, _fill(col));
+        canvas.drawOval(r, _pen(const Color(0xFF5A3A36), 0.6));
+        canvas.drawArc(r.deflate(3), math.pi, 1.1, false, _pen(const Color(0xBBFFFFFF), 1.2));
+      }
+    case Held.cat:
+      const m = Offset(49, 84), fur = Color(0xFFE0934F), stripe = Color(0xFFA85F2E), ink = Color(0xFF6B3D1E);
+      canvas.drawPath(Path()..moveTo(m.dx + 13, m.dy + 2)..quadraticBezierTo(m.dx + 22, m.dy + 6, m.dx + 18 + p.act * 2, m.dy + 15), _pen(ink, 5));
+      canvas.drawPath(Path()..moveTo(m.dx + 13, m.dy + 2)..quadraticBezierTo(m.dx + 22, m.dy + 6, m.dx + 18 + p.act * 2, m.dy + 15), _pen(fur, 3.8));
+      final body = Rect.fromCenter(center: m + const Offset(3, 0), width: 29, height: 17);
+      canvas.drawOval(body, _fill(fur));
+      canvas.drawOval(body, _pen(ink, 0.7));
+      for (var i = 0; i < 3; i++) {
+        canvas.drawLine(m + Offset(3.0 + i * 4.4, -7.6 + i * 0.5), m + Offset(4.0 + i * 4.4, -2.4), _pen(stripe, 1.5));
+      }
+      final h = m + const Offset(-12, -4);
+      for (final x in const [-1.0, 1.0]) {
+        final ear = Path()..addPolygon([h + Offset(x * 7, -2), h + Offset(x * 6, -10.4), h + Offset(x * 1.2, -6)], true);
+        canvas.drawPath(ear, _fill(fur));
+        canvas.drawPath(ear, _pen(ink, 0.6));
+      }
+      final face = Rect.fromCenter(center: h, width: 16.4, height: 13.6);
+      canvas.drawOval(face, _fill(const Color(0xFFEBA768)));
+      canvas.drawOval(face, _pen(ink, 0.7));
+      for (final x in const [-1.0, 1.0]) {
+        canvas.drawArc(Rect.fromCenter(center: h + Offset(x * 3.5, -0.4), width: 4.2, height: 3.4), 0.2, math.pi - 0.4, false, _pen(ink, 0.9));
+      }
+      canvas.drawCircle(h + const Offset(0, 2.2), 0.9, _fill(const Color(0xFFC05B5B)));
     case Held.money:
       const gold = Color(0xFFF0C25A), ink = Color(0xFF8E6420);
       void coin(Offset at, double h) {
