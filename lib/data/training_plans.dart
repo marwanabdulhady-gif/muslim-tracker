@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../logic/companion.dart' show Say;
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
+import 'sport_plans.dart';
 
 /// One session of a training plan.
 class PlanSession {
@@ -24,6 +26,23 @@ class TrainingPlan {
   final Map<String, String> level;
   final List<PlanSession> Function(bool ar) build;
 
+  /// Each session's moves, for a plan that has them; empty for the older ones.
+  final List<Workout> workouts;
+  final int weeks;
+
+  /// The days it falls on, Saturday first.
+  final List<int> days;
+
+  /// Each weekday has its own session, rather than the next in line.
+  final bool byDay;
+
+  /// The moves are done one after the other, round by round.
+  final bool circuit;
+
+  /// Sessions at the start that whoever knows the sport can skip.
+  final int intro;
+  final Say? note;
+
   const TrainingPlan({
     required this.id,
     required this.sportId,
@@ -33,7 +52,34 @@ class TrainingPlan {
     required this.desc,
     required this.level,
     required this.build,
-  });
+  })  : workouts = const [],
+        weeks = 0,
+        days = const [],
+        byDay = false,
+        circuit = false,
+        intro = 0,
+        note = null;
+
+  TrainingPlan.guided({
+    required this.id,
+    required this.sportId,
+    required this.emoji,
+    required this.color,
+    required this.name,
+    required this.desc,
+    required this.level,
+    required this.workouts,
+    required this.weeks,
+    required this.days,
+    this.byDay = false,
+    this.circuit = false,
+    this.intro = 0,
+    this.note,
+  }) : build = ((ar) => [
+              for (final w in workouts) PlanSession(w.title.of(ar ? 'ar' : 'en'), w.minutes, [for (final s in w.steps) '${s.what.name.of(ar ? 'ar' : 'en')}: ${s.dose(ar ? 'ar' : 'en')}']),
+            ]);
+
+  bool get guided => workouts.isNotEmpty;
 
   String nameIn(String lang) => name[lang] ?? name['en']!;
   String descIn(String lang) => desc[lang] ?? desc['en']!;
@@ -53,7 +99,15 @@ String _n(int v, bool ar) {
   return '$v'.split('').map((c) => d[int.parse(c)]).join();
 }
 
-final trainingPlans = <TrainingPlan>[
+/// Everything that can be started. The older plans stay for whoever is in the
+/// middle of one; those a newer plan replaces are no longer offered.
+final trainingPlans = <TrainingPlan>[...guidedPlans, ..._older];
+const _replaced = {'run5k', 'walk21', 'swim12', 'home20'};
+
+/// What to choose from, with the plan being followed among them.
+List<TrainingPlan> offeredPlans(String? current) => [for (final p in trainingPlans) if (p.id == current || !_replaced.contains(p.id)) p];
+
+final _older = <TrainingPlan>[
   TrainingPlan(
     id: 'run5k',
     sportId: 'running',
