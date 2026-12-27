@@ -264,18 +264,23 @@ class AdhanService : Service() {
         val audio = getSystemService(AudioManager::class.java)
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(Adhan.sound)
-            // A call came in, or something else started playing.
+            // A call came in, or something else started playing. A message's short
+            // ping (CAN_DUCK) only lowers it for a moment, which the phone does itself.
             .setOnAudioFocusChangeListener({
                 Log.i("Adhan", "focus $it")
-                if (it < 0) stopSelf()
+                if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                    ended = true // cut short by the phone, not the user: the note stays
+                    stopSelf()
+                }
             }, main)
             .build()
-        if (p == null || audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
-            p?.release()
+        if (p == null) {
             ended = true // unheard, so at least the note stays
             stopSelf()
             return START_NOT_STICKY
         }
+        // Not granted is no reason for silence: calls were ruled out before this.
+        audio.requestAudioFocus(request)
         focus = request
         player = p
         p.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
@@ -298,12 +303,17 @@ class AdhanService : Service() {
             registerReceiver(volumeKeys, filter)
         }
         buttons = MediaSession(this, "adhan").apply {
+            // Without a callback the volume buttons never arrive. A headset's button stops it too.
+            setCallback(object : MediaSession.Callback() {
+                override fun onPause() = stopSelf()
+                override fun onStop() = stopSelf()
+            }, main)
             setPlaybackToRemote(object : VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 2, 1) {
                 override fun onAdjustVolume(direction: Int) {
                     if (direction != 0) stopSelf()
                 }
             })
-            setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0L, 1f).build())
+            setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP).setState(PlaybackState.STATE_PLAYING, 0L, 1f).build())
             isActive = true
         }
         Adhan.sounding = c.optString("key")

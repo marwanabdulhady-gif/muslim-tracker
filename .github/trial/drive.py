@@ -55,7 +55,7 @@ say('tapped stop', tap('وقّف')); time.sleep(1); state('A after stop'); sh('c
 sh('dumpsys deviceidle unforce'); sh('dumpsys battery reset')
 
 until(T + 150_000 + 4000); state('B sounding?'); sh('input keyevent VOLUME_DOWN'); time.sleep(1); state('B after volume button')
-until(T + 210_000 + 4000); state('C sounding?'); until(T + 210_000 + 24_000); state('C after its end'); shot('5-ended')
+until(T + 210_000 + 4000); state('C sounding?'); sh("cmd notification post -t Ping ping 'a message with a sound'"); time.sleep(4); state('C after another app pinged'); until(T + 210_000 + 24_000); state('C after its end'); shot('5-ended')
 say('dnd', sh('cmd notification set_dnd priority')); close()
 until(T + 270_000 + 4000); state('D do not disturb: a note only'); say(sh('cmd notification set_dnd off'))
 say('reinstall', subprocess.run(['adb', 'install', '-r', 'apks/app.apk'], capture_output=True, text=True).stdout.strip()[-60:])
