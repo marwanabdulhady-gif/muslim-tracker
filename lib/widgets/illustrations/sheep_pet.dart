@@ -37,12 +37,11 @@ class _SheepPetState extends State<SheepPet> with FlipbookState {
             setState(() => _loved = page.value);
           },
           child: RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: page,
-              builder: (context, _) {
+            child: FlipPaint(
+              page: page,
+              painter: () {
                 final p = _loved == null ? null : (page.value - _loved!) / _joy, loved = p == null || p > 1 ? null : p;
-                return CustomPaint(
-                  painter: SheepPainter(
+                return SheepPainter(
                     at: Offset(SheepPet.box.width * 0.56, SheepPet.box.height - 6),
                     growth: feast.sheep ?? 0,
                     t: still ? 1.2 : page.value / 10 * around.pace,
@@ -52,7 +51,6 @@ class _SheepPetState extends State<SheepPet> with FlipbookState {
                     kohl: feast.dressed && (feast.customs?.kohl ?? false),
                     loved: loved,
                     width: SheepPet.box.width,
-                  ),
                 );
               },
             ),

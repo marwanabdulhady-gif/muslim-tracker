@@ -621,6 +621,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
     final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
     const all = RoomBeyond.rooms;
+    final still = _still, lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true];
     final coach = CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
     return SizedBox.fromSize(
       size: roomSize,
@@ -652,18 +653,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             ),
             Positioned.fill(
               child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: page,
-                  builder: (context, _) {
+                child: FlipPaint(
+                  page: page,
+                  painter: () {
                     final p = _petted == null ? null : (page.value - _petted!) / 30;
-                    return CustomPaint(
-                      painter: RoomLifePainter(
-                        sheep: false,
-                        petted: p == null || p > 1 ? null : p,
-                        around: around,
-                        lanterns: [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true],
-                        frame: _still ? 12 : page.value,
-                      ),
+                    return RoomLifePainter(
+                      sheep: false,
+                      petted: p == null || p > 1 ? null : p,
+                      around: around,
+                      lanterns: lit,
+                      frame: still ? 12 : page.value,
                     );
                   },
                 ),
@@ -696,7 +695,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       const SizedBox(height: 8),
       // prayer isn't timed
       if (deed != Deed.prayer)
-        Flip(builder: (context, _, __) {
+        Flip(of: (_) => DateTime.now().difference(_since).inSeconds, builder: (context, _, __) {
           final s = DateTime.now().difference(_since).inSeconds;
           return Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: context.text.headlineSmall?.copyWith(color: context.myInk));
         }),
@@ -767,7 +766,7 @@ class _Name extends StatelessWidget {
       button: true,
       label: name,
       excludeSemantics: true,
-      child: TapScale(onTap: onTap, child: next ? Flip(builder: (context, page, _) => Transform.rotate(angle: math.sin(page * 0.5) * 0.04, child: mark)) : mark),
+      child: TapScale(onTap: onTap, child: next ? FlipMove(move: (page) => Matrix4.rotationZ(math.sin(page * 0.5) * 0.04), child: mark) : mark),
     );
   }
 }

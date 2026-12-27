@@ -14,6 +14,7 @@ import 'package:muslim_leader/logic/seasonal_resolver.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/illustrations/flipbook.dart';
 import 'package:muslim_leader/widgets/illustrations/figures.dart';
 import 'package:muslim_leader/widgets/sky/coach_stage.dart';
 import 'package:muslim_leader/widgets/sky/page_air.dart';
@@ -234,7 +235,7 @@ void main() {
     });
 
     testWidgets('nothing drifts when the phone has animations off', (tester) async {
-      Finder drift() => find.byWidgetPredicate((w) => w is CustomPaint && w.painter is DriftPainter);
+      Finder drift() => find.byWidgetPredicate((w) => w is FlipPaint && w.painter() is DriftPainter);
       await tester.pumpWidget(app(const PageAir()));
       expect(drift(), findsNothing);
       await tester.pumpWidget(app(const PageAir(), still: false));

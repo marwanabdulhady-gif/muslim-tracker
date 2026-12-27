@@ -58,7 +58,7 @@ class _WindowSeatState extends State<WindowSeat> with FlipbookState {
         Widget still(_Layer layer) => Positioned.fill(child: RoomStill(size: size, scale: dots, painter: _WindowPainter(layer, around, garden: widget.garden)));
         Widget moving(_Layer layer) => Positioned.fill(
               child: RepaintBoundary(
-                child: AnimatedBuilder(animation: page, builder: (context, _) => CustomPaint(painter: _WindowPainter(layer, around, t: page.value * 0.1 * around.pace, lean: widget.lean, garden: widget.garden))),
+                child: FlipPaint(page: page, painter: () => _WindowPainter(layer, around, t: page.value * 0.1 * around.pace, lean: widget.lean, garden: widget.garden)),
               ),
             );
         return ColoredBox(
