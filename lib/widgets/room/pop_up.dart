@@ -26,21 +26,23 @@ class TurningCover extends StatelessWidget {
                 ..rotateY((rtl ? -1 : 1) * Curves.easeInOutCubic.transform(open.value) * math.pi * 0.66),
               child: child,
             ),
-      child: GestureDetector(onTap: onTap, child: _Face(name, rtl)),
+      child: GestureDetector(onTap: onTap, child: CoverFace(name)),
     );
   }
 }
 
-class _Face extends StatelessWidget {
+/// The cover: its title, and whose notebook it is. [field] stands where the
+/// name goes, for writing it there.
+class CoverFace extends StatelessWidget {
   final String name;
-  final bool rtl;
-  const _Face(this.name, this.rtl);
+  final Widget? field;
+  const CoverFace(this.name, {super.key, this.field});
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: context.palette.heroGradient)),
         child: CustomPaint(
-          painter: _StitchPainter(rtl),
+          painter: _StitchPainter(Directionality.of(context) == TextDirection.rtl),
           child: Center(
             child: Container(
               width: 238,
@@ -54,7 +56,10 @@ class _Face extends StatelessWidget {
                 FittedBox(fit: BoxFit.scaleDown, child: Text(AppLocalizations.of(context).get('roomCover'), style: context.text.displayMedium?.copyWith(color: const Color(0xFF1E3352), height: 1.3, fontSize: 50))),
                 const SizedBox(height: 6),
                 Container(height: 2, width: 120, color: const Color(0xFFE06262)),
-                if (name.isNotEmpty) ...[
+                if (field case final field?) ...[
+                  const SizedBox(height: 6),
+                  field,
+                ] else if (name.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleLarge?.copyWith(color: const Color(0xFF7A6B54))),
                 ],

@@ -584,7 +584,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               ),
             ),
           // the curtain between the window and the room
-          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const CustomPaint(painter: _CurtainPainter())),
+          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const RoomCurtain()),
         ]);
       },
     );
@@ -784,33 +784,4 @@ class _NameLine extends CustomPainter {
 
   @override
   bool shouldRepaint(_NameLine old) => old.next != next;
-}
-
-/// The curtain that is passed when the head turns from the window to the room.
-class _CurtainPainter extends CustomPainter {
-  const _CurtainPainter();
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final edge = Path()..moveTo(6, 0);
-    for (var y = 0.0; y <= s.height; y += 20) {
-      edge.lineTo(6 + math.sin(y * 0.02) * 4, y);
-    }
-    for (var y = s.height; y >= 0; y -= 20) {
-      edge.lineTo(s.width - 6 + math.sin(y * 0.02 + 1) * 4, y);
-    }
-    edge.close();
-    canvas.drawPath(edge, Paint()..color = const Color(0xFFB84A5C));
-    for (final x in const [18.0, 31.0, 45.0]) {
-      final fold = Path()..moveTo(x, 0);
-      for (var y = 0.0; y <= s.height; y += 24) {
-        fold.lineTo(x + math.sin(y * 0.02 + x) * 3, y);
-      }
-      canvas.drawPath(fold, strokeP(const Color(0x55702438), 4));
-    }
-    canvas.drawPath(edge, strokeP(const Color(0xFF3B2A22), 1.6));
-  }
-
-  @override
-  bool shouldRepaint(_CurtainPainter old) => false;
 }
