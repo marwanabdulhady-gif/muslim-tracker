@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/crayon.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/voice_audio.dart';
 import '../../providers/voice_provider.dart';
@@ -9,7 +10,6 @@ import '../../services/voice/voice_device.dart';
 import '../../theme/app_palette.dart';
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
-import '../journal/sketch.dart';
 import '../ui/paper_button.dart';
 
 /// Says why the microphone or the reading voice didn't start, with the way out.
@@ -46,12 +46,9 @@ class RecordingBar extends ConsumerWidget {
     final p = context.palette;
     final c = color ?? p.pen;
     final (level, elapsed) = ref.watch(voiceProvider.select((s) => (s.level, s.elapsed)));
-    return SketchBorder(
-      color: c,
-      seed: 91,
-      fill: c.withValues(alpha: 0.08),
-      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-      child: Row(children: [
+    return CustomPaint(
+      painter: SwashPainter(c.withValues(alpha: 0.13), seed: 91),
+      child: Padding(padding: const EdgeInsets.fromLTRB(14, 8, 8, 8), child: Row(children: [
         AnimatedScale(
           scale: 1 + level * 0.5,
           duration: const Duration(milliseconds: 100),
@@ -64,7 +61,7 @@ class RecordingBar extends ConsumerWidget {
         ),
         IconButton(tooltip: l10n.get('cancel'), onPressed: onCancel, icon: Doodle(Icons.close_rounded, size: 20, color: p.muted)),
         PaperButton(label: doneLabel, color: c, filled: true, onTap: onDone),
-      ]),
+      ])),
     );
   }
 }
@@ -99,7 +96,7 @@ class SpeechModelSheet extends ConsumerWidget {
           SpeechStage.downloading => [
               Text(l10n.fmt('speechDownloading', {'p': ((s.fraction ?? 0) * 100).floor()}), style: body),
               const SizedBox(height: 6),
-              LinearProgressIndicator(value: s.fraction, minHeight: 8, color: p.pen, backgroundColor: p.border),
+              CrayonBar(value: s.fraction, color: p.pen),
               const SizedBox(height: 10),
               PaperButton(label: l10n.get('cancel'), onTap: n.cancelDownload),
             ],

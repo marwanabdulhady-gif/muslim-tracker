@@ -388,14 +388,17 @@ class CoachScreen extends ConsumerStatefulWidget {
 
   /// Opens straight into "log what I did" (the coach's quick actions).
   final bool initialLogMode;
-  const CoachScreen({super.key, this.log, this.initialLogMode = false});
+
+  /// A question the user wrote elsewhere, ready to send.
+  final String? ask;
+  const CoachScreen({super.key, this.log, this.initialLogMode = false, this.ask});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
 }
 
 class _CoachScreenState extends ConsumerState<CoachScreen> {
-  final _input = TextEditingController();
+  late final _input = TextEditingController(text: widget.ask);
   final _scroll = ScrollController();
   bool _sending = false;
   String? _streaming; // the on-device coach's answer while it writes it

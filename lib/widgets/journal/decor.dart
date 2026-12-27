@@ -6,6 +6,8 @@ import 'paper.dart';
 import 'sketch.dart';
 import 'ink_text.dart';
 
+export 'sketch.dart' show OnPage;
+
 /// A strip of washi tape with torn ends and a printed pattern.
 class WashiTape extends StatelessWidget {
   final Color color;
@@ -437,6 +439,7 @@ class JournalNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (OnPage.of(context)) return Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 14), child: child);
     final tilt = const [-0.008, 0.006, -0.004, 0.009, -0.007][index % 5];
     final tapeColor = p.tapes[index % p.tapes.length];
     final tapeOnStart = index.isEven;
