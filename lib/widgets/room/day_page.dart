@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../dashboard/coach_room.dart' show feastLine;
 import '../../l10n/app_localizations.dart';
 import '../../logic/ambience.dart';
 import '../../logic/day_score.dart' show fardPrayers;
@@ -241,6 +242,7 @@ class PageTop extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context), lang = ref.watch(localeProvider).languageCode, day = ref.watch(currentDateProvider), period = ref.watch(periodProvider);
     final her = ref.watch(speaksToHerProvider), today = DateUtils.isSameDay(day, ref.watch(timeProvider));
+    final feast = feastLine(ref.watch(ambienceProvider).feast, l10n);
     void to(Period p) {
       HapticFeedback.selectionClick();
       setPeriod(ref, p);
@@ -269,6 +271,8 @@ class PageTop extends ConsumerWidget {
         _Tap(label: l10n.get('insights'), onTap: onInsights, child: EmojiGlyph('📊', size: 27, color: context.myInk)),
         _Tap(label: l10n.get('settings'), onTap: onSettings, child: EmojiGlyph('⚙️', size: 27, color: context.myInk)),
       ]),
+      if (feast != null && today && period == Period.day)
+        Text(feast, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.labelLarge?.copyWith(color: context.pencil, height: 1.35)),
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: AlignmentDirectional.centerStart,
