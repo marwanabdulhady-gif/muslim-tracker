@@ -48,7 +48,7 @@ abstract final class Strokes {
   static String _steps(List<Offset> points) {
     final out = StringBuffer();
     void put(int v) {
-      var n = v < 0 ? ~(v << 1) : v << 1;
+      var n = v < 0 ? -2 * v - 1 : 2 * v;
       while (n >= 0x20) {
         out.writeCharCode((0x20 | (n & 0x1f)) + 63);
         n >>= 5;
@@ -83,7 +83,7 @@ abstract final class Strokes {
         shift += 5;
         continue;
       }
-      numbers.add(n.isOdd ? ~(n >> 1) : n >> 1);
+      numbers.add(n.isOdd ? -(n >> 1) - 1 : n >> 1);
       n = shift = 0;
     }
     if (numbers.length < 2) return null;

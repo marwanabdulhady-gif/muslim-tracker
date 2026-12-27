@@ -26,6 +26,9 @@ enum RoomNook {
   final bool stands;
   const RoomNook(this.icon, this.pages, this.x, this.y, this.tag, this.look, this.hit, {this.up = 0, this.stands = false});
 
+  /// Where the user's own books are named.
+  static const books = Offset(92, 128);
+
   Offset get feet => roomAt(x, y, up);
 
   /// Where a section is; the middle of the room when it has no place yet.
