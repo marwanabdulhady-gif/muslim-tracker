@@ -56,6 +56,18 @@ class JournalPage extends ConsumerStatefulWidget {
 
 class _JournalPageState extends ConsumerState<JournalPage> {
   bool _all = false; // every page, rather than one day's
+  final _written = GlobalKey(); // on the piece that was just written
+  String? _last;
+
+  /// Closed, what was written comes into sight.
+  void _closed(JournalWriting? was, JournalWriting? now) {
+    if (was == null || now != null) return;
+    setState(() => _last = was.piece.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _written.currentContext;
+      if (at != null && at.mounted) Scrollable.ensureVisible(at, duration: AppMotion.medium, curve: AppMotion.emphasized);
+    });
+  }
 
   void _to(DateTime day) {
     final now = DateUtils.dateOnly(ref.read(timeProvider));
@@ -86,6 +98,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(journalWritingProvider, _closed);
     final writing = ref.watch(journalWritingProvider);
     if (writing != null) {
       final key = ValueKey(writing.piece.id);
@@ -105,12 +118,13 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _Top(day: day, last: !day.isBefore(today), onTurn: turn, onAll: pages.values.any((p) => p.pieces.isNotEmpty) ? () => setState(() => _all = true) : null),
         Expanded(
-          child: ListView(key: ValueKey(key), padding: const EdgeInsets.only(bottom: 12), children: [
+          // all of it is built, so any piece can be brought into sight
+          child: SingleChildScrollView(key: ValueKey(key), padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (pieces.isEmpty) Handwritten(l10n.get(day == today ? 'journalEmpty' : 'journalEmptyPast', her: her), key: ValueKey('empty$key'), color: context.coachInk, size: 23, writes: day == today),
-            for (final p in pieces) _Piece(p, key: ValueKey(p.id), onOpen: () => _write(p.ink.isNotEmpty, p), onRub: () => _rub(key, p)),
+            for (final p in pieces) KeyedSubtree(key: p.id == _last ? _written : ValueKey(p.id), child: _Piece(p, onOpen: () => _write(p.ink.isNotEmpty, p), onRub: () => _rub(key, p))),
             const SizedBox(height: 14),
             const _Kept(),
-          ]),
+          ])),
         ),
         Padding(
           padding: EdgeInsets.only(bottom: widget.below + 4),
@@ -193,7 +207,7 @@ class _Touch extends StatelessWidget {
 class _Piece extends ConsumerStatefulWidget {
   final JournalPiece piece;
   final VoidCallback onOpen, onRub;
-  const _Piece(this.piece, {super.key, required this.onOpen, required this.onRub});
+  const _Piece(this.piece, {required this.onOpen, required this.onRub});
 
   @override
   ConsumerState<_Piece> createState() => _PieceState();
@@ -297,7 +311,7 @@ class _Pages extends ConsumerWidget {
                       SizedBox(
                         width: 58,
                         child: Column(children: [
-                          Text('${day.day}', style: context.text.titleLarge?.copyWith(color: context.myInk, height: 1.1)),
+                          Text(DateFormat('d', lang).format(day), style: context.text.titleLarge?.copyWith(color: context.myInk, height: 1.1)),
                           FittedBox(fit: BoxFit.scaleDown, child: Text(DateFormat('EEEE', lang).format(day), style: context.text.labelSmall?.copyWith(color: context.pencil))),
                         ]),
                       ),
