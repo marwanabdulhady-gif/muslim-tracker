@@ -19,6 +19,7 @@ import '../logic/period_summary.dart' show Period;
 import '../logic/prayer_schedule.dart';
 import '../logic/room_map.dart';
 import '../logic/season_life.dart';
+import '../logic/coach_sounds.dart';
 import '../logic/together.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
@@ -43,7 +44,7 @@ import '../widgets/room/page_marks.dart';
 import '../widgets/room/pop_up.dart';
 import '../widgets/room/room_beyond.dart';
 import '../widgets/room/window_seat.dart';
-import '../widgets/sky/coach_stage.dart' show answerTo;
+import '../widgets/sky/coach_stage.dart' show answerTo, worshipIn;
 import '../widgets/sky/page_scene.dart';
 import '../widgets/sky/sky_strip.dart' show SkySpeech, coachFigure;
 import '../widgets/ui/motion.dart';
@@ -99,7 +100,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   int? _lighting, _petted; // the lantern a spark is flying to; the page the cat was stroked on
   int _said = 0;
   final _pen = FocusNode(); // the day's writing line
-  Timer? _opening, _hush, _then;
+  Timer? _opening, _hush, _then, _sound;
+  bool _paced = false; // what it does now has a sound, and keeps its pace
+  int _plays = 0;
 
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   Offset get _feet => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
@@ -146,7 +149,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _life.dispose();
     _pen.dispose();
     if (_with != null) Flipbook.leave();
-    for (final t in [_opening, _hush, _then]) {
+    for (final t in [_opening, _hush, _then, _sound]) {
       t?.cancel();
     }
     for (final c in [_cover, _turn, _cam, _walk, _fly]) {
@@ -197,7 +200,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     setState(() {
       _says = text;
       _now = mood;
+      _paced = false;
     });
+    _sound?.cancel();
     _hush?.cancel();
     _hush = Timer(hold, () {
       if (mounted) setState(() => _says = _now = null);
@@ -205,6 +210,21 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   void _act(CoachMood mood, [List<Say>? lines]) => _say(lines == null ? null : PageSceneState.line(ref, lines, _said++), mood);
+
+  /// [_act] from its beginning, with the light sound of [mood] if it has one.
+  void _actHeard(CoachMood mood, List<Say>? lines) {
+    final does = soundOf(mood);
+    if (does == null || _still || _walk.isAnimating) return _act(mood, lines);
+    _say(lines == null ? null : PageSceneState.line(ref, lines, _said++), mood, hold: heardPace * 0.95);
+    if (!mounted) return;
+    setState(() {
+      _paced = true;
+      _plays++;
+    });
+    _sound = Timer(heardPace * does.at, () {
+      if (mounted && _paced && _now == mood) PaperSounds.play(does.sound);
+    });
+  }
 
   void _recorded(DailyEntry? before, DailyEntry after) {
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
@@ -221,7 +241,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (answer == null) return;
     // what was written on the page is answered under it
     scheduleMicrotask(() {
-      if (DateTime.now().difference(_told) > const Duration(milliseconds: 600)) _act(answer.mood, answer.lines);
+      if (DateTime.now().difference(_told) > const Duration(milliseconds: 600)) (worshipIn(before!, after) ? _act : _actHeard)(answer.mood, answer.lines);
     });
   }
 
@@ -401,7 +421,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     return PopScope(
       canPop: _place == _Place.window && !long,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
-      child: LayoutBuilder(builder: (context, box) {
+      child: QuietPlace(on: _place == _Place.corner && const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(_with?.page ?? open?.id), child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
         // a small page or large writing needs more of the screen
         final base = math.min(size.height - top - 60, size.height * (0.56 + 0.12 * (large - 1).clamp(0.0, 1.0) + (size.height < 640 ? 0.08 : 0)));
@@ -456,7 +476,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             ]),
           ),
         );
-      }),
+      })),
     );
   }
 
@@ -528,7 +548,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       seen: edge + 6,
       onWindow: () => _move(_Place.around),
       onCoach: _greet,
-      coach: CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
+      coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
       animation: Listenable.merge([_turn, _cam]),
@@ -601,7 +621,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
     final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
     const all = RoomBeyond.rooms;
-    final coach = CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
+    final coach = CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
     return SizedBox.fromSize(
       size: roomSize,
       child: ExcludeSemantics(
