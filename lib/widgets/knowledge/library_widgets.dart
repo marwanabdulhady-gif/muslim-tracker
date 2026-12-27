@@ -17,6 +17,7 @@ import '../illustrations/scenes.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/inputs.dart';
+import '../ui/cards.dart' show CheckRow;
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../ui/undo.dart';
@@ -33,6 +34,7 @@ IlloPainterFn libPainter(LibType t) => switch (t) {
       LibType.course => coursePainter,
       LibType.series => seriesPainter,
       LibType.podcast => podcastPainter,
+      LibType.video => videoPainter,
     };
 
 /// "My library": the books, courses and series being worked through.
@@ -176,6 +178,24 @@ class LibraryCard extends ConsumerWidget {
                 ),
               ],
             ),
+            // a video is watched or not: one box, no pages to count
+            if (item.type == LibType.video)
+              CheckRow(
+                label: l10n.get('videoWatched'),
+                color: color,
+                checked: item.done >= 1,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  final seen = item.done >= 1;
+                  ref.read(libraryProvider.notifier).setUnits(item.id, day, seen ? 0 : 1);
+                  if (!seen) {
+                    ref.read(dailyEntryProvider.notifier)
+                      ..updateKnowledgeCompleted(true)
+                      ..updateRoleTask('usefulVideo', true);
+                  }
+                },
+              )
+            else ...[
             const SizedBox(height: 8),
             _ProgressStrip(progress: item.progress, color: color, segments: item.total.clamp(1, 30)),
             const SizedBox(height: 4),
@@ -202,6 +222,7 @@ class LibraryCard extends ConsumerWidget {
                 ),
               ],
             ),
+            ],
           ],
         ),
       ),
@@ -294,9 +315,9 @@ class _FinishedSpine extends ConsumerWidget {
 }
 
 /// Sheet to add a book / course / series / podcast.
-Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
+Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType start = LibType.book}) async {
   final l10n = AppLocalizations.of(context);
-  var type = LibType.book;
+  var type = start;
   var color = 0;
   final title = TextEditingController();
   final author = TextEditingController();
@@ -357,7 +378,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                     style: context.text.titleMedium,
                     decoration: InputDecoration(label: InkText('✍ ${l10n.get(type == LibType.book ? 'libAuthor' : 'libBy')}')),
                   ),
-                  TextField(
+                  if (type != LibType.video) TextField(
                     controller: total,
                     keyboardType: TextInputType.number,
                     style: context.text.titleMedium,
@@ -396,7 +417,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () {
-                      final n = int.tryParse(total.text.trim()) ?? 0;
+                      final n = type == LibType.video ? 1 : int.tryParse(total.text.trim()) ?? 0;
                       if (title.text.trim().isEmpty || n <= 0) {
                         ScaffoldMessenger.of(context)
                             .showSnackBar(SnackBar(content: Text(l10n.get('libNeedTitleTotal'))));

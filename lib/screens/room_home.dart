@@ -487,9 +487,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final room = _room(context, data, sections, around, open?.id);
         final tabs = [
           PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
-          PageTab('room', l10n.get('deskRoom'), const Color(0xFFE6D3A8)),
-          if (sections.any((s) => s.id == 'journal')) PageTab('journal', l10n.get('journalTitle'), const Color(0xFFE9B98A)),
-          for (final n in nooks) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
+          for (final n in [for (final o in const [RoomNook.rug, RoomNook.mat, RoomNook.seat, RoomNook.counter, RoomNook.desk, RoomNook.shelves, RoomNook.middle]) if (nooks.contains(o)) o]) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
         ];
         final page = _content(context, l10n, here, open, around, long, below);
         return ClipRect(
@@ -508,7 +506,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 child: _Sheet(
                   OpenNotebook(
                     tabs: tabs,
-                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => journal ? 'journal' : _at!.name },
+                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
                     onTab: _tab,
                     onUp: _raise,
                     onDown: _lower,
@@ -536,9 +534,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final Widget page;
     if (_with case final deed? when _place == _Place.corner) {
       page = KeyedSubtree(key: const ValueKey('together'), child: _together(context, deed, below));
-    } else if (_place == _Place.corner && open?.id == 'journal') {
-      page = JournalPage(key: const ValueKey('journal'), below: below);
-    } else if (_place == _Place.corner && open != null) {
+        } else if (_place == _Place.corner && open != null) {
       page = NookCard(
         key: ValueKey(_at),
         sections: here,

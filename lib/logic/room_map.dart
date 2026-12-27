@@ -9,13 +9,13 @@ import 'together.dart';
 /// rug, the shelves, the desk. A corner holds the sections that belong there,
 /// the first one that's tracked leading.
 enum RoomNook {
-  rug('🕌', ['prayer', 'niyyah'], 2.6, 7.2, Offset(98, 237), Offset(120, 184), Rect.fromLTRB(40, 185, 150, 290)),
-  shelves('📖', ['quran', 'hifz', 'knowledge'], 2.45, 4.45, Offset(144, 91), Offset(150, 166), Rect.fromLTRB(88, 60, 165, 185)),
-  desk('🎯', ['tasks', 'journal', 'reflection', 'money'], 3.0, 2.9, Offset(182, 152), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), stands: true),
-  counter('💧', ['water', 'household'], 6.0, 2.9, Offset(275, 126), Offset(238, 180), Rect.fromLTRB(240, 100, 310, 225), stands: true),
-  seat('🙂', ['mood', 'parents', 'family', 'us', 'voice', 'ease'], 8.7, 1.5, Offset(306, 178), Offset(278, 186), Rect.fromLTRB(300, 165, 356, 275), up: 0.9),
-  mat('🏃', ['fitness'], 7.5, 7.5, Offset(154, 292), Offset(180, 226), Rect.fromLTRB(110, 272, 250, 330), stands: true),
-  middle('🌱', ['habits', 'selfCare', 'moments'], 5.1, 4.9, Offset(185, 236), Offset(183, 200), Rect.fromLTRB(150, 210, 240, 262), stands: true);
+  rug('🕌', ['prayer', 'quran', 'hifz', 'niyyah', 'selfCare', 'habit:charity'], 2.6, 7.2, Offset(98, 237), Offset(120, 184), Rect.fromLTRB(40, 185, 150, 290)),
+  shelves('📖', ['knowledge'], 2.45, 4.45, Offset(144, 91), Offset(150, 166), Rect.fromLTRB(88, 60, 165, 185)),
+  desk('🎯', ['tasks', 'habits', 'money'], 3.0, 2.9, Offset(182, 152), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), stands: true),
+  counter('💧', ['parents', 'family', 'us', 'household', 'habit:bed', 'habit:plant'], 6.0, 2.9, Offset(275, 126), Offset(238, 180), Rect.fromLTRB(240, 100, 310, 225), stands: true),
+  seat('🙂', ['mood', 'ease', 'journal', 'voice', 'reflection', 'moments', 'habit:phone'], 8.7, 1.5, Offset(306, 178), Offset(278, 186), Rect.fromLTRB(300, 165, 356, 275), up: 0.9),
+  mat('🏃', ['fitness', 'water', 'care', 'habit:walk', 'habit:stretch', 'habit:sleep', 'habit:food', 'habit:teeth', 'habit:skin', 'habit:medicine', 'habit:smoke'], 7.5, 7.5, Offset(154, 292), Offset(180, 226), Rect.fromLTRB(110, 272, 250, 330), stands: true),
+  middle('🌱', [], 5.1, 4.9, Offset(185, 236), Offset(183, 200), Rect.fromLTRB(150, 210, 240, 262), stands: true);
 
   final String icon;
   final List<String> pages;
@@ -32,7 +32,7 @@ enum RoomNook {
   Offset get feet => roomAt(x, y, up);
 
   /// Where a section is; the middle of the room when it has no place yet.
-  static RoomNook of(String page) => values.firstWhere((n) => n.pages.contains(page), orElse: () => middle);
+  static RoomNook of(String page) => values.firstWhere((n) => n.pages.contains(page), orElse: () => desk); // the user's own habits, and anything new, go on the desk
 }
 
 /// The section a suggestion is about; null when it's about none.

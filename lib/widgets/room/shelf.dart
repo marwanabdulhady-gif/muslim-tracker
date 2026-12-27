@@ -67,9 +67,16 @@ class _Spine extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(5, 13, 5, 13),
             child: RotatedBox(
               quarterTurns: 1,
+              // the name on a paper label, so it reads over the cloth and the stripes
               child: Center(
-                child: MediaQuery.withNoTextScaling(
-                  child: Text(book.title, maxLines: width > 40 ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Aref Ruqaa', fontFamilyFallback: ['Caveat'], fontWeight: FontWeight.w700, fontSize: 14, height: 1.25, color: Color(0xFFFFF8E6))),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: const Color(0xFFF6EBD3), borderRadius: BorderRadius.circular(3), border: Border.all(color: const Color(0x553A2F1E))),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    child: MediaQuery.withNoTextScaling(
+                      child: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Aref Ruqaa', fontFamilyFallback: ['Caveat'], fontWeight: FontWeight.w700, fontSize: 14, height: 1.2, color: Color(0xFF2E261B))),
+                    ),
+                  ),
                 ),
               ),
             ),

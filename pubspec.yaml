@@ -50,6 +50,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The Quran's text from Tanzil (tanzil.net), copied verbatim, with the 604 pages of the Madani mushaf.
+    - assets/quran/
   # Bundled handwriting fonts (SIL OFL, subset to Latin+Arabic+punctuation).
   # Replaces google_fonts runtime downloads: offline first paint, no font-swap flash.
   fonts:

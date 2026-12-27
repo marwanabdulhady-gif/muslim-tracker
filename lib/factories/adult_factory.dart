@@ -250,6 +250,17 @@ class AdultFactory implements SectionFactory {
         summary: small.isEmpty ? l10n.get('packShort', her: female) : '$smallDone / ${small.length}',
         build: (c) => const MyHabitsCard(index: 1),
       ),
+      // each small habit also has a page of its own, in the corner it belongs to
+      for (final h in small)
+        SectionDef(
+          id: h.id,
+          title: h.name.of(ref.watch(localeProvider).languageCode, her: female),
+          color: h.color,
+          painter: h.painter,
+          progress: data.roleSpecificTasks[h.id] == true ? 1 : 0,
+          summary: h.call.of(ref.watch(localeProvider).languageCode, her: female),
+          build: (c) => MyHabitsCard(index: 1, only: h.id),
+        ),
       if (female && us.on)
         SectionDef(
           id: 'us',
@@ -829,6 +840,8 @@ class AdultFactory implements SectionFactory {
                   onTap: () => notifier.updateRoleTask('usefulVideo', !video),
                 ),
               ),
+              // a name and a link, kept on the shelf with the books
+              TextButton(onPressed: () => showAddLibrarySheet(context, ref, start: LibType.video), child: Text(l10n.get('addVideo'), style: context.text.titleSmall?.copyWith(color: c))),
             ],
           ),
           if (extra.isNotEmpty) ...[

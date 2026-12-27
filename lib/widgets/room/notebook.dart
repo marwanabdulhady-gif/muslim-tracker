@@ -62,11 +62,17 @@ class OpenNotebook extends StatelessWidget {
           right: 6,
           top: 0,
           height: tabsHigh + 14,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) _Tab(t, open: t.id == open, onTap: () => onTab(t.id))]),
-          ),
+          // many tabs share the width, so every one of them is in sight
+          child: tabs.length > 5
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) Expanded(child: _Tab(t, open: t.id == open, tight: true, onTap: () => onTab(t.id)))]),
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) _Tab(t, open: t.id == open, onTap: () => onTab(t.id))]),
+                ),
         ),
         Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _PagePainter(rtl, dark, sunny)))),
         // the tabs are touched through the painted page's empty top
@@ -196,7 +202,8 @@ class _Tab extends StatefulWidget {
   final PageTab tab;
   final bool open;
   final VoidCallback onTap;
-  const _Tab(this.tab, {required this.open, required this.onTap});
+  final bool tight; // sharing the width with many others
+  const _Tab(this.tab, {required this.open, required this.onTap, this.tight = false});
 
   @override
   State<_Tab> createState() => _TabState();
@@ -233,12 +240,15 @@ class _TabState extends State<_Tab> {
             child: CustomPaint(
               painter: TabPaper(tab.color, open),
               child: Container(
-                constraints: const BoxConstraints(minWidth: 52),
-                padding: const EdgeInsets.fromLTRB(11, 4, 11, 0),
+                constraints: BoxConstraints(minWidth: widget.tight ? 0 : 52),
+                padding: widget.tight ? const EdgeInsets.fromLTRB(4, 4, 4, 0) : const EdgeInsets.fromLTRB(11, 4, 11, 0),
                 alignment: Alignment.topCenter,
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.2,
-                  child: Text(tab.next ? '${tab.label} •' : tab.label, maxLines: 1, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: open ? FontWeight.w800 : FontWeight.w500, height: 1.3)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tab.next ? '${tab.label} •' : tab.label, maxLines: 1, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: open ? FontWeight.w800 : FontWeight.w500, height: 1.3)),
+                  ),
                 ),
               ),
             ),

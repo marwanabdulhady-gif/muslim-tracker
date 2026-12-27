@@ -4,22 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/together_lines.dart';
 import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
-import '../../logic/ambience.dart';
-import '../../logic/prayer_schedule.dart';
-import '../../logic/room_own.dart';
+import '../../logic/room_map.dart';
 import '../../logic/sport_day.dart';
 import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
-import '../dashboard/prayer_widgets.dart' show fmtLeft, fmtTime;
-import '../fitness/sport_panel.dart' show SportGlance;
-import '../illustrations/base.dart';
 import '../journal/decor.dart' show OnPage;
-import '../journal/doodle_icons.dart';
-import '../journal/ink_text.dart';
-import '../ui/crayon.dart';
-import 'day_page.dart';
+import '../../screens/mushaf_screen.dart';
 import 'notebook.dart';
 import 'page_marks.dart';
 import 'shelf.dart';
@@ -42,91 +34,69 @@ class NookCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context), says = this.says;
-    final deed = ref.watch(deedProvider(open.id)), resting = ref.watch(ambienceProvider).resting;
+    final deed = ref.watch(deedProvider(open.id));
     final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
-    final lanterns = open.id == 'prayer' && !resting;
     final session = open.id == 'fitness' && ref.watch(sportTodayProvider).due; // that is what's done together
-    final fold = InkWord(l10n.get(whole ? 'roomLess' : 'roomMore', her: her), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.5), onTap: onWhole);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(
-          child: sections.length > 1
-              ? SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
-                    for (final s in sections) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: InkWord(s.title, on: s.id == open.id, patch: s.color, onTap: () => onSection(s.id))),
-                  ]),
-                )
-              : Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(open.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleLarge?.copyWith(color: context.myInk, height: 1.25)),
-                ),
-        ),
-        if (whole) fold,
-      ]),
-      Expanded(
-        child: whole
-            ? OnPage(child: SingleChildScrollView(key: ValueKey(open.id), padding: EdgeInsets.only(bottom: 20 + below), child: Builder(builder: open.build)))
-            : ListView(key: ValueKey('${open.id}-short'), padding: EdgeInsets.only(bottom: 12 + below), children: [
-                if (open.id != 'fitness') ...[_Note(open, lanterns: lanterns), const SizedBox(height: 10)], // its week says it
-                if (lanterns) const DayLanterns() else if (open.id == 'water') const DayGlasses() else if (open.id == 'knowledge') const RoomShelf() else if (open.id == 'fitness') const SportGlance() else _Way(open),
-                if (says != null) ...[
-                  const SizedBox(height: 8),
-                  Handwritten(says, key: ValueKey(says), color: context.coachInk, size: 23, writes: true),
-                ],
-                const SizedBox(height: 8),
-                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, children: [
-                  if (deed != null && !session) InkWord(deedWords[deed]!.ask.of(lang, her: her), on: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => onDeed(deed)),
-                  fold,
-                ]),
-              ]),
+    // The corner's sections as tabs down the side of the page, like the
+    // dividers of a notebook; the one that's open is shown whole beside them.
+    final order = RoomNook.of(open.id).pages;
+    final shown = [...sections]..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id)));
+    final page = OnPage(
+      child: SingleChildScrollView(
+        key: ValueKey(open.id),
+        padding: EdgeInsets.only(bottom: 20 + below),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (says != null) Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Handwritten(says, key: ValueKey(says), color: context.coachInk, size: 21, writes: true)),
+          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (deed != null && !session) InkWord(deedWords[deed]!.ask.of(lang, her: her), on: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => onDeed(deed)),
+            if (open.id == 'quran') InkWord(l10n.get('mushafOpen'), small: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => MushafScreen.open(context)),
+          ]),
+          if (open.id == 'knowledge') ...[const RoomShelf(), const SizedBox(height: 10)],
+          Builder(builder: open.build),
+        ]),
       ),
+    );
+    if (shown.length < 2) return page;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(
+        width: 74,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(top: 4, bottom: 12 + below),
+          child: Column(children: [for (final s in shown) _SideTab(s, on: s.id == open.id, onTap: () => onSection(s.id))]),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(child: page),
     ]);
   }
 }
 
-/// How the section stands, in a few words.
-class _Note extends ConsumerWidget {
+/// One of a corner's sections, as a paper tab down the side of the page.
+class _SideTab extends StatelessWidget {
   final SectionDef def;
-  final bool lanterns;
-  const _Note(this.def, {required this.lanterns});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    var text = def.summary;
-    if (def.id == 'quran') {
-      final wird = ref.watch(roomOwnProvider).wird;
-      if (wird.isNotEmpty) text = '$wird · $text';
-    }
-    if (lanterns && DateUtils.isSameDay(ref.watch(currentDateProvider), ref.watch(timeProvider))) {
-      final l10n = AppLocalizations.of(context), s = ref.watch(scheduleProvider), now = currentTime(ref);
-      final current = s.currentFard(now), next = s.nextFard(now);
-      if (current != null && ref.watch(dailyEntryProvider).prayerStatus[current]?.fard != true) {
-        text = '${l10n.get(current)}: ${l10n.get('roomLeft')} ${fmtLeft(s.windowOf(current)!.$2.difference(now), l10n)}';
-      } else if (next != null) {
-        text = '${l10n.get(next)} ${fmtTime(s.timeOf(next)!, ref.watch(localeProvider).languageCode)}';
-      }
-    }
-    return InkText(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.bodyMedium?.copyWith(color: context.pencil, height: 1.4));
-  }
-}
-
-/// Any other section: its picture, and how far along it is.
-class _Way extends StatelessWidget {
-  final SectionDef def;
-  const _Way(this.def);
+  final bool on;
+  final VoidCallback onTap;
+  const _SideTab(this.def, {required this.on, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final done = def.progress ?? 0;
-    return Row(children: [
-      if (def.painter case final painter?) Illustration(painter: painter, color: def.color, size: 62, done: done >= 1) else EmojiGlyph(def.emoji ?? '📝', size: 44),
-      const SizedBox(width: 14),
-      Expanded(
-        child: def.progress == null
-            ? const SizedBox(height: 10)
-            : CrayonBar(value: done.clamp(0.0, 1.0), color: def.color, height: 14),
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          margin: EdgeInsetsDirectional.only(bottom: 6, start: on ? 0 : 6),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          decoration: BoxDecoration(
+            color: Color.lerp(def.color, context.isDark ? const Color(0xFF2B2926) : const Color(0xFFFFFBF2), on ? 0.35 : 0.72),
+            borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(12)).resolve(Directionality.of(context)),
+            border: Border.all(color: def.color.withValues(alpha: on ? 0.9 : 0.45), width: on ? 1.8 : 1.1),
+          ),
+          child: Text(def.title, maxLines: 3, textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: context.myInk, height: 1.2, fontSize: 14.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
+        ),
       ),
-    ]);
+    );
   }
 }

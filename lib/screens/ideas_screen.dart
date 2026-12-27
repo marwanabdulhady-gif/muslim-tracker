@@ -239,7 +239,9 @@ class _Card extends ConsumerWidget {
 
 /// The way in, on the day's page: today's next card, small.
 class IdeaDoor extends ConsumerWidget {
-  const IdeaDoor({super.key});
+  /// On the notebook's page, which has margins of its own.
+  final bool inPage;
+  const IdeaDoor({super.key, this.inPage = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -250,7 +252,7 @@ class IdeaDoor extends ConsumerWidget {
     if (idea == null) return const SizedBox.shrink();
     final words = ideaWords(idea, ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider), who: deck.who?.name);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 22, AppSpace.page, 0),
+      padding: inPage ? const EdgeInsets.only(top: 12, bottom: 4) : const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 22, AppSpace.page, 0),
       child: Semantics(
         button: true,
         child: TapScale(

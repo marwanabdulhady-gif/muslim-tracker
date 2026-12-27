@@ -27,14 +27,17 @@ String clockOf(BuildContext context, int minute) =>
 /// The small habits the user picked. The coach does the next one with them.
 class MyHabitsCard extends ConsumerWidget {
   final int index;
-  const MyHabitsCard({super.key, this.index = 0});
+
+  /// Just this one habit, on its own page where it belongs; null for all of them.
+  final String? only;
+  const MyHabitsCard({super.key, this.index = 0, this.only});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
-    final habits = ref.watch(myHabitsProvider);
+    final habits = [for (final h in ref.watch(myHabitsProvider)) if (only == null || h.id == only) h];
     final ticks = ref.watch(dailyEntryProvider).roleSpecificTasks;
     final remind = ref.watch(habitPrefsProvider).remind;
     bool done(MyHabit h) => ticks[h.id] == true;
@@ -51,7 +54,7 @@ class MyHabitsCard extends ConsumerWidget {
 
     return SectionCard(
       index: index,
-      title: l10n.get('myPack'),
+      title: only != null && habits.isNotEmpty ? habits.first.name.of(lang, her: her) : l10n.get('myPack'),
       emoji: '🌱',
       color: habitsColor,
       progress: habits.isEmpty ? null : (habits.length - open.length) / habits.length,
@@ -113,6 +116,7 @@ class MyHabitsCard extends ConsumerWidget {
                 ),
               ]),
             ),
+          if (only == null) ...[
           const SizedBox(height: 10),
           Center(child: PaperButton(label: '＋ ${l10n.get('packAdd', her: her)}', color: habitsColor, filled: habits.isEmpty, onTap: () => HabitPackScreen.open(context))),
           const SizedBox(height: 10),
@@ -132,6 +136,7 @@ class MyHabitsCard extends ConsumerWidget {
                 ref.read(habitPrefsProvider.notifier).remind(!remind);
               },
             ),
+          ],
           ],
         ],
       ),

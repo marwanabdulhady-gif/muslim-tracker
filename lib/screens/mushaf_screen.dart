@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+
+import '../data/quran/quran_text.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/app_palette.dart';
+import '../widgets/journal/paper.dart';
+import '../widgets/room/notebook.dart';
+
+/// The mushaf, page by page as printed (604 pages), to read from in the app.
+/// It opens where the reader stopped, or on the page of [surah] and [ayah].
+class MushafScreen extends ConsumerStatefulWidget {
+  final int? surah, ayah;
+  const MushafScreen({super.key, this.surah, this.ayah});
+
+  static Future<void> open(BuildContext context, {int? surah, int? ayah}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah)));
+
+  /// Where the reader stopped last time.
+  static int get lastPage => (Hive.box('settings').get('mushafPage') as int?) ?? 1;
+
+  @override
+  ConsumerState<MushafScreen> createState() => _MushafScreenState();
+}
+
+class _MushafScreenState extends ConsumerState<MushafScreen> {
+  PageController? _pages;
+  int _page = 1;
+
+  void _start(QuranText q) {
+    if (_pages != null) return;
+    _page = widget.surah != null ? q.pageOf(widget.surah!, widget.ayah ?? 1) : MushafScreen.lastPage;
+    _pages = PageController(initialPage: _page - 1);
+  }
+
+  void _turned(int i) {
+    setState(() => _page = i + 1);
+    Hive.box('settings').put('mushafPage', i + 1);
+  }
+
+  void _index(QuranText q) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          builder: (context, scroll) => ListView.builder(
+            controller: scroll,
+            itemCount: 114,
+            itemBuilder: (context, i) => ListTile(
+              leading: Text(arabicDigits(i + 1), style: TextStyle(fontFamily: 'Amiri Quran', fontSize: 18, color: context.pencil)),
+              title: Text('سورة ${q.name(i + 1)}', style: TextStyle(fontFamily: 'Amiri', fontSize: 21, color: context.myInk)),
+              trailing: Text('${AppLocalizations.of(context).get('mushafPage')} ${q.pageOf(i + 1)}', style: context.text.labelMedium?.copyWith(color: context.pencil)),
+              onTap: () {
+                Navigator.pop(context);
+                _pages?.jumpToPage(q.pageOf(i + 1) - 1);
+              },
+            ),
+          ),
+        ),
+      );
+
+  @override
+  void dispose() {
+    _pages?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ref.watch(quranTextProvider).when(
+          loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+          error: (e, _) => Scaffold(appBar: AppBar(), body: Center(child: Text(l10n.get('mushafFailed')))),
+          data: (q) {
+            _start(q);
+            final first = q.pages[_page - 1].first;
+            return Scaffold(
+              appBar: AppBar(
+                title: Text('سورة ${q.name(first.surah)}', style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: context.myInk)),
+                actions: [
+                  Center(child: Text('${l10n.get('mushafJuz')} ${arabicDigits(q.juzOf(_page))}', style: context.text.labelLarge?.copyWith(color: context.pencil))),
+                  IconButton(tooltip: l10n.get('mushafIndex'), icon: const Icon(Icons.menu_book_rounded), onPressed: () => _index(q)),
+                ],
+              ),
+              body: PageView.builder(
+                controller: _pages,
+                itemCount: q.pages.length,
+                onPageChanged: _turned,
+                itemBuilder: (context, i) => _Page(q, i + 1),
+              ),
+            );
+          },
+        );
+  }
+}
+
+class _Page extends StatelessWidget {
+  final QuranText q;
+  final int page;
+  const _Page(this.q, this.page);
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.myInk;
+    final verse = TextStyle(fontFamily: 'Amiri Quran', fontSize: 23, height: 2.1, color: ink);
+    final mark = verse.copyWith(color: context.coachInk);
+    final parts = <Widget>[];
+    for (final r in q.pages[page - 1]) {
+      if (r.from == 1) {
+        parts.add(Container(
+          margin: const EdgeInsets.only(top: 10, bottom: 4),
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(border: Border.all(color: context.coachInk.withValues(alpha: 0.6), width: 1.4), borderRadius: BorderRadius.circular(8)),
+          child: Text('سورة ${q.name(r.surah)}', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri', fontSize: 22, fontWeight: FontWeight.w700, color: context.coachInk)),
+        ));
+        // the basmala opens every surah but al-Tawbah; in al-Fatiha it is its first ayah
+        if (r.surah != 1 && r.surah != 9) parts.add(Text(q.ayah(1, 1), textAlign: TextAlign.center, style: verse));
+      }
+      parts.add(Text.rich(
+        TextSpan(children: [
+          for (var a = r.from; a <= r.to; a++) ...[
+            TextSpan(text: q.ayah(r.surah, a)),
+            TextSpan(text: ' \uFD3F${arabicDigits(a)}\uFD3E ', style: mark),
+          ],
+        ]),
+        textAlign: TextAlign.justify,
+        textDirection: TextDirection.rtl,
+        style: verse,
+      ));
+    }
+    return PaperBackground(
+      margin: false,
+      child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
+        ...parts,
+        const SizedBox(height: 12),
+        Text(arabicDigits(page), textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri Quran', fontSize: 18, color: context.pencil)),
+        if (page == 1) Text(AppLocalizations.of(context).get('mushafSource'), textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: context.pencil)),
+      ]),
+    );
+  }
+}

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'synced_doc.dart';
 
 /// What kind of learning item it is; decides the unit and the illustration.
-enum LibType { book, course, series, podcast }
+enum LibType { book, course, series, podcast, video }
 
 extension LibTypeX on LibType {
   /// l10n key of the unit ("pages", "lessons", "episodes").
@@ -12,6 +12,7 @@ extension LibTypeX on LibType {
         LibType.course => 'unitLessons',
         LibType.series => 'unitEpisodes',
         LibType.podcast => 'unitEpisodes',
+        LibType.video => 'unitVideos',
       };
   String get labelKey => 'lib_$name';
 }

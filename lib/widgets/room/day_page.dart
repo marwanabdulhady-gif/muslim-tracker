@@ -35,6 +35,8 @@ import '../voice/speech_widgets.dart';
 import 'notebook.dart';
 import 'page_marks.dart';
 import 'view_switch.dart';
+import 'day_verse.dart';
+import '../../screens/ideas_screen.dart' show IdeaDoor;
 
 const _marks = {
   'prayer': Color(0xFFE9A93C),
@@ -176,8 +178,10 @@ class _DayPageState extends ConsumerState<DayPage> {
       Expanded(
         child: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.only(bottom: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PageTop(onInsights: widget.onInsights, onSettings: widget.onSettings),
+          const DayVerseCard(),
           if (around.resting) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('rukhsahTitle'), onTap: widget.onRest, patch: const Color(0xFFD98A86), on: true)) else const DayLanterns(),
           if (water) const DayGlasses(),
+          const IdeaDoor(inPage: true),
           if (says != null) ...[
             const SizedBox(height: 6),
             Handwritten(says.text, key: ValueKey(says.text), color: context.coachInk, writes: true, size: 23),
