@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +123,29 @@ void main() {
       expect(c.read(dailyEntryProvider).prayerStatus['asr']?.fard, isNot(true), reason: 'a second tap puts it out');
       await to(tester, r' 1$');
       expect(c.read(dailyEntryProvider).waterIntake, 1);
+      await close(tester);
+    });
+
+    testWidgets('water is heard as the coach drinks it, and a prayer never', (tester) async {
+      final heard = <String>[];
+      const channel = MethodChannel('korrasti/sounds');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        heard.add(call.arguments as String);
+        return null;
+      });
+      await open(tester);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      Future<List<String>> after(String label) async {
+        heard.clear();
+        await to(tester, label);
+        await wait(tester, 10);
+        return [...heard];
+      }
+
+      final water = await after(r' 1$'), prayer = await after(r'^Asr$');
+      debugDefaultTargetPlatformOverride = null;
+      expect(water.where((s) => s == 'drink'), hasLength(1));
+      expect(prayer, isEmpty);
       await close(tester);
     });
 

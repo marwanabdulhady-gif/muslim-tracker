@@ -1,6 +1,10 @@
 import '../services/paper_sounds.dart' show PaperSound;
 import '../widgets/illustrations/coach.dart' show CoachMood;
 
+/// How long a move with a sound takes, from beginning to end: the recordings
+/// keep this pace.
+const heardPace = Duration(milliseconds: 4200);
+
 /// The sound of a move, and how far into its loop it's heard (0 to 1), so it
 /// comes with what is seen. Most moves are silent, and worship always is.
 ({PaperSound sound, double at})? soundOf(CoachMood move) => switch (move) {

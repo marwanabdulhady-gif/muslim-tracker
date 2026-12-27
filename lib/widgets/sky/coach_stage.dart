@@ -86,7 +86,7 @@ class _Stage extends InheritedWidget {
 
 class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProviderStateMixin {
   static const _size = 124.0, _patience = Duration(seconds: 9);
-  static const _act = Duration(milliseconds: 4200); // what's done beside the user, from its beginning to its end
+  static const _act = heardPace; // what's done beside the user, from its beginning to its end
 
   /// Whether the coach is on the page, so not in its room.
   final out = ValueNotifier(false);
