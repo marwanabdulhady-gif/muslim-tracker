@@ -1,18 +1,24 @@
 import 'dart:math' as math;
+import 'dart:typed_data' show Float64List;
 
 import 'package:flutter/material.dart';
 
 import '../../logic/ambience.dart';
 import '../../logic/customs.dart';
 import '../../logic/day_light.dart';
+import '../../logic/doodle.dart';
 import '../../logic/garden.dart';
+import '../../logic/ink.dart';
 import '../../logic/room_look.dart';
+import '../../logic/room_own.dart';
 import '../../logic/seasonal_resolver.dart';
 import 'base.dart';
 import 'crayon_canvas.dart';
 import 'garden_plants.dart';
 import 'habit_icons.dart' show heartMark;
 import 'sheep.dart';
+
+part 'room_things.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
@@ -66,7 +72,10 @@ class RoomPainter extends CustomPainter {
   final int water; // glasses today
   final double work, reading; // 0 to 1
   final GardenGlimpse? garden; // seen from the window
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden});
+
+  /// The user's own things; without them it's anybody's room.
+  final RoomOwn? own;
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -82,10 +91,14 @@ class RoomPainter extends CustomPainter {
     _window(c, canvas);
     _floorThings(c);
     _bookcase(c);
+    _drawings(c, canvas);
     _desk(c);
+    if (own != null) _journal(c);
     _counter(c);
     _seat(c);
     _corner(c);
+    _faces(c);
+    _surah(c, canvas);
     _dressUp(c, canvas);
     _dusk(canvas);
     canvas.restore();
@@ -169,10 +182,12 @@ class RoomPainter extends CustomPainter {
   void _bookcase(Canvas c) {
     const x = 1.25, y0 = 1.5, y1 = 4.5, high = 4.9;
     _box(c, 0, y0, 0, x, y1, high, _wood);
+    final mine = own != null;
     const covers = [_red, _green, _gold, _blue, Color(0xFF8C6A9C), _clay, Color(0xFF9DB58A)];
     for (var row = 0; row < 3; row++) {
       final z = 0.3 + row * 1.52;
       c.drawPath(_alongY(x, y0 + 0.22, z, y1 - 0.22, z + 1.32), fillP(const Color(0xFF6B4630)));
+      if (mine) continue;
       var y = y0 + 0.32;
       for (var i = 0; y < y1 - 0.6; i++) {
         final k = (i * 5 + row * 3) % 7, wide = 0.24 + (k % 3) * 0.06;
@@ -189,6 +204,7 @@ class RoomPainter extends CustomPainter {
         y += wide + 0.03;
       }
     }
+    if (mine) return _books(c, x, y0, y1);
     _box(c, 0.3, 3.3, high, 1.0, 4.1, high + 0.25, _red);
     _box(c, 0.35, 3.35, high + 0.25, 0.95, 4.05, high + 0.48, _blue);
   }
@@ -360,7 +376,7 @@ class RoomPainter extends CustomPainter {
       _calendar(c);
     } else if (around.season == SeasonalEvent.eidFitr) {
       _newClothes(c);
-    } else if (!_picture(c)) {
+    } else if (!_picture(c) && !_wallTaken) {
       _box(c, 5.1, 0, 5.1, 7.2, 0.6, 5.3, _wood);
       for (final (i, col) in const [_clay, _cream, _green, _gold].indexed) {
         _cup(c, roomAt(5.4 + i * 0.5, 0.3, 5.3), col, 0.8);
@@ -814,18 +830,7 @@ class RoomPainter extends CustomPainter {
       c.drawLine(roomAt(4.3, y), roomAt(4.55, y), strokeP(_cream, 1.5));
       c.drawLine(roomAt(0.7, y), roomAt(0.45, y), strokeP(_cream, 1.5));
     }
-    // the exercise mat, weights and a ball
-    c
-      ..drawPath(_flat(5.7, 6.5, 9.2, 8.5), fillP(const Color(0xFF7E8FC4)))
-      ..drawPath(_flat(5.95, 6.75, 8.95, 8.25), strokeP(const Color(0xFFDCE2F5), 1.3));
-    _box(c, 9.2, 6.5, 0, 9.5, 8.5, 0.3, const Color(0xFF6474AE));
-    for (final (x, y) in const [(6.3, 9.15), (7.7, 9.3)]) {
-      final a = roomAt(x, y, 0.3), b = roomAt(x + 0.9, y, 0.3);
-      c.drawLine(a, b, strokeP(const Color(0xFF8D8A96), 3));
-      for (final at in [a, b]) {
-        c.drawOval(Rect.fromCenter(center: at, width: 8, height: 12), fillP(const Color(0xFF3F4457)));
-      }
-    }
+    _sport(c);
     // a cushion to read on, and the mushaf on its stand
     final seat = roomAt(2.45, 4.45);
     c
@@ -894,7 +899,7 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own;
 }
 
 final roomCat = roomAt(9.0, 4.4);
@@ -987,7 +992,8 @@ class RoomLifePainter extends CustomPainter {
   /// Whether to draw the sheep here; a page that puts someone behind it draws
   /// it by itself, with [roomSheepPainter].
   final bool sheep;
-  const RoomLifePainter({required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
+  final int grown; // the plant by the door, 0 to 4
+  const RoomLifePainter({this.grown = 2, required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
 
   double get night => around.light.stars;
 
@@ -998,7 +1004,13 @@ class RoomLifePainter extends CustomPainter {
     final c = CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: (frame ~/ 2) % 3);
     final t = frame / 10 * around.pace;
     leaves(c, roomAt(0.6, 2.3, 4.9), math.sin(t * 0.8) * 0.05);
-    leaves(c, roomAt(0.75, 9.3) + const Offset(0, -13), math.sin(t * 0.7 + 1) * 0.06, 1.5);
+    final pot = roomAt(0.75, 9.3) + const Offset(0, -13);
+    leaves(c, pot, math.sin(t * 0.7 + 1) * 0.06, const [0.7, 1.1, 1.5, 1.9, 2.2][grown]);
+    if (grown > 3) {
+      for (final (dx, dy) in const [(-11.0, -25.0), (12.0, -28.0), (1.0, -38.0)]) {
+        flower(c, pot + Offset(dx + math.sin(t * 0.7 + 1) * 1.5, dy), 4, const Color(0xFFE58A9B));
+      }
+    }
     if (around.season == SeasonalEvent.eidFitr) _balloons(c, t);
     if (around.weather == Weather.summer) _fan(c, roomAt(4.6, 9.4), t);
     if (roomTray(around)) {

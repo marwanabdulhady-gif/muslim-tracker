@@ -18,6 +18,7 @@ import '../logic/next_step.dart';
 import '../logic/period_summary.dart' show Period;
 import '../logic/prayer_schedule.dart';
 import '../logic/room_map.dart';
+import '../logic/room_own.dart';
 import '../logic/season_life.dart';
 import '../logic/coach_sounds.dart';
 import '../logic/together.dart';
@@ -51,6 +52,7 @@ import '../widgets/sky/coach_stage.dart' show answerTo, worshipIn;
 import '../widgets/sky/page_scene.dart';
 import '../widgets/sky/sky_strip.dart' show SkySpeech, coachFigure;
 import '../widgets/ui/motion.dart';
+import 'doodle_screen.dart';
 import 'together_screen.dart';
 
 /// Whether the notebook's cover has been turned since the app started.
@@ -84,7 +86,7 @@ class RoomHome extends ConsumerStatefulWidget {
 }
 
 class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMixin, FlipbookState {
-  static const _whole = Offset(184, 166), _close = 1.85, _around = 1.9, _coach = 112.0;
+  static const _whole = Offset(192, 166), _close = 1.85, _around = 1.8, _coach = 112.0;
   static final _spot = roomAt(3.9, 6.0); // where the coach is when nothing's going on
 
   late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
@@ -396,11 +398,26 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_with != null) return;
     if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
     if (_window.contains(at)) return _sit();
+    if (roomWall.contains(at)) return unawaited(_draw());
     final near = [
       for (final n in RoomNook.values)
         if (n.hit.contains(at) && sections.any((s) => RoomNook.of(s.id) == n)) n
     ]..sort((a, b) => (a.hit.center - at).distance.compareTo((b.hit.center - at).distance));
     if (near.isNotEmpty) _go(near.first);
+  }
+
+  /// The wall of drawings, close by: the sheet and the crayons.
+  Future<void> _draw() async {
+    if (await DoodleScreen.open(context) && mounted) {
+      setState(() {
+        _lookFrom = _look;
+        _zoomFrom = _zoom;
+        _lookTo = Offset(roomWall.center.dx, 124);
+        _zoomTo = _around * 1.2;
+      });
+      _still ? _cam.value = 1 : _cam.forward(from: 0);
+      _act(CoachMood.happy);
+    }
   }
 
   static const _window = Rect.fromLTRB(205, 30, 262, 95);
@@ -612,6 +629,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
                     if (_place == _Place.around) ...[
                       for (final n in nooks) _name(size, at + n.tag * z, around.resting && n == RoomNook.rug ? AppLocalizations.of(context).get('rukhsahTitle') : AppLocalizations.of(context).get('deskNook_${n.name}'), () => _go(n), next: next != null && RoomNook.of(next) == n),
+                      _name(size, at + const Offset(332, 95) * z, AppLocalizations.of(context).get('roomWall'), _draw),
+                      if (sections.any((s) => s.id == 'knowledge') && sections.any((s) => s.id == 'quran')) _name(size, at + RoomNook.books * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
                       _name(size, at + _window.center * z, AppLocalizations.of(context).get('deskWindow'), _sit),
                       _speech(size, at, z, top),
                     ],
@@ -657,6 +676,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
     final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
     const all = RoomBeyond.rooms;
+    final own = ref.watch(roomOwnProvider);
     final still = _still, lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true];
     final coach = CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
     return SizedBox.fromSize(
@@ -677,6 +697,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                   water: data.waterIntake,
                   work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
                   reading: data.quranRead ? 1 : 0,
+                  own: own,
                 ),
               ),
             ),
@@ -695,6 +716,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     final p = _petted == null ? null : (page.value - _petted!) / 30;
                     return RoomLifePainter(
                       sheep: false,
+                      grown: own.grown,
                       petted: p == null || p > 1 ? null : p,
                       around: around,
                       lanterns: lit,
