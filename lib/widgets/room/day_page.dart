@@ -130,12 +130,16 @@ class _DayPageState extends ConsumerState<DayPage> {
   }
 
   Future<void> _listen() async {
+    if (_listening) return;
+    // From the first tap: finding the model takes a moment after the app
+    // opens, and a second start would hide the first one's recording.
+    setState(() => _listening = true);
     if (!await ref.read(speechProvider.notifier).ready) {
-      if (mounted) await showSpeechModel(context);
-      return;
+      if (!mounted) return;
+      setState(() => _listening = false);
+      return showSpeechModel(context);
     }
     if (!mounted) return;
-    setState(() => _listening = true);
     var how = VoiceStart.ok;
     String? words, problem;
     try {
@@ -194,7 +198,7 @@ class _DayPageState extends ConsumerState<DayPage> {
                     cursorColor: context.myInk,
                     style: TextStyle(fontFamily: l10n.isRtl ? 'Aref Ruqaa' : 'Caveat', fontFamilyFallback: const ['Aref Ruqaa', 'Caveat'], fontSize: 24, color: context.myInk, height: 1.36),
                     decoration: InputDecoration(
-                      hintText: l10n.get('talkWrite', her: her),
+                      hintText: _listening && ref.watch(voiceProvider.select((s) => s.hearing)) ? l10n.get('companionHearing') : l10n.get('talkWrite', her: her),
                       hintStyle: TextStyle(fontFamily: l10n.isRtl ? 'Aref Ruqaa' : 'Caveat', fontSize: 23, color: context.pencil.withValues(alpha: 0.85), height: 1.36),
                       filled: false,
                       isDense: true,
@@ -205,7 +209,7 @@ class _DayPageState extends ConsumerState<DayPage> {
                     ),
                   ),
                 ),
-                if (speechSupported) _Tap(label: l10n.get('talkTo'), onTap: _listening ? null : _listen, child: PageMark.mic()),
+                if (speechSupported) _Tap(label: l10n.get('talk'), onTap: _listening ? null : _listen, child: PageMark.mic()),
                 ValueListenableBuilder(
                   valueListenable: _input,
                   builder: (context, v, _) => _Tap(label: l10n.get('talkSend', her: her), onTap: v.text.trim().isEmpty ? _focus.requestFocus : _tell, child: PageMark.pen(ready: v.text.trim().isNotEmpty)),

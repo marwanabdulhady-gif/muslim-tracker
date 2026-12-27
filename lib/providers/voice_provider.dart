@@ -83,7 +83,7 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
 
   String? _draft;
   String _day = '';
-  bool _left = false; // the page closed while the microphone was starting
+  bool _left = false; // the page closed, or it was cancelled, while the microphone was starting
   Completer<bool>? _talk; // true = finished, false = cancelled
   EndOfSpeech _end = EndOfSpeech();
   Timer? _tick;
@@ -242,7 +242,9 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
   /// were made out, null if it was cancelled. A [TimeoutException] if the
   /// phone was too slow to write them out.
   Future<(VoiceStart, String?)> listen() async {
+    if (state.mic != MicUse.none) return (VoiceStart.ok, null); // already on: it's not another app's
     final how = await _open(MicUse.talk, talkFolder);
+    if (_left) return (VoiceStart.ok, null);
     if (how != VoiceStart.ok) return (how, null);
     final talk = _talk = Completer<bool>();
     final finished = await talk.future;
@@ -275,7 +277,10 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
   }
 
   void finishTalk() => _endTalk(true);
-  void cancelTalk() => _endTalk(false);
+  void cancelTalk() {
+    if (state.mic == MicUse.starting) _left = true;
+    _endTalk(false);
+  }
 
   Future<VoiceStart> speak(String text, String lang) async {
     final words = speakable(text);
@@ -299,7 +304,6 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
   /// The page closed or the app went away: a note is saved, the rest stops.
   void leave() {
     if (!mounted) return;
-    if (state.mic == MicUse.starting) _left = true;
     if (state.mic == MicUse.note) unawaited(finishNote());
     cancelTalk();
     stopPlaying();
