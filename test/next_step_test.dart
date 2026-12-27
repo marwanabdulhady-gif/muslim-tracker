@@ -191,9 +191,8 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('the coach stays in its circle on every tab and speaks up when the next step changes', (tester) async {
+    testWidgets('the coach is at hand on every tab and speaks up when the next step changes', (tester) async {
       final c = await open(tester, const HomeShell());
-      expect(find.byType(CoachOrb), findsOneWidget);
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 500)); // the cover turns
       }
@@ -202,7 +201,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CoachBubble), findsNothing);
 
-      await tester.tap(find.text('Insights'));
+      expect(find.bySemanticsLabel('Coach'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Insights'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CoachOrb), findsOneWidget);
       c.read(steps.notifier).state = [water];

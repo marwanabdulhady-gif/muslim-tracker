@@ -207,7 +207,7 @@ class _PeriodNav extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 4),
+      padding: OnPage.of(context) ? const EdgeInsets.only(top: 6) : const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 4),
       child: Row(
         children: [
           arrow(-1, true),
@@ -286,9 +286,14 @@ class _Stat extends StatelessWidget {
 
 const _noteColors = [Color(0xFFFFE98A), Color(0xFFBFE8D6), Color(0xFFFFCFD8), Color(0xFFCFDCFF), Color(0xFFFFD9B0), Color(0xFFE2D4FF)];
 
+/// Clear of the notebook's red line; a page of the open notebook has its own
+/// margins already.
+EdgeInsetsGeometry _margins(BuildContext context, {double start = 20, double top = 0, double bottom = 0}) =>
+    OnPage.of(context) ? EdgeInsetsDirectional.only(start: 12, end: 10, top: top, bottom: bottom) : EdgeInsetsDirectional.fromSTEB(AppSpace.page + start, top, AppSpace.page, bottom);
+
 Widget _stats(BuildContext context, List<(String, String)> items) {
   return Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 4),
+    padding: _margins(context, start: 26, top: 14, bottom: 4),
     child: Wrap(
       spacing: 10,
       runSpacing: 14,
@@ -415,7 +420,7 @@ class _WeekGrid extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: _margins(context, start: 20, top: 0, bottom: 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
         decoration: BoxDecoration(
@@ -632,7 +637,7 @@ class _Titled extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 0, AppSpace.page, 0),
+      padding: _margins(context, start: 26, top: 0, bottom: 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -766,7 +771,7 @@ class _MonthCalendar extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: _margins(context, start: 20, top: 0, bottom: 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
         decoration: BoxDecoration(

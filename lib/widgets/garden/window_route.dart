@@ -25,11 +25,16 @@ Future<void> openGardenThrough(BuildContext room, List<Offset> glass, {bool home
   if (page == null) {
     return GardenScreen.open(room, fromRoom: home);
   }
-  return Navigator.of(room).push(_ThroughWindow(
-    page.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(room)),
-    [for (final p in glass) MatrixUtils.transformPoint(box.getTransformTo(page), p)],
-    home,
-  ));
+  // only as much of the glass as the screen shows
+  final toPage = box.getTransformTo(page);
+  final seen = [
+    for (final p in glass)
+      if (MatrixUtils.transformPoint(toPage, p) case final o) Offset(o.dx.clamp(0.0, screen.width), o.dy.clamp(0.0, screen.height))
+  ];
+  if (seen[2].dy - seen[0].dy < 20 || (seen[2].dx - seen[0].dx).abs() < 20) {
+    return GardenScreen.open(room, fromRoom: home);
+  }
+  return Navigator.of(room).push(_ThroughWindow(page.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(room)), seen, home));
 }
 
 class _ThroughWindow extends PageRouteBuilder<void> {

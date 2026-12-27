@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
+import '../widgets/ui/crayon.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
@@ -541,15 +542,7 @@ class _LibraryInsights extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: e.progress,
-                          minHeight: 7,
-                          backgroundColor: p.ruled,
-                          color: libColors[e.color % libColors.length],
-                        ),
-                      ),
+                      CrayonBar(value: e.progress, color: libColors[e.color % libColors.length]),
                     ],
                   ),
                 ),
