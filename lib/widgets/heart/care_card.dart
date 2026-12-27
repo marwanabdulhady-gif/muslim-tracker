@@ -19,10 +19,8 @@ import '../illustrations/coach.dart' show CoachMood;
 import '../illustrations/coach_scenes.dart';
 import '../illustrations/habit_icons.dart';
 import '../illustrations/pack_icons.dart' show creamPainter;
-import '../journal/sketch.dart';
 import '../ui/cards.dart';
-import '../ui/motion.dart';
-import '../ui/paper_button.dart';
+import '../ui/picture_card.dart';
 import '../ui/quote_card.dart';
 import '../ui/undo.dart';
 
@@ -80,23 +78,9 @@ class CareCard extends ConsumerWidget {
           ]),
         );
 
-    /// Cards two by two, each pair as tall as the taller one.
-    Widget pairs(List<Widget> cards) => Column(children: [
-          for (var i = 0; i < cards.length; i += 2)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
-              child: IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: cards[i]),
-                  const SizedBox(width: 12),
-                  Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
-                ]),
-              ),
-            ),
-        ]);
-
-    Widget tick(Enum what, String label) => _Picture(
-          what: what,
+    Widget tick(Enum what, String label) => PictureCard(
+          look: _looks[what]!,
+          seed: what.index,
           label: l10n.get(label),
           on: care.has(day, what),
           onTap: () {
@@ -113,8 +97,9 @@ class CareCard extends ConsumerWidget {
         offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('careWritten', {'what': l10n.get('care_${r.name}')}), back);
       }
 
-      return _Picture(
-        what: r,
+      return PictureCard(
+        look: _looks[r]!,
+        seed: r.index,
         label: l10n.get('care_${r.name}'),
         line: days == null ? l10n.get('careNever') : l10n.fmt('careLast', {'ago': agoWords(days, lang)}),
         on: days == 0,
@@ -134,7 +119,7 @@ class CareCard extends ConsumerWidget {
           child: CoachMoment(scene: CoachScene.hello, doing: CoachMood.flower, size: 200, title: l10n.get('careHello'), line: l10n.get('careTodayLine')),
         ),
         const SizedBox(height: 18),
-        pairs([
+        PicturePairs([
           tick(CareTick.morning, 'careMorning'),
           if (!skinHabit) tick(CareTick.evening, 'careEvening'),
           tick(CareTick.treat, 'careTreat'),
@@ -143,9 +128,9 @@ class CareCard extends ConsumerWidget {
         const SizedBox(height: 22),
         QuoteCard(bodyRight, color: careColor, lang: lang),
         heading('careRounds', 'careRoundsLine'),
-        pairs([for (final r in CareRound.values) round(r)]),
+        PicturePairs([for (final r in CareRound.values) round(r)]),
         heading('careWho', 'careWhoLine'),
-        pairs([for (final a in areas) tick(a, 'careFor_${a.name}')]),
+        PicturePairs([for (final a in areas) tick(a, 'careFor_${a.name}')]),
         const SizedBox(height: 14),
         Text(
           l10n.get(given == 0 ? 'careNone' : (given == 1 ? 'careOne' : 'careSome')),
@@ -158,49 +143,6 @@ class CareCard extends ConsumerWidget {
         const SizedBox(height: 16),
         Text(l10n.get('usPrivate'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
       ]),
-    );
-  }
-}
-
-/// One coloured card: a drawing, its name, and a tick once it's done.
-class _Picture extends StatelessWidget {
-  final Enum what;
-  final String label;
-  final String? line, button;
-  final bool on, due;
-  final VoidCallback? onTap;
-  const _Picture({required this.what, required this.label, required this.on, required this.onTap, this.line, this.button, this.due = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final (painter, color) = _looks[what]!;
-    final card = SketchBorder(
-      color: on || due ? color : color.withValues(alpha: 0.45),
-      width: on || due ? 2.4 : 1.6,
-      seed: label.length + what.index,
-      fill: color.withValues(alpha: on ? 0.32 : 0.14),
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-      child: Stack(children: [
-        Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Illustration(painter: painter, color: color, size: 96, done: on, still: 0.3),
-            const SizedBox(height: 8),
-            Text(label, textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.25)),
-            if (line != null) Text(line!, textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.35)),
-            if (button != null) ...[const SizedBox(height: 8), ExcludeSemantics(child: PaperButton(label: button!, color: color, filled: due, onTap: onTap ?? () {}))],
-          ]),
-        ),
-        if (on) PositionedDirectional(top: 0, end: 2, child: SketchCheckbox(checked: true, color: color, boxColor: color, size: 26)),
-      ]),
-    );
-    return Semantics(
-      button: onTap != null,
-      checked: on,
-      label: [label, if (line != null) line!].join('، '),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: onTap == null ? card : TapScale(onTap: onTap!, child: card),
     );
   }
 }

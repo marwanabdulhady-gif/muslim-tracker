@@ -17,6 +17,7 @@ import 'coach_tools.dart';
 import 'day_log.dart';
 import 'day_score.dart';
 import 'dialect_profile.dart';
+import 'fold_text.dart';
 import 'insights.dart';
 import 'period_summary.dart' show weekStart, westernDigits;
 

@@ -21,6 +21,7 @@ import '../../logic/day_score.dart';
 import '../../logic/day_log.dart';
 import '../../data/docs/expenses.dart';
 import '../../logic/ambience.dart';
+import '../../logic/season_life.dart';
 import '../../logic/day_light.dart';
 import '../../logic/dialect_profile.dart';
 import '../../logic/insights.dart';
@@ -94,7 +95,7 @@ class CoachAvatar extends ConsumerStatefulWidget {
 class _CoachAvatarState extends ConsumerState<CoachAvatar> {
   static const _reactions = [
     CoachMood.hug, CoachMood.flower, CoachMood.clap, CoachMood.laugh, CoachMood.dates, CoachMood.jump, //
-    CoachMood.gift, CoachMood.strong, CoachMood.pour, CoachMood.thumb, CoachMood.sweep, CoachMood.money, CoachMood.come, CoachMood.shrug,
+    CoachMood.highFive, CoachMood.cat, CoachMood.gift, CoachMood.strong, CoachMood.pour, CoachMood.thumb, CoachMood.sweep, CoachMood.money, CoachMood.come, CoachMood.shrug,
   ];
   CoachMood? _reaction;
   int _taps = 0;
@@ -167,7 +168,7 @@ CoachMood moodForToday(WidgetRef ref) {
   final fard = fardPrayers.where((k) => e.prayerStatus[k]?.fard == true).length;
   if (fard == 5 && e.quranRead) return CoachMood.cheer;
   final around = ref.watch(ambienceProvider);
-  return moodForHour(around.light, resting: around.resting, fasting: around.fasting);
+  return seasonMood(around) ?? moodForHour(around.light, resting: around.resting, fasting: around.fasting);
 }
 
 /// How the coach stands beside a suggestion: by its tone, or by what it's about.
@@ -177,9 +178,11 @@ CoachMood moodForStep(String id, CoachTone tone) => switch (tone) {
       CoachTone.firm => CoachMood.watch,
       CoachTone.tender => switch (id) {
           'water' => CoachMood.water,
-          'quran' => CoachMood.read,
+          'quran' || 'hifz' => CoachMood.read,
           'task_set' || 'reflection' => CoachMood.write,
-          'azkar_sleep' => CoachMood.lantern,
+          'azkar_sleep' || 'night' => CoachMood.lantern,
+          'light_offer' => CoachMood.care,
+          'swap' => CoachMood.thumb,
           _ when id.startsWith('azkar') => CoachMood.dua,
           _ => CoachMood.point,
         },
@@ -218,7 +221,6 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
 /// Everything the offline coach reads, right now.
 CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
   final role = ref.read(userRoleProvider);
-  final city = ref.read(cityProvider);
   return CoachData(
     history: HistoryRepo.forRole(role),
     role: role,
@@ -227,7 +229,7 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
-    dialect: DialectProfile.fromCity(city),
+    dialect: DialectProfile.of(ref.read(coachDialectProvider)),
   );
 }
 
@@ -633,14 +635,17 @@ class CoachScreen extends ConsumerStatefulWidget {
 
   /// Opens straight into "log what I did" (the coach's quick actions).
   final bool initialLogMode;
-  const CoachScreen({super.key, this.log, this.initialLogMode = false});
+
+  /// A question the user wrote elsewhere, ready to send.
+  final String? ask;
+  const CoachScreen({super.key, this.log, this.initialLogMode = false, this.ask});
 
   @override
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
 }
 
 class _CoachScreenState extends ConsumerState<CoachScreen> {
-  final _input = TextEditingController();
+  late final _input = TextEditingController(text: widget.ask);
   final _scroll = ScrollController();
   bool _sending = false;
   String? _streaming; // the on-device coach's answer while it writes it
@@ -744,7 +749,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         api: ref.read(coachApiProvider),
         setup: setup,
         desk: desk,
-        system: agentPrompt(desk, who: _who(), dialect: DialectProfile.fromCity(ref.read(cityProvider)), prayers: {for (final p in fardPrayers) p: day.timeOf(p)!}) +
+        system: agentPrompt(desk, who: _who(), dialect: DialectProfile.of(ref.read(coachDialectProvider)), prayers: {for (final p in fardPrayers) p: day.timeOf(p)!}) +
             (_logMode ? '\nThe user is now in "log what I did" mode: record what they did today with log_today, and answer in one short line.' : ''),
         chat: agentHistory(ref.read(aiDocProvider).chat, personal: setup.personal),
         onStep: (k) {
@@ -1192,10 +1197,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         for (final m in ref.read(aiDocProvider).chat)
           if (m['local'] != true) {'role': m['role'], 'content': m['content']},
       ];
-      final city = ref.read(cityProvider);
       final data = await ref.read(aiClientProvider).call('chat', {
         'lang': ref.read(localeProvider).languageCode,
-        'dialect': DialectProfile.fromCity(city).code,
+        'dialect': ref.read(coachDialectProvider).name,
         'context': currentCoachContext(ref),
         'messages': history.length > 6 ? history.sublist(history.length - 6) : history,
       });

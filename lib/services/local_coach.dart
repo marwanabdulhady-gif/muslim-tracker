@@ -16,6 +16,7 @@ import '../logic/dialect_profile.dart';
 import '../logic/insights.dart';
 import '../logic/offline_coach.dart';
 import '../logic/plan_draft.dart' show soundsLikePlan;
+import '../models/user_role.dart';
 import 'local_model/platform.dart';
 
 export 'local_model/platform.dart' show localModelsSupported;
@@ -504,9 +505,8 @@ Never quote hadith or Quran verses (the app adds verified ones). No religious ru
 Never say you saved, added or will remind: here you only talk. The app shows a button for those.
 If the user talks about self-harm or a crisis, answer with care and urge them to talk to someone they trust now and to call local emergency help.$own''';
   }
-  // their own words say more about their dialect than the city they live in
-  final place = d.dialect;
-  final voice = place == null || place.dialect == Dialect.egyptian ? 'رد بالعامية المصرية البسيطة.' : 'رد بنفس لهجة كلام المستخدم. لو مش باينة: ${place.coachVoiceAr()}';
+  // the dialect they picked for the coach, Egyptian until they do
+  final voice = (d.dialect ?? const DialectProfile.of(Dialect.egyptian)).coachVoiceAr(her: d.role == UserRole.adultFemale);
   final own = numbers
       ? '\nأرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}.$planLine $ins'
       : '';

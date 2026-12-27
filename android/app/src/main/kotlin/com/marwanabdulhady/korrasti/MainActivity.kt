@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,6 +28,14 @@ class MainActivity : FlutterActivity() {
         sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
         adhan = AdhanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The drawings rest sooner while the phone is saving its battery.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/power").setMethodCallHandler { call, result ->
+            if (call.method == "saving") {
+                result.success((getSystemService(POWER_SERVICE) as PowerManager).isPowerSaveMode)
+            } else {
+                result.notImplemented()
+            }
+        }
         // Keeps the screen on while a model for the offline coach downloads.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/screen").setMethodCallHandler { call, result ->
             if (call.method == "keepOn") {

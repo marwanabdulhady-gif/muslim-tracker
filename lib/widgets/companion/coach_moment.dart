@@ -36,7 +36,7 @@ class CoachPicture extends ConsumerWidget {
         painter: coachScenePainter(scene, style, look ?? ref.watch(coachLookProvider), ref.watch(coachSkyProvider), doing),
         color: coachColor,
         size: size,
-        period: coachLoop,
+        period: doing?.loop ?? coachLoop,
         smooth: true,
         still: coachStill,
       ),

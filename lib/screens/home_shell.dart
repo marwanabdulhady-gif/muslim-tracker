@@ -19,7 +19,10 @@ import '../services/adhan.dart';
 import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
+import '../logic/hifz.dart';
+import '../logic/light_day.dart';
 import '../logic/next_step.dart';
+import '../logic/together.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../providers/us_provider.dart';
@@ -40,14 +43,18 @@ import 'adhkar_screen.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
+import 'room_home.dart';
+import 'together_screen.dart';
 import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
-import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/money/shared_message.dart';
+import '../widgets/room/notebook.dart' show TabPaper;
+import '../widgets/sky/coach_stage.dart';
 import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
+import '../widgets/ui/paper_button.dart';
 import 'package:home_widget/home_widget.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
@@ -100,7 +107,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     _speakOnReturn = false;
     final step = ref.read(nextStepsProvider).firstOrNull;
     if (!mounted || step == null) return;
-    if (_index == 0 && _scrolled < 420) return;
+    if (_index == 0 && (_scrolled < 420 || !ref.read(dayListProvider))) return;
     final answered = ref.read(stepSnoozeProvider.notifier).lastAnswered;
     if (answered != null && DateTime.now().difference(answered) < const Duration(seconds: 5)) return;
     PaperSounds.play(PaperSound.crinkle);
@@ -126,13 +133,23 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (_speakOnReturn) _speak();
   }
 
+  late final AppLifecycleListener _life;
+  DateTime? _gone;
+
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(
+      onHide: () => _gone = DateTime.now(),
+      onShow: () {
+        // the app opens on the room; a tapped message may still ask for the list after this
+        if (_gone != null && DateTime.now().difference(_gone!) > awhile && NotificationService.opened.value == null) ref.read(dayListProvider.notifier).state = false;
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
       SharedText.listen(_onSharedText);
-      _life; // from now on, on every return
+      _floatLife; // from now on, on every return
       FloatingCoach.listen(() {
         ref.read(prayerRestProvider.notifier).look();
         writeFloatingAnswers(ref);
@@ -194,28 +211,45 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      // together_prayer, together_quran, ...: straight to doing it
+      case _ when about.startsWith('together_') && Deed.values.asNameMap().containsKey(about.substring(9)):
+        openToday(ref);
+        final deed = Deed.values.byName(about.substring(9));
+        if (ref.read(restingProvider) && (deed == Deed.prayer || deed == Deed.quran)) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) TogetherScreen.open(context, ref, deed);
+        });
       case _ when about == 'meeting' || about.startsWith('adhan:'):
         openToday(ref);
+        ref.read(dayListProvider.notifier).state = true;
         setState(() => _index = 0);
       case 'morning' when ref.read(userRoleProvider) != UserRole.child:
         if (_greeting) return;
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
+      case 'hifz':
+        openToday(ref);
+        if (!ref.read(restingProvider)) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'hifz')));
       case 'us':
         openToday(ref);
         if (ref.read(usProvider).on) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));
       default:
         openToday(ref);
         if (about.startsWith('step:')) {
+          ref.read(dayListProvider.notifier).state = false; // the coach says it in the room
           ref.read(pinnedStepProvider.notifier).state = about.substring(5);
         } else {
           ref.read(talkNowProvider.notifier).state = true;
-          ref.read(showNoteProvider.notifier).state++;
+          ref.read(dayListProvider.notifier).state = true;
+          // the note is there to be shown once the list is
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) ref.read(showNoteProvider.notifier).state++;
+          });
         }
         setState(() {
           _index = 0;
@@ -262,11 +296,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (opens != null && mounted) NotificationService.opened.value = opens;
   }
 
-  late final _life = AppLifecycleListener(onResume: _onFloating);
+  late final _floatLife = AppLifecycleListener(onResume: _onFloating);
 
   @override
   void dispose() {
     _life.dispose();
+    _floatLife.dispose();
     FloatingCoach.listen(null);
     paperRoutes.unsubscribe(this);
     SharedText.stop();
@@ -310,6 +345,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       );
       if (resting) Adhan.stop();
       NotificationService.reschedule(
+        adhanFor: Adhan.works.value && adhan.ready ? adhan.prayers : const {},
         city: ref.read(cityProvider),
         prefs: prefs,
         loggedToday: logged,
@@ -328,10 +364,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         gentle: ref.read(gentleProvider),
         resting: ref.read(openRestProvider),
         hijriOffset: ref.read(hijriOffsetProvider),
+        lightDays: ref.read(lightDaysProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
             : const [],
+        hifzAt: ref.read(userRoleProvider) == UserRole.child || ref.read(restingProvider)
+            ? const {}
+            : hifzReminders(ref.read(hifzProvider), today, ref.read(lightDaysProvider)),
         beforeHome: ref.read(speaksToHerProvider) ? ref.read(usProvider).remindsAt : null,
         metToday: {
           for (final v in Visit.values)
@@ -362,7 +402,21 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         ));
   }
 
-  static const _pages = [DashboardScreen(), AnalyticsScreen(), SettingsScreen()];
+  void _turnTo(int page) {
+    PaperSounds.play(PaperSound.page);
+    _hushTimer?.cancel();
+    setState(() {
+      _index = page;
+      _scrolled = 0;
+      _said = null;
+    });
+  }
+
+  /// Back in the room, as it was left.
+  void _toRoom() {
+    PaperSounds.play(PaperSound.page);
+    ref.read(dayListProvider.notifier).state = false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -377,6 +431,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(hifzProvider, (_, __) => _scheduleReminders());
     // an undo belongs to the page it was offered on
     ref.listen(currentDateProvider, (a, b) {
       if (a != null && !DateUtils.isSameDay(a, b)) ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -384,6 +439,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(prayerRulesProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
     ref.listen(openRestProvider, (_, __) => _scheduleReminders());
+    ref.listen(lightDaysProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();
@@ -412,10 +468,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       _TabSpec('⚙️', l10n.get('settings')),
     ];
     final said = _said;
+    final grown = ref.watch(userRoleProvider) != UserRole.child, list = !grown || ref.watch(dayListProvider);
+    final room = _index == 0 && !list;
+    final below = _BottomBar.height + MediaQuery.viewPaddingOf(context).bottom;
 
-    return Scaffold(
+    return PopScope(
+      canPop: _index != 0 || room || !grown,
+      onPopInvokedWithResult: (popped, _) => popped || room ? null : _toRoom(),
+      child: Scaffold(
       extendBody: true,
-      body: Stack(
+      body: CoachStage(
+        circle: true,
+        away: room,
+        page: 'today',
+        child: Stack(
         children: [
           Positioned.fill(
             child: NotificationListener<ScrollNotification>(
@@ -423,10 +489,23 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
                 if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled = n.metrics.pixels;
                 return false;
               },
-              child: NotebookPages(index: _index, pages: _pages),
+              child: NotebookPages(index: _index, pages: [
+                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : RoomHome(onInsights: () => _turnTo(1), onSettings: () => _turnTo(2))),
+                const AnalyticsScreen(),
+                const SettingsScreen(),
+              ]),
             ),
           ),
           const Positioned.fill(child: PageAir()),
+          if (_index == 0 && list && grown)
+            PositionedDirectional(
+              start: AppSpace.page,
+              bottom: below + 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: context.palette.card, borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: context.palette.shadow, blurRadius: 8, offset: const Offset(0, 3))]),
+                child: PaperButton(label: l10n.get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: _toRoom),
+              ),
+            ),
           if (said != null)
             PositionedDirectional(
               start: 56,
@@ -435,22 +514,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
               child: CoachBubble(key: ValueKey(said.id), step: said, onClose: _hush),
             ),
         ],
-      ),
-      bottomNavigationBar: _BottomBar(
+      )),
+      // in the room the notebook has tabs of its own
+      bottomNavigationBar: room ? null : _BottomBar(
         tabs: tabs,
         index: _index,
         onTap: (i) {
-          if (i == _index) return;
-          PaperSounds.play(PaperSound.page);
-          _hushTimer?.cancel();
-          setState(() {
-            _index = i;
-            _scrolled = 0;
-            _said = null;
-          });
+          if (i == _index) {
+            if (i == 0 && list && grown) _toRoom();
+            return;
+          }
+          _turnTo(i);
         },
       ),
-    );
+    ));
   }
 }
 
@@ -460,10 +537,11 @@ class _TabSpec {
   const _TabSpec(this.emoji, this.label);
 }
 
-/// The bottom of the notebook: a slip of paper with the three tabs, and the
-/// coach in its own circle beside it.
+/// The bottom of the notebook: the paper tabs of its pages standing up out of
+/// the edge, and the coach in its own circle beside them.
 class _BottomBar extends StatelessWidget {
-  static const height = 88.0;
+  static const height = 76.0;
+  static const _colors = [Color(0xFFF3C766), Color(0xFFA8CBE0), Color(0xFFCDB6DA)];
 
   final List<_TabSpec> tabs;
   final int index;
@@ -473,71 +551,21 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final p = context.palette, bottom = MediaQuery.paddingOf(context).bottom;
     return DecoratedBox(
-      // The page fades out behind the bar, so nothing reads through it.
+      // The page fades out behind the tabs, so nothing reads through them.
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [p.paper.withValues(alpha: 0), p.paper.withValues(alpha: 0.94), p.paper],
-          stops: const [0, 0.45, 1],
-        ),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.paper.withValues(alpha: 0), p.paper.withValues(alpha: 0.94), p.paper], stops: const [0, 0.45, 1]),
       ),
       child: SizedBox(
         height: height + bottom,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 12 + bottom),
-          child: Row(
-            children: [
-              Expanded(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
-                    boxShadow: [BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 4))],
-                  ),
-                  child: SketchBorder(
-                    color: p.border,
-                    width: 1.3,
-                    seed: 31,
-                    fill: p.card,
-                    child: Stack(
-                      children: [
-                        // the marker stroke under the open tab slides across
-                        AnimatedAlign(
-                          duration: const Duration(milliseconds: 380),
-                          curve: AppMotion.emphasized,
-                          alignment: AlignmentDirectional(tabs.length == 1 ? 0 : -1 + 2 * index / (tabs.length - 1), 0),
-                          child: FractionallySizedBox(
-                            widthFactor: 1 / tabs.length,
-                            heightFactor: 1,
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: SketchBorder(
-                                color: Colors.transparent,
-                                fill: p.highlighter,
-                                seed: 40,
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < tabs.length; i++)
-                              Expanded(child: _Tab(spec: tabs[i], selected: i == index, onTap: () => onTap(i))),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              const CoachOrb(),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, t) in tabs.indexed) Expanded(child: _Tab(spec: t, color: _colors[i % 3], selected: i == index, below: bottom, onTap: () => onTap(i))),
+            const SizedBox(width: 10),
+            Padding(padding: EdgeInsets.only(bottom: 8 + bottom), child: const Center(child: CoachOrb())),
+          ]),
         ),
       ),
     );
@@ -546,48 +574,53 @@ class _BottomBar extends StatelessWidget {
 
 class _Tab extends StatelessWidget {
   final _TabSpec spec;
+  final Color color;
   final bool selected;
+  final double below;
   final VoidCallback onTap;
-  const _Tab({required this.spec, required this.selected, required this.onTap});
+  const _Tab({required this.spec, required this.color, required this.selected, required this.below, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    const ink = Color(0xFF2A3350);
     return Semantics(
       selected: selected,
       button: true,
       child: TapScale(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedSlide(
-              offset: Offset(0, selected ? -0.06 : 0),
-              duration: AppMotion.medium,
-              curve: Curves.easeOutBack,
-              child: AnimatedScale(
-                scale: selected ? 1.12 : 1,
-                duration: AppMotion.medium,
-                curve: Curves.easeOutBack,
-                child: selected
-                    ? AnimatedEmoji(spec.emoji, motion: EmojiMotion.still, size: 24, active: true, color: p.pen)
-                    : EmojiGlyph(spec.emoji, size: 26, color: p.muted, colour: 0),
+        scale: 0.97,
+        child: AnimatedPadding(
+          duration: AppMotion.medium,
+          curve: Curves.easeOutBack,
+          padding: EdgeInsets.only(top: selected ? 6 : 16, left: 3, right: 3),
+          child: ClipRect(
+            clipper: const _AboveEdge(),
+            child: CustomPaint(
+              painter: TabPaper(color, selected),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(4, 6, 4, below),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  selected ? AnimatedEmoji(spec.emoji, motion: EmojiMotion.still, size: 23, active: true, color: ink) : EmojiGlyph(spec.emoji, size: 22, color: ink, colour: 0),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: Text(spec.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium?.copyWith(color: ink, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, height: 1.25)),
+                  ),
+                ]),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              spec.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.labelMedium?.copyWith(
-                color: selected ? p.pen : p.muted,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                height: 1.2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _AboveEdge extends CustomClipper<Rect> {
+  const _AboveEdge();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-8, -20, size.width + 8, size.height);
+
+  @override
+  bool shouldReclip(_AboveEdge old) => false;
 }

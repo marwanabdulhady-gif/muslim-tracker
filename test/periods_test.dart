@@ -69,7 +69,7 @@ void main() {
     expect(s.fitnessMinutes, 60);
     expect(s.tasksSet, 2);
     expect(s.tasksDone, 1);
-    expect(s.fullPrayerStreak, 1);
+    expect(s.fullPrayerDays, 2);
     expect(s.reflections.single.value, 'good day');
     expect(s.bestDay, isNotNull);
     final prayers = habitRows(UserRole.adultMale).firstWhere((r) => r.key == 'prayers');

@@ -13,6 +13,7 @@ import '../models/user_role.dart';
 import 'bank_sms.dart' show normalizeDigits;
 import 'day_log.dart';
 import 'day_score.dart';
+import 'fold_text.dart';
 import 'insights.dart';
 import 'period_summary.dart' show weekStart, westernDigits;
 
@@ -119,14 +120,6 @@ List<ToolCall> toolCallsFrom(Map<String, dynamic>? j) {
 }
 
 // ---------------------------------------------------------------- reading words
-
-/// Arabic text in one plain spelling, so "أمّي" finds "امى".
-String foldText(String s) => normalizeDigits(s)
-    .toLowerCase()
-    .replaceAll(RegExp('[\u064B-\u065F\u0670\u0640]'), '')
-    .replaceAll(RegExp('[أإآٱ]'), 'ا')
-    .replaceAll('ى', 'ي')
-    .replaceAll('ة', 'ه');
 
 final _notWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 List<String> _words(String s) => foldText(s).split(_notWord).where((w) => w.isNotEmpty).toList();

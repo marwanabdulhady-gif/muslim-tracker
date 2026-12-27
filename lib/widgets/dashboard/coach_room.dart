@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,24 +9,33 @@ import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
+import '../../logic/customs.dart';
+import '../../logic/dialect_profile.dart';
+import '../../logic/feast.dart';
+import '../../logic/garden.dart' show GardenGlimpse;
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/seasonal_resolver.dart' show SeasonalEvent;
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../ai/ai_widgets.dart' show coachColor, moodForToday;
+import '../ai/ai_widgets.dart' show moodForToday;
+import '../garden/window_route.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/coach_pose.dart' show coachLoop;
 import '../illustrations/figures.dart' show FigureStyle;
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
+import '../illustrations/sheep.dart' show sheepWidth;
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
+import '../sky/page_scene.dart' show CoachWhole, RoomStill;
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
 import 'day_line_view.dart';
@@ -33,7 +43,7 @@ import 'overview.dart';
 
 /// A corner of the room and the section of the day it stands for.
 enum RoomCorner {
-  prayer('prayer', 2.6, 7.2, CoachMood.dua, Rect.fromLTRB(20, 130, 140, 290)),
+  prayer('prayer', 2.6, 7.2, CoachMood.pray, Rect.fromLTRB(20, 130, 140, 290)),
   reading('quran', 2.45, 4.45, CoachMood.read, Rect.fromLTRB(90, 60, 165, 235)),
   work('tasks', 3.0, 2.9, CoachMood.write, Rect.fromLTRB(170, 40, 262, 210), stands: true),
   water('water', 6.0, 2.9, CoachMood.water, Rect.fromLTRB(240, 80, 304, 235), stands: true),
@@ -52,6 +62,7 @@ enum RoomCorner {
   /// What the coach does here now. Nobody drinks while the fast is on, and on
   /// rest days it all goes gently.
   CoachMood moodIn(Ambience around) => switch (this) {
+        prayer when around.resting => CoachMood.dua,
         reading when around.resting => CoachMood.listen,
         fitness when around.resting => CoachMood.stretch,
         water when around.fasting => CoachMood.pour,
@@ -103,12 +114,13 @@ class CoachRoom extends ConsumerWidget {
             water: data.waterIntake,
             work: byId['tasks']?.progress ?? 0,
             reading: byId['quran']?.progress ?? 0,
+            garden: ref.watch(gardenGlimpseProvider),
             style: ref.watch(userRoleProvider) == UserRole.adultFemale ? FigureStyle.woman : FigureStyle.man,
             look: ref.watch(coachLookProvider),
             idle: around.eid && !resting ? CoachMood.gift : moodForToday(ref),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 0, AppSpace.page, 0),
           child: Column(
@@ -122,7 +134,7 @@ class CoachRoom extends ConsumerWidget {
                     ? Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Text(
-                          AppLocalizations.of(context).get('roomHint', her: ref.watch(speaksToHerProvider)),
+                          feastLine(around.feast, AppLocalizations.of(context)) ?? AppLocalizations.of(context).get('roomHint', her: ref.watch(speaksToHerProvider)),
                           textAlign: TextAlign.center,
                           style: context.text.bodyMedium?.copyWith(color: p.muted),
                         ),
@@ -149,6 +161,20 @@ class CoachRoom extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The season in one line, in the words of the coach's people; null on
+/// ordinary days.
+String? feastLine(Feast f, AppLocalizations l) {
+  final ar = l.locale.languageCode == 'ar', who = f.customs ?? Customs.of(Dialect.egyptian);
+  if (f.sharing || (f.sheep != null && f.left == 0)) return ar ? who.wish : l.get('feastEid');
+  if (f.sheep != null) {
+    if (!ar) return l.fmt(f.left == 1 ? 'feastSheepOne' : 'feastSheep', {'n': '${f.left}'});
+    return '${who.adha} ${switch (f.left) { 1 => 'بكرة', 2 => 'بعد يومين', <= 10 => 'بعد ${f.left} أيام', _ => 'بعد ${f.left} يوم' }}. الخروف يكبر كل يوم.';
+  }
+  if (f.event == SeasonalEvent.eidFitr) return ar ? '${who.wish}. على السفرة ${who.sweetName}.' : l.get('feastEid');
+  if (f.ramadan) return ar ? 'اليوم ${f.day} من رمضان. كل يوم ينوّر فانوس.' : l.fmt('feastRamadan', {'n': '${f.day}'});
+  return null;
 }
 
 /// What the day holds in the chosen corner, and the way into it.
@@ -247,6 +273,7 @@ class _Room extends StatefulWidget {
   final List<bool> lanterns;
   final int water;
   final double work, reading;
+  final GardenGlimpse? garden;
   final FigureStyle style;
   final CoachLook look;
   final CoachMood idle;
@@ -260,6 +287,7 @@ class _Room extends StatefulWidget {
     required this.water,
     required this.work,
     required this.reading,
+    required this.garden,
     required this.style,
     required this.look,
     required this.idle,
@@ -303,9 +331,12 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
   }
 
   int? _petted; // the page the cat was stroked on
+  int? _loved; // and the sheep
   bool _greeted = false;
   Timer? _greeting;
   static const _purr = 30; // pages
+
+  final _floor = GlobalKey();
 
   void _tapped(Offset at) {
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
@@ -313,11 +344,21 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
       setState(() => _petted = page.value);
       return;
     }
+    if (widget.around.feast.sheep case final double g when Rect.fromCenter(center: roomSheep + Offset(0, -14 - g * 8), width: math.max(44, sheepWidth(g)), height: 34 + g * 20).contains(at)) {
+      HapticFeedback.lightImpact();
+      setState(() => _loved = page.value);
+      return;
+    }
     if (Rect.fromLTWH(_at.dx - 24, _at.dy - 98, 48, 96).contains(at) && !_walk.isAnimating) {
       HapticFeedback.lightImpact();
       setState(() => _greeted = true);
       _greeting?.cancel();
       _greeting = Timer(coachLoop * 0.7, () => setState(() => _greeted = false));
+      return;
+    }
+    if (widget.garden != null && roomWindow.contains(at)) {
+      HapticFeedback.selectionClick();
+      openGardenThrough(_floor.currentContext!, roomGlass);
       return;
     }
     // corners overlap a little; the nearest one is meant
@@ -330,58 +371,75 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final walking = _walk.isAnimating;
     final mood = walking ? CoachMood.walk : _greeted ? (widget.around.resting ? CoachMood.flower : CoachMood.wave) : widget.corner?.moodIn(widget.around) ?? widget.idle;
+    // whoever stands nearer is drawn last
+    final behind = _to.dy > roomSheep.dy;
+    final sheep = widget.around.feast.sheep == null
+        ? const SizedBox.shrink()
+        : Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: FlipPaint(
+                  page: page,
+                  painter: () {
+                    final p = _loved == null ? null : (page.value - _loved!) / _purr;
+                    return roomSheepPainter(widget.around, still ? 12 : page.value, loved: p == null || p > 1 ? null : p);
+                  },
+                ),
+              ),
+            ),
+          );
     return ExcludeSemantics(
-      child: FittedBox(
+      child: LayoutBuilder(builder: (context, box) => FittedBox(
         child: SizedBox.fromSize(
           size: roomSize,
           child: GestureDetector(
+            key: _floor,
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) => _tapped(d.localPosition),
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: RoomPainter(
-                      around: widget.around,
-                      hour: widget.now.hour,
-                      minute: widget.now.minute,
-                      water: widget.water,
-                      work: widget.work,
-                      reading: widget.reading,
-                    ),
+                child: RoomStill(
+                  // as sharp as the screen, whatever the room is scaled to
+                  scale: (box.maxWidth / roomSize.width).clamp(0.5, 1.5) * MediaQuery.devicePixelRatioOf(context),
+                  painter: RoomPainter(
+                    around: widget.around,
+                    hour: widget.now.hour,
+                    minute: widget.now.minute,
+                    water: widget.water,
+                    work: widget.work,
+                    reading: widget.reading,
+                    garden: widget.garden,
                   ),
                 ),
               ),
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: page,
-                    builder: (context, _) => CustomPaint(
-                      painter: RoomLifePainter(petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
-                    ),
+                  child: FlipPaint(
+                    page: page,
+                    painter: () => RoomLifePainter(sheep: false, petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
                   ),
                 ),
               ),
+              if (behind) sheep,
               AnimatedBuilder(
                 animation: _walk,
                 builder: (context, child) => Positioned(left: _at.dx - _coach / 2, top: _at.dy - _coach * _feet, child: child!),
                 child: IgnorePointer(
-                  child: Illustration(
-                    key: ValueKey(mood),
-                    painter: coachPainter(widget.style,
-                        mood: mood, sky: const Color(0x00000000), look: widget.look, full: true, sits: walking || widget.corner == null ? null : !widget.corner!.stands),
-                    color: coachColor,
+                  child: CoachWhole(
+                    style: widget.style,
+                    look: widget.look,
+                    mood: mood,
                     size: _coach,
-                    period: walking ? coachLoop * 0.6 : coachLoop,
-                    smooth: true,
-                    still: coachStill,
+                    sits: walking || widget.corner == null || mood == CoachMood.pray ? null : !widget.corner!.stands,
+                    room: true,
                   ),
                 ),
               ),
+              if (!behind) sheep,
             ]),
           ),
         ),
-      ),
+      )),
     );
   }
 }

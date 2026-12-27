@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
+import 'calm_screen.dart';
 import 'ideas_screen.dart';
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
@@ -13,11 +14,14 @@ import '../theme/app_tokens.dart';
 import '../widgets/dashboard/coach_room.dart';
 import '../widgets/dashboard/day_line_view.dart';
 import '../widgets/dashboard/hero_header.dart';
+import '../widgets/dashboard/light_day_view.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/saved_days_note.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
+import '../logic/light_day.dart';
+import '../logic/prayer_schedule.dart' show currentTime;
 import '../logic/period_summary.dart';
 import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -52,6 +56,8 @@ class DashboardScreen extends ConsumerWidget {
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
     final period = ref.watch(periodProvider);
+    final today = DateUtils.isSameDay(date, currentTime(ref));
+    final light = today && ref.watch(lightLeftProvider) > 0;
 
     final top = <Widget>[
       if (adult && !own) const NextPrayerCard(),
@@ -85,10 +91,15 @@ class DashboardScreen extends ConsumerWidget {
                       const WeekStrip(),
                       if (DateUtils.isSameDay(date, DateTime.now())) const SavedDaysNote(),
                       const SizedBox(height: 10),
-                      Column(
+                      if (light) const LightDayView() else Column(
                         key: ValueKey('$dayKey$mode'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (adult && today)
+                            const Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 8, AppSpace.page, 0),
+                              child: Wrap(spacing: 10, runSpacing: 8, children: [LightDayDoor(), CalmDoor()]),
+                            ),
                           for (var i = 0; i < top.length; i++)
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[

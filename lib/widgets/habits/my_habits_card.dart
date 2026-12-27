@@ -7,6 +7,7 @@ import '../../logic/prayer_schedule.dart' show timeProvider;
 import '../../providers/companion_provider.dart';
 import '../../providers/my_habits_provider.dart';
 import '../../screens/habit_pack_screen.dart';
+import '../../screens/swap_screen.dart';
 import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
@@ -114,6 +115,8 @@ class MyHabitsCard extends ConsumerWidget {
             ),
           const SizedBox(height: 10),
           Center(child: PaperButton(label: '＋ ${l10n.get('packAdd', her: her)}', color: habitsColor, filled: habits.isEmpty, onTap: () => HabitPackScreen.open(context))),
+          const SizedBox(height: 10),
+          Center(child: PaperButton(label: l10n.get('swTitle', her: her), color: swapColor, onTap: () => SwapScreen.open(context))),
           if (habits.isNotEmpty) ...[
             const SizedBox(height: 8),
             CheckRow(

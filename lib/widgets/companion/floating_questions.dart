@@ -15,7 +15,6 @@ import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
-import '../../providers/gamification_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/rukhsah_provider.dart';
 import '../../services/floating_coach.dart';
@@ -170,15 +169,6 @@ Future<void> writeFloatingAnswers(WidgetRef ref) async {
                   _ => d.copyWith(prayerStatus: {...d.prayerStatus, a.key: prayed(d)}),
                 });
         if (!ok) continue; // tried again the next time the app opens
-        final xp = ref.read(gamificationProvider.notifier);
-        switch (a.key) {
-          case 'azkar_morning' || 'azkar_evening':
-            xp.awardAzkar();
-          case 'quran':
-            xp.awardQuranComplete();
-          default:
-            xp.awardPrayer();
-        }
       }
       written.add(a.id);
     }

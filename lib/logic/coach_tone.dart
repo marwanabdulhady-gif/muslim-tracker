@@ -1,6 +1,7 @@
 import '../models/daily_entry.dart';
 import 'companion.dart' show Say;
 import 'day_score.dart' show fardPrayers;
+import 'rest_days.dart';
 
 /// How the coach says something. It starts gently and grows firmer only when
 /// the same thing has been left again and again.
@@ -24,7 +25,7 @@ CoachTone toneFor(String id, int misses, {bool gentle = false, bool her = false}
 /// stays kind about them: the journal can't tell why they're open.
 bool mayBeExcused(String id) {
   final about = id.startsWith('ins_') ? id.substring(4) : id;
-  return about == 'quran' || about == 'streak' || about.startsWith('prayer_');
+  return about == 'quran' || about == 'hifz' || about == 'night' || about == 'streak' || about.startsWith('prayer_');
 }
 
 /// Whether [id] (a suggestion's id, or 'prayer_' and a prayer) was left open on
@@ -44,7 +45,7 @@ bool? _left(String id, DailyEntry page) => switch (id) {
 
 /// Whether anything at all was written on [page]. A day the journal stayed
 /// closed says nothing about what was done.
-bool _used(DailyEntry page) =>
+bool wroteOn(DailyEntry page) =>
     fardPrayers.any((k) => page.prayerStatus[k]?.fard == true) ||
     page.azkar.containsValue(true) ||
     page.quranRead ||
@@ -60,8 +61,9 @@ int missesBefore(String id, DateTime day, DailyEntry? Function(DateTime day) pag
   const most = 7;
   var n = 0;
   while (n < most) {
-    final page = pageOf(DateTime(day.year, day.month, day.day - n - 1));
-    if (page == null || !_used(page) || _left(id, page) != true) break;
+    final d = DateTime(day.year, day.month, day.day - n - 1), page = pageOf(d);
+    if (mayBeExcused(id) && RestDays.saved().touches(d)) break; // nothing was missed
+    if (page == null || !wroteOn(page) || _left(id, page) != true) break;
     n++;
   }
   // The sleep adhkar and the small habits came later than the rest: pages from

@@ -2,6 +2,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'light_day.dart';
+import 'rest_days.dart';
 
 /// The five obligatory prayers, in order.
 const fardPrayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -28,6 +30,8 @@ bool isCustomTodoKey(String key) =>
 class DayScore {
   final int completed;
   final int total;
+  /// Only tells whether the day grew or shrank. Never shown: reward is God's
+  /// to count.
   final int hasanat;
   final int fardDone;
   final int stars; // kids
@@ -74,15 +78,17 @@ class DayScore {
       }
     }
 
-    // prayer (always tracked)
+    // prayer (always tracked), but nothing is missing from a day of rest
+    final rested = role == UserRole.adultFemale && HistoryRepo.rested(d);
     for (final p in d.prayerStatus.values) {
+      if (rested && !p.fard) continue;
       item(p.fard, 10);
       if (p.sunnahBefore) hasanat += 5;
       if (p.sunnahAfter) hasanat += 5;
       if (p.fard && p.onTime) hasanat += 5;
     }
     if (on('quran')) {
-      item(d.quranRead, 20);
+      if (d.quranRead || !rested) item(d.quranRead, 20);
       item(d.azkar['morning'] == true, 10);
       item(d.azkar['evening'] == true, 10);
     }
@@ -124,6 +130,17 @@ class DayScore {
       if (on(area)) item(done, 5);
     });
 
+    // a light day asks for the five and two small things; whatever else was
+    // done still brings its hasanat
+    if (LightDays.covers(d)) {
+      return DayScore(
+        completed: fardDone + (LightDays.azkarDone(d) ? 1 : 0) + (LightDays.secondDone(d) ? 1 : 0),
+        total: fardPrayers.length + 2,
+        hasanat: hasanat,
+        fardDone: fardDone,
+        stars: 0,
+      );
+    }
     return DayScore(completed: completed, total: total, hasanat: hasanat, fardDone: fardDone, stars: 0);
   }
 }
@@ -151,6 +168,12 @@ class HistoryRepo {
       if (e.id.startsWith(key)) return e;
     }
     return null;
+  }
+
+  /// Whether [e] is the page of a day of rest from prayer.
+  static bool rested(DailyEntry e) {
+    final day = dateOf(e);
+    return day != null && belongsTo(e, UserRole.adultFemale) && RestDays.saved().touches(day);
   }
 
   static DateTime? dateOf(DailyEntry e) {

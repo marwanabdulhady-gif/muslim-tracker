@@ -3,7 +3,7 @@ import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../data/docs/expenses.dart';
 import 'bank_sms.dart' show guessCategory;
-import 'coach_tools.dart' show foldText;
+import 'fold_text.dart';
 
 /// What the user said they did, pulled out of a sentence like
 /// "صليت العصر ودفعت 10 ريال في البنزين وغسلت سناني ومركزتش في الصلاة".
@@ -91,6 +91,21 @@ class DayLog {
         todo: [for (final l in all) ...l.todo],
         spent: [for (final l in all) ...l.spent],
         note: [for (final l in all) if (l.note.isNotEmpty) l.note].join('، '),
+      );
+
+  /// The same without its note, or without the exercise.
+  DayLog copyWithout({bool note = false, bool exercise = false}) => DayLog(
+        prayers: prayers,
+        missed: missed,
+        quranPages: quranPages,
+        water: water,
+        exerciseMinutes: exercise ? 0 : exerciseMinutes,
+        exercise: exercise ? '' : this.exercise,
+        azkar: azkar,
+        done: done,
+        todo: todo,
+        spent: spent,
+        note: note ? '' : this.note,
       );
 
   /// One line as a sentence the user can correct; [reread] understands it again.

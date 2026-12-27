@@ -15,8 +15,10 @@ import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/providers/rukhsah_provider.dart';
 import 'package:muslim_leader/providers/seasonal_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
+import 'package:muslim_leader/screens/garden_screen.dart';
 import 'package:muslim_leader/screens/section_screen.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
+import 'package:muslim_leader/widgets/illustrations/flipbook.dart';
 import 'package:muslim_leader/widgets/dashboard/coach_room.dart';
 import 'package:muslim_leader/widgets/illustrations/base.dart';
 import 'package:muslim_leader/widgets/illustrations/coach.dart';
@@ -91,6 +93,27 @@ void main() {
     await close(t);
   });
 
+  for (final still in [false, true]) {
+    testWidgets('the window looks out on the garden, and a tap goes there and back, still: $still', (t) async {
+      await open(t, still: still);
+      final room = t.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == roomSize.width && w.height == roomSize.height));
+      await t.tapAt(room.topLeft + roomWindow.center * (room.width / roomSize.width));
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(GardenScreen), findsOneWidget);
+      expect(find.byType(SectionScreen), findsNothing);
+      expect(t.getRect(find.byType(GardenScreen)).size, t.view.physicalSize);
+      Navigator.of(t.element(find.byType(GardenScreen))).pop();
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(GardenScreen), findsNothing);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
   testWidgets('with animations off the coach is simply there', (t) async {
     final c = await open(t, still: true);
     c.read(roomCornerProvider.notifier).state = RoomCorner.fitness;
@@ -131,6 +154,14 @@ void main() {
     expect(RoomCorner.water.moodIn(Ambience(light: light, resting: true)), CoachMood.water);
   });
 
+  test('the coach prays on the rug, but never on rest days', () {
+    final light = DayLight.at(PrayerSchedule.of(cityById(null), DateTime(2027, 2, 15)), DateTime(2027, 2, 15, 11));
+    expect(RoomCorner.prayer.moodIn(Ambience(light: light)), CoachMood.pray);
+    for (final corner in RoomCorner.values) {
+      expect(corner.moodIn(Ambience(light: light, resting: true)), isNot(CoachMood.pray));
+    }
+  });
+
   testWidgets('rest days are gentle, and never say why', (t) async {
     final c = await open(t, role: UserRole.adultFemale);
     c.read(rukhsahProvider.notifier).set(true);
@@ -164,7 +195,7 @@ void main() {
   testWidgets('the cat and the coach answer a tap', (t) async {
     final c = await open(t);
     final room = t.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == roomSize.width && w.height == roomSize.height));
-    RoomLifePainter life() => t.widgetList<CustomPaint>(find.byType(CustomPaint)).map((w) => w.painter).whereType<RoomLifePainter>().single;
+    RoomLifePainter life() => t.widgetList<FlipPaint>(find.byType(FlipPaint)).map((w) => w.painter()).whereType<RoomLifePainter>().single;
     expect(life().petted, isNull);
     await t.tapAt(room.topLeft + roomCat * (room.width / roomSize.width));
     await t.pump(const Duration(milliseconds: 500));

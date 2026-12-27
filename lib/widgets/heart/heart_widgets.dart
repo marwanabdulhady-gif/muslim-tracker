@@ -8,7 +8,6 @@ import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/dialect_profile.dart';
 import '../../providers/app_providers.dart';
-import '../../providers/preferences_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/animated_emoji.dart';
@@ -18,6 +17,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../../providers/companion_provider.dart';
 import '../journal/ink_text.dart';
 
 const moodColor = Color(0xFFEC4899);
@@ -44,7 +44,7 @@ class MoodCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final lang = ref.watch(localeProvider).languageCode;
-    final dialect = DialectProfile.fromCity(ref.watch(cityProvider));
+    final dialect = DialectProfile.of(ref.watch(coachDialectProvider));
     final date = ref.watch(currentDateProvider);
     final day = dayKey(date);
     final heart = ref.watch(heartProvider);
@@ -65,7 +65,7 @@ class MoodCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(dialect.moodAsk(lang), style: context.text.titleMedium?.copyWith(color: p.muted)),
+          Text(dialect.moodAsk(lang, her: ref.watch(speaksToHerProvider)), style: context.text.titleMedium?.copyWith(color: p.muted)),
           const SizedBox(height: 10),
           for (var i = 0; i < moodSlots.length; i++)
             _SlotRow(

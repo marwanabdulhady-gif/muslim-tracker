@@ -7,7 +7,6 @@ import '../providers/app_providers.dart';
 import '../providers/theme_mode_provider.dart';
 import '../providers/text_scale_provider.dart';
 import '../providers/preferences_provider.dart';
-import '../providers/reward_term_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
@@ -31,6 +30,8 @@ import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
+import '../providers/companion_provider.dart';
+import '../widgets/settings/coach_dialect_picker.dart';
 import '../widgets/settings/fun_reminders.dart';
 import '../widgets/settings/prayer_rules_picker.dart';
 import '../widgets/settings/rukhsah_card.dart';
@@ -135,6 +136,14 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             const AdhanSettings(),
             CheckRow(
+              emoji: '⏰',
+              label: l10n.get('prayerTimeNotice', her: role == UserRole.adultFemale),
+              subtitle: l10n.get('prayerTimeNoticeSub'),
+              color: CategoryColors.prayer,
+              checked: ref.watch(remindersProvider).prayerTime,
+              onTap: () => _toggleReminder(context, ref, prayerTime: !ref.read(remindersProvider).prayerTime),
+            ),
+            CheckRow(
               emoji: '🕌',
               label: l10n.get('prayerReminders'),
               color: CategoryColors.prayer,
@@ -207,6 +216,17 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (lang == 'ar') ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 12,
+          title: l10n.get('coachDialect'),
+          subtitle: l10n.get('coachDialectSub', her: ref.watch(speaksToHerProvider)),
+          emoji: '💬',
+          color: p.pen,
+          child: const CoachDialectPicker(),
+        ),
+      ],
       const SizedBox(height: 26),
       SectionCard(
         index: 2,
@@ -249,22 +269,13 @@ class SettingsScreen extends ConsumerWidget {
           color: p.accent,
           child: const _SeasonalSettingsBody(),
         ),
-        const SizedBox(height: 26),
-        SectionCard(
-          index: 10,
-          title: l10n.get('rewardTermTitle'),
-          subtitle: l10n.get('rewardTermSub'),
-          emoji: '✨',
-          color: p.pen,
-          child: const _RewardTermSettingsBody(),
-        ),
         if (role == UserRole.adultFemale) ...[
           const SizedBox(height: 26),
           SectionCard(
             index: 11,
             title: l10n.get('rukhsahTitle'),
             subtitle: l10n.get('rukhsahSub'),
-            emoji: '🌙',
+            emoji: '🌸',
             color: p.accent,
             child: const RukhsahCard(),
           ),
@@ -367,8 +378,8 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// Turning a reminder on asks the phone for notification permission first.
-Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? azkar}) async {
-  final turningOn = (prayers ?? false) || (azkar ?? false);
+Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers, bool? prayerTime, bool? azkar}) async {
+  final turningOn = (prayers ?? false) || (prayerTime ?? false) || (azkar ?? false);
   if (turningOn && !await NotificationService.requestPermission()) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).get('notifDenied'))));
@@ -376,7 +387,7 @@ Future<void> _toggleReminder(BuildContext context, WidgetRef ref, {bool? prayers
     return;
   }
   final cur = ref.read(remindersProvider);
-  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, azkar: azkar));
+  ref.read(remindersProvider.notifier).set(cur.copyWith(prayers: prayers, prayerTime: prayerTime, azkar: azkar));
 }
 
 /// Option drawn as a box on paper; the chosen one is circled and highlighted.
@@ -533,50 +544,6 @@ class _SeasonalSettingsBody extends ConsumerWidget {
             ],
           ),
         ],
-      ],
-    );
-  }
-}
-
-class _RewardTermSettingsBody extends ConsumerWidget {
-  const _RewardTermSettingsBody();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    final current = ref.watch(rewardTermProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final term in RewardTerm.values)
-              // Big enough for older / non-technical thumbs (≥48dp height).
-              ChoiceChip(
-                label: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(l10n.get(term.l10nKey)),
-                ),
-                selected: current == term,
-                onSelected: (_) => ref.read(rewardTermProvider.notifier).set(term),
-                selectedColor: p.highlighter,
-                labelStyle: context.text.labelMedium?.copyWith(
-                  color: current == term ? p.pen : p.ink,
-                  fontWeight: current == term ? FontWeight.w800 : FontWeight.w500,
-                  fontSize: 15,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l10n.get('rewardTermNote'),
-          style: context.text.bodySmall?.copyWith(color: p.muted),
-        ),
       ],
     );
   }
