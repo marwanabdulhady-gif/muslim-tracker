@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/crayon.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/local_coach.dart';
 import '../../theme/app_palette.dart';
@@ -31,11 +32,7 @@ class LocalModelStatus extends ConsumerWidget {
               '${n.model.name} · ${fraction == null ? l10n.get('lcDownloading') : l10n.fmt('lcDownloadingPct', {'p': (fraction * 100).floor()})}',
               style: context.text.bodyMedium?.copyWith(color: p.ink)),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-                value: fraction, minHeight: 8, color: coachColor, backgroundColor: coachColor.withValues(alpha: 0.15)),
-          ),
+          CrayonBar(value: fraction, color: coachColor),
           const SizedBox(height: 8),
           Align(alignment: AlignmentDirectional.centerStart, child: PaperButton(color: coachColor, label: l10n.get('cancel'), onTap: n.cancelDownload)),
         ]),

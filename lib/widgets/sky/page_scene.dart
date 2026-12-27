@@ -424,9 +424,10 @@ class CoachWhole extends StatelessWidget {
 /// The room's walls and furniture, drawn once into a picture and shown from it:
 /// there's far too much pen work in them to draw again on every frame.
 class RoomStill extends StatefulWidget {
-  final RoomPainter painter;
+  final CustomPainter painter;
+  final Size size;
   final double scale; // pixels to a point
-  const RoomStill({super.key, required this.painter, required this.scale});
+  const RoomStill({super.key, required this.painter, required this.scale, this.size = roomSize});
 
   @override
   State<RoomStill> createState() => _RoomStillState();
@@ -436,8 +437,9 @@ class _RoomStillState extends State<RoomStill> {
   late ui.Image _image = _draw();
 
   ui.Image _draw() {
-    final recorder = ui.PictureRecorder(), size = roomSize * widget.scale;
-    widget.painter.paint(Canvas(recorder), size);
+    final recorder = ui.PictureRecorder(), size = widget.size * widget.scale, canvas = Canvas(recorder);
+    if (widget.painter is! RoomPainter) canvas.scale(widget.scale); // the room fits itself to the size it's given
+    widget.painter.paint(canvas, widget.painter is RoomPainter ? size : widget.size);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(size.width.ceil(), size.height.ceil());
     picture.dispose();
@@ -447,7 +449,7 @@ class _RoomStillState extends State<RoomStill> {
   @override
   void didUpdateWidget(RoomStill old) {
     super.didUpdateWidget(old);
-    if (old.scale == widget.scale && !widget.painter.shouldRepaint(old.painter)) return;
+    if (old.scale == widget.scale && old.size == widget.size && !widget.painter.shouldRepaint(old.painter)) return;
     _image.dispose();
     _image = _draw();
   }

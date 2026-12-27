@@ -6,13 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/page_lines.dart';
+import '../logic/companion.dart' show pleased;
 import '../data/together_lines.dart';
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/ambience.dart';
 import '../logic/companion.dart' show Say;
 import '../logic/day_score.dart' show fardPrayers;
+import '../logic/day_talk.dart' show TalkLine;
 import '../logic/next_step.dart';
+import '../logic/period_summary.dart' show Period;
 import '../logic/prayer_schedule.dart';
 import '../logic/room_map.dart';
 import '../logic/season_life.dart';
@@ -26,85 +29,91 @@ import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
-import '../widgets/dashboard/hero_header.dart' show formatGregorian, formatHijri;
-import '../widgets/dashboard/prayer_widgets.dart' show fmtTime, setFard;
+import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
 import '../widgets/illustrations/room.dart';
 import '../widgets/illustrations/sheep_pet.dart';
-import '../widgets/journal/doodle_icons.dart';
-import '../widgets/journal/ink_text.dart';
-import '../widgets/journal/paper.dart';
-import '../widgets/journal/sketch.dart';
+import '../widgets/journal/decor.dart' show OnPage;
+import '../widgets/periods/period_views.dart';
+import '../widgets/room/day_page.dart';
 import '../widgets/room/nook_card.dart';
+import '../widgets/room/notebook.dart';
+import '../widgets/room/page_marks.dart';
 import '../widgets/room/pop_up.dart';
+import '../widgets/room/room_beyond.dart';
+import '../widgets/room/window_seat.dart';
 import '../widgets/sky/coach_stage.dart' show answerTo;
 import '../widgets/sky/page_scene.dart';
 import '../widgets/sky/sky_strip.dart' show SkySpeech, coachFigure;
 import '../widgets/ui/motion.dart';
-import '../widgets/ui/paper_button.dart';
 import 'together_screen.dart';
 
 /// Whether the notebook's cover has been turned since the app started.
 final bookOpenProvider = StateProvider<bool>((ref) => false);
 
-/// Away for longer than this, the user comes back to the whole room.
+/// Away for longer than this, the user comes back to the seat by the window.
 const awhile = Duration(minutes: 10);
 
 /// Whether today is shown as a list, rather than as the room.
 final dayListProvider = StateProvider<bool>((ref) => false);
 
-/// The home: the notebook opens and the coach's room stands up out of it. Every
-/// part of the day has its corner there. Going to one, the eye moves closer,
-/// the coach walks over, and the corner's card stands up in front of it. What
-/// is done together is done right there, in the room.
+/// Where the user is: on the seat by the window with the day's page, at a
+/// corner of the room with its page, or looking around with the notebook down.
+enum _Place { window, corner, around }
+
+/// The home: sitting beside the coach by the window over the garden, with the
+/// notebook open. Its tabs lead to the corners of the room, and the eye goes
+/// along; put down, the room is all around. What is done together is done right
+/// there.
 class RoomHome extends ConsumerStatefulWidget {
-  /// Kept free at the bottom, for the tabs.
-  final double below;
-  const RoomHome({super.key, this.below = 0});
+  final VoidCallback onInsights, onSettings;
+  const RoomHome({super.key, required this.onInsights, required this.onSettings});
 
   @override
   ConsumerState<RoomHome> createState() => _RoomHomeState();
 }
 
 class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMixin, FlipbookState {
-  static const _whole = Offset(180, 176), _close = 1.85, _coach = 112.0;
+  static const _whole = Offset(184, 166), _close = 1.85, _around = 1.9, _coach = 112.0;
   static final _spot = roomAt(6.0, 4.0); // where the coach is when nothing's going on
 
   late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
-  late final _rise = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 850)); // of the head: 0 the window, 1 the room
   late final _cam = AnimationController(vsync: this, duration: const Duration(milliseconds: 950), value: 1);
   late final _walk = AnimationController(vsync: this, value: 1)..addStatusListener((_) => _redraw());
-  late final _fold = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
-  late final _lift = AnimationController(vsync: this, duration: const Duration(milliseconds: 420)); // up, over the whole section
   late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
+  _Place _place = _Place.window;
   Offset _from = _spot, _to = _spot, _lookFrom = _whole, _lookTo = _whole;
-  double _zoomFrom = 1, _zoomTo = 1;
+  double _zoomFrom = _around, _zoomTo = _around;
   RoomNook? _at;
   String? _page; // the section that's open in the corner
-  bool _wide = false; // the whole section, rather than its short card
+  bool _wide = false; // the whole section, rather than its short page
+  bool _writing = false;
   Deed? _with; // being done together now
   String? _fard; // the prayer it is
-  DateTime _since = DateTime(0);
+  DateTime _since = DateTime(0), _told = DateTime(0);
   CoachMood? _now;
   String? _says;
-  VoidCallback? _answer; // what a tap on what it says does
   int? _lighting, _petted; // the lantern a spark is flying to; the page the cat was stroked on
-  int _turn = 0;
+  int _said = 0;
+  final _pen = FocusNode(); // the day's writing line
   Timer? _opening, _hush, _then;
 
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   Offset get _feet => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
   double get _near => Curves.easeInOutCubic.transform(_cam.value);
+  Offset get _look => Offset.lerp(_lookFrom, _lookTo, _near)!;
+  double get _zoom => _zoomFrom + (_zoomTo - _zoomFrom) * _near;
 
   void _redraw() {
     if (mounted) setState(() {});
   }
 
-  void _run(AnimationController c, {double from = 0}) => _still ? c.value = 1 : c.forward(from: from);
+  void _run(AnimationController c) => _still ? c.value = 1 : c.forward(from: 0);
 
-  /// Back after a while, it's the whole room again.
+  /// Back after a while, it's the seat by the window again.
   late final AppLifecycleListener _life;
   DateTime? _gone;
 
@@ -114,68 +123,66 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _life = AppLifecycleListener(
       onHide: () => _gone = DateTime.now(),
       onShow: () {
-        if (_gone != null && _with == null && DateTime.now().difference(_gone!) > awhile) _go(null);
+        if (_gone != null && _with == null && DateTime.now().difference(_gone!) > awhile) _sit();
       },
     );
-    if (ref.read(bookOpenProvider)) _cover.value = _rise.value = 1;
+    if (ref.read(bookOpenProvider)) _cover.value = 1;
     _cover.addListener(() {
-      if (_cover.value > 0.45 && !ref.read(bookOpenProvider)) ref.read(bookOpenProvider.notifier).state = true;
+      if (_cover.value > 0.45 && !ref.read(bookOpenProvider)) {
+        ref.read(bookOpenProvider.notifier).state = true;
+        _redraw();
+      }
     });
-    _rise.addStatusListener((s) => s.isCompleted ? _hello() : null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (!DateUtils.isSameDay(ref.read(currentDateProvider), ref.read(timeProvider))) openToday(ref);
+      setPeriod(ref, Period.day);
       scheduleCoachNote(ref, AppLocalizations.of(context));
-      if (_rise.isCompleted) _hello();
     });
   }
 
   @override
   void dispose() {
     _life.dispose();
+    _pen.dispose();
     if (_with != null) Flipbook.leave();
     for (final t in [_opening, _hush, _then]) {
       t?.cancel();
     }
-    for (final c in [_cover, _rise, _cam, _walk, _fold, _lift, _fly]) {
+    for (final c in [_cover, _turn, _cam, _walk, _fly]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  // -------------------------------------------------------- opening the book
-
   void _open() {
     _opening?.cancel();
     if (!mounted || _cover.value > 0) return;
-    if (_still) {
-      _cover.value = _rise.value = 1;
-      return;
-    }
-    PaperSounds.play(PaperSound.page);
-    _cover.forward();
-    _then = Timer(const Duration(milliseconds: 750), () {
-      if (mounted) _rise.forward();
-    });
+    if (!_still) PaperSounds.play(PaperSound.page);
+    _run(_cover);
   }
 
-  /// What the coach has to say in the whole room: a question of its own, or the
-  /// next thing to do. A tap goes there.
-  void _hello() {
-    if (!mounted || _at != null || _now != null) return;
-    final lang = ref.read(localeProvider).languageCode, her = ref.read(speaksToHerProvider), l10n = AppLocalizations.of(context);
-    void answerIt() {
-      final note = ref.read(showNoteProvider.notifier); // the list has it, and this page is gone by then
-      ref.read(dayListProvider.notifier).state = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => note.state++);
-    }
+  // ------------------------------------------------------- what the coach says
 
-    if (ref.read(asksNameProvider)) return _say(l10n.get('companionAskName', her: her), CoachMood.wave, tap: answerIt);
-    if (ref.read(openingProvider)?.of(lang, her: her) case final line?) return _say(line, CoachMood.wave, tap: answerIt);
-    final step = ref.read(nextStepsProvider).firstOrNull;
-    if (step == null) return;
-    final tone = ref.read(coachToneProvider(step.id));
-    _say('${step.emoji} ${stepText(l10n, step, her: her, tone: tone, name: ref.read(companionPrefsProvider).name)}', CoachMood.wave, tap: () => _follow(step));
+  /// On the day's page: the answer to what was just done, a question of its
+  /// own, or the next thing to do.
+  PageSays? _pageSays(AppLocalizations l10n) {
+    if (_says case final said?) return (text: said, answers: const []);
+    final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
+    if (!DateUtils.isSameDay(ref.watch(currentDateProvider), ref.watch(timeProvider))) return null;
+    if (ref.watch(asksNameProvider)) return (text: l10n.get('companionAskName', her: her), answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
+    if (ref.watch(openingProvider)?.of(lang, her: her) case final line?) return (text: line, answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
+    final step = ref.watch(nextStepsProvider).firstOrNull;
+    if (step == null) return null;
+    final text = stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name);
+    final act = step.lead ?? step.action;
+    return (
+      text: text,
+      answers: [
+        if (act != null) (l10n.get(act.label, her: her), () => _follow(step)),
+        (l10n.get(act == null ? 'nsOk' : 'nsLater'), () => ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now())),
+      ]
+    );
   }
 
   /// Goes to what a suggestion is about.
@@ -185,25 +192,23 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if ((step.lead ?? step.action) case final action?) runStep(context, ref, step, instead: action);
   }
 
-  // ---------------------------------------------------- what the coach does
-
-  void _say(String? text, CoachMood mood, {VoidCallback? tap, Duration? hold}) {
+  void _say(String? text, CoachMood mood, {Duration hold = const Duration(milliseconds: 6500)}) {
+    if (!mounted) return;
     setState(() {
       _says = text;
       _now = mood;
-      _answer = tap;
     });
     _hush?.cancel();
-    _hush = Timer(hold ?? Duration(milliseconds: tap == null ? 4200 : 7500), () {
-      if (mounted) setState(() => _says = _now = _answer = null);
+    _hush = Timer(hold, () {
+      if (mounted) setState(() => _says = _now = null);
     });
   }
 
-  void _act(CoachMood mood, [List<Say>? lines]) => _say(lines == null ? null : PageSceneState.line(ref, lines, _turn++), mood);
+  void _act(CoachMood mood, [List<Say>? lines]) => _say(lines == null ? null : PageSceneState.line(ref, lines, _said++), mood);
 
   void _recorded(DailyEntry? before, DailyEntry after) {
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
-    if (before != null && before.id == after.id) {
+    if (before != null && before.id == after.id && _place != _Place.window) {
       final lit = fardPrayers.indexWhere((k) => after.prayerStatus[k]?.fard == true && before.prayerStatus[k]?.fard != true);
       if (lit >= 0 && !_still) {
         setState(() => _lighting = lit);
@@ -212,68 +217,97 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         });
       }
     }
-    final answer = answerTo(ref, before, after, turn: _turn);
-    if (answer != null) _act(answer.mood, answer.lines);
+    final answer = answerTo(ref, before, after, turn: _said);
+    if (answer == null) return;
+    // what was written on the page is answered under it
+    scheduleMicrotask(() {
+      if (DateTime.now().difference(_told) > const Duration(milliseconds: 600)) _act(answer.mood, answer.lines);
+    });
   }
 
-  // ------------------------------------------------------ around the room
-
-  /// Goes up to a corner, or back to the whole room.
-  void _go(RoomNook? to, [String? page]) {
-    _then?.cancel();
-    if (to == _at) {
-      if (page != null) setState(() => _page = page);
-      return;
+  void _heard(TalkLine line) {
+    _told = DateTime.now();
+    // whatever it had asked is answered by now
+    if (ref.read(noteVisitProvider) case final visit?) {
+      ref.read(talkNowProvider.notifier).state = false;
+      ref.read(visitsProvider.notifier).close(visit, _told);
     }
+    _say(null, line.mood == '😔' ? CoachMood.hug : (line.question ? CoachMood.think : CoachMood.happy), hold: const Duration(seconds: 5));
+  }
+
+  // -------------------------------------------------------- around the room
+
+  /// Turns to the window or the room, and moves the eye there.
+  void _move(_Place place, {RoomNook? at, String? page}) {
+    _then?.cancel();
     if (_with != null) _leave();
     HapticFeedback.selectionClick();
-    _hush?.cancel();
-    final look = Offset.lerp(_lookFrom, _lookTo, _near)!, zoom = _zoomFrom + (_zoomTo - _zoomFrom) * _near;
+    PaperSounds.play(PaperSound.page);
+    FocusScope.of(context).unfocus();
+    if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
+    final look = _look, zoom = _zoom, feet = _feet, wasAway = _place == _Place.window;
     setState(() {
+      _place = place;
+      _at = at;
+      _page = page;
+      _wide = at == RoomNook.rug && (page ?? 'prayer') == 'prayer' && ref.read(ambienceProvider).resting; // days of rest have their own page there
+      _says = _now = null;
+      if (place == _Place.window) return;
       _lookFrom = look;
       _zoomFrom = zoom;
-      _lookTo = to?.look ?? _whole;
-      _zoomTo = to == null ? 1 : _close;
-      _from = _feet;
-      _to = to?.feet ?? _spot;
-      _at = to;
-      _page = page;
-      _wide = false;
-      _says = _now = _answer = null;
+      _lookTo = at?.look ?? _whole;
+      _zoomTo = at == null ? _around : _close;
+      _from = feet;
+      _to = at?.feet ?? _spot;
     });
-    _fold.value = 0;
-    _lift.reverse();
-    _run(_cam);
+    if (place == _Place.window) {
+      _still ? _turn.value = 0 : _turn.reverse();
+      return;
+    }
+    _still ? _turn.value = 1 : _turn.forward();
+    wasAway || _still ? _cam.value = 1 : _cam.forward(from: 0);
     if (_still) {
       _walk.value = 1;
     } else {
       _walk.duration = Duration(milliseconds: (450 + (_to - _from).distance * 8).round());
       _walk.forward(from: 0);
     }
-    if (to == null) return;
-    _then = Timer(_still ? Duration.zero : const Duration(milliseconds: 800), () {
-      if (!mounted || _at == null) return;
-      PaperSounds.play(PaperSound.crinkle);
-      _run(_fold);
-      // days of rest have their own page there, with nothing to count
-      if (_at == RoomNook.rug && (_page ?? 'prayer') == 'prayer' && ref.read(ambienceProvider).resting) {
-        setState(() => _wide = true);
-        _run(_lift);
-      }
-    });
   }
 
+  void _sit() => _place == _Place.window ? null : _move(_Place.window);
+
+  void _go(RoomNook to, [String? page]) {
+    if (to != _at) return _move(_Place.corner, at: to, page: page);
+    if (page != null) setState(() => _page = page);
+  }
+
+  void _tab(String id) {
+    if (id == 'day') {
+      if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
+      return _sit();
+    }
+    if (id == 'room') return _place == _Place.around ? null : _move(_Place.around);
+    _go(RoomNook.values.byName(id));
+  }
+
+  /// One step back, towards the seat by the window.
   void _back() {
     if (_with != null) return _leave();
-    if (_wide) return _widen(false);
-    _go(null);
+    if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
+    if (_place != _Place.window) return _sit();
+    setPeriod(ref, Period.day);
   }
 
-  /// The whole section, or its short card again.
-  void _widen(bool wide) {
-    PaperSounds.play(PaperSound.crinkle);
-    setState(() => _wide = wide);
-    wide ? _run(_lift, from: _lift.value) : (_still ? _lift.value = 0 : _lift.reverse());
+  void _raise() {
+    if (_place == _Place.around) return _sit();
+    if (_place == _Place.corner && _with == null) setState(() => _wide = true);
+  }
+
+  void _lower() {
+    if (_writing) return FocusScope.of(context).unfocus();
+    if (_wide) return setState(() => _wide = false);
+    if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
+    if (_place != _Place.around && _with == null) _move(_Place.around);
   }
 
   /// Does it with the user, here.
@@ -291,9 +325,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       _fard = fard;
       _since = DateTime.now();
       _wide = false;
-      _says = _now = _answer = null;
+      _says = _now = null;
     });
-    _lift.reverse();
   }
 
   void _leave({bool done = false}) {
@@ -301,10 +334,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (deed == null) return;
     Flipbook.leave();
     setState(() => _with = null);
-    if (!done) return;
-    TogetherScreen.record(context, ref, deed, DateTime.now().difference(_since), fard: _fard);
-    _then?.cancel();
-    _then = Timer(const Duration(milliseconds: 4600), () => mounted && _with == null && !_wide ? _go(null) : null);
+    if (done) TogetherScreen.record(context, ref, deed, DateTime.now().difference(_since), fard: _fard);
   }
 
   void _tapped(Offset at, List<SectionDef> sections) {
@@ -313,13 +343,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       return setState(() => _petted = page.value);
     }
     if (_with != null) return;
-    if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) {
-      HapticFeedback.lightImpact();
-      if (_at == null && _says == null) return _hello();
-      final around = ref.read(ambienceProvider), season = seasonSays(around), about = pageLines[_page ?? ''] ?? anyPageLines;
-      final moods = around.resting ? const [CoachMood.flower, CoachMood.cat, CoachMood.hug] : const [CoachMood.happy, CoachMood.wave, CoachMood.cat];
-      return _act(moods[_turn % 3], season.isNotEmpty && _turn.isOdd ? season : about);
-    }
+    if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
+    if (_window.contains(at)) return _sit();
     final near = [
       for (final n in RoomNook.values)
         if (n.hit.contains(at) && sections.any((s) => RoomNook.of(s.id) == n)) n
@@ -327,20 +352,36 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (near.isNotEmpty) _go(near.first);
   }
 
+  static const _window = Rect.fromLTRB(205, 30, 262, 95);
+
+  /// The coach, tapped, says something of the place or the season.
+  void _greet() {
+    HapticFeedback.lightImpact();
+    final around = ref.read(ambienceProvider), season = seasonSays(around), about = pageLines[_page ?? ''] ?? anyPageLines;
+    final moods = around.resting ? const [CoachMood.flower, CoachMood.cat, CoachMood.hug] : const [CoachMood.happy, CoachMood.wave, CoachMood.cat];
+    _act(moods[_said % 3], season.isNotEmpty && _said.isOdd ? season : about);
+  }
+
+  /// What the coach says on a corner's page, a different line each day.
+  String _about(String page, Ambience around) => PageSceneState.line(ref, pageLines[page] ?? anyPageLines, ref.read(currentDateProvider).day);
+
   List<SectionDef> _sections() => SectionFactoryProvider.getFactory(ref.read(userRoleProvider)).sections(context, ref, ref.read(dailyEntryProvider));
 
   // ------------------------------------------------------------- the page
 
+  static const _colors = {
+    RoomNook.rug: Color(0xFFA9CDB6),
+    RoomNook.shelves: Color(0xFFE7A79B),
+    RoomNook.desk: Color(0xFFCDB6DA),
+    RoomNook.counter: Color(0xFFA8CBE0),
+    RoomNook.seat: Color(0xFFF0B8C4),
+    RoomNook.mat: Color(0xFFB9D08B),
+    RoomNook.middle: Color(0xFFE8C39A),
+  };
+
   @override
   Widget build(BuildContext context) {
     ref.listen(dailyEntryProvider, _recorded);
-    ref.listen(nextStepsProvider.select((s) => s.firstOrNull?.id), (_, id) {
-      // once it's done being glad about the last one
-      if (id != null && _at == null) {
-        _then?.cancel();
-        _then = Timer(const Duration(seconds: 5), _hello);
-      }
-    });
     if (_cover.value == 0 && _opening == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
       _opening = Timer(const Duration(milliseconds: 450), () {
         _opening = null;
@@ -348,250 +389,272 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) _open();
       });
     }
-    final data = ref.watch(dailyEntryProvider);
+    final l10n = AppLocalizations.of(context), data = ref.watch(dailyEntryProvider), period = ref.watch(periodProvider);
     final sections = SectionFactoryProvider.getFactory(ref.watch(userRoleProvider)).sections(context, ref, data);
     final step = ref.watch(nextStepsProvider).firstOrNull, next = step == null ? null : pageOfStep(step);
     final here = [for (final s in sections) if (_at != null && RoomNook.of(s.id) == _at) s];
     final open = here.where((s) => s.id == _page).firstOrNull ?? here.firstOrNull;
-    final quick = _quick(context, step);
+    final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
+    final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
+    final long = _place == _Place.window && period != Period.day;
+    final large = MediaQuery.textScalerOf(context).scale(1);
     return PopScope(
-      canPop: _at == null,
+      canPop: _place == _Place.window && !long,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
       child: LayoutBuilder(builder: (context, box) {
-        final size = box.biggest, typing = MediaQuery.viewInsetsOf(context).bottom > 0;
-        final view = _View(this, size, top: MediaQuery.viewPaddingOf(context).top, below: typing ? 8 : widget.below, chips: quick.isEmpty ? 0 : 58 * MediaQuery.textScalerOf(context).scale(1));
-        return Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
-          const PaperBackground(topOffset: 40, child: SizedBox.expand()),
-          AnimatedBuilder(
-            animation: Listenable.merge([_rise, _cam, _walk, _fold, _lift]),
-            builder: (context, _) {
-              final (at, z) = view.place;
-              final room = roomSize * z;
-              return Stack(clipBehavior: Clip.none, children: [
-                Positioned(
-                  left: at.dx,
-                  top: at.dy,
-                  width: room.width,
-                  height: room.height,
-                  child: StandingUp(rise: _rise.value, picture: () => FittedBox(child: _room(context, data, sections, next, open?.id))),
+        final size = box.biggest;
+        // a small page or large writing needs more of the screen
+        final base = math.min(size.height - top - 60, size.height * (0.56 + 0.12 * (large - 1).clamp(0.0, 1.0) + (size.height < 640 ? 0.08 : 0)));
+        final high = !opened
+            ? 0.0
+            : _writing && _place == _Place.window
+                ? math.max(base, size.height - top - 110)
+                : switch (_place) {
+                    _Place.around => 58.0 + below,
+                    _ when long || (_wide && _with == null) => size.height * 0.88 - top * 0.5,
+                    _ => base,
+                  };
+        final room = _room(context, data, sections, around, open?.id);
+        final tabs = [
+          PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
+          PageTab('room', l10n.get('deskRoom'), const Color(0xFFE6D3A8)),
+          for (final n in nooks) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
+        ];
+        final page = _content(context, l10n, here, open, around, long, below);
+        return ClipRect(
+          child: TweenAnimationBuilder(
+            tween: Tween(end: high),
+            duration: _still ? Duration.zero : const Duration(milliseconds: 620),
+            curve: Curves.easeOutCubic,
+            builder: (context, up, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
+              _scenes(context, size, size.height - up, top, around, room, nooks, sections, next),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: size.height - up,
+                height: math.max(up, math.max(high, base)),
+                child: _Sheet(
+                  OpenNotebook(
+                    tabs: tabs,
+                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
+                    onTab: _tab,
+                    onUp: _raise,
+                    onDown: _lower,
+                    wide: _place == _Place.corner && _wide || long,
+                    sunny: _place == _Place.window && around.light.sun != null,
+                    child: AnimatedOpacity(
+                      opacity: _place == _Place.around ? 0 : 1,
+                      duration: AppMotion.medium,
+                      child: ExcludeSemantics(excluding: _place == _Place.around, child: page),
+                    ),
+                  ),
                 ),
-              ]);
-            },
+              ),
+              AnimatedBuilder(animation: _fly, builder: (context, _) => _spark(_eye(size, size.height - up, top))),
+              TurningCover(open: _cover, name: ref.watch(companionPrefsProvider).name, onTap: _open),
+            ]),
           ),
-          _top(context, view),
-          if (!typing) _speech(view),
-          _bottom(context, view, quick),
-          if (open != null && _with == null) _card(context, view, here, open),
-          if (_with case final deed?) _together(context, view, deed),
-          AnimatedBuilder(animation: _fly, builder: (context, _) => _spark(view)),
-          TurningCover(open: _cover, name: ref.watch(companionPrefsProvider).name, onTap: _open),
-        ]);
+        );
       }),
     );
   }
 
-  Widget _room(BuildContext context, DailyEntry data, List<SectionDef> sections, String? next, String? open) {
-    final around = ref.watch(ambienceProvider), now = currentTime(ref), walking = _walk.isAnimating;
-    final idle = open == null ? (seasonMood(around) ?? CoachMood.calm) : seasonMoodOn(open, around) ?? moodForPage(open, resting: around.resting, fasting: around.fasting);
-    final gentle = _with == Deed.sport && around.resting;
-    final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
-    final pop = _rise.isCompleted ? 1.0 : Curves.easeOutBack.transform(((_rise.value - 0.62) / 0.38).clamp(0.0, 1.0));
-    final feet = _feet, stands = _at?.stands ?? true;
-    return SizedBox.fromSize(
-      size: roomSize,
-      child: Stack(clipBehavior: Clip.none, children: [
-        Positioned.fill(
-          child: ExcludeSemantics(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _tapped(d.localPosition, sections),
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(
-                  child: RoomStill(
-                    scale: (1.4 * MediaQuery.devicePixelRatioOf(context)).clamp(2.0, 4.5),
-                    painter: RoomPainter(
-                      around: around,
-                      hour: now.hour,
-                      minute: now.minute,
-                      water: data.waterIntake,
-                      work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
-                      reading: data.quranRead ? 1 : 0,
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: AnimatedBuilder(
-                      animation: page,
-                      builder: (context, _) {
-                        final p = _petted == null ? null : (page.value - _petted!) / 30;
-                        return CustomPaint(
-                          painter: RoomLifePainter(
-                            sheep: false,
-                            petted: p == null || p > 1 ? null : p,
-                            around: around,
-                            lanterns: [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true],
-                            frame: _still ? 12 : page.value,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: feet.dx - _coach / 2,
-                  top: feet.dy - _coach * 0.95,
-                  child: Transform.scale(
-                    scaleY: pop,
-                    alignment: const Alignment(0, 0.9),
-                    child: CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true),
-                  ),
-                ),
-                if (around.sheep) Positioned(left: feet.dx + 4, top: feet.dy - 66, child: SheepPet(around: around, hops: walking, scale: 0.88)),
-              ]),
-            ),
-          ),
-        ),
-        if (_at == null && _rise.isCompleted)
-          for (final n in RoomNook.values)
-            if ([for (final s in sections) if (RoomNook.of(s.id) == n) s] case final held when held.isNotEmpty)
-              Positioned(
-                left: n.tag.dx - 60,
-                top: n.tag.dy - 18,
-                width: 120,
-                height: 36,
-                child: Center(child: _Tag(n, held, next: held.where((s) => s.id == next).firstOrNull, resting: around.resting, page: page, onTap: () => _go(n, held.any((s) => s.id == next) ? next : null))),
-              ),
-      ]),
+  /// What the notebook is open on.
+  Widget _content(BuildContext context, AppLocalizations l10n, List<SectionDef> here, SectionDef? open, Ambience around, bool long, double below) {
+    final Widget page;
+    if (_with case final deed? when _place == _Place.corner) {
+      page = KeyedSubtree(key: const ValueKey('together'), child: _together(context, deed, below));
+    } else if (_place == _Place.corner && open != null) {
+      page = NookCard(
+        key: ValueKey(_at),
+        sections: here,
+        open: open,
+        whole: _wide,
+        says: _says ?? _about(open.id, around),
+        below: below,
+        onSection: (id) => setState(() => _page = id),
+        onDeed: _begin,
+        onWhole: () => setState(() => _wide = !_wide),
+      );
+    } else if (long) {
+      final week = ref.watch(periodProvider) == Period.week;
+      page = OnPage(
+        key: ValueKey(week),
+        child: ListView(padding: EdgeInsets.only(bottom: 24 + below), children: [
+          Padding(padding: const EdgeInsetsDirectional.only(start: 12, end: 10), child: PageTop(onInsights: widget.onInsights, onSettings: widget.onSettings)),
+          week ? const WeekView() : const MonthView(),
+        ]),
+      );
+    } else {
+      page = DayPage(
+        key: ValueKey(ref.watch(dailyEntryProvider).id),
+        says: _pageSays(l10n),
+        below: below,
+        pen: _pen,
+        onTold: _heard,
+        asksName: ref.watch(asksNameProvider),
+        onNamed: (name) => _say(pleased(name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)), CoachMood.happy),
+        onWriting: (w) => mounted ? setState(() => _writing = w) : null,
+        onList: () {
+          PaperSounds.play(PaperSound.page);
+          ref.read(dayListProvider.notifier).state = true;
+        },
+        onInsights: widget.onInsights,
+        onSettings: widget.onSettings,
+        onRest: () => _go(RoomNook.rug, 'prayer'),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: _still ? Duration.zero : AppMotion.medium,
+      layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old.map((o) => IgnorePointer(child: ExcludeSemantics(child: o))), if (now != null) now]),
+      child: page,
     );
   }
 
-  Widget _top(BuildContext context, _View view) {
-    final p = context.palette, lang = ref.watch(localeProvider).languageCode, day = ref.watch(currentDateProvider);
+  // ------------------------------------------------------- what is around it
+
+  /// Where the room is on the screen, over a notebook that starts at [edge].
+  (Offset, double) _eye(Size size, double edge, double top) {
+    final z = _zoom * size.width / roomSize.width, breathe = _still ? 0.0 : math.sin(page.value * 0.09) * 0.6;
+    return (Offset(size.width / 2, top * 0.6 + edge * 0.52 + breathe) - _look * z, z);
+  }
+
+  Widget _scenes(BuildContext context, Size size, double edge, double top, Ambience around, Widget room, List<RoomNook> nooks, List<SectionDef> sections, String? next) {
+    final rtl = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
+    final idle = _writing ? CoachMood.listen : seasonMood(around) ?? moodForPage('mood', resting: around.resting, fasting: around.fasting);
+    final window = WindowSeat(
+      around: around,
+      seen: edge + 6,
+      onWindow: () => _move(_Place.around),
+      onCoach: _greet,
+      coach: CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
+    );
+    return AnimatedBuilder(
+      animation: Listenable.merge([_turn, _cam]),
+      builder: (context, _) {
+        final v = Curves.easeInOutCubic.transform(_turn.value), w = size.width + 46;
+        final (at, z) = _eye(size, edge, top);
+        return Stack(clipBehavior: Clip.none, children: [
+          if (v < 1) Positioned(left: -rtl * w * v, top: 0, width: size.width, height: size.height, child: window),
+          if (v > 0)
+            Positioned(
+              left: rtl * w * (1 - v),
+              top: 0,
+              width: size.width,
+              height: size.height,
+              child: ClipRect(
+                child: GestureDetector(
+                  onPanUpdate: _place != _Place.around
+                      ? null
+                      : (d) => setState(() {
+                            final o = _look - d.delta / z;
+                            _lookFrom = _lookTo = Offset(o.dx.clamp(96.0, 266.0), o.dy.clamp(120.0, 252.0));
+                            _zoomFrom = _zoomTo;
+                          }),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
+                    if (_place == _Place.around) ...[
+                      for (final n in nooks) _name(size, at + n.tag * z, around.resting && n == RoomNook.rug ? AppLocalizations.of(context).get('rukhsahTitle') : AppLocalizations.of(context).get('deskNook_${n.name}'), () => _go(n), next: next != null && RoomNook.of(next) == n),
+                      _name(size, at + _window.center * z, AppLocalizations.of(context).get('deskWindow'), _sit),
+                      _speech(size, at, z, top),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          // the curtain between the window and the room
+          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const CustomPaint(painter: _CurtainPainter())),
+        ]);
+      },
+    );
+  }
+
+  /// A thing's name, written beside it; at the edge while it's out of sight.
+  Widget _name(Size size, Offset at, String name, VoidCallback onTap, {bool next = false}) => Positioned(
+        left: at.dx.clamp(46.0, size.width - 46) - 90,
+        top: at.dy - 24,
+        width: 180,
+        height: 48,
+        child: Center(child: _Name(name, next: next, onTap: onTap)),
+      );
+
+  Widget _speech(Size size, Offset at, double z, double top) {
+    final feet = at + _to * z, left = feet.dx < size.width / 2 - 1, says = _says;
+    const high = 96.0;
     return Positioned(
-      left: 0,
-      right: 0,
-      top: view.top,
+      left: left ? feet.dx + 32 * z : 10,
+      right: left ? 10 : size.width - feet.dx + 32 * z,
+      top: math.max(top + 4, feet.dy - 96 * z),
+      height: high,
       child: AnimatedSwitcher(
         duration: AppMotion.medium,
-        layoutBuilder: (now, old) => Stack(alignment: AlignmentDirectional.topStart, children: [...old, if (now != null) now]),
-        child: _at == null
-            ? Padding(
-                key: const ValueKey('day'),
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(formatGregorian(day, lang), style: context.text.headlineSmall?.copyWith(color: p.ink, height: 1.3))),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(formatHijri(day, lang), style: context.text.titleSmall?.copyWith(color: p.muted, height: 1.3))),
-                ]),
-              )
-            : Padding(
-                key: const ValueKey('back'),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: _with != null
-                    ? const SizedBox.shrink()
-                    : DecoratedBox(
-                        decoration: BoxDecoration(color: p.paper, borderRadius: BorderRadius.circular(10)),
-                        child: PaperButton(label: AppLocalizations.of(context).get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: () => _go(null)),
-                      ),
-              ),
+        child: says == null || _walk.isAnimating ? const SizedBox.shrink() : SkySpeech(key: ValueKey(says), text: says, coachOnLeft: left, onTap: () => setState(() => _says = _now = null)),
       ),
     );
   }
 
-  Widget _speech(_View view) => AnimatedBuilder(
-        animation: Listenable.merge([_cam, _fold]),
-        builder: (context, child) {
-          final (at, z) = view.place;
-          final feet = at + _to * z, left = feet.dx < view.size.width / 2 - 1, says = _says;
-          final high = 40.0 + 34 * MediaQuery.textScalerOf(context).scale(1) * (_at == null ? 1.5 : 1);
-          return Stack(children: [
-            Positioned(
-              left: left ? feet.dx + 32 * z : 10,
-              right: left ? 10 : view.size.width - feet.dx + 32 * z,
-              top: math.max(view.top + 4, feet.dy - 84 * z - high / 2 + 18),
-              height: high,
-              child: AnimatedSwitcher(
-                duration: AppMotion.medium,
-                child: says == null || _walk.isAnimating
-                    ? const SizedBox.shrink()
-                    : SkySpeech(
-                        key: ValueKey(says),
-                        text: says,
-                        coachOnLeft: left,
-                        lines: _at == null ? 4 : 2,
-                        onTap: () {
-                          final answer = _answer;
-                          setState(() => _says = _answer = _now = null);
-                          answer?.call();
-                        },
-                      ),
+  Widget _room(BuildContext context, DailyEntry data, List<SectionDef> sections, Ambience around, String? open) {
+    final now = currentTime(ref), walking = _walk.isAnimating;
+    final idle = open == null ? (seasonMood(around) ?? CoachMood.calm) : seasonMoodOn(open, around) ?? moodForPage(open, resting: around.resting, fasting: around.fasting);
+    final gentle = _with == Deed.sport && around.resting;
+    final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
+    final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
+    const all = RoomBeyond.rooms;
+    final coach = CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
+    return SizedBox.fromSize(
+      size: roomSize,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => _tapped(d.localPosition, sections),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: RoomStill(
+                scale: (1.7 * dots).clamp(2.0, 5.0),
+                painter: RoomPainter(
+                  around: around,
+                  hour: now.hour,
+                  minute: now.minute,
+                  water: data.waterIntake,
+                  work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
+                  reading: data.quranRead ? 1 : 0,
+                ),
               ),
             ),
-          ]);
-        },
-      );
-
-  // ----------------------------------------------------- without going there
-
-  /// What can be recorded with one tap from the whole room.
-  List<_Quick> _quick(BuildContext context, NextStep? step) {
-    final l10n = AppLocalizations.of(context), lang = ref.watch(localeProvider).languageCode;
-    final around = ref.watch(ambienceProvider), data = ref.watch(dailyEntryProvider), hidden = {for (final n in RoomNook.values) ...n.pages}
-        .difference({for (final s in _sections()) s.id});
-    final prayers = ref.watch(scheduleProvider), now = currentTime(ref);
-    final fard = prayers.currentFard(now), after = prayers.nextFard(now);
-    const wood = Color(0xFFB07A2A), blue = Color(0xFF3E86B5), green = Color(0xFF3F6350);
-    const said = {StepAction.morningAzkar, StepAction.eveningAzkar, StepAction.sleepAzkar, StepAction.doHabit, StepAction.finishTask};
-    final prays = !around.resting && !hidden.contains('prayer');
-    return [
-      if (prays && fard != null && data.prayerStatus[fard]?.fard != true)
-        _Quick('🕌', l10n.fmt('roomPrayed', {'p': l10n.get(fard)}), l10n.get('roomOneTap'), wood, () => setFard(context, ref, fard, true))
-      else if (step?.action case final action? when said.contains(action.type))
-        _Quick(
-            step!.emoji,
-            switch (action.type) {
-              StepAction.morningAzkar => l10n.get('restAdhkarAm'),
-              StepAction.eveningAzkar => l10n.get('restAdhkarPm'),
-              StepAction.sleepAzkar => l10n.get('restAdhkarSleep'),
-              _ => '${step.args['h'] ?? step.args['t'] ?? l10n.get(action.label)}',
-            },
-            l10n.get(action.label),
-            green,
-            () => runStep(context, ref, step, instead: action)),
-      if (!hidden.contains('water') && !around.fasting && data.waterIntake < 8)
-        _Quick('💧', l10n.get('roomGlass'), '${data.waterIntake} / 8', blue, () {
-          HapticFeedback.lightImpact();
-          ref.read(dailyEntryProvider.notifier).updateWaterIntake(data.waterIntake + 1);
-        }),
-      if (prays && after != null) _Quick('🕌', l10n.get(after), fmtTime(prayers.timeOf(after)!, lang), wood, () => _go(RoomNook.rug, 'prayer')),
-    ].take(2).toList();
-  }
-
-  Widget _bottom(BuildContext context, _View view, List<_Quick> quick) {
-    final p = context.palette, home = _at == null && _rise.isCompleted;
-    return AnimatedPositioned(
-      duration: _still ? Duration.zero : AppMotion.medium,
-      curve: AppMotion.emphasized,
-      left: 18,
-      right: 18,
-      bottom: home ? view.below + 4 : -220,
-      child: IgnorePointer(
-        ignoring: !home,
-        child: ExcludeSemantics(
-          excluding: !home,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final (i, q) in quick.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: q)],
-              ]),
+            Positioned(
+              left: -roomSize.width,
+              top: -roomSize.height,
+              width: roomSize.width * all,
+              height: roomSize.height * all,
+              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars))),
             ),
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 40)),
-              onPressed: () {
-                PaperSounds.play(PaperSound.page);
-                ref.read(dayListProvider.notifier).state = true;
-              },
-              child: Text(AppLocalizations.of(context).get('roomList'), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: p.muted, decoration: TextDecoration.underline, decorationColor: p.border)),
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: page,
+                  builder: (context, _) {
+                    final p = _petted == null ? null : (page.value - _petted!) / 30;
+                    return CustomPaint(
+                      painter: RoomLifePainter(
+                        sheep: false,
+                        petted: p == null || p > 1 ? null : p,
+                        around: around,
+                        lanterns: [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true],
+                        frame: _still ? 12 : page.value,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _walk,
+                builder: (context, _) => Stack(clipBehavior: Clip.none, children: [
+                  Positioned(left: _feet.dx - _coach / 2, top: _feet.dy - _coach * 0.95, child: coach),
+                  if (around.sheep) Positioned(left: _feet.dx + 4, top: _feet.dy - 66, child: SheepPet(around: around, hops: walking, scale: 0.88)),
+                ]),
+              ),
             ),
           ]),
         ),
@@ -599,87 +662,35 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     );
   }
 
-  // ---------------------------------------------------------- in a corner
-
-  /// Stands up from the bottom of the notebook.
-  Widget _standing(BuildContext context, _View view, Widget card) => Positioned(
-        left: 14,
-        right: 14,
-        bottom: view.below + 4,
-        child: AnimatedBuilder(
-          animation: _fold,
-          builder: (context, child) => IgnorePointer(
-            ignoring: _fold.value < 0.5,
-            child: Transform(
-              alignment: Alignment.bottomCenter,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0013)
-                ..rotateX((1 - Curves.easeOutBack.transform(_fold.value)) * 1.5),
-              child: Opacity(opacity: (_fold.value * 3).clamp(0.0, 1.0), child: child),
-            ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(boxShadow: [BoxShadow(color: context.palette.shadow, blurRadius: 18, offset: const Offset(0, 8))]),
-            child: card,
-          ),
-        ),
-      );
-
-  Widget _card(BuildContext context, _View view, List<SectionDef> here, SectionDef open) => _standing(
-        context,
-        view,
-        AnimatedSize(
-          duration: _still ? Duration.zero : AppMotion.medium,
-          curve: AppMotion.emphasized,
-          alignment: Alignment.bottomCenter,
-          child: NookCard(
-            sections: here,
-            open: open,
-            whole: _wide,
-            high: math.max(120, (view.size.height - view.below - view.top) * 0.62 - 90),
-            onSection: (id) => setState(() => _page = id),
-            onDeed: _begin,
-            onWhole: () => _widen(!_wide),
-          ),
-        ),
-      );
-
-  /// While it's being done: the coach does it above, and one button ends it.
-  Widget _together(BuildContext context, _View view, Deed deed) {
-    final p = context.palette, words = deedWords[deed]!, lang = ref.watch(localeProvider).languageCode;
+  /// While it's being done: the coach does it above, and one word ends it.
+  Widget _together(BuildContext context, Deed deed, double below) {
+    final words = deedWords[deed]!, lang = ref.watch(localeProvider).languageCode;
     String say(Say s) => s.named(ref.watch(companionPrefsProvider).name).of(lang, her: ref.watch(speaksToHerProvider));
     final task = deed == Deed.task ? ref.watch(dailyEntryProvider).mainTask.trim() : '';
-    return _standing(
-      context,
-      view,
-      SketchBorder(
-        color: p.border,
-        fill: p.card,
-        seed: 27,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(say(words.title), textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.35)),
-          const SizedBox(height: 4),
-          Text(task.isEmpty ? say(words.line) : task, textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.muted, height: 1.4)),
-          // prayer isn't timed
-          if (deed != Deed.prayer)
-            Flip(builder: (context, _, __) {
-              final s = DateTime.now().difference(_since).inSeconds;
-              return Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', textDirection: TextDirection.ltr, style: context.text.titleLarge?.copyWith(color: p.pen));
-            }),
-          const SizedBox(height: 12),
-          PaperButton(label: say(words.done), filled: true, color: const Color(0xFF3F6350), onTap: () => _leave(done: true)),
-          TextButton(onPressed: _leave, child: Text(AppLocalizations.of(context).get('nsLater'), style: context.text.titleSmall?.copyWith(color: p.muted))),
-        ]),
-      ),
-    );
+    return ListView(padding: EdgeInsets.only(top: 10, bottom: 12 + below), children: [
+      Handwritten(say(words.title), color: context.coachInk, size: 28, writes: true),
+      const SizedBox(height: 4),
+      Text(task.isEmpty ? say(words.line) : task, style: context.text.bodyLarge?.copyWith(color: context.pencil, height: 1.5)),
+      const SizedBox(height: 8),
+      // prayer isn't timed
+      if (deed != Deed.prayer)
+        Flip(builder: (context, _, __) {
+          final s = DateTime.now().difference(_since).inSeconds;
+          return Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: context.text.headlineSmall?.copyWith(color: context.myInk));
+        }),
+      const SizedBox(height: 8),
+      Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        InkWord(say(words.done), on: true, patch: const Color(0xFF6BAA8A), onTap: () => _leave(done: true)),
+        InkWord(AppLocalizations.of(context).get('nsLater'), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.5), onTap: _leave),
+      ]),
+    ]);
   }
 
   /// A prayer goes up to its lantern, as a spark.
-  Widget _spark(_View view) {
+  Widget _spark((Offset, double) eye) {
     final i = _lighting;
     if (i == null || !_fly.isAnimating) return const SizedBox.shrink();
-    final (at, z) = view.place;
+    final (at, z) = eye;
     final v = Curves.easeInOut.transform(_fly.value);
     final o = Offset.lerp(at + (_to - const Offset(0, 40)) * z, at + (roomLantern(i) + const Offset(0, 14)) * z, v)! + Offset(math.sin(v * math.pi) * 40, 0);
     return Stack(children: [
@@ -697,100 +708,88 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 }
 
-/// Where the room is on the screen.
-class _View {
-  final _RoomHomeState room;
-  final Size size;
-  final double top, below, chips;
-  const _View(this.room, this.size, {required this.top, required this.below, required this.chips});
+/// Keeps the notebook's painting apart from the moving scene behind it.
+class _Sheet extends StatelessWidget {
+  final Widget child;
+  const _Sheet(this.child);
 
-  (Offset, double) get place {
-    final v = room._near, look = Offset.lerp(room._lookFrom, room._lookTo, v)!, zoom = room._zoomFrom + (room._zoomTo - room._zoomFrom) * v;
-    final near = ((zoom - 1) / (_RoomHomeState._close - 1)).clamp(0.0, 1.0);
-    // from afar it all fits between the day's name and what's under it
-    final from = top + 78, to = size.height - below - chips - 48;
-    final afar = math.min(size.width / roomSize.width, math.max(0.5, (to - from) / (roomSize.height - 14)));
-    final close = size.width / roomSize.width;
-    final z = zoom * (afar + (close - afar) * near);
-    // up close, over the card that stands in front
-    final up = Curves.easeInOut.transform(room._fold.value), over = Curves.easeInOut.transform(room._lift.value);
-    final eye = lerpY((from + to) / 2, size.height * (0.45 - 0.144 * up - 0.1 * over), near);
-    return (Offset(size.width / 2, eye) - look * z, z);
-  }
-
-  static double lerpY(double a, double b, double t) => a + (b - a) * t;
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: child);
 }
 
-/// A corner's little paper tag. The one with the next thing to do is named.
-class _Tag extends StatelessWidget {
-  final RoomNook nook;
-  final List<SectionDef> held;
-  final SectionDef? next;
-  final bool resting;
-  final ValueNotifier<int> page;
+/// The name of a thing in the room, handwritten on it, with a crayon line under
+/// it. The one with the next thing to do sways.
+class _Name extends StatelessWidget {
+  final String name;
+  final bool next;
   final VoidCallback onTap;
-  const _Tag(this.nook, this.held, {required this.next, required this.resting, required this.page, required this.onTap});
+  const _Name(this.name, {required this.next, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final next = this.next, counted = held.map((s) => s.progress).nonNulls, done = counted.isNotEmpty && counted.every((v) => v >= 1);
-    final icon = resting && nook == RoomNook.rug ? '🌸' : nook.icon;
+    const cream = Color(0xFFFFF8E6);
+    final word = Text(
+      name,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: AppLocalizations.of(context).isRtl ? 'Aref Ruqaa' : 'Caveat',
+        fontSize: 25,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        color: const Color(0xFF2A3350),
+        shadows: [for (final o in const [Offset(1.6, 0), Offset(-1.6, 0), Offset(0, 1.6), Offset(0, -1.6), Offset.zero]) Shadow(color: cream, offset: o, blurRadius: 3)],
+      ),
+    );
+    final mark = CustomPaint(painter: _NameLine(next), child: Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 6), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: word)));
     return Semantics(
       button: true,
-      label: held.map((s) => s.title).join('، '),
+      label: name,
       excludeSemantics: true,
-      child: TapScale(
-        onTap: onTap,
-        child: AnimatedBuilder(
-          animation: page,
-          builder: (context, child) => Transform.translate(offset: Offset(0, next == null ? 0 : math.sin(page.value * 0.55) * 2.2), child: child),
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: next == null ? 5 : 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: next == null ? const Color(0xF2FFFBF2) : const Color(0xFF3F6350),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [BoxShadow(color: Color(0x44352A40), blurRadius: 4, offset: Offset(0, 2))],
-            ),
-            child: next == null
-                ? EmojiGlyph(done ? '✅' : icon, size: 19, color: const Color(0xFF3B2A22))
-                : FittedBox(fit: BoxFit.scaleDown, child: Text(next.title, maxLines: 1, style: context.text.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.2))),
-          ),
-        ),
-      ),
+      child: TapScale(onTap: onTap, child: next ? Flip(builder: (context, page, _) => Transform.rotate(angle: math.sin(page * 0.5) * 0.04, child: mark)) : mark),
     );
   }
 }
 
-class _Quick extends StatelessWidget {
-  final String icon, name, note;
-  final Color color;
-  final VoidCallback onTap;
-  const _Quick(this.icon, this.name, this.note, this.color, this.onTap);
+class _NameLine extends CustomPainter {
+  final bool next;
+  const _NameLine(this.next);
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      button: true,
-      child: TapScale(
-        onTap: onTap,
-        child: SketchBorder(
-          color: color,
-          fill: Color.alphaBlend(color.withValues(alpha: 0.1), p.card),
-          seed: name.length,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(children: [
-            EmojiGlyph(icon, size: 26),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, child: InkText(name, maxLines: 1, style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800, height: 1.25))),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(note, maxLines: 1, style: context.text.labelMedium?.copyWith(color: p.muted))),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
+  void paint(Canvas canvas, Size s) => canvas.drawPath(
+      Path()
+        ..moveTo(s.width - 4, s.height - 6)
+        ..quadraticBezierTo(s.width / 2, s.height, 4, s.height - 5),
+      strokeP(next ? const Color(0xFFD9584F) : const Color(0xFFE9A93C), next ? 3.4 : 2.4));
+
+  @override
+  bool shouldRepaint(_NameLine old) => old.next != next;
+}
+
+/// The curtain that is passed when the head turns from the window to the room.
+class _CurtainPainter extends CustomPainter {
+  const _CurtainPainter();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final edge = Path()..moveTo(6, 0);
+    for (var y = 0.0; y <= s.height; y += 20) {
+      edge.lineTo(6 + math.sin(y * 0.02) * 4, y);
+    }
+    for (var y = s.height; y >= 0; y -= 20) {
+      edge.lineTo(s.width - 6 + math.sin(y * 0.02 + 1) * 4, y);
+    }
+    edge.close();
+    canvas.drawPath(edge, Paint()..color = const Color(0xFFB84A5C));
+    for (final x in const [18.0, 31.0, 45.0]) {
+      final fold = Path()..moveTo(x, 0);
+      for (var y = 0.0; y <= s.height; y += 24) {
+        fold.lineTo(x + math.sin(y * 0.02 + x) * 3, y);
+      }
+      canvas.drawPath(fold, strokeP(const Color(0x55702438), 4));
+    }
+    canvas.drawPath(edge, strokeP(const Color(0xFF3B2A22), 1.6));
   }
+
+  @override
+  bool shouldRepaint(_CurtainPainter old) => false;
 }

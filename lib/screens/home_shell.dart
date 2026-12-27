@@ -37,8 +37,8 @@ import 'room_home.dart';
 import 'together_screen.dart';
 import 'welcome_back_screen.dart';
 import '../widgets/ai/coach_orb.dart';
-import '../widgets/journal/sketch.dart';
 import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/room/notebook.dart' show TabPaper;
 import '../widgets/sky/coach_stage.dart';
 import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
@@ -344,7 +344,17 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         ));
   }
 
-  /// Back in the room, standing as it was left.
+  void _turnTo(int page) {
+    PaperSounds.play(PaperSound.page);
+    _hushTimer?.cancel();
+    setState(() {
+      _index = page;
+      _scrolled = 0;
+      _said = null;
+    });
+  }
+
+  /// Back in the room, as it was left.
   void _toRoom() {
     PaperSounds.play(PaperSound.page);
     ref.read(dayListProvider.notifier).state = false;
@@ -388,7 +398,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ];
     final said = _said;
     final grown = ref.watch(userRoleProvider) != UserRole.child, list = !grown || ref.watch(dayListProvider);
-    final room = _index == 0 && !list, shut = room && !ref.watch(bookOpenProvider);
+    final room = _index == 0 && !list;
     final below = _BottomBar.height + MediaQuery.viewPaddingOf(context).bottom;
 
     return PopScope(
@@ -409,7 +419,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
                 return false;
               },
               child: NotebookPages(index: _index, pages: [
-                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : RoomHome(below: below)),
+                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : RoomHome(onInsights: () => _turnTo(1), onSettings: () => _turnTo(2))),
                 const AnalyticsScreen(),
                 const SettingsScreen(),
               ]),
@@ -434,11 +444,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             ),
         ],
       )),
-      bottomNavigationBar: AnimatedSlide(
-        offset: Offset(0, shut ? 1.2 : 0),
-        duration: AppMotion.slow,
-        curve: AppMotion.emphasized,
-        child: _BottomBar(
+      // in the room the notebook has tabs of its own
+      bottomNavigationBar: room ? null : _BottomBar(
         tabs: tabs,
         index: _index,
         onTap: (i) {
@@ -446,15 +453,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             if (i == 0 && list && grown) _toRoom();
             return;
           }
-          PaperSounds.play(PaperSound.page);
-          _hushTimer?.cancel();
-          setState(() {
-            _index = i;
-            _scrolled = 0;
-            _said = null;
-          });
+          _turnTo(i);
         },
-      )),
+      ),
     ));
   }
 }
@@ -465,10 +466,11 @@ class _TabSpec {
   const _TabSpec(this.emoji, this.label);
 }
 
-/// The bottom of the notebook: a slip of paper with the three tabs, and the
-/// coach in its own circle beside it.
+/// The bottom of the notebook: the paper tabs of its pages standing up out of
+/// the edge, and the coach in its own circle beside them.
 class _BottomBar extends StatelessWidget {
-  static const height = 88.0;
+  static const height = 76.0;
+  static const _colors = [Color(0xFFF3C766), Color(0xFFA8CBE0), Color(0xFFCDB6DA)];
 
   final List<_TabSpec> tabs;
   final int index;
@@ -478,71 +480,21 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final p = context.palette, bottom = MediaQuery.paddingOf(context).bottom;
     return DecoratedBox(
-      // The page fades out behind the bar, so nothing reads through it.
+      // The page fades out behind the tabs, so nothing reads through them.
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [p.paper.withValues(alpha: 0), p.paper.withValues(alpha: 0.94), p.paper],
-          stops: const [0, 0.45, 1],
-        ),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.paper.withValues(alpha: 0), p.paper.withValues(alpha: 0.94), p.paper], stops: const [0, 0.45, 1]),
       ),
       child: SizedBox(
         height: height + bottom,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 12 + bottom),
-          child: Row(
-            children: [
-              Expanded(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
-                    boxShadow: [BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 4))],
-                  ),
-                  child: SketchBorder(
-                    color: p.border,
-                    width: 1.3,
-                    seed: 31,
-                    fill: p.card,
-                    child: Stack(
-                      children: [
-                        // the marker stroke under the open tab slides across
-                        AnimatedAlign(
-                          duration: const Duration(milliseconds: 380),
-                          curve: AppMotion.emphasized,
-                          alignment: AlignmentDirectional(tabs.length == 1 ? 0 : -1 + 2 * index / (tabs.length - 1), 0),
-                          child: FractionallySizedBox(
-                            widthFactor: 1 / tabs.length,
-                            heightFactor: 1,
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: SketchBorder(
-                                color: Colors.transparent,
-                                fill: p.highlighter,
-                                seed: 40,
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < tabs.length; i++)
-                              Expanded(child: _Tab(spec: tabs[i], selected: i == index, onTap: () => onTap(i))),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              const CoachOrb(),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, t) in tabs.indexed) Expanded(child: _Tab(spec: t, color: _colors[i % 3], selected: i == index, below: bottom, onTap: () => onTap(i))),
+            const SizedBox(width: 10),
+            Padding(padding: EdgeInsets.only(bottom: 8 + bottom), child: const Center(child: CoachOrb())),
+          ]),
         ),
       ),
     );
@@ -551,48 +503,53 @@ class _BottomBar extends StatelessWidget {
 
 class _Tab extends StatelessWidget {
   final _TabSpec spec;
+  final Color color;
   final bool selected;
+  final double below;
   final VoidCallback onTap;
-  const _Tab({required this.spec, required this.selected, required this.onTap});
+  const _Tab({required this.spec, required this.color, required this.selected, required this.below, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    const ink = Color(0xFF2A3350);
     return Semantics(
       selected: selected,
       button: true,
       child: TapScale(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedSlide(
-              offset: Offset(0, selected ? -0.06 : 0),
-              duration: AppMotion.medium,
-              curve: Curves.easeOutBack,
-              child: AnimatedScale(
-                scale: selected ? 1.12 : 1,
-                duration: AppMotion.medium,
-                curve: Curves.easeOutBack,
-                child: selected
-                    ? AnimatedEmoji(spec.emoji, motion: EmojiMotion.still, size: 24, active: true, color: p.pen)
-                    : EmojiGlyph(spec.emoji, size: 26, color: p.muted, colour: 0),
+        scale: 0.97,
+        child: AnimatedPadding(
+          duration: AppMotion.medium,
+          curve: Curves.easeOutBack,
+          padding: EdgeInsets.only(top: selected ? 6 : 16, left: 3, right: 3),
+          child: ClipRect(
+            clipper: const _AboveEdge(),
+            child: CustomPaint(
+              painter: TabPaper(color, selected),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(4, 6, 4, below),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  selected ? AnimatedEmoji(spec.emoji, motion: EmojiMotion.still, size: 23, active: true, color: ink) : EmojiGlyph(spec.emoji, size: 22, color: ink, colour: 0),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: Text(spec.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium?.copyWith(color: ink, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, height: 1.25)),
+                  ),
+                ]),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              spec.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.labelMedium?.copyWith(
-                color: selected ? p.pen : p.muted,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                height: 1.2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _AboveEdge extends CustomClipper<Rect> {
+  const _AboveEdge();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-8, -20, size.width + 8, size.height);
+
+  @override
+  bool shouldReclip(_AboveEdge old) => false;
 }
