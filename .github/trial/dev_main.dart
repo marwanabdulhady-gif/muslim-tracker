@@ -47,7 +47,7 @@ void main() async {
     AdhanPrefsNotifier().set(prefs);
     final now = DateTime.now();
     await Adhan.plan(prefs: prefs, lang: 'ar', calls: [
-      for (final (k, s) in [('fajr', 90), ('dhuhr', 150), ('asr', 210), ('maghrib', 270), ('isha', 360)]) (prayer: k, at: now.add(Duration(seconds: s))),
+      for (final (k, s) in [('fajr', 90), ('dhuhr', 150), ('asr', 210), ('maghrib', 270), ('isha', 360), ('fajr', 440), ('dhuhr', 520)]) (prayer: k, at: now.add(Duration(seconds: s))),
     ]);
     debugPrint('TRIAL planned ${now.millisecondsSinceEpoch}');
   }

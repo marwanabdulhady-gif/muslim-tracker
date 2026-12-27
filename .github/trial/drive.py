@@ -29,7 +29,7 @@ def close():
 
 say('api', sh('getprop ro.build.version.sdk').strip())
 sh('settings put global hidden_api_policy 1')
-sh('logcat -c'); sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1')
+sh('logcat -G 8M'); sh('logcat -c'); sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1')
 T = 0
 for _ in range(30):
     time.sleep(1)
@@ -45,7 +45,10 @@ close()
 sh('dumpsys battery unplug'); sh('input keyevent SLEEP'); say('doze', sh('dumpsys deviceidle force-idle').strip())
 
 until(T + 90_000 - 3000); state('A just before')
-until(T + 90_000 + 4000); state('A asleep phone, sounding?'); say(playing())
+for i in range(8):
+    if playing(): break
+    time.sleep(1)
+say('A started after ms', now() - T - 90_000); state('A asleep phone, sounding?'); say(playing())
 sh('input keyevent WAKEUP'); time.sleep(1); shot('2-lock'); sh('wm dismiss-keyguard'); time.sleep(1); shot('3-heads-up')
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('4-shade')
 say('tapped stop', tap('وقّف')); time.sleep(1); state('A after stop'); sh('cmd statusbar collapse')
@@ -58,6 +61,11 @@ until(T + 270_000 + 4000); state('D do not disturb: a note only'); say(sh('cmd n
 say('reinstall', subprocess.run(['adb', 'install', '-r', 'apks/app.apk'], capture_output=True, text=True).stdout.strip()[-60:])
 time.sleep(4); say('after update', alarm())
 until(T + 360_000 + 4000); state('E after an update, app never opened')
-sh('logcat -c'); sh('cmd statusbar expand-notifications'); time.sleep(2); say('tapped note', tap('دخل وقت العشاء')); time.sleep(6)
+sh('cmd statusbar expand-notifications'); time.sleep(2); say('tapped note', tap('دخل وقت العشاء')); time.sleep(6)
 say(sh('logcat -d -s flutter | grep TRIAL')); state('E opened from the note'); shot('6-opened')
-say('crashes', sh('logcat -d -b crash')[-1500:]); say(sh("logcat -d | grep -E 'Adhan|AudioHardening' | tail -20"))
+for name, at in (('F', 440_000), ('G', 520_000)):
+    close(); sh('cmd statusbar collapse'); sh('dumpsys battery unplug'); sh('input keyevent SLEEP'); time.sleep(5); say('doze', sh('dumpsys deviceidle force-idle').strip())
+    until(T + at + 5000); state(name + ' closed and asleep, sounding?')
+    sh('input keyevent VOLUME_DOWN'); time.sleep(1); state(name + ' after a volume button, still asleep')
+    sh('input keyevent WAKEUP'); sh('wm dismiss-keyguard'); sh('dumpsys deviceidle unforce')
+say('crashes', sh('logcat -d -b crash')[-1500:]); say(sh("logcat -d | grep -E ' Adhan *:|AudioHardening|AlarmManager.*korrasti|Killing.*korrasti|Start proc.*korrasti|ForegroundService.*korrasti|Background start' | tail -60"))

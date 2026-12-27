@@ -16,6 +16,9 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.VolumeProvider
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -126,6 +129,7 @@ object Adhan {
 
     fun ring(c: Context, at: Long) {
         val call = calls(c).firstOrNull { it.getLong("at") == at }
+        Log.i(TAG, "ring ${call?.optString("key")}, late by ${System.currentTimeMillis() - at} ms")
         armNext(c, maxOf(at, System.currentTimeMillis()))
         if (call == null || !c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return
         channels(c)
@@ -231,7 +235,10 @@ class AdhanService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var startedAt = 0L
 
-    /** Any volume button silences it, as with a ringing phone. */
+    /** Any volume button silences it, as with a ringing phone: they come here while it sounds. */
+    private var buttons: MediaSession? = null
+
+    /** The same, for phones that change the volume themselves without asking the session. */
     private val volumeKeys = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val now = i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
@@ -258,7 +265,10 @@ class AdhanService : Service() {
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(Adhan.sound)
             // A call came in, or something else started playing.
-            .setOnAudioFocusChangeListener({ if (it < 0) stopSelf() }, main)
+            .setOnAudioFocusChangeListener({
+                Log.i(TAG, "focus $it")
+                if (it < 0) stopSelf()
+            }, main)
             .build()
         if (p == null || audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
             p?.release()
@@ -287,6 +297,15 @@ class AdhanService : Service() {
         } else {
             registerReceiver(volumeKeys, filter)
         }
+        buttons = MediaSession(this, "adhan").apply {
+            setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 2, 1) {
+                override fun onAdjustVolume(direction: Int) {
+                    if (direction != 0) stopSelf()
+                }
+            })
+            setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0L, 1f).build())
+            isActive = true
+        }
         Adhan.sounding = c.optString("key")
         return START_NOT_STICKY
     }
@@ -305,6 +324,8 @@ class AdhanService : Service() {
         p.release()
         focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         focus = null
+        buttons?.release()
+        buttons = null
         unregisterReceiver(volumeKeys)
     }
 
