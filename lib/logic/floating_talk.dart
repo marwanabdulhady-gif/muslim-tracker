@@ -83,3 +83,36 @@ List<String> askLines(String key, {required String what, required String name, r
       for (final s in switch (key) { 'azkar_morning' => morningAzkarAsks, 'azkar_evening' => eveningAzkarAsks, 'quran' => quranAsks, _ => prayerAsks })
         s.named(name).of(lang, her: her).replaceAll('{p}', what),
     ];
+
+/// What the coach says by the moment, written by the phone itself since the
+/// minutes change: {p} is the prayer, {q} what comes after it, {t} the time
+/// left, {c} cups of {g}. The phone knows them by these names (FloatingMoment.kt).
+const momentLines = {
+  'say_adhan': Say('{p} أذّن{n}. نتوضّى ونصلّي؟', 'It’s time for {p}{n}. Shall we make wudu and pray?'),
+  'say_left': Say('لسه فاضل {t} على {q}', '{t} left until {q}'),
+  'say_urgent': Say('فاضل {t} على {q}{n}. قوم دلوقتي وتلحق {p}.', '{t} left until {q}{n}. Get up now and you’ll make {p}.',
+      'فاضل {t} على {q}{n}. قومي دلوقتي وتلحقي {p}.'),
+  'say_urgent_firm': Say('هز طولك يا وحش! فاضل {t} على {q}. قوم اتوضّى وصلّي {p} حالًا.', 'Up, champ! {t} left until {q}. Make wudu and pray {p} right now.',
+      'يلا يا قمر! فاضل {t} على {q}. قومي اتوضّي وصلّي {p} حالًا.'),
+  'say_after': Say('تقبّل الله{n}. أذكار بعد الصلاة؟', 'May Allah accept it{n}. The adhkar after prayer?'),
+  'say_all': Say('ما شاء الله{n}! صلواتك الخمسة كملت النهارده.', 'Ma sha Allah{n}! All five of today’s prayers are done.'),
+  'say_late': Say('{p} لسه مش مكتوبة في يومك{n}. صلّيتها؟', '{p} isn’t written in your day yet{n}. Did you pray it?'),
+  'say_late_quran': Say('ورد امبارح فاتك{n}. نعوّضه قبل الضهر؟', 'Yesterday’s Quran slipped by{n}. Shall we make up for it before noon?', 'ورد امبارح فاتك{n}. نعوّضه قبل الضهر؟'),
+  'say_margin': Say('كتبتها في الهامش{n}. تقضيها وقت ما تقدر، وأنا معاك.', 'It’s in the margin{n}. Make it up when you can, I’m with you.',
+      'كتبتها في الهامش{n}. تقضيها وقت ما تقدري، وأنا معاكِ.'),
+  'say_kept': Say('اتكتبت في يومك{n}. ربنا يتقبّل.', 'Written in your day{n}. May Allah accept it.'),
+  'say_water': Say('كوباية مية{n}؟ شربت {c} من {g}.', 'A cup of water{n}? You’ve had {c} of {g}.', 'كوباية مية{n}؟ شربتِ {c} من {g}.'),
+  'say_drunk': Say('بالهنا{n}! كده {c} من {g}.', 'Enjoy{n}! That makes {c} of {g}.'),
+  'say_night': Say('الوقت اتأخر{n}. أذكار النوم وننام؟', 'It’s late{n}. The sleep adhkar, and then to bed?'),
+  'say_light': Say('الأيام دي خفيفة{n}، والحبل متصل. خطوة صغيرة تكفي.', 'These are light days{n}, and the thread still holds. One small step is enough.'),
+  'say_rest': Say('ذكر خفيف{n}، أو نقعد نحكي شوية؟', 'A little dhikr{n}, or shall we sit and talk?'),
+  'say_idle': Say('إزيك{n}؟ بتعمل إيه دلوقتي؟', 'How are you{n}? What are you up to?', 'إزيك{n}؟ بتعملي إيه دلوقتي؟'),
+  'say_menu': Say('أنا معاك{n}. نعمل إيه؟', 'I’m here{n}. What shall we do?', 'أنا معاكِ{n}. نعمل إيه؟'),
+  'say_dhikr': Say('اضغط مع كل تسبيحة', 'Tap with each one', 'اضغطي مع كل تسبيحة'),
+  'say_asleep': Say('هنام شوية{n}. لو احتجتني صحّيني.', 'I’ll nap for a while{n}. Wake me if you need me.', 'هنام شوية{n}. لو احتجتيني صحّيني.'),
+  // «تعوّذ»: four small steps, one at a time
+  'calm_1': Say('قول: أعوذ بالله من الشيطان الرجيم.', 'Say: a‘udhu billahi min ash-shaytan ir-rajim.', 'قولي: أعوذ بالله من الشيطان الرجيم.'),
+  'calm_2': Say('غيّر مكانك. لو واقف، اقعد.', 'Change your place. If you’re standing, sit down.', 'غيّري مكانك. لو واقفة، اقعدي.'),
+  'calm_3': Say('اغسل وشك بمية باردة، على مهلك.', 'Wash your face with cool water, slowly.', 'اغسلي وشك بمية باردة، على مهلك.'),
+  'calm_4': Say('خد 3 أنفاس بالراحة، وابدأ حاجة بسيطة بإيدك.', 'Take 3 slow breaths, then start something small with your hands.', 'خدي 3 أنفاس بالراحة، وابدئي حاجة بسيطة بإيدك.'),
+};

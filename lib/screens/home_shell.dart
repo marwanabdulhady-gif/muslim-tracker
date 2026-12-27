@@ -13,6 +13,7 @@ import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
+import '../logic/floating_move.dart';
 import '../logic/adhan_plan.dart';
 import '../providers/adhan_provider.dart';
 import '../services/adhan.dart';
@@ -214,7 +215,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('corner:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
@@ -236,6 +237,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         final room = ref.read(userRoleProvider) != UserRole.child;
         ref.read(dayListProvider.notifier).state = !room;
         if (room && !ref.read(restingProvider)) ref.read(roomPageProvider.notifier).state = 'prayer';
+        setState(() => _index = 0);
+      // corner:water, ...: that corner of the room, from the coach over other apps
+      case _ when about.startsWith('corner:'):
+        openToday(ref);
+        final corner = about.substring(7), room = ref.read(userRoleProvider) != UserRole.child;
+        ref.read(dayListProvider.notifier).state = !room;
+        if (room && !(ref.read(restingProvider) && const {'prayer', 'quran'}.contains(corner))) ref.read(roomPageProvider.notifier).state = corner;
         setState(() => _index = 0);
       case 'meeting':
         openToday(ref);
@@ -444,6 +452,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(floatingMoveProvider, (_, __) => _scheduleReminders());
     ref.listen(hifzProvider, (_, __) => _scheduleReminders());
     // an undo belongs to the page it was offered on
     ref.listen(currentDateProvider, (a, b) {
