@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/crayon.dart';
 import '../../data/docs/expenses.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
@@ -153,10 +154,7 @@ class _MonthBar extends StatelessWidget {
           style: context.text.bodyMedium?.copyWith(color: over ? c : p.muted),
         ),
         const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(value: r, minHeight: 8, color: c, backgroundColor: p.border.withValues(alpha: 0.4)),
-        ),
+        CrayonBar(value: r, color: c),
       ],
     );
   }
@@ -610,7 +608,6 @@ class SpendingSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final doc = ref.watch(expensesProvider);
     final keys = days.map(dayKey).toList();
     final total = doc.totalIn(keys);
@@ -634,15 +631,7 @@ class SpendingSummary extends ConsumerWidget {
                 SizedBox(width: 28, child: Text(expenseCategory(e.key).emoji, style: const TextStyle(fontSize: 18))),
                 SizedBox(width: 90, child: Text(catLabel(e.key, l10n), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: LinearProgressIndicator(
-                      value: e.value / total,
-                      minHeight: 8,
-                      color: e.key == 'charity' ? CategoryColors.prayer : moneyColor,
-                      backgroundColor: p.border.withValues(alpha: 0.35),
-                    ),
-                  ),
+                  child: CrayonBar(value: e.value / total, color: e.key == 'charity' ? CategoryColors.prayer : moneyColor),
                 ),
                 const SizedBox(width: 8),
                 Text(money(e.value), style: context.text.labelLarge),

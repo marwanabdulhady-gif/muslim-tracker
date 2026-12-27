@@ -10,6 +10,7 @@ import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
+import '../logic/room_look.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
 import 'preferences_provider.dart';
@@ -156,7 +157,14 @@ final showNoteProvider = StateProvider<int>((ref) => 0);
 
 /// How the user dressed the coach.
 class CoachLookNotifier extends StateNotifier<CoachLook> {
-  CoachLookNotifier() : super(CoachLook.decode(Hive.box('settings').get('coachLook', defaultValue: '') as String));
+  CoachLookNotifier([RoomLook room = RoomLook.korrasti]) : super(_load(room));
+
+  /// Until the user dresses the coach, it wears what goes with the room.
+  static CoachLook _load(RoomLook room) => switch (Hive.box('settings').get('coachLook')) {
+        final String saved => CoachLook.decode(saved),
+        // a white thobe, and the turban with yellow needlework
+        _ => room.roshan ? const CoachLook(person: 0, head: 1, headColor: 1) : const CoachLook(),
+      };
 
   void set(CoachLook look) {
     state = look;
@@ -164,7 +172,7 @@ class CoachLookNotifier extends StateNotifier<CoachLook> {
   }
 }
 
-final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier());
+final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier(ref.watch(roomLookProvider)));
 
 /// How the coach speaks Arabic: Egyptian until the user picks another.
 class CoachDialectNotifier extends StateNotifier<Dialect> {

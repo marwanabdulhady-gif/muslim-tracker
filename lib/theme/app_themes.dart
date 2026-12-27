@@ -3,6 +3,7 @@ import '../logic/seasonal_resolver.dart';
 import '../models/user_role.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
+import '../widgets/ui/crayon.dart';
 import '../widgets/ui/page_curl.dart';
 import 'seasonal_palettes.dart';
 
@@ -273,7 +274,7 @@ class AppThemes {
           // Grandmother test: every filled button ≥48dp tall.
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+          shape: const HandCut(),
           textStyle: textTheme.titleMedium,
         ),
       ),
@@ -283,6 +284,7 @@ class AppThemes {
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           side: BorderSide(color: p.border),
+          shape: const HandCut(),
           textStyle: textTheme.titleSmall,
         ),
       ),
