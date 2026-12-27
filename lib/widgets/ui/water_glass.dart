@@ -33,11 +33,11 @@ class _WaterGlassState extends State<WaterGlass> with FlipbookState {
       tween: Tween(end: widget.level.clamp(0.0, 1.0)),
       duration: AppMotion.slow,
       curve: AppMotion.emphasized,
-      builder: (context, level, _) => AnimatedBuilder(
-        animation: page,
-        builder: (context, _) => CustomPaint(
+      builder: (context, level, _) => RepaintBoundary(
+        child: FlipPaint(
+          page: page,
           size: Size(widget.width, widget.height),
-          painter: _GlassPainter(level, page.value % _pages / _pages, widget.color),
+          painter: () => _GlassPainter(level, page.value % _pages / _pages, widget.color),
         ),
       ),
     );

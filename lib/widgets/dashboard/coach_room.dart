@@ -378,11 +378,11 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
         : Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: page,
-                  builder: (context, _) {
+                child: FlipPaint(
+                  page: page,
+                  painter: () {
                     final p = _loved == null ? null : (page.value - _loved!) / _purr;
-                    return CustomPaint(painter: roomSheepPainter(widget.around, still ? 12 : page.value, loved: p == null || p > 1 ? null : p));
+                    return roomSheepPainter(widget.around, still ? 12 : page.value, loved: p == null || p > 1 ? null : p);
                   },
                 ),
               ),
@@ -414,11 +414,9 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
               ),
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: page,
-                    builder: (context, _) => CustomPaint(
-                      painter: RoomLifePainter(sheep: false, petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
-                    ),
+                  child: FlipPaint(
+                    page: page,
+                    painter: () => RoomLifePainter(sheep: false, petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
                   ),
                 ),
               ),

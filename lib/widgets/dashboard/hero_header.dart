@@ -233,8 +233,8 @@ class _StarRing extends StatelessWidget {
       ),
     );
     if (score.progress >= 1) {
-      ring = Flip(
-        builder: (context, page, child) => Transform.rotate(angle: 0.063 * math.sin(page / 9 * math.pi), child: child),
+      ring = FlipMove(
+        move: (page) => Matrix4.rotationZ(0.063 * math.sin(page / 9 * math.pi)),
         child: ring,
       );
     }

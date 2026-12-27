@@ -273,7 +273,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   Widget build(BuildContext context) {
     // a small phone with the keyboard open needs the room for writing
     if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox(width: double.infinity);
-    final around = ref.watch(ambienceProvider), light = around.light;
+    final around = ref.watch(ambienceProvider), light = around.light, still = _still;
     final data = ref.watch(dailyEntryProvider), now = currentTime(ref);
     final prayers = data.prayerStatus;
     final fards = [for (final k in fardPrayers) prayers[k]?.fard == true];
@@ -335,11 +335,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                       ),
                       Positioned.fill(
                         child: RepaintBoundary(
-                          child: AnimatedBuilder(
-                            animation: page,
-                            builder: (context, _) {
+                          child: FlipPaint(
+                            page: page,
+                            painter: () {
                               final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return CustomPaint(painter: RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
+                              return RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: still ? 12 : page.value);
                             },
                           ),
                         ),

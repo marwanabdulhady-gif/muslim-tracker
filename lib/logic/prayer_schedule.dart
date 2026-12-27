@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:adhan/adhan.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/cities.dart';
@@ -90,10 +93,30 @@ List<(String, DateTime)> prayersComingIn(PrayerSchedule s, DateTime now, Set<Str
         if (!logged.contains(k) && s.timeOf(k)!.isAfter(now)) (k, s.timeOf(k)!),
     ];
 
-/// Ticks every 30 seconds so countdowns and "missed" states stay fresh.
-final nowProvider = StreamProvider<DateTime>((ref) async* {
-  yield DateTime.now();
-  yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
+/// Ticks every 30 seconds so countdowns and "missed" states stay fresh. It
+/// stops while the app isn't on the screen, where the floating coach would
+/// otherwise keep it going all day, and has the time right on coming back.
+final nowProvider = StreamProvider<DateTime>((ref) {
+  final out = StreamController<DateTime>();
+  Timer? tick;
+  void go() {
+    out.add(DateTime.now());
+    tick ??= Timer.periodic(const Duration(seconds: 30), (_) => out.add(DateTime.now()));
+  }
+
+  void stop() {
+    tick?.cancel();
+    tick = null;
+  }
+
+  final life = AppLifecycleListener(onHide: stop, onShow: go);
+  ref.onDispose(() {
+    life.dispose();
+    stop();
+    out.close();
+  });
+  go();
+  return out.stream;
 });
 
 /// The hour the app goes by, there from the first frame.
