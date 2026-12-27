@@ -266,7 +266,7 @@ class AdhanService : Service() {
             .setAudioAttributes(Adhan.sound)
             // A call came in, or something else started playing.
             .setOnAudioFocusChangeListener({
-                Log.i(TAG, "focus $it")
+                Log.i("Adhan", "focus $it")
                 if (it < 0) stopSelf()
             }, main)
             .build()
@@ -298,7 +298,7 @@ class AdhanService : Service() {
             registerReceiver(volumeKeys, filter)
         }
         buttons = MediaSession(this, "adhan").apply {
-            setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 2, 1) {
+            setPlaybackToRemote(object : VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 2, 1) {
                 override fun onAdjustVolume(direction: Int) {
                     if (direction != 0) stopSelf()
                 }
