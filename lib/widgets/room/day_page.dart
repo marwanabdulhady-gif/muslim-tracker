@@ -36,6 +36,8 @@ import 'notebook.dart';
 import 'page_marks.dart';
 import 'view_switch.dart';
 import 'day_verse.dart';
+import '../companion/photos.dart' show addDayPhoto;
+import '../../services/photos/photo_store.dart' show photosSupportedProvider;
 import '../../screens/ideas_screen.dart' show IdeaDoor;
 
 const _marks = {
@@ -188,8 +190,6 @@ class _DayPageState extends ConsumerState<DayPage> {
             if (says.answers.isNotEmpty) Wrap(spacing: 6, children: [for (final (label, act) in says.answers) InkWord(label, small: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: act)]),
           ],
           for (final l in lines) _Line(l, key: ValueKey(l.id), fresh: l.id == _fresh, onRub: () => _rub(l), onPick: (p) => answerLine(ref, l10n, l, p, turn: _turn++), onAsk: () => _ask(l.said), onGrown: _toEnd),
-          if (widget.onJournal case final open?)
-            Padding(padding: const EdgeInsets.only(top: 10), child: Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('journalOpen'), small: true, patch: const Color(0xFFD9A05B), onTap: open))),
         ])),
       ),
       Padding(
@@ -219,6 +219,7 @@ class _DayPageState extends ConsumerState<DayPage> {
                     ),
                   ),
                 ),
+                if (ref.watch(photosSupportedProvider)) _Tap(label: l10n.get('momentsPhoto'), onTap: () => addDayPhoto(context, ref), child: Doodle(Icons.photo_camera_outlined, size: 28, color: context.pencil)),
                 if (speechSupported) _Tap(label: l10n.get('talk'), onTap: _listening ? null : _listen, child: PageMark.mic()),
                 ValueListenableBuilder(
                   valueListenable: _input,
