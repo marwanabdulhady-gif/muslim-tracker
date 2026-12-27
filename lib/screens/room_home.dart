@@ -76,7 +76,7 @@ class RoomHome extends ConsumerStatefulWidget {
 
 class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMixin, FlipbookState {
   static const _whole = Offset(184, 166), _close = 1.85, _around = 1.9, _coach = 112.0;
-  static final _spot = roomAt(6.0, 4.0); // where the coach is when nothing's going on
+  static final _spot = roomAt(3.9, 6.0); // where the coach is when nothing's going on
 
   late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
   late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 850)); // of the head: 0 the window, 1 the room
@@ -571,7 +571,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   /// A thing's name, written beside it; at the edge while it's out of sight.
   Widget _name(Size size, Offset at, String name, VoidCallback onTap, {bool next = false}) => Positioned(
-        left: at.dx.clamp(46.0, size.width - 46) - 90,
+        left: at.dx.clamp(20.0 + name.length * 4.5, size.width - 20 - name.length * 4.5) - 90,
         top: at.dy - 24,
         width: 180,
         height: 48,
