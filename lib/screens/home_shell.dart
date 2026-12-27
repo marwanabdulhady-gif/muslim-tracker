@@ -25,6 +25,8 @@ import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
+import '../logic/period_summary.dart' show Period;
+import '../widgets/periods/period_views.dart' show periodProvider;
 import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/photos.dart';
@@ -433,7 +435,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             ),
           ),
           const Positioned.fill(child: PageAir()),
-          if (_index == 0 && list && grown)
+          // the day's page has its own way back, in the row of its looks
+          if (_index == 0 && list && grown && ref.watch(periodProvider) != Period.day)
             PositionedDirectional(
               start: AppSpace.page,
               bottom: below + 2,
