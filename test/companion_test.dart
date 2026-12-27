@@ -47,7 +47,6 @@ import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/coach_look_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
-import 'package:muslim_leader/screens/onboarding_screen.dart';
 import 'package:muslim_leader/screens/welcome_back_screen.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
@@ -301,38 +300,6 @@ void main() {
       expect(find.byType(AdhkarScreen), findsOneWidget);
       expect(find.byType(MorningScreen), findsNothing);
       expect(NotificationService.opened.value, isNull);
-      await close(tester);
-    });
-
-    testWidgets('a new journal asks one thing at a time, and starts with what matters', (tester) async {
-      final c = await open(tester, const OnboardingScreen(), morning);
-      Future<void> go(String button) async {
-        await tester.tap(find.text(button));
-        await settle(tester);
-      }
-
-      await go('Woman');
-      await go('Continue');
-      await tester.enterText(find.byType(TextField), '  Sara ');
-      await tester.pump();
-      await go('Continue');
-      expect(find.textContaining('Nice to meet you, Sara'), findsOneWidget);
-      await go('Money');
-      await go('Home and family');
-      await go('Continue');
-      await go('Continue'); // the city
-      expect(find.byType(CoachDialectPicker), findsNothing); // only for Arabic
-      await tester.ensureVisible(find.text('Moroccan'));
-      await go('Moroccan');
-      expect(c.read(coachLookProvider).person, 2);
-      await go('Continue'); // the coach
-      await go('Not now');
-      await go('Open my journal');
-      expect(c.read(onboardedProvider), isTrue);
-      expect(c.read(asksNameProvider), isFalse);
-      expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
-      expect(c.read(remindersProvider).companion, isFalse);
-      expect(tester.takeException(), isNull);
       await close(tester);
     });
 

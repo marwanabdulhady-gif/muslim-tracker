@@ -66,6 +66,7 @@ class _IllustrationState extends State<Illustration> with SingleTickerProviderSt
     duration: const Duration(milliseconds: 700),
     value: widget.done ? 1 : 0,
   );
+  late final _moves = Listenable.merge([page, _done]);
 
   @override
   void didUpdateWidget(covariant Illustration old) {
@@ -77,6 +78,10 @@ class _IllustrationState extends State<Illustration> with SingleTickerProviderSt
 
   @override
   bool get smooth => widget.smooth;
+
+  /// In a small circle a beat moves nothing by as much as a pixel's width.
+  @override
+  int get stride => smooth && widget.size < 60 ? 2 : 1;
 
   /// Drawn like a flip book: about ten pictures a second.
   int get _frames => math.max(1, (widget.period.inMicroseconds / (smooth ? Flipbook.beat : Flipbook.page).inMicroseconds).round());
@@ -92,18 +97,16 @@ class _IllustrationState extends State<Illustration> with SingleTickerProviderSt
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final colors = IlloColors.of(context, widget.color);
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: Listenable.merge([page, _done]),
-        builder: (context, _) => CustomPaint(
-          size: Size.square(widget.size),
-          painter: _IlloPainter(
-            widget.painter,
-            reduce ? (widget.still * _frames).floor() : page.value % _frames,
-            _frames,
-            smooth ? 6 : 2,
-            Curves.easeOutBack.transform(_done.value).clamp(0.0, 1.2),
-            colors,
-          ),
+      child: FlipPaint(
+        page: _moves,
+        size: Size.square(widget.size),
+        painter: () => _IlloPainter(
+          widget.painter,
+          reduce ? (widget.still * _frames).floor() : page.value % _frames,
+          _frames,
+          smooth ? 6 : 2,
+          Curves.easeOutBack.transform(_done.value).clamp(0.0, 1.2),
+          colors,
         ),
       ),
     );

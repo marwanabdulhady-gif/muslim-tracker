@@ -13,6 +13,7 @@ import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_schedule.dart';
+import '../logic/reminder_plan.dart';
 import '../logic/habit_reminders.dart';
 import '../logic/seasonal_resolver.dart';
 import '../models/daily_entry.dart';
@@ -23,6 +24,16 @@ import 'package:hive_flutter/hive_flutter.dart';
 /// A small habit to remind of. [call] is null when it isn't named on a locked
 /// phone.
 typedef HabitCall = ({String id, Say? call, int from});
+
+typedef _Schedule = Future<void> Function({
+  required int id,
+  required String? title,
+  required String? body,
+  required tz.TZDateTime scheduledDate,
+  required AndroidScheduleMode androidScheduleMode,
+  required NotificationDetails notificationDetails,
+  String? payload,
+});
 
 /// Local reminders built from the offline prayer times:
 ///  • "Did you pray Asr?" 20 min after the adhan — only if not logged yet
@@ -35,6 +46,7 @@ typedef HabitCall = ({String id, Say? call, int from});
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+  static final _plan = ReminderPlan(clear: _plugin.cancelAll, cancel: (id) => _plugin.cancel(id: id));
 
   /// What the tapped notification is about: 'morning', 'talk', 'step:' and a
   /// suggestion's id, 'azkar_morning', 'azkar_evening', 'azkar_sleep', or [less] when its
@@ -120,7 +132,7 @@ class NotificationService {
   static Future<void> cancelAll() async {
     if (!supported) return;
     await init();
-    if (_ready) await _plugin.cancelAll();
+    if (_ready) await _plan.empty();
   }
 
   static Future<void> reschedule({
@@ -156,15 +168,39 @@ class NotificationService {
       return SeasonalResolver.isFastingTime(t, fajr: s.fajr, maghrib: s.maghrib, offsetDays: hijriOffset);
     }
 
+    final wanted = <int, PlannedReminder>{};
+    Future<void> plan({
+      required int id,
+      required String? title,
+      required String? body,
+      required tz.TZDateTime scheduledDate,
+      required AndroidScheduleMode androidScheduleMode,
+      required NotificationDetails notificationDetails,
+      String? payload,
+    }) async {
+      final android = notificationDetails.android;
+      wanted[id] = (
+        same: [title, body, scheduledDate.millisecondsSinceEpoch, androidScheduleMode.name, payload, android?.channelId, android?.channelName, for (final a in android?.actions ?? const <AndroidNotificationAction>[]) a.title].join('\n'),
+        set: () => _plugin.zonedSchedule(
+              id: id,
+              title: title,
+              body: body,
+              scheduledDate: scheduledDate,
+              androidScheduleMode: androidScheduleMode,
+              notificationDetails: notificationDetails,
+              payload: payload,
+            ),
+      );
+    }
+
     try {
-      await _plugin.cancelAll();
-      await _scheduleAiNudge();
+      await _scheduleAiNudge(plan);
       final l10n = AppLocalizations(Locale(lang));
       final now = DateTime.now();
       // An hour before. Who and where stay off the lock screen.
       final soon = [for (final m in meetings) m.subtract(const Duration(hours: 1))].where((t) => t.isAfter(now)).take(20);
       for (final (i, t) in soon.indexed) {
-        await _plugin.zonedSchedule(
+        await plan(
           id: 2100 + i,
           title: l10n.get('meetSoon'),
           body: l10n.get('meetSoonBody', her: her),
@@ -180,7 +216,7 @@ class NotificationService {
       final from = DateTime(now.year, now.month, now.day);
       Future<void> small(int id, DateTime when, String title, String body, String channel, String channelName, String opens) async {
         if (!when.isAfter(now)) return;
-        await _plugin.zonedSchedule(
+        await plan(
           id: id,
           title: title,
           body: body,
@@ -230,7 +266,7 @@ class NotificationService {
       Future<void> at(DateTime when, String title, String body, String channel, String channelName, [String? payload, String? lessLabel]) async {
         id++;
         if (!when.isAfter(now)) return;
-        await _plugin.zonedSchedule(
+        await plan(
           id: id,
           title: title,
           body: body,
@@ -262,7 +298,7 @@ class NotificationService {
         final s = PrayerSchedule.of(city, day);
         if (prefs.prayerTime && !resting) {
           for (final (i, (k, t)) in prayersComingIn(s, now, offset == 0 ? loggedToday : const {}).indexed) {
-            await _plugin.zonedSchedule(
+            await plan(
               id: 2400 + offset * 5 + i,
               title: l10n.fmt('prayerInTitle', {'p': l10n.get(k)}),
               body: l10n.fmt('prayerInBody', {'t': DateFormat('h:mm a', lang).format(t)}),
@@ -338,7 +374,7 @@ class NotificationService {
       for (final n in planHabitNudges(prefs, now, today)) {
         if (n.kind == Nudge.water && isFast(n.when)) continue;
         if (role != UserRole.child && lightDays.contains(dayKey(n.when))) continue;
-        await _plugin.zonedSchedule(
+        await plan(
           id: n.id,
           title: n.text.title(lang, her: her),
           body: n.text.body(lang, her: her),
@@ -348,7 +384,9 @@ class NotificationService {
         );
       }
     } catch (e) {
-      debugPrint('Scheduling reminders failed: $e');
+      debugPrint('Planning reminders failed: $e');
+    } finally {
+      await _plan.become(wanted).catchError((Object e) => debugPrint('Scheduling reminders failed: $e'));
     }
   }
 
@@ -365,13 +403,13 @@ class NotificationService {
   }
 
   /// Today's message from the AI coach, if one is waiting (saved by the app).
-  static Future<void> _scheduleAiNudge() async {
+  static Future<void> _scheduleAiNudge(_Schedule schedule) async {
     try {
       final box = Hive.box('settings');
       if (box.get('remindCompanion') == true) return; // the coach already talks through the day
       final at = DateTime.tryParse(box.get('aiNudgeAt', defaultValue: '') as String);
       if (at == null || !at.isAfter(DateTime.now())) return;
-      await _plugin.zonedSchedule(
+      await schedule(
         id: 1999,
         title: box.get('aiNudgeTitle', defaultValue: '') as String,
         body: box.get('aiNudgeBody', defaultValue: '') as String,
@@ -393,7 +431,9 @@ class NotificationService {
     await box.putAll({'aiNudgeAt': at.toIso8601String(), 'aiNudgeTitle': title, 'aiNudgeBody': body});
     if (!supported) return;
     await init();
-    if (_ready) await _scheduleAiNudge();
+    if (!_ready) return;
+    await _scheduleAiNudge(_plugin.zonedSchedule);
+    _plan.add(1999);
   }
 
   /// Shows one nudge right away ("try it").
