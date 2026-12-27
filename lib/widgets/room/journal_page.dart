@@ -98,7 +98,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(journalWritingProvider, _closed);
+    ref.listen<JournalWriting?>(journalWritingProvider, _closed);
     final writing = ref.watch(journalWritingProvider);
     if (writing != null) {
       final key = ValueKey(writing.piece.id);
