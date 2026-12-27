@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/crayon.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
 import '../../logic/voice_audio.dart';
@@ -199,15 +200,7 @@ class _NoteRow extends ConsumerWidget {
                   Text(position == Duration.zero ? clock(note.length) : '${clock(position)} / ${clock(note.length)}', style: small),
                 ]),
                 const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: position.inMilliseconds / note.length.inMilliseconds.clamp(1, 1 << 31),
-                    minHeight: 5,
-                    color: p.pen,
-                    backgroundColor: p.border.withValues(alpha: 0.5),
-                  ),
-                ),
+                CrayonBar(value: position.inMilliseconds / note.length.inMilliseconds.clamp(1, 1 << 31), color: p.pen, height: 9),
               ]),
             ),
             IconButton(

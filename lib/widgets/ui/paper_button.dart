@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
-import '../journal/sketch.dart';
-import 'motion.dart';
 import '../journal/ink_text.dart';
+import 'crayon.dart';
+import 'motion.dart';
 
-/// The app's small button: a pen-drawn box, inked in when [filled].
+/// The app's button: a word written on a patch of crayon. [filled] is the one
+/// to tap first, coloured in; the others are only tinted.
 class PaperButton extends StatelessWidget {
   final String label;
   final Color? color;
@@ -20,15 +21,14 @@ class PaperButton extends StatelessWidget {
       button: true,
       child: TapScale(
         onTap: onTap,
-        child: SketchBorder(
-          color: c,
-          width: 1.8,
-          seed: label.length + 60,
-          fill: filled ? c : c.withValues(alpha: 0.1),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: InkText(
-            label,
-            style: context.text.titleSmall?.copyWith(color: filled ? Colors.white : c, fontWeight: FontWeight.w800, height: 1.25),
+        child: CustomPaint(
+          painter: SwashPainter(filled ? c : c.withValues(alpha: context.isDark ? 0.26 : 0.17), seed: label.length + 60, rtl: Directionality.of(context) == TextDirection.rtl),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: InkText(
+              label,
+              style: context.text.titleSmall?.copyWith(color: filled ? (c.computeLuminance() > 0.45 ? const Color(0xFF22304A) : Colors.white) : c, fontWeight: FontWeight.w800, height: 1.25),
+            ),
           ),
         ),
       ),

@@ -1,0 +1,796 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/page_lines.dart';
+import '../logic/companion.dart' show pleased;
+import '../data/together_lines.dart';
+import '../factories/section_factory.dart';
+import '../l10n/app_localizations.dart';
+import '../logic/ambience.dart';
+import '../logic/companion.dart' show Say;
+import '../logic/day_score.dart' show fardPrayers;
+import '../logic/day_talk.dart' show TalkLine;
+import '../logic/next_step.dart';
+import '../logic/period_summary.dart' show Period;
+import '../logic/prayer_schedule.dart';
+import '../logic/room_map.dart';
+import '../logic/season_life.dart';
+import '../logic/together.dart';
+import '../models/daily_entry.dart';
+import '../providers/app_providers.dart';
+import '../providers/companion_provider.dart';
+import '../providers/next_step_provider.dart';
+import '../services/paper_sounds.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/ai/next_step_card.dart';
+import '../widgets/companion/companion_card.dart' show openToday;
+import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/coach.dart';
+import '../widgets/illustrations/flipbook.dart';
+import '../widgets/illustrations/room.dart';
+import '../widgets/illustrations/sheep_pet.dart';
+import '../widgets/journal/decor.dart' show OnPage;
+import '../widgets/periods/period_views.dart';
+import '../widgets/room/day_page.dart';
+import '../widgets/room/nook_card.dart';
+import '../widgets/room/notebook.dart';
+import '../widgets/room/page_marks.dart';
+import '../widgets/room/pop_up.dart';
+import '../widgets/room/room_beyond.dart';
+import '../widgets/room/window_seat.dart';
+import '../widgets/sky/coach_stage.dart' show answerTo;
+import '../widgets/sky/page_scene.dart';
+import '../widgets/sky/sky_strip.dart' show SkySpeech, coachFigure;
+import '../widgets/ui/motion.dart';
+import 'together_screen.dart';
+
+/// Whether the notebook's cover has been turned since the app started.
+final bookOpenProvider = StateProvider<bool>((ref) => false);
+
+/// Away for longer than this, the user comes back to the seat by the window.
+const awhile = Duration(minutes: 10);
+
+/// Whether today is shown as a list, rather than as the room.
+final dayListProvider = StateProvider<bool>((ref) => false);
+
+/// Where the user is: on the seat by the window with the day's page, at a
+/// corner of the room with its page, or looking around with the notebook down.
+enum _Place { window, corner, around }
+
+/// The home: sitting beside the coach by the window over the garden, with the
+/// notebook open. Its tabs lead to the corners of the room, and the eye goes
+/// along; put down, the room is all around. What is done together is done right
+/// there.
+class RoomHome extends ConsumerStatefulWidget {
+  final VoidCallback onInsights, onSettings;
+  const RoomHome({super.key, required this.onInsights, required this.onSettings});
+
+  @override
+  ConsumerState<RoomHome> createState() => _RoomHomeState();
+}
+
+class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMixin, FlipbookState {
+  static const _whole = Offset(184, 166), _close = 1.85, _around = 1.9, _coach = 112.0;
+  static final _spot = roomAt(3.9, 6.0); // where the coach is when nothing's going on
+
+  late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+  late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 850)); // of the head: 0 the window, 1 the room
+  late final _cam = AnimationController(vsync: this, duration: const Duration(milliseconds: 950), value: 1);
+  late final _walk = AnimationController(vsync: this, value: 1)..addStatusListener((_) => _redraw());
+  late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  _Place _place = _Place.window;
+  Offset _from = _spot, _to = _spot, _lookFrom = _whole, _lookTo = _whole;
+  double _zoomFrom = _around, _zoomTo = _around;
+  RoomNook? _at;
+  String? _page; // the section that's open in the corner
+  bool _wide = false; // the whole section, rather than its short page
+  bool _writing = false;
+  Deed? _with; // being done together now
+  String? _fard; // the prayer it is
+  DateTime _since = DateTime(0), _told = DateTime(0);
+  CoachMood? _now;
+  String? _says;
+  int? _lighting, _petted; // the lantern a spark is flying to; the page the cat was stroked on
+  int _said = 0;
+  final _pen = FocusNode(); // the day's writing line
+  Timer? _opening, _hush, _then;
+
+  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  Offset get _feet => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
+  double get _near => Curves.easeInOutCubic.transform(_cam.value);
+  Offset get _look => Offset.lerp(_lookFrom, _lookTo, _near)!;
+  double get _zoom => _zoomFrom + (_zoomTo - _zoomFrom) * _near;
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  void _run(AnimationController c) => _still ? c.value = 1 : c.forward(from: 0);
+
+  /// Back after a while, it's the seat by the window again.
+  late final AppLifecycleListener _life;
+  DateTime? _gone;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(
+      onHide: () => _gone = DateTime.now(),
+      onShow: () {
+        if (_gone != null && _with == null && DateTime.now().difference(_gone!) > awhile) _sit();
+      },
+    );
+    if (ref.read(bookOpenProvider)) _cover.value = 1;
+    _cover.addListener(() {
+      if (_cover.value > 0.45 && !ref.read(bookOpenProvider)) {
+        ref.read(bookOpenProvider.notifier).state = true;
+        _redraw();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!DateUtils.isSameDay(ref.read(currentDateProvider), ref.read(timeProvider))) openToday(ref);
+      setPeriod(ref, Period.day);
+      scheduleCoachNote(ref, AppLocalizations.of(context));
+    });
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    _pen.dispose();
+    if (_with != null) Flipbook.leave();
+    for (final t in [_opening, _hush, _then]) {
+      t?.cancel();
+    }
+    for (final c in [_cover, _turn, _cam, _walk, _fly]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _open() {
+    _opening?.cancel();
+    if (!mounted || _cover.value > 0) return;
+    if (!_still) PaperSounds.play(PaperSound.page);
+    _run(_cover);
+  }
+
+  // ------------------------------------------------------- what the coach says
+
+  /// On the day's page: the answer to what was just done, a question of its
+  /// own, or the next thing to do.
+  PageSays? _pageSays(AppLocalizations l10n) {
+    if (_says case final said?) return (text: said, answers: const []);
+    final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
+    if (!DateUtils.isSameDay(ref.watch(currentDateProvider), ref.watch(timeProvider))) return null;
+    if (ref.watch(asksNameProvider)) return (text: l10n.get('companionAskName', her: her), answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
+    if (ref.watch(openingProvider)?.of(lang, her: her) case final line?) return (text: line, answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
+    final step = ref.watch(nextStepsProvider).firstOrNull;
+    if (step == null) return null;
+    final text = stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name);
+    final act = step.lead ?? step.action;
+    return (
+      text: text,
+      answers: [
+        if (act != null) (l10n.get(act.label, her: her), () => _follow(step)),
+        (l10n.get(act == null ? 'nsOk' : 'nsLater'), () => ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now())),
+      ]
+    );
+  }
+
+  /// Goes to what a suggestion is about.
+  void _follow(NextStep step) {
+    final page = pageOfStep(step);
+    if (page != null && _sections().any((s) => s.id == page)) return _go(RoomNook.of(page), page);
+    if ((step.lead ?? step.action) case final action?) runStep(context, ref, step, instead: action);
+  }
+
+  void _say(String? text, CoachMood mood, {Duration hold = const Duration(milliseconds: 6500)}) {
+    if (!mounted) return;
+    setState(() {
+      _says = text;
+      _now = mood;
+    });
+    _hush?.cancel();
+    _hush = Timer(hold, () {
+      if (mounted) setState(() => _says = _now = null);
+    });
+  }
+
+  void _act(CoachMood mood, [List<Say>? lines]) => _say(lines == null ? null : PageSceneState.line(ref, lines, _said++), mood);
+
+  void _recorded(DailyEntry? before, DailyEntry after) {
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    if (before != null && before.id == after.id && _place != _Place.window) {
+      final lit = fardPrayers.indexWhere((k) => after.prayerStatus[k]?.fard == true && before.prayerStatus[k]?.fard != true);
+      if (lit >= 0 && !_still) {
+        setState(() => _lighting = lit);
+        _fly.forward(from: 0).then((_) {
+          if (mounted) setState(() => _lighting = null);
+        });
+      }
+    }
+    final answer = answerTo(ref, before, after, turn: _said);
+    if (answer == null) return;
+    // what was written on the page is answered under it
+    scheduleMicrotask(() {
+      if (DateTime.now().difference(_told) > const Duration(milliseconds: 600)) _act(answer.mood, answer.lines);
+    });
+  }
+
+  void _heard(TalkLine line) {
+    _told = DateTime.now();
+    // whatever it had asked is answered by now
+    if (ref.read(noteVisitProvider) case final visit?) {
+      ref.read(talkNowProvider.notifier).state = false;
+      ref.read(visitsProvider.notifier).close(visit, _told);
+    }
+    _say(null, line.mood == '😔' ? CoachMood.hug : (line.question ? CoachMood.think : CoachMood.happy), hold: const Duration(seconds: 5));
+  }
+
+  // -------------------------------------------------------- around the room
+
+  /// Turns to the window or the room, and moves the eye there.
+  void _move(_Place place, {RoomNook? at, String? page}) {
+    _then?.cancel();
+    if (_with != null) _leave();
+    HapticFeedback.selectionClick();
+    PaperSounds.play(PaperSound.page);
+    FocusScope.of(context).unfocus();
+    if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
+    final look = _look, zoom = _zoom, feet = _feet, wasAway = _place == _Place.window;
+    setState(() {
+      _place = place;
+      _at = at;
+      _page = page;
+      _wide = at == RoomNook.rug && (page ?? 'prayer') == 'prayer' && ref.read(ambienceProvider).resting; // days of rest have their own page there
+      _says = _now = null;
+      if (place == _Place.window) return;
+      _lookFrom = look;
+      _zoomFrom = zoom;
+      _lookTo = at?.look ?? _whole;
+      _zoomTo = at == null ? _around : _close;
+      _from = feet;
+      _to = at?.feet ?? _spot;
+    });
+    if (place == _Place.window) {
+      _still ? _turn.value = 0 : _turn.reverse();
+      return;
+    }
+    _still ? _turn.value = 1 : _turn.forward();
+    wasAway || _still ? _cam.value = 1 : _cam.forward(from: 0);
+    if (_still) {
+      _walk.value = 1;
+    } else {
+      _walk.duration = Duration(milliseconds: (450 + (_to - _from).distance * 8).round());
+      _walk.forward(from: 0);
+    }
+  }
+
+  void _sit() => _place == _Place.window ? null : _move(_Place.window);
+
+  void _go(RoomNook to, [String? page]) {
+    if (to != _at) return _move(_Place.corner, at: to, page: page);
+    if (page != null) setState(() => _page = page);
+  }
+
+  void _tab(String id) {
+    if (id == 'day') {
+      if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
+      return _sit();
+    }
+    if (id == 'room') return _place == _Place.around ? null : _move(_Place.around);
+    _go(RoomNook.values.byName(id));
+  }
+
+  /// One step back, towards the seat by the window.
+  void _back() {
+    if (_with != null) return _leave();
+    if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
+    if (_place != _Place.window) return _sit();
+    setPeriod(ref, Period.day);
+  }
+
+  void _raise() {
+    if (_place == _Place.around) return _sit();
+    if (_place == _Place.corner && _with == null) setState(() => _wide = true);
+  }
+
+  void _lower() {
+    if (_writing) return FocusScope.of(context).unfocus();
+    if (_wide) return setState(() => _wide = false);
+    if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
+    if (_place != _Place.around && _with == null) _move(_Place.around);
+  }
+
+  /// Does it with the user, here.
+  void _begin(Deed deed) {
+    final fard = ref.read(scheduleProvider).currentFard(ref.read(timeProvider));
+    if (deed == Deed.water || deed == Deed.iftar) {
+      TogetherScreen.open(context, ref, deed);
+      return;
+    }
+    if (deed == Deed.prayer && fard == null) return;
+    if (_with == null) Flipbook.stay(); // nobody touches the phone meanwhile
+    _hush?.cancel();
+    setState(() {
+      _with = deed;
+      _fard = fard;
+      _since = DateTime.now();
+      _wide = false;
+      _says = _now = null;
+    });
+  }
+
+  void _leave({bool done = false}) {
+    final deed = _with;
+    if (deed == null) return;
+    Flipbook.leave();
+    setState(() => _with = null);
+    if (done) TogetherScreen.record(context, ref, deed, DateTime.now().difference(_since), fard: _fard);
+  }
+
+  void _tapped(Offset at, List<SectionDef> sections) {
+    if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 40, height: 28).contains(at)) {
+      HapticFeedback.lightImpact();
+      return setState(() => _petted = page.value);
+    }
+    if (_with != null) return;
+    if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
+    if (_window.contains(at)) return _sit();
+    final near = [
+      for (final n in RoomNook.values)
+        if (n.hit.contains(at) && sections.any((s) => RoomNook.of(s.id) == n)) n
+    ]..sort((a, b) => (a.hit.center - at).distance.compareTo((b.hit.center - at).distance));
+    if (near.isNotEmpty) _go(near.first);
+  }
+
+  static const _window = Rect.fromLTRB(205, 30, 262, 95);
+
+  /// The coach, tapped, says something of the place or the season.
+  void _greet() {
+    HapticFeedback.lightImpact();
+    final around = ref.read(ambienceProvider), season = seasonSays(around), about = pageLines[_page ?? ''] ?? anyPageLines;
+    final moods = around.resting ? const [CoachMood.flower, CoachMood.cat, CoachMood.hug] : const [CoachMood.happy, CoachMood.wave, CoachMood.cat];
+    _act(moods[_said % 3], season.isNotEmpty && _said.isOdd ? season : about);
+  }
+
+  /// What the coach says on a corner's page, a different line each day.
+  String _about(String page, Ambience around) => PageSceneState.line(ref, pageLines[page] ?? anyPageLines, ref.read(currentDateProvider).day);
+
+  List<SectionDef> _sections() => SectionFactoryProvider.getFactory(ref.read(userRoleProvider)).sections(context, ref, ref.read(dailyEntryProvider));
+
+  // ------------------------------------------------------------- the page
+
+  static const _colors = {
+    RoomNook.rug: Color(0xFFA9CDB6),
+    RoomNook.shelves: Color(0xFFE7A79B),
+    RoomNook.desk: Color(0xFFCDB6DA),
+    RoomNook.counter: Color(0xFFA8CBE0),
+    RoomNook.seat: Color(0xFFF0B8C4),
+    RoomNook.mat: Color(0xFFB9D08B),
+    RoomNook.middle: Color(0xFFE8C39A),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(dailyEntryProvider, _recorded);
+    if (_cover.value == 0 && _opening == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _opening = Timer(const Duration(milliseconds: 450), () {
+        _opening = null;
+        // a page may have come over it meanwhile: it opens once that's closed
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) _open();
+      });
+    }
+    final l10n = AppLocalizations.of(context), data = ref.watch(dailyEntryProvider), period = ref.watch(periodProvider);
+    final sections = SectionFactoryProvider.getFactory(ref.watch(userRoleProvider)).sections(context, ref, data);
+    final step = ref.watch(nextStepsProvider).firstOrNull, next = step == null ? null : pageOfStep(step);
+    final here = [for (final s in sections) if (_at != null && RoomNook.of(s.id) == _at) s];
+    final open = here.where((s) => s.id == _page).firstOrNull ?? here.firstOrNull;
+    final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
+    final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
+    final long = _place == _Place.window && period != Period.day;
+    final large = MediaQuery.textScalerOf(context).scale(1);
+    return PopScope(
+      canPop: _place == _Place.window && !long,
+      onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
+      child: LayoutBuilder(builder: (context, box) {
+        final size = box.biggest;
+        // a small page or large writing needs more of the screen
+        final base = math.min(size.height - top - 60, size.height * (0.56 + 0.12 * (large - 1).clamp(0.0, 1.0) + (size.height < 640 ? 0.08 : 0)));
+        final high = !opened
+            ? 0.0
+            : _writing && _place == _Place.window
+                ? math.max(base, size.height - top - 110)
+                : switch (_place) {
+                    _Place.around => 58.0 + below,
+                    _ when long || (_wide && _with == null) => size.height * 0.88 - top * 0.5,
+                    _ => base,
+                  };
+        final room = _room(context, data, sections, around, open?.id);
+        final tabs = [
+          PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
+          PageTab('room', l10n.get('deskRoom'), const Color(0xFFE6D3A8)),
+          for (final n in nooks) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
+        ];
+        final page = _content(context, l10n, here, open, around, long, below);
+        return ClipRect(
+          child: TweenAnimationBuilder(
+            tween: Tween(end: high),
+            // put down only once the head has turned: there's nothing to see below the seat
+            duration: _still ? Duration.zero : Duration(milliseconds: _place == _Place.around ? 1150 : 620),
+            curve: _place == _Place.around ? const Interval(0.5, 1, curve: Curves.easeOutCubic) : Curves.easeOutCubic,
+            builder: (context, up, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
+              _scenes(context, size, size.height - up, top, around, room, nooks, sections, next),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: size.height - up,
+                height: math.max(up, math.max(high, base)),
+                child: _Sheet(
+                  OpenNotebook(
+                    tabs: tabs,
+                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
+                    onTab: _tab,
+                    onUp: _raise,
+                    onDown: _lower,
+                    wide: _place == _Place.corner && _wide || long,
+                    sunny: _place == _Place.window && around.light.sun != null,
+                    child: AnimatedOpacity(
+                      opacity: _place == _Place.around ? 0 : 1,
+                      duration: AppMotion.medium,
+                      child: ExcludeSemantics(excluding: _place == _Place.around, child: page),
+                    ),
+                  ),
+                ),
+              ),
+              AnimatedBuilder(animation: _fly, builder: (context, _) => _spark(_eye(size, size.height - up, top))),
+              TurningCover(open: _cover, name: ref.watch(companionPrefsProvider).name, onTap: _open),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+
+  /// What the notebook is open on.
+  Widget _content(BuildContext context, AppLocalizations l10n, List<SectionDef> here, SectionDef? open, Ambience around, bool long, double below) {
+    final Widget page;
+    if (_with case final deed? when _place == _Place.corner) {
+      page = KeyedSubtree(key: const ValueKey('together'), child: _together(context, deed, below));
+    } else if (_place == _Place.corner && open != null) {
+      page = NookCard(
+        key: ValueKey(_at),
+        sections: here,
+        open: open,
+        whole: _wide,
+        says: _says ?? _about(open.id, around),
+        below: below,
+        onSection: (id) => setState(() => _page = id),
+        onDeed: _begin,
+        onWhole: () => setState(() => _wide = !_wide),
+      );
+    } else if (long) {
+      final week = ref.watch(periodProvider) == Period.week;
+      page = OnPage(
+        key: ValueKey(week),
+        child: ListView(padding: EdgeInsets.only(bottom: 24 + below), children: [
+          Padding(padding: const EdgeInsetsDirectional.only(start: 12, end: 10), child: PageTop(onInsights: widget.onInsights, onSettings: widget.onSettings)),
+          week ? const WeekView() : const MonthView(),
+        ]),
+      );
+    } else {
+      page = DayPage(
+        key: ValueKey(ref.watch(dailyEntryProvider).id),
+        says: _pageSays(l10n),
+        below: below,
+        pen: _pen,
+        onTold: _heard,
+        asksName: ref.watch(asksNameProvider),
+        onNamed: (name) => _say(pleased(name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)), CoachMood.happy),
+        onWriting: (w) => mounted ? setState(() => _writing = w) : null,
+        onList: () {
+          PaperSounds.play(PaperSound.page);
+          ref.read(dayListProvider.notifier).state = true;
+        },
+        onInsights: widget.onInsights,
+        onSettings: widget.onSettings,
+        onRest: () => _go(RoomNook.rug, 'prayer'),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: _still ? Duration.zero : AppMotion.medium,
+      layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old.map((o) => IgnorePointer(child: ExcludeSemantics(child: o))), if (now != null) now]),
+      child: page,
+    );
+  }
+
+  // ------------------------------------------------------- what is around it
+
+  /// Where the room is on the screen, over a notebook that starts at [edge].
+  (Offset, double) _eye(Size size, double edge, double top) {
+    final z = _zoom * size.width / roomSize.width, breathe = _still ? 0.0 : math.sin(page.value * 0.09) * 0.6;
+    return (Offset(size.width / 2, top * 0.6 + edge * 0.52 + breathe) - _look * z, z);
+  }
+
+  Widget _scenes(BuildContext context, Size size, double edge, double top, Ambience around, Widget room, List<RoomNook> nooks, List<SectionDef> sections, String? next) {
+    final rtl = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
+    final idle = _writing ? CoachMood.listen : seasonMood(around) ?? moodForPage('mood', resting: around.resting, fasting: around.fasting);
+    final window = WindowSeat(
+      around: around,
+      seen: edge + 6,
+      onWindow: () => _move(_Place.around),
+      onCoach: _greet,
+      coach: CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
+    );
+    return AnimatedBuilder(
+      animation: Listenable.merge([_turn, _cam]),
+      builder: (context, _) {
+        final v = Curves.easeInOutCubic.transform(_turn.value), w = size.width + 46;
+        final (at, z) = _eye(size, edge, top);
+        return Stack(clipBehavior: Clip.none, children: [
+          if (v < 1) Positioned(left: -rtl * w * v, top: 0, width: size.width, height: size.height, child: window),
+          if (v > 0)
+            Positioned(
+              left: rtl * w * (1 - v),
+              top: 0,
+              width: size.width,
+              height: size.height,
+              child: ClipRect(
+                child: GestureDetector(
+                  onPanUpdate: _place != _Place.around
+                      ? null
+                      : (d) => setState(() {
+                            final o = _look - d.delta / z;
+                            _lookFrom = _lookTo = Offset(o.dx.clamp(96.0, 266.0), o.dy.clamp(120.0, 252.0));
+                            _zoomFrom = _zoomTo;
+                          }),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
+                    if (_place == _Place.around) ...[
+                      for (final n in nooks) _name(size, at + n.tag * z, around.resting && n == RoomNook.rug ? AppLocalizations.of(context).get('rukhsahTitle') : AppLocalizations.of(context).get('deskNook_${n.name}'), () => _go(n), next: next != null && RoomNook.of(next) == n),
+                      _name(size, at + _window.center * z, AppLocalizations.of(context).get('deskWindow'), _sit),
+                      _speech(size, at, z, top),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          // the curtain between the window and the room
+          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const CustomPaint(painter: _CurtainPainter())),
+        ]);
+      },
+    );
+  }
+
+  /// A thing's name, written beside it; at the edge while it's out of sight.
+  Widget _name(Size size, Offset at, String name, VoidCallback onTap, {bool next = false}) => Positioned(
+        left: at.dx.clamp(20.0 + name.length * 4.5, size.width - 20 - name.length * 4.5) - 90,
+        top: at.dy - 24,
+        width: 180,
+        height: 48,
+        child: Center(child: _Name(name, next: next, onTap: onTap)),
+      );
+
+  Widget _speech(Size size, Offset at, double z, double top) {
+    final feet = at + _to * z, left = feet.dx < size.width / 2 - 1, says = _says;
+    const high = 96.0;
+    return Positioned(
+      left: left ? feet.dx + 32 * z : 10,
+      right: left ? 10 : size.width - feet.dx + 32 * z,
+      top: math.max(top + 4, feet.dy - 96 * z),
+      height: high,
+      child: AnimatedSwitcher(
+        duration: AppMotion.medium,
+        child: says == null || _walk.isAnimating ? const SizedBox.shrink() : SkySpeech(key: ValueKey(says), text: says, coachOnLeft: left, onTap: () => setState(() => _says = _now = null)),
+      ),
+    );
+  }
+
+  Widget _room(BuildContext context, DailyEntry data, List<SectionDef> sections, Ambience around, String? open) {
+    final now = currentTime(ref), walking = _walk.isAnimating;
+    final idle = open == null ? (seasonMood(around) ?? CoachMood.calm) : seasonMoodOn(open, around) ?? moodForPage(open, resting: around.resting, fasting: around.fasting);
+    final gentle = _with == Deed.sport && around.resting;
+    final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
+    final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
+    const all = RoomBeyond.rooms;
+    final coach = CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
+    return SizedBox.fromSize(
+      size: roomSize,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => _tapped(d.localPosition, sections),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: RoomStill(
+                scale: (1.7 * dots).clamp(2.0, 5.0),
+                painter: RoomPainter(
+                  around: around,
+                  hour: now.hour,
+                  minute: now.minute,
+                  water: data.waterIntake,
+                  work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
+                  reading: data.quranRead ? 1 : 0,
+                ),
+              ),
+            ),
+            Positioned(
+              left: -roomSize.width,
+              top: -roomSize.height,
+              width: roomSize.width * all,
+              height: roomSize.height * all,
+              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars))),
+            ),
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: page,
+                  builder: (context, _) {
+                    final p = _petted == null ? null : (page.value - _petted!) / 30;
+                    return CustomPaint(
+                      painter: RoomLifePainter(
+                        sheep: false,
+                        petted: p == null || p > 1 ? null : p,
+                        around: around,
+                        lanterns: [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true],
+                        frame: _still ? 12 : page.value,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _walk,
+                builder: (context, _) => Stack(clipBehavior: Clip.none, children: [
+                  Positioned(left: _feet.dx - _coach / 2, top: _feet.dy - _coach * 0.95, child: coach),
+                  if (around.sheep) Positioned(left: _feet.dx + 4, top: _feet.dy - 66, child: SheepPet(around: around, hops: walking, scale: 0.88)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// While it's being done: the coach does it above, and one word ends it.
+  Widget _together(BuildContext context, Deed deed, double below) {
+    final words = deedWords[deed]!, lang = ref.watch(localeProvider).languageCode;
+    String say(Say s) => s.named(ref.watch(companionPrefsProvider).name).of(lang, her: ref.watch(speaksToHerProvider));
+    final task = deed == Deed.task ? ref.watch(dailyEntryProvider).mainTask.trim() : '';
+    return ListView(padding: EdgeInsets.only(top: 10, bottom: 12 + below), children: [
+      Handwritten(say(words.title), color: context.coachInk, size: 28, writes: true),
+      const SizedBox(height: 4),
+      Text(task.isEmpty ? say(words.line) : task, style: context.text.bodyLarge?.copyWith(color: context.pencil, height: 1.5)),
+      const SizedBox(height: 8),
+      // prayer isn't timed
+      if (deed != Deed.prayer)
+        Flip(builder: (context, _, __) {
+          final s = DateTime.now().difference(_since).inSeconds;
+          return Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: context.text.headlineSmall?.copyWith(color: context.myInk));
+        }),
+      const SizedBox(height: 8),
+      Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        InkWord(say(words.done), on: true, patch: const Color(0xFF6BAA8A), onTap: () => _leave(done: true)),
+        InkWord(AppLocalizations.of(context).get('nsLater'), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.5), onTap: _leave),
+      ]),
+    ]);
+  }
+
+  /// A prayer goes up to its lantern, as a spark.
+  Widget _spark((Offset, double) eye) {
+    final i = _lighting;
+    if (i == null || !_fly.isAnimating) return const SizedBox.shrink();
+    final (at, z) = eye;
+    final v = Curves.easeInOut.transform(_fly.value);
+    final o = Offset.lerp(at + (_to - const Offset(0, 40)) * z, at + (roomLantern(i) + const Offset(0, 14)) * z, v)! + Offset(math.sin(v * math.pi) * 40, 0);
+    return Stack(children: [
+      Positioned(
+        left: o.dx - 30,
+        top: o.dy - 30,
+        child: const IgnorePointer(
+          child: SizedBox.square(
+            dimension: 60,
+            child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0xFFFFF3C4), Color(0xCCFFC94A), Color(0x00FFC24A)], stops: [0.1, 0.32, 1]))),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Keeps the notebook's painting apart from the moving scene behind it.
+class _Sheet extends StatelessWidget {
+  final Widget child;
+  const _Sheet(this.child);
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: child);
+}
+
+/// The name of a thing in the room, handwritten on it, with a crayon line under
+/// it. The one with the next thing to do sways.
+class _Name extends StatelessWidget {
+  final String name;
+  final bool next;
+  final VoidCallback onTap;
+  const _Name(this.name, {required this.next, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    const cream = Color(0xFFFFF8E6);
+    final word = Text(
+      name,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: AppLocalizations.of(context).isRtl ? 'Aref Ruqaa' : 'Caveat',
+        fontSize: 25,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        color: const Color(0xFF2A3350),
+        shadows: [for (final o in const [Offset(1.6, 0), Offset(-1.6, 0), Offset(0, 1.6), Offset(0, -1.6), Offset.zero]) Shadow(color: cream, offset: o, blurRadius: 3)],
+      ),
+    );
+    final mark = CustomPaint(painter: _NameLine(next), child: Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 6), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: word)));
+    return Semantics(
+      button: true,
+      label: name,
+      excludeSemantics: true,
+      child: TapScale(onTap: onTap, child: next ? Flip(builder: (context, page, _) => Transform.rotate(angle: math.sin(page * 0.5) * 0.04, child: mark)) : mark),
+    );
+  }
+}
+
+class _NameLine extends CustomPainter {
+  final bool next;
+  const _NameLine(this.next);
+
+  @override
+  void paint(Canvas canvas, Size s) => canvas.drawPath(
+      Path()
+        ..moveTo(s.width - 4, s.height - 6)
+        ..quadraticBezierTo(s.width / 2, s.height, 4, s.height - 5),
+      strokeP(next ? const Color(0xFFD9584F) : const Color(0xFFE9A93C), next ? 3.4 : 2.4));
+
+  @override
+  bool shouldRepaint(_NameLine old) => old.next != next;
+}
+
+/// The curtain that is passed when the head turns from the window to the room.
+class _CurtainPainter extends CustomPainter {
+  const _CurtainPainter();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final edge = Path()..moveTo(6, 0);
+    for (var y = 0.0; y <= s.height; y += 20) {
+      edge.lineTo(6 + math.sin(y * 0.02) * 4, y);
+    }
+    for (var y = s.height; y >= 0; y -= 20) {
+      edge.lineTo(s.width - 6 + math.sin(y * 0.02 + 1) * 4, y);
+    }
+    edge.close();
+    canvas.drawPath(edge, Paint()..color = const Color(0xFFB84A5C));
+    for (final x in const [18.0, 31.0, 45.0]) {
+      final fold = Path()..moveTo(x, 0);
+      for (var y = 0.0; y <= s.height; y += 24) {
+        fold.lineTo(x + math.sin(y * 0.02 + x) * 3, y);
+      }
+      canvas.drawPath(fold, strokeP(const Color(0x55702438), 4));
+    }
+    canvas.drawPath(edge, strokeP(const Color(0xFF3B2A22), 1.6));
+  }
+
+  @override
+  bool shouldRepaint(_CurtainPainter old) => false;
+}

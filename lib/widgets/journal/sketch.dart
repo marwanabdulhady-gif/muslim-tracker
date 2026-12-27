@@ -146,6 +146,16 @@ class Sketch {
     ..strokeJoin = StrokeJoin.round;
 }
 
+/// Under this, notes aren't loose slips: they're written on the page itself.
+class OnPage extends InheritedWidget {
+  const OnPage({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<OnPage>() != null;
+
+  @override
+  bool updateShouldNotify(OnPage old) => false;
+}
+
 /// Hand-drawn outline around [child] (boxes, buttons, frames).
 class SketchBorder extends StatelessWidget {
   final Widget child;
@@ -167,8 +177,10 @@ class SketchBorder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // on the open notebook it's a light pencil line on the page itself
+    final onPage = OnPage.of(context);
     return CustomPaint(
-      painter: _SketchRectPainter(color, width, seed, fill),
+      painter: onPage ? _SketchRectPainter(color.withValues(alpha: color.a * 0.45), width, seed, fill == null || fill == context.palette.card ? null : fill) : _SketchRectPainter(color, width, seed, fill),
       child: Padding(padding: padding, child: child),
     );
   }

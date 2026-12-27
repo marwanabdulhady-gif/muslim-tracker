@@ -45,9 +45,16 @@ class TogetherScreen extends ConsumerStatefulWidget {
     if (took == null || !context.mounted) return;
     await WidgetsBinding.instance.endOfFrame; // the page below is awake again
     if (!context.mounted || !day.mounted) return;
+    record(context, ref, deed, took, fard: fard);
+  }
+
+  /// Writes down what was done together, which [took] so long. [fard]: the
+  /// prayer it was when they began.
+  static void record(BuildContext context, WidgetRef ref, Deed deed, Duration took, {String? fard}) {
+    final day = ref.read(dailyEntryProvider.notifier);
     switch (deed) {
       case Deed.prayer:
-        setFard(context, ref, fard!, true);
+        if (fard != null) setFard(context, ref, fard, true);
         return;
       case Deed.quran:
         day.updateQuranRead(true);
