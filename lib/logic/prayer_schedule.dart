@@ -83,6 +83,13 @@ class PrayerSchedule {
   }
 }
 
+/// The obligatory prayers of [s] still to come in after [now], without the ones
+/// already in the journal ([logged]: travellers join two).
+List<(String, DateTime)> prayersComingIn(PrayerSchedule s, DateTime now, Set<String> logged) => [
+      for (final k in const ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'])
+        if (!logged.contains(k) && s.timeOf(k)!.isAfter(now)) (k, s.timeOf(k)!),
+    ];
+
 /// Ticks every 30 seconds so countdowns and "missed" states stay fresh.
 final nowProvider = StreamProvider<DateTime>((ref) async* {
   yield DateTime.now();

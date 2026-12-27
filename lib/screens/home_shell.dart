@@ -13,6 +13,9 @@ import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
+import '../logic/adhan_plan.dart';
+import '../providers/adhan_provider.dart';
+import '../services/adhan.dart';
 import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
@@ -191,12 +194,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
-      case 'meeting':
+      case _ when about == 'meeting' || about.startsWith('adhan:'):
         openToday(ref);
         setState(() => _index = 0);
       case 'morning' when ref.read(userRoleProvider) != UserRole.child:
@@ -299,6 +302,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         ));
       }
       updateFloatingCoach(ref);
+      final adhan = ref.read(adhanPrefsProvider), resting = ref.read(restingProvider);
+      Adhan.plan(
+        prefs: adhan,
+        calls: adhanCalls(city: ref.read(cityProvider), now: today, prefs: adhan, loggedToday: logged, resting: resting),
+        lang: ref.read(localeProvider).languageCode,
+      );
+      if (resting) Adhan.stop();
       NotificationService.reschedule(
         city: ref.read(cityProvider),
         prefs: prefs,
@@ -360,6 +370,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
     ref.listen(coachLookProvider, (_, __) => _scheduleReminders());
     ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
+    ref.listen(adhanPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(meetingsProvider, (_, __) => _scheduleReminders());
     ref.listen(myHabitsProvider, (_, __) => _scheduleReminders());

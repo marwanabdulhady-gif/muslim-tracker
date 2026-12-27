@@ -69,14 +69,7 @@ class NotificationService {
   }
 
   static String? _about(NotificationResponse? r) => r?.actionId == less ? less : r?.payload;
-  /// Android channels — sound lives on the channel (cannot change after
-  /// creation). The lightest adhan setup: one short raw file per voice.
-  ///
-  /// To add a real adhan: drop `assets/audio/adhan_short.mp3` (first ~30s,
-  /// mono 64 kbps ≈ 150 KB) into `android/app/src/main/res/raw/adhan_short.mp3`
-  /// and set `sound: RawResourceAndroidNotificationSound('adhan_short')`.
-  /// iOS needs a ≤30s .caf/.wav in Runner + DarwinNotificationDetails(sound:).
-  /// Until then the channel is silent and only vibrates — zero size cost.
+  /// The adhan with sound is not here: see Adhan (services/adhan.dart).
   static Future<void> _createChannels() async {
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (android == null) return;
@@ -85,7 +78,7 @@ class NotificationService {
       'الأذان',
       description: 'Adhan at prayer time',
       importance: Importance.max,
-      playSound: false, // flip to true once a raw sound is bundled
+      playSound: false,
       enableVibration: true,
     );
     const azkar = AndroidNotificationChannel(
