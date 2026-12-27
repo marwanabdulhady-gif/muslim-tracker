@@ -279,6 +279,16 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('good morning closes quietly for someone who does not follow tasks', (tester) async {
+      Hive.box('settings').put('habits', ['prayer']);
+      addTearDown(() => Hive.box('settings').delete('habits'));
+      await open(tester, const MorningScreen(), morning);
+      expect(find.byType(MorningScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
     testWidgets('on a narrow phone, no word of the greeting is broken in two', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Builder(builder: (context) {
