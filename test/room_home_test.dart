@@ -22,6 +22,7 @@ import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/room_home.dart';
+import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart' show paperRoutes;
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/periods/period_views.dart';
@@ -239,6 +240,34 @@ void main() {
       expect(find.bySemanticsLabel(RegExp(r'^Asr$')), findsNothing);
       await to(tester, l10n.get('rukhsahTitle'));
       expect(find.text('Pray with me'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('a tapped adhan opens the prayer page, from a closed book, the list or another corner', (tester) async {
+      addTearDown(() => NotificationService.opened.value = null);
+      NotificationService.opened.value = 'adhan:asr';
+      final c = await open(tester);
+      expect(find.byType(NookCard), findsOneWidget);
+      expect(find.text('Pray with me'), findsOneWidget);
+      expect((c.read(bookOpenProvider), c.read(roomPageProvider)), (true, null));
+
+      c.read(dayListProvider.notifier).state = true;
+      await wait(tester);
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      NotificationService.opened.value = 'adhan:asr';
+      await wait(tester);
+      expect(find.byType(DashboardScreen), findsNothing);
+      expect(find.byType(NookCard), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('on days of rest a tapped adhan opens the day only', (tester) async {
+      addTearDown(() => NotificationService.opened.value = null);
+      final c = await open(tester, role: UserRole.adultFemale, resting: true);
+      NotificationService.opened.value = 'adhan:asr';
+      await wait(tester);
+      expect(find.byType(NookCard), findsNothing);
+      expect(c.read(roomPageProvider), isNull);
       await close(tester);
     });
 
