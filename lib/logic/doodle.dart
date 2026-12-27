@@ -11,16 +11,20 @@ class Drawing {
   final String id;
   final List<InkStroke> strokes;
   final bool hung;
-  const Drawing({required this.id, required this.strokes, this.hung = false});
+
+  /// A photo of one drawn on paper, by its name in the PhotoStore, instead of
+  /// strokes.
+  final String? photo;
+  const Drawing({required this.id, required this.strokes, this.hung = false, this.photo});
 
   /// The sheet's height for a width of one.
   static const shape = 0.8;
 
-  Drawing copyWith({List<InkStroke>? strokes, bool? hung}) => Drawing(id: id, strokes: strokes ?? this.strokes, hung: hung ?? this.hung);
+  Drawing copyWith({List<InkStroke>? strokes, bool? hung}) => Drawing(id: id, strokes: strokes ?? this.strokes, hung: hung ?? this.hung, photo: photo);
 
-  Map<String, dynamic> toJson() => {'id': id, 'ink': Strokes.write(strokes), if (hung) 'hung': true};
+  Map<String, dynamic> toJson() => {'id': id, 'ink': Strokes.write(strokes), if (hung) 'hung': true, if (photo != null) 'photo': photo};
 
-  static Drawing? read(Object? j) => j is Map && j['id'] is String && j['ink'] is String ? Drawing(id: j['id'] as String, strokes: Strokes.read(j['ink'] as String), hung: j['hung'] == true) : null;
+  static Drawing? read(Object? j) => j is Map && j['id'] is String && j['ink'] is String ? Drawing(id: j['id'] as String, strokes: Strokes.read(j['ink'] as String), hung: j['hung'] == true, photo: j['photo'] as String?) : null;
 }
 
 /// How many drawings the wall takes.

@@ -24,6 +24,7 @@ import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
 import 'package:muslim_leader/screens/garden_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
+import 'package:muslim_leader/screens/kid_room.dart';
 import 'package:muslim_leader/screens/room_home.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart' show paperRoutes;
@@ -332,10 +333,10 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('children keep their cards', (tester) async {
+    testWidgets('children have a room of their own', (tester) async {
       await open(tester, role: UserRole.child);
       expect(find.byType(RoomHome), findsNothing);
-      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.byType(KidRoomScreen), findsOneWidget);
       await close(tester);
     });
 

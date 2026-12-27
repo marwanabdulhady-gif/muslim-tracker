@@ -18,6 +18,7 @@ bool isHabitKey(String key) => key.startsWith('habit:');
 
 bool isCustomTodoKey(String key) =>
     !isHabitKey(key) &&
+    !key.startsWith('kid:') &&
     !_parentsKeys.contains(key) &&
     !householdKeys.contains(key) &&
     !kidActivityKeys.contains(key) &&

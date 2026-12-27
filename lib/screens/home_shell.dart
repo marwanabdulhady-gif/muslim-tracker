@@ -42,6 +42,8 @@ import '../widgets/companion/photos.dart';
 import '../data/docs/moments.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
+import 'doodle_screen.dart';
+import 'kid_room.dart';
 import 'morning_screen.dart';
 import 'section_screen.dart';
 import 'news_screen.dart';
@@ -166,7 +168,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         _greet();
       }
       lostPhoto().then((photo) {
-        if (photo != null && mounted) keepDayPhoto(ref, photo);
+        if (photo == null || !mounted) return;
+        ref.read(userRoleProvider) == UserRole.child ? DoodleScreen.open(context, kid: true, late: photo) : keepDayPhoto(ref, photo);
       });
       if (HomeWidgetSync.supported) {
         HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetTap);
@@ -233,9 +236,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       // adhan:asr, ...: the prayer page, at the lanterns
       case _ when about.startsWith('adhan:'):
         openToday(ref);
-        final room = ref.read(userRoleProvider) != UserRole.child;
-        ref.read(dayListProvider.notifier).state = !room;
-        if (room && !ref.read(restingProvider)) ref.read(roomPageProvider.notifier).state = 'prayer';
+        ref.read(dayListProvider.notifier).state = false;
+        if (!ref.read(restingProvider)) ref.read(roomPageProvider.notifier).state = 'prayer';
         setState(() => _index = 0);
       case 'meeting':
         openToday(ref);
@@ -254,7 +256,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       default:
         openToday(ref);
         if (about.startsWith('step:')) {
-          ref.read(dayListProvider.notifier).state = false; // the coach says it in the room
+          ref.read(dayListProvider.notifier).state = ref.read(userRoleProvider) == UserRole.child; // the coach says it in the room; children have it on their cards
           ref.read(pinnedStepProvider.notifier).state = about.substring(5);
         } else {
           ref.read(talkNowProvider.notifier).state = true;
@@ -481,12 +483,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       _TabSpec('⚙️', l10n.get('settings')),
     ];
     final said = _said;
-    final grown = ref.watch(userRoleProvider) != UserRole.child, list = !grown || ref.watch(dayListProvider);
+    final grown = ref.watch(userRoleProvider) != UserRole.child, list = ref.watch(dayListProvider);
     final room = _index == 0 && !list;
     final below = _BottomBar.height + MediaQuery.viewPaddingOf(context).bottom;
 
     return PopScope(
-      canPop: _index != 0 || room || !grown,
+      canPop: _index != 0 || room,
       onPopInvokedWithResult: (popped, _) => popped || room ? null : _toRoom(),
       child: Scaffold(
       extendBody: true,
@@ -503,7 +505,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
                 return false;
               },
               child: NotebookPages(index: _index, pages: [
-                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : RoomHome(onInsights: () => _turnTo(1), onSettings: () => _turnTo(2))),
+                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : !grown ? const KidRoomScreen() : RoomHome(onInsights: () => _turnTo(1), onSettings: () => _turnTo(2))),
                 const AnalyticsScreen(),
                 const SettingsScreen(),
               ]),
@@ -511,7 +513,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           ),
           const Positioned.fill(child: PageAir()),
           // the day's page has its own way back, in the row of its looks
-          if (_index == 0 && list && grown && ref.watch(periodProvider) != Period.day)
+          if (_index == 0 && list && ref.watch(periodProvider) != Period.day)
             PositionedDirectional(
               start: AppSpace.page,
               bottom: below + 2,
@@ -532,7 +534,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         index: _index,
         onTap: (i) {
           if (i == _index) {
-            if (i == 0 && list && grown) _toRoom();
+            if (i == 0 && list) _toRoom();
             return;
           }
           _turnTo(i);
