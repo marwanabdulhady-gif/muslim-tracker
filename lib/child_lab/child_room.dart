@@ -1,0 +1,660 @@
+// Prototype: the child's small room, and the coach who plays in it.
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import '../logic/coach_look.dart';
+import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/coach.dart';
+import '../widgets/illustrations/coach_pose.dart';
+import '../widgets/illustrations/crayon_canvas.dart';
+import '../widgets/illustrations/figures.dart' show FigureStyle;
+import '../widgets/illustrations/room.dart' show roomAt;
+
+const _wood = Color(0xFFB9824F), _dark = Color(0xFF8A5B38), _gold = Color(0xFFE2AC48), _green = Color(0xFF4F8472);
+const _red = Color(0xFFB8564B), _cream = Color(0xFFFFF6E3), _leaf = Color(0xFF6E9A5E), _clay = Color(0xFFC9704F), _blue = Color(0xFF6F93B0);
+const _plum = Color(0xFF8C6A9C), _ink = Color(0xFF3B2A22);
+
+Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+Color _shade(Color c, [double by = 0.22]) => _mix(c, const Color(0xFF3A2A3E), by);
+Color _tint(Color c, [double by = 0.3]) => _mix(c, const Color(0xFFFFFBEF), by);
+Path _poly(List<Offset> p) => Path()..addPolygon(p, true);
+Path _flat(double x0, double y0, double x1, double y1, [double z = 0]) => _poly([roomAt(x0, y0, z), roomAt(x1, y0, z), roomAt(x1, y1, z), roomAt(x0, y1, z)]);
+Path _alongX(double y, double x0, double z0, double x1, double z1) => _poly([roomAt(x0, y, z0), roomAt(x1, y, z0), roomAt(x1, y, z1), roomAt(x0, y, z1)]);
+Path _alongY(double x, double y0, double z0, double y1, double z1) => _poly([roomAt(x, y0, z0), roomAt(x, y1, z0), roomAt(x, y1, z1), roomAt(x, y0, z1)]);
+void _box(Canvas c, double x0, double y0, double z0, double x1, double y1, double z1, Color color, {Color? top}) => c
+  ..drawPath(_alongX(y1, x0, z0, x1, z1), fillP(color))
+  ..drawPath(_alongY(x1, y0, z0, y1, z1), fillP(_shade(color, 0.16)))
+  ..drawPath(_flat(x0, y0, x1, y1, z1), fillP(top ?? _tint(color)));
+Rect _disc(Offset at, double r) => Rect.fromCenter(center: at, width: r * 48, height: r * 24.6);
+CrayonCanvas crayon(Canvas canvas, [int hand = 0]) => CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: _ink, hand: hand);
+
+double ez(double t, double a, double b, [Curve c = Curves.easeInOut]) => c.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+
+/// What a layer picture covers, in room units.
+const layerBox = Rect.fromLTWH(-120, -70, 580, 470);
+final bowlAt = roomAt(0.95, 0.85, 2.3) + const Offset(0, -12);
+final chestAt = roomAt(11.45, 8.1, 1.1);
+final tableAt = roomAt(11.7, 3.7);
+final tentDoor = roomAt(3.9, 4.3, 1.4);
+Offset lampAt(int i) => roomAt(0, 0.75 + i * 1.18, 8.1 - math.sin((i + 0.5) / 5 * math.pi) * 0.35);
+
+/// Where the stars are stuck, the newest last.
+final starSpots = [
+  roomAt(5.0, 0, 8.7), roomAt(1.0, 0, 8.4), roomAt(4.55, 0, 6.6), roomAt(2.0, 0, 9.2), roomAt(4.6, 0, 5.2), roomAt(0.55, 0, 6.7), roomAt(3.2, 0, 8.3), //
+  roomAt(4.2, 0, 9.3), roomAt(0.85, 0, 5.3), roomAt(4.75, 0, 7.8), roomAt(2.0, 0, 7.95),
+];
+const starColours = [Color(0xFFF2B93B), Color(0xFFE58A9B), Color(0xFF7FB8CF), Color(0xFF9DBF7A)];
+
+// ------------------------------------------------------------------ still
+
+void paintBack(Canvas plain, double sun) {
+  final c = crayon(plain);
+  final left = _mix(const Color(0xFFBFDDDF), const Color(0xFFBFD0EC), sun), right = _mix(const Color(0xFFFBE2AE), const Color(0xFFE3D3EE), sun), boards = _mix(const Color(0xFFE6BD8C), const Color(0xFFE2BFA8), sun);
+  for (final (p, col) in [(_alongY(0, 0, -0.1, 18, 26), left), (_alongX(0, 0, -0.1, 18, 26), right), (_flat(0, 0, 26, 26), boards)]) {
+    plain.drawPath(p, Paint()..color = _mix(const Color(0xFFFFFBF2), col, 0.88));
+    plain
+      ..save()
+      ..clipPath(p);
+    final box = p.getBounds(), pen = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..strokeWidth = 0.9;
+    for (var x = box.left - box.height; x < box.right; x += 5.2) {
+      plain.drawLine(Offset(x, box.bottom), Offset(x + box.height * 0.75, box.top), pen);
+    }
+    plain.restore();
+  }
+  for (var i = 1; i < 26; i++) {
+    c.drawLine(roomAt(0, i.toDouble()), roomAt(26, i.toDouble()), strokeP(const Color(0x55946038), 0.8));
+  }
+  // painted hills along the foot of both walls
+  void hills(Offset Function(double u, double z) on, Color a, Color b) {
+    for (final (col, h, k, f) in [(a, 1.9, 0.5, 1.0), (b, 1.15, 0.35, 2.2)]) {
+      final p = Path()..moveTo(on(0, 0.35).dx, on(0, 0.35).dy);
+      for (var i = 0; i <= 40; i++) {
+        final u = i * 0.42, o = on(u, h + math.sin(u * 1.1 + f) * k);
+        p.lineTo(o.dx, o.dy);
+      }
+      p
+        ..lineTo(on(16.8, 0.35).dx, on(16.8, 0.35).dy)
+        ..close();
+      c.drawPath(p, fillP(col));
+    }
+  }
+
+  hills((u, z) => roomAt(0, u, z), const Color(0xFFA3C9A8), const Color(0xFF86B48F));
+  hills((u, z) => roomAt(u, 0, z), const Color(0xFFF0C987), const Color(0xFFE2B06E));
+  c
+    ..drawPath(_alongY(0, 0, 0, 17, 0.4), fillP(_cream))
+    ..drawPath(_alongX(0, 0, 0, 17, 0.4), fillP(_cream))
+    ..drawLine(roomAt(0, 0), roomAt(0, 0, 26), strokeP(const Color(0x88705038), 1.2));
+  _window(c, plain, sun);
+  // two of the child's own drawings, taped up
+  for (final (y, z, k) in const [(6.4, 4.7, 0), (7.6, 6.0, 1)]) {
+    c.drawPath(_alongY(0, y, z, y + 1.15, z + 1.35), fillP(_cream));
+    final m = roomAt(0, y + 0.55, z + 0.68);
+    if (k == 0) {
+      c
+        ..drawPath(_poly([m + const Offset(-5, 1), m + const Offset(0, -6), m + const Offset(5, -3)]), fillP(_red))
+        ..drawPath(_poly([m + const Offset(-4, 1), m + const Offset(4, -3), m + const Offset(4, 3), m + const Offset(-4, 7)]), fillP(_blue));
+    } else {
+      c.drawCircle(m, 4, fillP(_gold));
+      for (var i = 0; i < 8; i++) {
+        c.drawLine(m + Offset.fromDirection(i * math.pi / 4, 5.5), m + Offset.fromDirection(i * math.pi / 4, 8), strokeP(_gold, 1.2));
+      }
+    }
+  }
+  // the cabinet under the fish
+  _box(c, 0.2, 0.15, 0, 1.75, 1.6, 2.3, const Color(0xFF8FB0A0));
+  c
+    ..drawPath(_alongX(1.6, 0.35, 0.25, 1.6, 2.05), strokeP(const Color(0xFF4E7364), 1))
+    ..drawCircle(roomAt(1.4, 1.6, 1.2), 1.5, fillP(_gold));
+  _bed(c);
+  _basin(c, plain);
+  _timetable(c, plain);
+  // the round play rug
+  final rug = roomAt(6.6, 6.6);
+  for (final (r, col) in const [(2.75, _red), (2.45, _cream), (2.2, _blue), (1.5, _gold), (0.95, _cream)]) {
+    c.drawOval(_disc(rug, r), fillP(col));
+  }
+  for (var i = 0; i < 14; i++) {
+    final a = i * math.pi / 7;
+    c.drawCircle(rug + Offset(math.cos(a) * 1.86 * 24, math.sin(a) * 1.86 * 12.3), 2.4, fillP(_cream));
+  }
+}
+
+void _window(Canvas c, Canvas plain, double night) {
+  const x0 = 1.5, x1 = 4.1, z0 = 3.9, z1 = 7.2;
+  c.drawPath(_alongX(0, x0 - 0.22, z0 - 0.22, x1 + 0.22, z1 + 0.22), fillP(_dark));
+  final glass = _alongX(0, x0, z0, x1, z1), box = glass.getBounds();
+  Color at(Color d, Color n) => _mix(d, n, night);
+  plain
+    ..save()
+    ..clipPath(glass)
+    ..drawRect(box, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [at(const Color(0xFF8FC1E0), const Color(0xFF25325A)), at(const Color(0xFFF7E6B9), const Color(0xFF4A5C8C))]).createShader(box));
+  if (night > 0.5) {
+    for (final (x, z) in const [(1.8, 6.6), (2.4, 5.9), (3.7, 6.3), (3.3, 5.3)]) {
+      sparkle(plain, roomAt(x, 0, z), 2.6, const Color(0xFFFFEFC2));
+    }
+    plain
+      ..drawCircle(roomAt(2.9, 0, 6.4), 7, Paint()..color = const Color(0xFFFFF1CC))
+      ..drawCircle(roomAt(2.9, 0, 6.4) + const Offset(3.4, -2), 6, Paint()..color = const Color(0xFF34436F));
+  } else {
+    c.drawCircle(roomAt(3.3, 0, 6.2), 7, fillP(const Color(0xFFFFCB4A)));
+  }
+  // the same garden as the other window's
+  for (final (x, r, col) in const [(1.7, 13.0, Color(0xFF6DB06B)), (3.9, 15.0, Color(0xFF4FA06A)), (2.8, 9.0, Color(0xFF9CC46A))]) {
+    c.drawCircle(roomAt(x, 0, 4.4), r, fillP(at(col, const Color(0xFF2B4A6C))));
+  }
+  plain.restore();
+  c
+    ..drawLine(roomAt((x0 + x1) / 2, 0, z0), roomAt((x0 + x1) / 2, 0, z1), strokeP(_cream, 2.4))
+    ..drawLine(roomAt(x0, 0, 5.5), roomAt(x1, 0, 5.5), strokeP(_cream, 2.4));
+}
+
+void _bed(Canvas c) {
+  const x0 = 2.0, x1 = 6.1, y1 = 2.5;
+  _box(c, x0, 0.1, 0.25, x1, y1, 0.95, _wood);
+  c.drawPath(_alongY(x0 + 0.12, 0.1, 0.25, y1, 2.6), fillP(_wood));
+  _box(c, x0 + 0.15, 0.15, 0.9, x1 - 0.05, y1 - 0.05, 1.3, _cream);
+  _box(c, x0 + 0.3, 0.45, 1.3, x0 + 1.15, y1 - 0.35, 1.62, const Color(0xFFF7F1F6));
+  // a patchwork quilt
+  const cols = [_blue, _gold, Color(0xFFE58A9B), Color(0xFF9DBF7A), _plum];
+  for (var i = 0; i < 4; i++) {
+    for (var j = 0; j < 3; j++) {
+      final a = 3.5 + i * 0.64, b = 0.15 + j * 0.78;
+      c.drawPath(_flat(a, b, a + 0.64, b + 0.78, 1.36), fillP(_tint(cols[(i * 2 + j) % 5], 0.15)));
+    }
+    c.drawPath(_alongX(2.52, 3.5 + i * 0.64, 0.55, 4.14 + i * 0.64, 1.36), fillP(cols[(i * 2 + 3) % 5]));
+  }
+}
+
+void _teddy(Canvas c, Offset at) {
+  const fur = Color(0xFFC08A5A), pale = Color(0xFFEBCFA6);
+  c
+    ..drawOval(Rect.fromCenter(center: at + const Offset(-7, 0), width: 9, height: 7), fillP(fur))
+    ..drawOval(Rect.fromCenter(center: at + const Offset(7, 0), width: 9, height: 7), fillP(fur))
+    ..drawOval(Rect.fromCenter(center: at + const Offset(0, -7), width: 17, height: 18), fillP(fur))
+    ..drawOval(Rect.fromCenter(center: at + const Offset(0, -6), width: 9, height: 11), fillP(pale))
+    ..drawCircle(at + const Offset(-6.5, -25), 3.6, fillP(fur))
+    ..drawCircle(at + const Offset(6.5, -25), 3.6, fillP(fur))
+    ..drawCircle(at + const Offset(0, -20), 8.6, fillP(fur))
+    ..drawOval(Rect.fromCenter(center: at + const Offset(0, -17.6), width: 7.4, height: 5.4), fillP(pale))
+    ..drawCircle(at + const Offset(-3, -21.6), 0.9, fillP(_ink))
+    ..drawCircle(at + const Offset(3, -21.6), 0.9, fillP(_ink))
+    ..drawCircle(at + const Offset(0, -18.8), 1.2, fillP(_ink))
+    ..drawPath(_poly([at + const Offset(0, -12), at + const Offset(-6, -15), at + const Offset(-6, -9)]), fillP(_red))
+    ..drawPath(_poly([at + const Offset(0, -12), at + const Offset(6, -15), at + const Offset(6, -9)]), fillP(_red));
+}
+
+/// The den: the place for Quran, adhkar and stories.
+void paintTent(Canvas plain, double lit) {
+  final c = crayon(plain);
+  const a = 0.5, b = 3.9, y0 = 2.6, y1 = 6.0;
+  final top = roomAt(2.2, 4.3, 7.4), front = roomAt(b, y1), far = roomAt(b, y0), side = roomAt(a, y1);
+  for (final (base, dx) in [(front, -3.0), (far, -6.0), (side, 6.0)]) {
+    c.drawLine(base, top + Offset(dx, -11), strokeP(_dark, 2.4));
+  }
+  Path face(Offset l, Offset r) => Path()
+    ..moveTo(top.dx, top.dy)
+    ..quadraticBezierTo((top.dx + l.dx) / 2 + (l.dx < top.dx ? 4 : 0), (top.dy + l.dy) / 2 + 3, l.dx, l.dy)
+    ..quadraticBezierTo((l.dx + r.dx) / 2, (l.dy + r.dy) / 2 - 2, r.dx, r.dy)
+    ..quadraticBezierTo((top.dx + r.dx) / 2 - (r.dx > top.dx + 5 ? 4 : 0), (top.dy + r.dy) / 2 + 3, top.dx, top.dy)
+    ..close();
+  void cloth(Path p, Offset l, Offset r, Color base, Color band) {
+    c.drawPath(p, fillP(base));
+    plain
+      ..save()
+      ..clipPath(p);
+    for (final u in const [0.3, 0.56, 0.84]) {
+      final m = Offset.lerp(top, l, u)!, n = Offset.lerp(top, r, u)!;
+      c.drawPath(_poly([m, n, Offset.lerp(top, r, u + 0.09)!, Offset.lerp(top, l, u + 0.09)!]), fillP(band));
+      for (var i = 0; i < 5; i++) {
+        sparkle(c, Offset.lerp(m, n, (i + 0.5) / 5)! + Offset(0, 5 + 13 * u), 2.4, _gold);
+      }
+    }
+    plain.restore();
+    c.drawPath(p, strokeP(_shade(band, 0.35), 1.2));
+  }
+
+  cloth(face(side, front), side, front, const Color(0xFFF1DDB6), _green);
+  cloth(face(front, far), front, far, const Color(0xFFFBEBCB), _green);
+  // the way in, with the light on inside
+  Offset on(double y, double h) => Offset.lerp(roomAt(b, y), top, h)!;
+  final open = Path()
+    ..moveTo(on(5.45, 0).dx, on(5.45, 0).dy)
+    ..quadraticBezierTo(on(5.0, 0.4).dx - 1, on(5.0, 0.4).dy, on(4.3, 0.62).dx, on(4.3, 0.62).dy)
+    ..quadraticBezierTo(on(3.6, 0.4).dx + 1, on(3.6, 0.4).dy, on(3.15, 0).dx, on(3.15, 0).dy)
+    ..close();
+  c.drawPath(open, fillP(_mix(const Color(0xFFD9975A), const Color(0xFFF7B955), lit)));
+  plain
+    ..save()
+    ..clipPath(open);
+  glow(plain, tentDoor + const Offset(0, -22), 34, const Color(0xFFFFF0B0), 1.6);
+  c
+    ..drawOval(Rect.fromCenter(center: tentDoor + const Offset(7, 8), width: 26, height: 14), fillP(_plum))
+    ..drawOval(Rect.fromCenter(center: tentDoor + const Offset(-9, 15), width: 24, height: 13), fillP(_red));
+  plain.restore();
+  final bk = tentDoor + const Offset(2, 7);
+  c
+    ..drawPath(_poly([bk + const Offset(-10, 0), bk + const Offset(0, 3), bk + const Offset(0, -6), bk + const Offset(-10, -9)]), fillP(Colors.white))
+    ..drawPath(_poly([bk + const Offset(10, -5), bk + const Offset(0, 3), bk + const Offset(0, -6), bk + const Offset(10, -13)]), fillP(Colors.white))
+    ..drawPath(open, strokeP(_dark, 1.6))
+    // a flap tied to one side
+    ..drawPath(
+        Path()
+          ..moveTo(on(4.3, 0.62).dx, on(4.3, 0.62).dy)
+          ..quadraticBezierTo(on(3.7, 0.36).dx + 1, on(3.7, 0.36).dy, on(3.4, 0.2).dx, on(3.4, 0.2).dy)
+          ..lineTo(on(2.95, 0.02).dx, on(2.95, 0.02).dy)
+          ..quadraticBezierTo(on(3.0, 0.36).dx + 2, on(3.0, 0.36).dy, on(4.3, 0.62).dx, on(4.3, 0.62).dy)
+          ..close(),
+        fillP(_green))
+    ..drawPath(_poly([top + const Offset(-2, -11), top + const Offset(-2, -25), top + const Offset(13, -19)]), fillP(_red))
+    ..drawLine(top + const Offset(-2, -8), top + const Offset(-2, -26), strokeP(_dark, 1.6));
+}
+
+/// The low table for homework and drawing.
+void paintTable(Canvas plain) {
+  final c = crayon(plain);
+  final t = tableAt;
+  for (final o in const [Offset(-15, 1), Offset(15, 1), Offset(0, 8)]) {
+    c.drawLine(t + o, t + o + const Offset(0, -14), strokeP(_dark, 3));
+  }
+  c
+    ..drawOval(_disc(t + const Offset(0, -14), 1.0), fillP(_wood))
+    ..drawOval(_disc(t + const Offset(0, -16), 1.0), fillP(_tint(_wood)))
+    ..drawPath(_poly([t + const Offset(-13, -15), t + const Offset(1, -9), t + const Offset(12, -15), t + const Offset(-2, -21)]), fillP(Colors.white))
+    ..drawCircle(t + const Offset(-1, -15), 2.6, fillP(_gold));
+  for (final (i, col) in const [_red, _blue, _leaf].indexed) {
+    c.drawLine(t + Offset(12.0 + i * 1.5, -13 + i * 3), t + Offset(18.0 + i, -17 + i * 3), strokeP(col, 2));
+  }
+}
+
+/// The toy box with its lid up.
+void paintFront(Canvas plain) {
+  final c = crayon(plain);
+  const x0 = 10.4, x1 = 12.5, y0 = 7.4, y1 = 8.9;
+  c.drawPath(_poly([roomAt(x0, y0, 1.5), roomAt(x1, y0, 1.5), roomAt(x1, y0 - 0.3, 2.9), roomAt(x0, y0 - 0.3, 2.9)]), fillP(_clay));
+  c.drawPath(_flat(x0, y0, x1, y1, 1.5), fillP(const Color(0xFF6B4630)));
+  c
+    ..drawPath(_alongX(y1, x0, 0, x1, 1.5), fillP(_clay))
+    ..drawPath(_alongY(x1, y0, 0, y1, 1.5), fillP(_shade(_clay, 0.16)));
+  sparkle(c, roomAt((x0 + x1) / 2, y1, 0.8), 8, _cream);
+  c.drawPath(_alongX(y1, x0, 1.25, x1, 1.5), fillP(_gold));
+}
+
+// ------------------------------------------------------------------ alive
+
+void lantern(Canvas plain, Offset at, double on, double t, int hand) {
+  final c = crayon(plain, hand);
+  plain
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..rotate(math.sin(t * 1.2) * 0.06);
+  if (on > 0) glow(plain, const Offset(0, 14), 24, const Color(0xFFFFC24A), 1.4 * on);
+  c
+    ..drawLine(Offset.zero, const Offset(0, 5), strokeP(_dark, 1.3))
+    ..drawPath(_poly(const [Offset(-2.5, 5), Offset(2.5, 5), Offset(7, 10), Offset(5, 22), Offset(-5, 22), Offset(-7, 10)]), fillP(_gold))
+    ..drawPath(_poly(const [Offset(-1.6, 8), Offset(1.6, 8), Offset(4, 11), Offset(3, 19), Offset(-3, 19), Offset(-4, 11)]), fillP(_mix(const Color(0xFF8D8A96), const Color(0xFFFFEE9E), on)))
+    ..drawLine(const Offset(-6, 23), const Offset(6, 23), strokeP(_dark, 2));
+  plain.restore();
+}
+
+void ropes(Canvas plain) {
+  final from = roomAt(0, 0.05, 8.5), rope = Path()..moveTo(from.dx, from.dy);
+  for (var i = 0; i < 5; i++) {
+    rope.quadraticBezierTo(lampAt(i).dx + 7, lampAt(i).dy - 1, lampAt(i).dx, lampAt(i).dy);
+  }
+  final end = roomAt(0, 7.6, 8.8);
+  rope.lineTo(end.dx, end.dy);
+  crayon(plain).drawPath(rope, strokeP(_dark, 1.2));
+}
+
+/// A fish in a bowl. [joy] runs 0 to 1 while it turns a somersault, and every
+/// glass the child drinks brings it [friends].
+void bowl(Canvas plain, double t, double joy, double friends, int hand) {
+  final c = crayon(plain, hand), at = bowlAt;
+  final glass = Path()..addOval(Rect.fromCenter(center: at, width: 38, height: 32));
+  plain.drawPath(glass, Paint()..color = const Color(0xFFEAF5F5));
+  plain
+    ..save()
+    ..clipPath(glass);
+  c.drawPath(_poly([at + Offset(-22, -8 + math.sin(t * 2)), at + Offset(22, -8 - math.sin(t * 2)), at + const Offset(22, 20), at + const Offset(-22, 20)]), fillP(const Color(0xFF9AD0E0)));
+  c.drawOval(Rect.fromCenter(center: at + const Offset(0, 16), width: 34, height: 9), fillP(_gold));
+  for (final x in const [-11.0, 11.0]) {
+    c.drawPath(
+        Path()
+          ..moveTo(at.dx + x, at.dy + 13)
+          ..quadraticBezierTo(at.dx + x + math.sin(t * 1.4 + x) * 5, at.dy + 5, at.dx + x + math.sin(t * 1.4) * 3, at.dy - 3),
+        strokeP(_leaf, 2.4));
+  }
+  plain.restore();
+  void fish(Offset o, double k, Color col, double turn, double way) {
+    plain
+      ..save()
+      ..translate(o.dx, o.dy)
+      ..rotate(turn)
+      ..scale(k * way, k);
+    final tail = math.sin(t * 9) * 2;
+    c
+      ..drawPath(_poly([const Offset(5, 0), Offset(12, -5 + tail), Offset(12, 5 + tail)]), fillP(col))
+      ..drawOval(Rect.fromCenter(center: Offset.zero, width: 15, height: 9.5), fillP(col))
+      ..drawCircle(const Offset(-4, -1.2), 1, fillP(_ink));
+    plain.restore();
+  }
+
+  if (friends > 0) fish(at + Offset(math.cos(t * 0.8 + 2) * 8, 7), 0.62 * friends, const Color(0xFFE58A9B), 0, math.sin(t * 0.8 + 2) > 0 ? 1 : -1);
+  final up = math.sin(joy * math.pi);
+  fish(at + Offset(math.cos(t * 0.6) * 5 * (1 - up), 1 - up * 36), 1 + up * 0.25, const Color(0xFFEF8A3C), joy * math.pi * 2, 1);
+  if (up > 0.05) {
+    for (var i = 0; i < 6; i++) {
+      final u = joy * 1.2, d = Offset((i - 2.5) * 7 * u, -30 * math.sin(math.min(1, u) * math.pi) * (0.6 + 0.12 * i));
+      plain.drawCircle(at + const Offset(0, -14) + d, 1.7, Paint()..color = const Color(0xFF6FB6D2));
+    }
+  }
+  c.drawPath(glass, strokeP(const Color(0xFF4F7F96), 1.5));
+  c.drawOval(Rect.fromCenter(center: at + const Offset(0, -14.5), width: 22, height: 5), strokeP(const Color(0xFF4F7F96), 1.3));
+  plain.drawArc(Rect.fromCenter(center: at + const Offset(-2, 0), width: 28, height: 24), 3.4, 0.8, false, strokeP(Colors.white, 2));
+}
+
+/// A star sticker: [k] its size, [lit] how much it shines in the dark.
+void star(Canvas plain, Offset at, double k, Color col, double lit, double tilt) {
+  if (k <= 0) return;
+  if (lit > 0) glow(plain, at, 17 * k, const Color(0xFFFFF0A0), 1.5 * lit);
+  plain
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..rotate(tilt)
+    ..scale(k);
+  final p = Path();
+  for (var i = 0; i < 10; i++) {
+    final o = Offset.fromDirection(-math.pi / 2 + i * math.pi / 5, i.isEven ? 6.6 : 3.1);
+    i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+  }
+  p.close();
+  plain
+    ..drawPath(p, strokeP(Colors.white, 2.6))
+    ..drawPath(p, fillP(_mix(col, const Color(0xFFFFF3A8), lit)))
+    ..drawPath(p, strokeP(_shade(col, 0.4), 0.8));
+  plain.restore();
+}
+
+enum Toy { ball, car, red, yellow, blue }
+
+void toy(Canvas plain, Toy what, Offset at, double turn, int hand, [double k = 1]) {
+  if (k <= 0) return;
+  final c = crayon(plain, hand);
+  plain.drawOval(Rect.fromCenter(center: at + const Offset(0, 1), width: 18 * k, height: 5 * k), Paint()..color = const Color(0x22352A40));
+  plain
+    ..save()
+    ..translate(at.dx, at.dy - 7 * k)
+    ..rotate(turn)
+    ..scale(k);
+  switch (what) {
+    case Toy.ball:
+      c
+        ..drawCircle(Offset.zero, 9, fillP(_cream))
+        ..drawPath(_poly([for (var i = 0; i < 5; i++) Offset.fromDirection(i * math.pi * 0.4 - 1.5, 3.6)]), fillP(_blue));
+      for (var i = 0; i < 5; i++) {
+        c.drawLine(Offset.fromDirection(i * math.pi * 0.4 - 1.5, 3.6), Offset.fromDirection(i * math.pi * 0.4 - 1.5, 9), strokeP(_blue, 1.6));
+      }
+    case Toy.car:
+      c
+        ..drawPath(_poly(const [Offset(-13, 4), Offset(-13, -2), Offset(-7, -3), Offset(-4, -9), Offset(5, -9), Offset(8, -3), Offset(13, -1), Offset(13, 4)]), fillP(_red))
+        ..drawPath(_poly(const [Offset(-3, -3), Offset(-1.5, -7), Offset(3.6, -7), Offset(5, -3)]), fillP(const Color(0xFFD8ECE4)))
+        ..drawCircle(const Offset(-7, 5), 3.4, fillP(_ink))
+        ..drawCircle(const Offset(7, 5), 3.4, fillP(_ink));
+    case Toy.red || Toy.yellow || Toy.blue:
+      final col = switch (what) { Toy.red => const Color(0xFFE58A9B), Toy.yellow => _gold, _ => _blue };
+      c
+        ..drawPath(_poly(const [Offset(-9, -2), Offset(0, 2.4), Offset(0, 12), Offset(-9, 7.4)]), fillP(col))
+        ..drawPath(_poly(const [Offset(9, -2), Offset(0, 2.4), Offset(0, 12), Offset(9, 7.4)]), fillP(_shade(col)))
+        ..drawPath(_poly(const [Offset(-9, -2), Offset(0, -6.6), Offset(9, -2), Offset(0, 2.4)]), fillP(_tint(col)));
+  }
+  plain.restore();
+}
+
+/// A prayer rug, rolled out as far as [u].
+void prayerRug(Canvas plain, double y, double u, Color col, int hand, {double long = 3.2, double wide = 1.35}) {
+  if (u <= 0) return;
+  final c = crayon(plain, hand), x1 = 8.6, x0 = x1 - long * u;
+  c
+    ..drawPath(_flat(x0, y, x1, y + wide, 0.05), fillP(col))
+    ..drawPath(_flat(math.min(x0 + 0.2, x1), y + 0.16, x1 - 0.16, y + wide - 0.16, 0.05), strokeP(_cream, 1.3));
+  if (u < 1) c.drawLine(roomAt(x0, y, 0.2), roomAt(x0, y + wide, 0.2), strokeP(_shade(col), 7 * (1 - u) + 2));
+}
+
+// ----------------------------------------------------------------- people
+
+const childLook = CoachLook(person: 3, head: 5, clothes: 5, age: CoachAge.kid, beard: CoachBeard.none);
+const coachLook = CoachLook(person: 1);
+const _colours = IlloColors(ink: _ink, accent: _gold, paper: Color(0xFFFFFBF2), soft: Color(0x33E2AC48), kid: true);
+
+/// Someone doing [mood], [t] into it, with their feet at [at].
+void person(Canvas canvas, CoachLook look, CoachMood mood, double t, Offset at, double k, {bool? sits, double slope = 0}) {
+  canvas
+    ..save()
+    ..translate(at.dx - 50 * k, at.dy - 95 * k)
+    ..scale(k);
+  coachPainter(FigureStyle.man, mood: mood, sky: const Color(0x00000000), look: look, full: true, sits: sits, slope: slope)(canvas, const Size(100, 100), t % 1, 0, _colours);
+  canvas.restore();
+}
+
+double loopOf(CoachMood m) => (m == CoachMood.pray ? prayLoop : m.loop).inMilliseconds / 1000;
+
+void teddy(Canvas plain) => _teddy(crayon(plain), roomAt(3.55, 1.15, 1.45));
+
+// ---------------------------------------------------- washing and school
+
+final brushesAt = roomAt(0.7, 11.0, 3.0), basketAt = roomAt(1.3, 12.3, 1.4), bagAt = roomAt(7.6, 1.0, 1.0);
+
+void _basin(Canvas c, Canvas plain) {
+  _box(c, 0, 9.0, 0, 1.5, 11.4, 2.3, const Color(0xFF8FB0A0));
+  c
+    ..drawPath(_alongY(1.5, 9.2, 0.25, 10.15, 2.05), strokeP(const Color(0xFF4E7364), 1))
+    ..drawPath(_alongY(1.5, 10.25, 0.25, 11.2, 2.05), strokeP(const Color(0xFF4E7364), 1));
+  _box(c, 0, 8.9, 2.3, 1.65, 11.5, 2.55, _cream);
+  final at = roomAt(0.85, 10.0, 2.55);
+  c
+    ..drawOval(_disc(at, 0.62), fillP(Colors.white))
+    ..drawOval(_disc(at, 0.45), fillP(const Color(0xFFBFE0EA)));
+  final tap = roomAt(0.2, 10.0, 2.55);
+  c.drawPath(
+      Path()
+        ..moveTo(tap.dx, tap.dy)
+        ..lineTo(tap.dx, tap.dy - 11)
+        ..quadraticBezierTo(tap.dx + 8, tap.dy - 13, tap.dx + 9, tap.dy - 5),
+      strokeP(_blue, 3.2));
+  // the mirror, and two brushes in their cup: one small, one big
+  c.drawPath(_alongY(0, 9.05, 3.7, 11.0, 6.5), fillP(_wood));
+  final glass = _alongY(0, 9.25, 3.9, 10.8, 6.3);
+  c.drawPath(glass, fillP(const Color(0xFFDDF0F3)));
+  plain
+    ..save()
+    ..clipPath(glass)
+    ..drawLine(roomAt(0, 10.6, 4.2), roomAt(0, 9.6, 6.6), strokeP(Colors.white, 5))
+    ..drawLine(roomAt(0, 10.1, 3.9), roomAt(0, 9.2, 6.0), strokeP(Colors.white, 2.4))
+    ..restore();
+  final cup = roomAt(0.7, 11.0, 2.55);
+  for (final (dx, dy, col) in const [(-4.0, -17.0, _red), (4.0, -21.0, _green)]) {
+    c
+      ..drawLine(cup + const Offset(0, -3), cup + Offset(dx, dy), strokeP(col, 2.2))
+      ..drawLine(cup + Offset(dx, dy), cup + Offset(dx * 1.1, dy - 4), strokeP(Colors.white, 3));
+  }
+  c.drawPath(_poly([cup + const Offset(-5, -9), cup + const Offset(5, -9), cup + const Offset(4, 1), cup + const Offset(-4, 1)]), fillP(_gold));
+  // the washing basket, and a towel on its hook
+  final b = roomAt(1.3, 12.3);
+  c
+    ..drawPath(_poly([b + const Offset(-14, -23), b + const Offset(14, -23), b + const Offset(11, 3), b + const Offset(-11, 3)]), fillP(_wood))
+    ..drawOval(Rect.fromCenter(center: b + const Offset(0, -23), width: 28, height: 11), fillP(const Color(0xFF6B4630)));
+  for (var i = 0; i < 3; i++) {
+    c.drawLine(b + Offset(-12.5 + i, -16.0 + i * 6), b + Offset(12.5 - i, -16.0 + i * 6), strokeP(_dark, 1.2));
+  }
+  c
+    ..drawPath(_alongY(0, 11.6, 3.4, 12.7, 6.0), fillP(const Color(0xFFE58A9B)))
+    ..drawPath(_alongY(0, 11.6, 3.8, 12.7, 4.1), fillP(_cream));
+}
+
+const days = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس'];
+const _subjects = [[0, 1, 2], [1, 3, 0], [0, 4, 1], [2, 0, 3], [1, 0, 4]]; // 0 Arabic, 1 sums, 2 drawing, 3 ball, 4 science
+const _ox = 6.6, _oz = 8.7, _wide = 6.2, _row = 0.8, _head = 1.65;
+const _sport = [1, 0, 2, 0, 1]; // 1 the ball, 2 swimming
+
+/// Where a day's row is on the wall.
+Path dayRow(int i) => _alongX(0, _ox + 0.12, _oz - _head - (i + 1) * _row, _ox + _wide - 0.12, _oz - _head - i * _row);
+final drawingCell = _cell(3.8);
+final studyCell = _cell(4.67), sportCell = _cell(5.62);
+Offset _cell(double from) => roomAt(_ox + _wide - from, 0, _oz - _head - 0.5 * _row);
+
+void _timetable(Canvas c, Canvas plain) {
+  c
+    ..drawPath(_alongX(0, _ox - 0.15, _oz - _head - 0.2 - 5 * _row, _ox + _wide + 0.15, _oz + 0.1), fillP(_wood))
+    ..drawPath(_alongX(0, _ox, _oz - _head - 0.08 - 5 * _row, _ox + _wide, _oz - 0.03), fillP(_cream));
+  void words(String s, double x, double z, double size, Color col) {
+    final t = TextPainter(text: TextSpan(text: s, style: TextStyle(fontFamily: 'Marhey', fontWeight: FontWeight.w700, fontSize: size, color: col, height: 1.2)), textDirection: TextDirection.rtl)..layout();
+    final at = roomAt(x, 0, z);
+    plain
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..transform(Matrix4(1, 8.7 / 17, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).storage);
+    t.paint(plain, Offset(-t.width / 2, -t.height / 2));
+    plain.restore();
+  }
+
+  for (final (from, col) in const [(4.2, Color(0xFFDDEBF2)), (5.15, Color(0xFFE3EFD6))]) {
+    plain.drawPath(_alongX(0, _ox + _wide - from - 0.93, _oz - _head - 5 * _row, _ox + _wide - from, _oz - 0.9), Paint()..color = col);
+  }
+  words('جدولي', _ox + _wide / 2, _oz - 0.45, 11, _red);
+  for (final (s, x) in const [('المدرسة', 2.9), ('مذاكرة', 4.67), ('تمرين', 5.62)]) {
+    words(s, _ox + _wide - x, _oz - 1.25, 5.4, _dark);
+  }
+  for (final x in const [1.5, 4.2, 5.15]) {
+    c.drawLine(roomAt(_ox + _wide - x, 0, _oz - 1.0), roomAt(_ox + _wide - x, 0, _oz - _head - 5 * _row), strokeP(const Color(0xFFD9BE94), 0.8));
+  }
+  for (var i = 0; i < 5; i++) {
+    final z = _oz - _head - (i + 0.5) * _row;
+    c.drawLine(roomAt(_ox + 0.2, 0, z + _row / 2), roomAt(_ox + _wide - 0.2, 0, z + _row / 2), strokeP(const Color(0xFFD9BE94), 0.8));
+    words(days[i], _ox + _wide - 0.8, z, 6.6, _ink);
+    final pen = roomAt(_ox + _wide - 4.85, 0, z), kit = roomAt(_ox + _wide - 5.85, 0, z);
+    c.drawLine(pen + const Offset(-2, 3), pen + const Offset(2, -4), strokeP(_gold, 2.4));
+    words('٤', _ox + _wide - 4.45, z, 6.4, _ink);
+    if (_sport[i] == 1) {
+      c
+        ..drawCircle(kit, 4, fillP(Colors.white))
+        ..drawCircle(kit, 4, strokeP(_ink, 1))
+        ..drawCircle(kit, 1.4, fillP(_ink));
+    } else if (_sport[i] == 2) {
+      for (final dy in const [-2.4, 1.6]) {
+        c.drawPath(Path()..moveTo(kit.dx - 5, kit.dy + dy)..quadraticBezierTo(kit.dx - 2.5, kit.dy + dy - 4, kit.dx, kit.dy + dy)..quadraticBezierTo(kit.dx + 2.5, kit.dy + dy + 4, kit.dx + 5, kit.dy + dy), strokeP(_blue, 1.6));
+      }
+    }
+    if (_sport[i] > 0) words('٥', _ox + _wide - 5.42, z, 6.4, _ink);
+    for (final (j, k) in _subjects[i].indexed) {
+      final x = _ox + _wide - 2.05 - j * 0.87, at = roomAt(x, 0, z);
+      switch (k) {
+        case 0:
+          words('أ ب', x, z, 6.6, _green);
+        case 1:
+          words('١+٢', x, z, 6.6, _blue);
+        case 2:
+          for (final (n, col) in const [_red, _gold, _blue].indexed) {
+            c.drawLine(at + Offset(-4.0 + n * 3.4, 3), at + Offset(-2.0 + n * 3.4, -4), strokeP(col, 2));
+          }
+        case 3:
+          c
+            ..drawCircle(at, 4.4, fillP(Colors.white))
+            ..drawCircle(at, 4.4, strokeP(_ink, 1))
+            ..drawCircle(at, 1.5, fillP(_ink));
+        case _:
+          c.drawPath(
+              Path()
+                ..moveTo(at.dx - 4, at.dy + 4)
+                ..quadraticBezierTo(at.dx - 5, at.dy - 5, at.dx + 5, at.dy - 5)
+                ..quadraticBezierTo(at.dx + 4, at.dy + 4, at.dx - 4, at.dy + 4)
+                ..close(),
+              fillP(_leaf));
+      }
+    }
+  }
+}
+
+/// The school bag, [full] when everything for tomorrow is in it.
+void bag(Canvas plain, double full, double squash, int hand) {
+  final c = crayon(plain, hand), at = roomAt(7.6, 1.0);
+  plain
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..scale(1 + squash * 0.12, 1 - squash * 0.12);
+  c.drawArc(Rect.fromCenter(center: const Offset(0, -34), width: 13, height: 12), math.pi, math.pi, false, strokeP(_dark, 2.4));
+  if (full > 0) {
+    for (final (i, col) in const [_red, _gold, _leaf].indexed) {
+      c.drawLine(Offset(-7.0 + i * 5, -30), Offset(-9.0 + i * 5, -32 - 9 * full), strokeP(col, 2.6));
+    }
+  }
+  c
+    ..drawPath(
+        Path()
+          ..moveTo(-15, 0)
+          ..lineTo(-15, -22)
+          ..quadraticBezierTo(-14, -34, 0, -34)
+          ..quadraticBezierTo(14, -34, 15, -22)
+          ..lineTo(15, 0)
+          ..close(),
+        fillP(_blue))
+    ..drawPath(Path()..addRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-10, -14, 10, -2), const Radius.circular(3))), fillP(_gold))
+    ..drawLine(const Offset(-14, -20), const Offset(14, -20), strokeP(_cream, 1.6));
+  star(plain, const Offset(0, -8), 0.6, _red, 0, 0);
+  plain.restore();
+}
+
+/// The quilt as the night left it, smoothed out by [u].
+void messyQuilt(Canvas plain, double u, int hand) {
+  if (u >= 1) return;
+  final c = crayon(plain, hand), smooth = ez(u, 0, 0.85), gone = ez(u, 0.85, 1);
+  plain.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: 1 - gone));
+  c
+    ..drawPath(_flat(3.42, 0.12, 6.08, 2.5, 1.38), fillP(_cream))
+    ..drawPath(_alongX(2.54, 3.42, 0.5, 6.08, 1.38), fillP(_cream));
+  const crumpled = [(3.9, 0.9, 1.9), (4.6, 0.5, 2.6), (5.2, 0.9, 2.1), (5.9, 1.2, 2.5), (6.3, 2.2, 1.7), (6.2, 3.1, 0.5), (5.3, 2.9, 0.9), (4.7, 3.2, 0.3), (4.3, 2.3, 1.7)];
+  const flat = [(3.5, 0.15, 1.38), (4.4, 0.15, 1.38), (5.2, 0.15, 1.38), (6.06, 0.15, 1.38), (6.06, 1.4, 1.38), (6.06, 2.5, 1.38), (5.2, 2.5, 1.38), (4.3, 2.5, 1.38), (3.5, 2.5, 1.38)];
+  final at = [for (var i = 0; i < 9; i++) Offset.lerp(roomAt(crumpled[i].$1, crumpled[i].$2, crumpled[i].$3), roomAt(flat[i].$1, flat[i].$2, flat[i].$3), smooth)!];
+  final p = Path();
+  for (var i = 0; i < 9; i++) {
+    final a = at[i], b = at[(i + 1) % 9], m = (a + b) / 2;
+    i == 0 ? p.moveTo(m.dx, m.dy) : null;
+    final n = at[(i + 2) % 9], o = (b + n) / 2;
+    p.quadraticBezierTo(b.dx, b.dy, o.dx, o.dy);
+  }
+  p.close();
+  c.drawPath(p, fillP(_plum));
+  final mid = p.getBounds().center;
+  for (var i = 0; i < 3; i++) {
+    c.drawPath(
+        Path()
+          ..moveTo(mid.dx - 14 + i * 12, mid.dy - 12)
+          ..quadraticBezierTo(mid.dx - 6 + i * 9, mid.dy, mid.dx - 12 + i * 13, mid.dy + 11),
+        strokeP(_tint(_plum, 0.5), 1.8 * (1 - smooth) + 0.1));
+  }
+  plain.restore();
+}
+
+/// Soap bubbles round [at].
+void bubbles(Canvas plain, Offset at, double t, double much, {double wide = 34, int many = 16}) {
+  if (much <= 0) return;
+  for (var i = 0; i < many; i++) {
+    final u = (t * (0.35 + i % 4 * 0.06) + i * 0.37) % 1, x = math.sin(i * 2.4) * wide * (0.6 + 0.4 * u) + math.sin(t * 2 + i) * 2;
+    final o = at + Offset(x, 10 - u * 62), r = (2.0 + i % 4 * 1.4) * math.min(1, much), a = math.sin(u * math.pi) * much.clamp(0, 1);
+    plain
+      ..drawCircle(o, r, Paint()..color = Colors.white.withValues(alpha: 0.65 * a))
+      ..drawCircle(o, r, strokeP(const Color(0xFF6FB6D2).withValues(alpha: a), 0.9))
+      ..drawCircle(o + Offset(-r * 0.35, -r * 0.35), r * 0.22, Paint()..color = Colors.white.withValues(alpha: a));
+  }
+}
+
+void shirt(Canvas plain, Offset at, double turn, double k) {
+  plain
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..rotate(turn)
+    ..scale(k);
+  crayon(plain).drawPath(_poly(const [Offset(-5, -9), Offset(5, -9), Offset(14, -3), Offset(10, 3), Offset(7, 0), Offset(7, 12), Offset(-7, 12), Offset(-7, 0), Offset(-10, 3), Offset(-14, -3)]), fillP(_red));
+  plain.restore();
+}
