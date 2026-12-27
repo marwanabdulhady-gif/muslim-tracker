@@ -29,6 +29,13 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 /// Whether the coach has left its circle beside the tabs for the page.
 final coachOutProvider = StateProvider<bool>((ref) => false);
 
+/// Whether a prayer, Quran or adhkar is among what changed.
+bool worshipIn(DailyEntry before, DailyEntry after) =>
+    before.quranRead != after.quranRead ||
+    before.quranPages != after.quranPages ||
+    before.azkar.toString() != after.azkar.toString() ||
+    fardPrayers.any((k) => before.prayerStatus[k]?.fard != after.prayerStatus[k]?.fard);
+
 /// What the coach does and says about something added to the day; no lines when
 /// it was taken back, and null when it's nothing to it.
 ({CoachMood mood, List<Say>? lines})? answerTo(WidgetRef ref, DailyEntry? before, DailyEntry after, {bool worship = false, int turn = 0}) {
@@ -37,11 +44,7 @@ final coachOutProvider = StateProvider<bool>((ref) => false);
   final role = ref.read(userRoleProvider), habits = role == UserRole.child ? null : ref.read(habitsProvider);
   final was = DayScore.of(before, role, habits: habits).hasanat, now = DayScore.of(after, role, habits: habits).hasanat;
   if (now == was) return null;
-  worship = worship ||
-      before.quranRead != after.quranRead ||
-      before.quranPages != after.quranPages ||
-      before.azkar.toString() != after.azkar.toString() ||
-      fardPrayers.any((k) => before.prayerStatus[k]?.fard != after.prayerStatus[k]?.fard);
+  worship = worship || worshipIn(before, after);
   if (now < was) return (mood: worship ? CoachMood.care : CoachMood.shrug, lines: null);
   final act = actNow(ref, before, after), glad = gladMoods(ref.read(ambienceProvider));
   return (mood: act?.move ?? (worship ? CoachMood.happy : glad[turn % glad.length]), lines: act?.says ?? (worship ? acceptedLines : recordedLines));
@@ -172,6 +175,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     final answer = answerTo(ref, before, after, worship: _worship, turn: _turn);
     if (answer == null) return;
     final (:mood, :lines) = answer;
+    final heard = !_worship && !worshipIn(before!, after);
     if (lines == null) {
       _room?.act(mood);
       return;
@@ -183,9 +187,9 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     }
     final size = box.size, tap = _tap != null && DateTime.now().difference(_tappedAt).inSeconds < 3 ? box.globalToLocal(_tap!) : size.center(Offset.zero);
     final room = _room?.coachRect;
-    if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines, heard: !worship); // touched up in the room
+    if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines, heard: heard); // touched up in the room
     // beside what was touched, on the side with more room
-    visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines, heard: !worship);
+    visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines, heard: heard);
   }
 
   Rect? get _from {
