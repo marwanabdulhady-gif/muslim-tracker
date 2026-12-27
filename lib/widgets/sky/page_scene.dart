@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/page_lines.dart';
 import '../../logic/ambience.dart';
+import '../../logic/room_own.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/companion.dart' show Say;
 import '../../logic/day_score.dart' show fardPrayers;
@@ -323,6 +324,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             water: data.waterIntake,
                             work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
                             reading: data.quranRead ? 1 : 0,
+                            own: ref.watch(roomOwnProvider),
                           ),
                         ),
                       ),
@@ -332,7 +334,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             animation: page,
                             builder: (context, _) {
                               final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return CustomPaint(painter: RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
+                              return CustomPaint(painter: RoomLifePainter(grown: ref.read(roomOwnProvider).grown, sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
                             },
                           ),
                         ),

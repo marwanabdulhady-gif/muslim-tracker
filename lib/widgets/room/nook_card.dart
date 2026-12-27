@@ -6,6 +6,7 @@ import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/ambience.dart';
 import '../../logic/prayer_schedule.dart';
+import '../../logic/room_own.dart';
 import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
@@ -19,6 +20,7 @@ import '../ui/crayon.dart';
 import 'day_page.dart';
 import 'notebook.dart';
 import 'page_marks.dart';
+import 'shelf.dart';
 
 /// A corner's page in the notebook: what the day holds there, the quickest way
 /// to do it, and the whole of the section behind one tap.
@@ -65,7 +67,7 @@ class NookCard extends ConsumerWidget {
             : ListView(key: ValueKey('${open.id}-short'), padding: EdgeInsets.only(bottom: 12 + below), children: [
                 _Note(open, lanterns: lanterns),
                 const SizedBox(height: 10),
-                if (lanterns) const DayLanterns() else if (open.id == 'water') const DayGlasses() else _Way(open),
+                if (lanterns) const DayLanterns() else if (open.id == 'water') const DayGlasses() else if (open.id == 'knowledge') const RoomShelf() else _Way(open),
                 if (says != null) ...[
                   const SizedBox(height: 8),
                   Handwritten(says, key: ValueKey(says), color: context.coachInk, size: 23, writes: true),
@@ -90,6 +92,10 @@ class _Note extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     var text = def.summary;
+    if (def.id == 'quran') {
+      final wird = ref.watch(roomOwnProvider).wird;
+      if (wird.isNotEmpty) text = '$wird · $text';
+    }
     if (lanterns && DateUtils.isSameDay(ref.watch(currentDateProvider), ref.watch(timeProvider))) {
       final l10n = AppLocalizations.of(context), s = ref.watch(scheduleProvider), now = currentTime(ref);
       final current = s.currentFard(now), next = s.nextFard(now);

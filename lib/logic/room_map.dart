@@ -11,7 +11,7 @@ import 'together.dart';
 enum RoomNook {
   rug('🕌', ['prayer', 'niyyah'], 2.6, 7.2, Offset(98, 237), Offset(120, 184), Rect.fromLTRB(40, 185, 150, 290)),
   shelves('📖', ['quran', 'knowledge'], 2.45, 4.45, Offset(144, 91), Offset(150, 166), Rect.fromLTRB(88, 60, 165, 185)),
-  desk('🎯', ['tasks', 'reflection', 'money'], 3.0, 2.9, Offset(182, 152), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), stands: true),
+  desk('🎯', ['tasks', 'journal', 'reflection', 'money'], 3.0, 2.9, Offset(182, 152), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), stands: true),
   counter('💧', ['water', 'household'], 6.0, 2.9, Offset(275, 126), Offset(238, 180), Rect.fromLTRB(240, 100, 310, 225), stands: true),
   seat('🙂', ['mood', 'parents', 'family', 'us', 'voice'], 8.7, 1.5, Offset(306, 178), Offset(278, 186), Rect.fromLTRB(300, 165, 356, 275), up: 0.9),
   mat('🏃', ['fitness'], 7.5, 7.5, Offset(154, 292), Offset(180, 226), Rect.fromLTRB(110, 272, 250, 330), stands: true),
@@ -25,6 +25,9 @@ enum RoomNook {
   final Rect hit;
   final bool stands;
   const RoomNook(this.icon, this.pages, this.x, this.y, this.tag, this.look, this.hit, {this.up = 0, this.stands = false});
+
+  /// Where the user's own books are named.
+  static const books = Offset(92, 128);
 
   Offset get feet => roomAt(x, y, up);
 

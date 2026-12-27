@@ -443,14 +443,18 @@ class _TellFieldState extends ConsumerState<TellField> {
   }
 
   Future<void> _listen() async {
-    if (!await ref.read(speechProvider.notifier).ready) {
-      if (mounted) await showSpeechModel(context);
-      return;
-    }
+    if (_listening) return;
+    // From the first tap: finding the model takes a moment after the app
+    // opens, and a second start would hide the first one's recording.
     setState(() => _listening = true);
-    VoiceStart how = VoiceStart.ok;
-    String? words;
-    String? problem;
+    if (!await ref.read(speechProvider.notifier).ready) {
+      if (!mounted) return;
+      setState(() => _listening = false);
+      return showSpeechModel(context);
+    }
+    if (!mounted) return;
+    var how = VoiceStart.ok;
+    String? words, problem;
     try {
       (how, words) = await _voice.listen();
       if (words == '') problem = 'talkNothing';
@@ -492,7 +496,7 @@ class _TellFieldState extends ConsumerState<TellField> {
         ),
         if (speechSupported)
           IconButton(
-            tooltip: l10n.get('talkTo'),
+            tooltip: l10n.get('talk'),
             onPressed: _listening ? null : _listen,
             icon: Doodle(Icons.mic_rounded, size: 22, color: widget.ink),
           ),

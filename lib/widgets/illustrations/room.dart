@@ -1,15 +1,22 @@
 import 'dart:math' as math;
+import 'dart:typed_data' show Float64List;
 
 import 'package:flutter/material.dart';
 
 import '../../logic/ambience.dart';
 import '../../logic/customs.dart';
 import '../../logic/day_light.dart';
+import '../../logic/doodle.dart';
+import '../../logic/ink.dart';
+import '../../logic/room_look.dart';
+import '../../logic/room_own.dart';
 import '../../logic/seasonal_resolver.dart';
 import 'base.dart';
 import 'crayon_canvas.dart';
 import 'habit_icons.dart' show heartMark;
 import 'sheep.dart';
+
+part 'room_things.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
@@ -47,6 +54,13 @@ Rect _disc(Offset at, double r) => Rect.fromCenter(center: at, width: r * 48, he
 /// Five lanterns hang on the left wall, one for each prayer.
 Offset roomLantern(int i) => roomAt(0, 1.0 + i * 1.95, 7.1 - math.sin((i + 0.5) / 5 * math.pi) * 0.3);
 
+/// The colours a room is done in.
+({Color left, Color right, Color boards, Color seat, Color cushion, Color curtain, Color frame, Color rug, Color rugLight}) roomColors(RoomLook look) => switch (look) {
+      RoomLook.korrasti => (left: const Color(0xFFCBD9BD), right: const Color(0xFFF4DBB9), boards: const Color(0xFFE6BD8C), seat: _red, cushion: const Color(0xFFCF7768), curtain: const Color(0xFFD98A6A), frame: _dark, rug: _green, rugLight: const Color(0xFF7FAE94)),
+      RoomLook.egypt => (left: const Color(0xFFF0D29A), right: const Color(0xFFF7E2BC), boards: const Color(0xFFDDA97A), seat: const Color(0xFF2F5E9E), cushion: const Color(0xFF4F7DB8), curtain: const Color(0xFFF1DDB4), frame: const Color(0xFF8A5634), rug: const Color(0xFFB8413A), rugLight: const Color(0xFFDD8A62)),
+      RoomLook.hijaz || RoomLook.jeddah => (left: const Color(0xFFDCE8E1), right: const Color(0xFFFBF3E4), boards: const Color(0xFFE3C9A2), seat: const Color(0xFF9C2F45), cushion: const Color(0xFFB9506A), curtain: const Color(0xFFFFFAF0), frame: const Color(0xFF4E8F7C), rug: const Color(0xFF9C2F45), rugLight: const Color(0xFFC9707C)),
+    };
+
 /// The still room: walls, floor and furniture.
 class RoomPainter extends CustomPainter {
   /// The hour, the season and the rest of what the room is dressed up for.
@@ -55,9 +69,13 @@ class RoomPainter extends CustomPainter {
   final int hour, minute;
   final int water; // glasses today
   final double work, reading; // 0 to 1
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0});
+
+  /// The user's own things; without them it's anybody's room.
+  final RoomOwn? own;
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.own});
 
   DayLight get light => around.light;
+  RoomLook get _look => around.look;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -70,10 +88,14 @@ class RoomPainter extends CustomPainter {
     _window(c, canvas);
     _floorThings(c);
     _bookcase(c);
+    _drawings(c, canvas);
     _desk(c);
+    if (own != null) _journal(c);
     _counter(c);
     _seat(c);
     _corner(c);
+    _faces(c);
+    _surah(c, canvas);
     _dressUp(c, canvas);
     _dusk(canvas);
     canvas.restore();
@@ -88,7 +110,7 @@ class RoomPainter extends CustomPainter {
         ..color = const Color(0x33352A40)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
     );
-    const sage = Color(0xFFCBD9BD), sand = Color(0xFFF4DBB9), boards = Color(0xFFE6BD8C);
+    final (left: sage, right: sand, :boards, seat: _, cushion: _, curtain: _, frame: _, rug: _, rugLight: _) = roomColors(_look);
     for (final (wall, colour) in [(_alongY(0, 0, 0, 10, _wallHeight), sage), (_alongX(0, 0, 0, 10, _wallHeight), sand), (_flat(0, 0, 10, 10), boards)]) {
       c.drawPath(wall, fillP(colour));
       plain.drawPath(wall, Paint()..color = colour.withValues(alpha: 0.6)); // so the big sheets stay calm
@@ -157,10 +179,12 @@ class RoomPainter extends CustomPainter {
   void _bookcase(Canvas c) {
     const x = 1.25, y0 = 1.5, y1 = 4.5, high = 4.9;
     _box(c, 0, y0, 0, x, y1, high, _wood);
+    final mine = own != null;
     const covers = [_red, _green, _gold, _blue, Color(0xFF8C6A9C), _clay, Color(0xFF9DB58A)];
     for (var row = 0; row < 3; row++) {
       final z = 0.3 + row * 1.52;
       c.drawPath(_alongY(x, y0 + 0.22, z, y1 - 0.22, z + 1.32), fillP(const Color(0xFF6B4630)));
+      if (mine) continue;
       var y = y0 + 0.32;
       for (var i = 0; y < y1 - 0.6; i++) {
         final k = (i * 5 + row * 3) % 7, wide = 0.24 + (k % 3) * 0.06;
@@ -177,6 +201,7 @@ class RoomPainter extends CustomPainter {
         y += wide + 0.03;
       }
     }
+    if (mine) return _books(c, x, y0, y1);
     _box(c, 0.3, 3.3, high, 1.0, 4.1, high + 0.25, _red);
     _box(c, 0.35, 3.35, high + 0.25, 0.95, 4.05, high + 0.48, _blue);
   }
@@ -185,7 +210,7 @@ class RoomPainter extends CustomPainter {
 
   void _window(Canvas c, Canvas plain) {
     const x0 = 1.1, x1 = 4.1, z0 = 3.7, z1 = 7.0;
-    c.drawPath(_alongX(0, x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25), fillP(_dark));
+    c.drawPath(_alongX(0, x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25), fillP(roomColors(_look).frame));
     final glass = _alongX(0, x0, z0, x1, z1);
     plain
       ..save()
@@ -210,11 +235,13 @@ class RoomPainter extends CustomPainter {
       ..drawCircle(roomAt(2.6, 0, 4.25), 7, Paint()..color = far)
       ..drawPath(_alongX(0, 2.95, z0, 3.08, 5.4), Paint()..color = far)
       ..restore();
-    final bar = strokeP(_cream, 2.6);
+    if (_look != RoomLook.korrasti) _carved(c, plain, x0, x1, z0, z1);
+    final bar = strokeP(_look == RoomLook.korrasti ? _cream : roomColors(_look).frame, 2.6);
     c
       ..drawLine(roomAt((x0 + x1) / 2, 0, z0), roomAt((x0 + x1) / 2, 0, z1), bar)
       ..drawLine(roomAt(x0, 0, 5.4), roomAt(x1, 0, 5.4), bar)
-      ..drawPath(glass, strokeP(_cream, 2.2));
+      ..drawPath(glass, strokeP(_look == RoomLook.korrasti ? _cream : roomColors(_look).frame, 2.2));
+    if (_look.roshan) return; // the lattice does for curtains
     // curtains, tied back
     for (final (a, side) in const [(x0 - 0.45, 1.0), (x1 + 0.45, -1.0)]) {
       final top0 = roomAt(a, 0, z1 + 0.5), top1 = roomAt(a + side * 1.25, 0, z1 + 0.5), tie = roomAt(a + side * 0.35, 0, 5), low0 = roomAt(a, 0, z0 - 0.7), low1 = roomAt(a + side * 0.7, 0, z0 - 0.7);
@@ -227,10 +254,43 @@ class RoomPainter extends CustomPainter {
             ..lineTo(low1.dx, low1.dy)
             ..lineTo(low0.dx, low0.dy)
             ..close(),
-          fillP(const Color(0xFFD98A6A)));
+          fillP(roomColors(_look).curtain));
       c.drawLine(roomAt(a, 0, 5), tie, strokeP(_gold, 2.4));
     }
     c.drawLine(roomAt(x0 - 0.8, 0, z1 + 0.55), roomAt(x1 + 0.8, 0, z1 + 0.55), strokeP(_dark, 2.6));
+  }
+
+  /// Lattice at the window's sides, and over it the coloured fan of Egypt or
+  /// the Hijaz's carved crown.
+  void _carved(Canvas c, Canvas plain, double x0, double x1, double z0, double z1) {
+    final wood = roomColors(_look).frame, bead = Paint()..color = wood;
+    for (final (a, b) in [(x0, x0 + 0.55), (x1 - 0.55, x1)]) {
+      plain.drawPath(_alongX(0, a, z0, b, z1), Paint()..color = wood.withValues(alpha: 0.35));
+      for (var z = z0 + 0.15; z < z1; z += 0.3) {
+        for (var x = a + 0.1; x < b; x += 0.18) {
+          plain.drawCircle(roomAt(x, 0, z), 1.1, bead);
+        }
+      }
+      c.drawPath(_alongX(0, a, z0, b, z1), strokeP(wood, 1.4));
+    }
+    const glass = [Color(0xFFF2A81D), Color(0xFFE2486B), Color(0xFF2FA7A0), Color(0xFF3C6FD1)];
+    if (_look == RoomLook.egypt) {
+      final mid = (x0 + x1) / 2;
+      Offset at(double a, double r) => roomAt(mid + math.cos(a) * r * 1.6, 0, z1 - 1.25 + math.sin(a) * r * 1.2);
+      for (var i = 0; i < 6; i++) {
+        final a = i * math.pi / 6, b = a + math.pi / 6;
+        c.drawPath(_poly([at(a, 0.35), at(a, 0.95), at((a + b) / 2, 1), at(b, 0.95), at(b, 0.35)]), fillP(glass[i % 4]));
+      }
+      c.drawPath(_poly([for (var i = 0; i <= 8; i++) at(i * math.pi / 8, 0.35)]), fillP(_gold));
+    } else {
+      c.drawPath(_alongX(0, x0 - 0.25, z1 - 0.75, x1 + 0.25, z1 + 0.35), fillP(wood));
+      for (var i = 0; i < 5; i++) {
+        final x = x0 + 0.3 + i * 0.6;
+        c
+          ..drawPath(_alongX(0, x - 0.18, z1 - 0.6, x + 0.18, z1 - 0.05), fillP(glass[i % 4]))
+          ..drawPath(_poly([roomAt(x - 0.3, 0, z1 + 0.35), roomAt(x, 0, z1 + 0.8), roomAt(x + 0.3, 0, z1 + 0.35)]), fillP(wood));
+      }
+    }
   }
 
   void _desk(Canvas c) {
@@ -275,7 +335,7 @@ class RoomPainter extends CustomPainter {
       _calendar(c);
     } else if (around.season == SeasonalEvent.eidFitr) {
       _newClothes(c);
-    } else if (!_picture(c)) {
+    } else if (!_picture(c) && !_wallTaken) {
       _box(c, 5.1, 0, 5.1, 7.2, 0.6, 5.3, _wood);
       for (final (i, col) in const [_clay, _cream, _green, _gold].indexed) {
         _cup(c, roomAt(5.4 + i * 0.5, 0.3, 5.3), col, 0.8);
@@ -331,7 +391,7 @@ class RoomPainter extends CustomPainter {
     for (var i = 0; i < 2; i++) {
       _box(c, 7.75 + i * 1.08, 0.08, 0.9, 8.75 + i * 1.08, 0.6, 2.7, i == 0 ? _gold : _green);
     }
-    _box(c, 7.7, 0.1, 0, 9.95, 2.3, 0.9, _red, top: const Color(0xFFCF7768));
+    _box(c, 7.7, 0.1, 0, 9.95, 2.3, 0.9, roomColors(_look).seat, top: roomColors(_look).cushion);
     for (var i = 0; i < 6; i++) {
       final a = 7.85 + i * 0.35;
       c.drawPath(_poly([roomAt(a, 2.3, 0.45), roomAt(a + 0.14, 2.3, 0.68), roomAt(a + 0.28, 2.3, 0.45), roomAt(a + 0.14, 2.3, 0.22)]), fillP(i.isEven ? _gold : _cream));
@@ -705,7 +765,7 @@ class RoomPainter extends CustomPainter {
     // the round carpet in the middle
     final mid = roomAt(5.1, 4.7);
     c
-      ..drawOval(_disc(mid, 1.75), fillP(_clay))
+      ..drawOval(_disc(mid, 1.75), fillP(_look == RoomLook.korrasti ? _clay : roomColors(_look).seat))
       ..drawOval(_disc(mid, 1.4), fillP(_cream))
       ..drawOval(_disc(mid, 1.05), fillP(_tint(_gold)));
     for (var i = 0; i < 8; i++) {
@@ -714,7 +774,7 @@ class RoomPainter extends CustomPainter {
     }
     // the prayer rug, facing the niche
     c
-      ..drawPath(_flat(0.7, 6.1, 4.3, 8.3), fillP(_green))
+      ..drawPath(_flat(0.7, 6.1, 4.3, 8.3), fillP(roomColors(_look).rug))
       ..drawPath(_flat(0.95, 6.35, 4.05, 8.05), strokeP(_gold, 1.6))
       ..drawPath(
           Path()
@@ -724,23 +784,12 @@ class RoomPainter extends CustomPainter {
             ..quadraticBezierTo(roomAt(1.5, 7.7).dx, roomAt(1.5, 7.7).dy, roomAt(2.2, 7.8).dx, roomAt(2.2, 7.8).dy)
             ..lineTo(roomAt(3.8, 7.8).dx, roomAt(3.8, 7.8).dy)
             ..close(),
-          fillP(const Color(0xFF7FAE94)));
+          fillP(roomColors(_look).rugLight));
     for (var y = 6.2; y < 8.3; y += 0.24) {
       c.drawLine(roomAt(4.3, y), roomAt(4.55, y), strokeP(_cream, 1.5));
       c.drawLine(roomAt(0.7, y), roomAt(0.45, y), strokeP(_cream, 1.5));
     }
-    // the exercise mat, weights and a ball
-    c
-      ..drawPath(_flat(5.7, 6.5, 9.2, 8.5), fillP(const Color(0xFF7E8FC4)))
-      ..drawPath(_flat(5.95, 6.75, 8.95, 8.25), strokeP(const Color(0xFFDCE2F5), 1.3));
-    _box(c, 9.2, 6.5, 0, 9.5, 8.5, 0.3, const Color(0xFF6474AE));
-    for (final (x, y) in const [(6.3, 9.15), (7.7, 9.3)]) {
-      final a = roomAt(x, y, 0.3), b = roomAt(x + 0.9, y, 0.3);
-      c.drawLine(a, b, strokeP(const Color(0xFF8D8A96), 3));
-      for (final at in [a, b]) {
-        c.drawOval(Rect.fromCenter(center: at, width: 8, height: 12), fillP(const Color(0xFF3F4457)));
-      }
-    }
+    _sport(c);
     // a cushion to read on, and the mushaf on its stand
     final seat = roomAt(2.45, 4.45);
     c
@@ -809,7 +858,7 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.own != own;
 }
 
 final roomCat = roomAt(9.0, 4.4);
@@ -896,7 +945,8 @@ class RoomLifePainter extends CustomPainter {
   /// Whether to draw the sheep here; a page that puts someone behind it draws
   /// it by itself, with [roomSheepPainter].
   final bool sheep;
-  const RoomLifePainter({required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
+  final int grown; // the plant by the door, 0 to 4
+  const RoomLifePainter({this.grown = 2, required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
 
   double get night => around.light.stars;
 
@@ -907,7 +957,13 @@ class RoomLifePainter extends CustomPainter {
     final c = CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: (frame ~/ 2) % 3);
     final t = frame / 10 * around.pace;
     leaves(c, roomAt(0.6, 2.3, 4.9), math.sin(t * 0.8) * 0.05);
-    leaves(c, roomAt(0.75, 9.3) + const Offset(0, -13), math.sin(t * 0.7 + 1) * 0.06, 1.5);
+    final pot = roomAt(0.75, 9.3) + const Offset(0, -13);
+    leaves(c, pot, math.sin(t * 0.7 + 1) * 0.06, const [0.7, 1.1, 1.5, 1.9, 2.2][grown]);
+    if (grown > 3) {
+      for (final (dx, dy) in const [(-11.0, -25.0), (12.0, -28.0), (1.0, -38.0)]) {
+        flower(c, pot + Offset(dx + math.sin(t * 0.7 + 1) * 1.5, dy), 4, const Color(0xFFE58A9B));
+      }
+    }
     if (around.season == SeasonalEvent.eidFitr) _balloons(c, t);
     if (around.weather == Weather.summer) _fan(c, roomAt(4.6, 9.4), t);
     if (roomTray(around)) {
