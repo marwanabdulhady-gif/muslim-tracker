@@ -24,6 +24,7 @@ Future<void> openTestBoxes() async {
   if (!Hive.isAdapterRegistered(3)) Hive.registerAdapter(GamificationStatsAdapter());
   await Hive.openBox('settings', bytes: Uint8List(0));
   await Hive.openBox('user_docs', bytes: Uint8List(0));
+  await Hive.openBox('journal', bytes: Uint8List(0));
   await Hive.openBox<DailyEntry>('daily_entries', bytes: Uint8List(0));
   await Hive.openBox<GamificationStats>('gamification_stats', bytes: Uint8List(0));
 }

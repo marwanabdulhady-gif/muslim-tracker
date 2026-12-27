@@ -38,6 +38,7 @@ void main() async {
   await Hive.openBox<DailyEntry>('daily_entries');
   await Hive.openBox('settings');
   await Hive.openBox('user_docs');
+  await Hive.openBox('journal');
   await Hive.openBox<GamificationStats>('gamification_stats');
   
   // Local reminders (no-op on web / desktop)

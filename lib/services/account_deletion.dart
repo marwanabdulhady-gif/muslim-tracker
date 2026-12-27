@@ -1,5 +1,6 @@
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/docs/journal.dart' show journalBox;
 import '../data/docs/synced_doc.dart' show userDocsBox;
 import '../models/daily_entry.dart';
 import '../models/gamification_stats.dart';
@@ -21,6 +22,11 @@ Future<void> wipePhoneData(String uid) async {
   final docs = Hive.box(userDocsBox);
   await docs.deleteAll([
     for (final k in docs.keys.whereType<String>())
+      if (k.startsWith('${uid}_') || k.startsWith('guest_')) k,
+  ]);
+  final journal = Hive.box(journalBox);
+  await journal.deleteAll([
+    for (final k in journal.keys.whereType<String>())
       if (k.startsWith('${uid}_') || k.startsWith('guest_')) k,
   ]);
 

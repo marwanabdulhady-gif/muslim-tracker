@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/docs/expenses.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/heart.dart';
+import '../data/docs/journal.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
@@ -63,6 +64,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(relativesProvider);
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);
+  ref.invalidate(journalProvider);
   ref.invalidate(aiDocProvider);
   // A new install has to ask again before reminders can show.
   if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
