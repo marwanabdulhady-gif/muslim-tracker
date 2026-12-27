@@ -52,7 +52,8 @@ class _KidTimetableScreenState extends ConsumerState<KidTimetableScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(44, 12, 20, 20), children: [
+              child: Column(children: [
+                Expanded(child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(44, 12, 20, 20), children: [
                 Text(_title.of(lang), textAlign: TextAlign.center, style: context.text.displaySmall?.copyWith(color: context.palette.ink, fontSize: 32)),
                 const SizedBox(height: 8),
                 Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
@@ -83,13 +84,12 @@ class _KidTimetableScreenState extends ConsumerState<KidTimetableScreen> {
                   for (final s in KidSport.values) _Sign(null, s, ar: ar, name: s.word.of(lang), on: day.sport == s, onTap: () => _set(day.copyWith(sport: () => day.sport == s ? null : s))),
                 ]),
                 if (day.sport != null) ...[head(_at), hours(day.sportAt, (h) => _set(day.copyWith(sportAt: h)))],
-                const SizedBox(height: 18),
-                Center(
-                  child: InkWord(_back.of(lang), on: true, patch: const Color(0xFF6BAA8A), onTap: () {
-                    PaperSounds.play(PaperSound.check);
-                    Navigator.of(context).pop();
-                  }),
-                ),
+                ])),
+                InkWord(_back.of(lang), on: true, patch: const Color(0xFF6BAA8A), onTap: () {
+                  PaperSounds.play(PaperSound.check);
+                  Navigator.of(context).pop();
+                }),
+                const SizedBox(height: 8),
               ]),
             ),
           ),

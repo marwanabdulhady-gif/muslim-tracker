@@ -97,7 +97,7 @@ class KidStage extends ChangeNotifier {
   Offset? _starFrom;
 
   // the toys that are still on the floor
-  static const toys = [(Toy.ball, 8.63, 11.57), (Toy.red, 8.78, 10.08), (Toy.car, 7.15, 12.15), (Toy.blue, 10.6, 10.1), (Toy.yellow, 5.8, 12.6)];
+  static const toys = [(Toy.ball, 8.63, 11.57), (Toy.red, 8.78, 10.08), (Toy.car, 7.15, 12.15), (Toy.blue, 10.6, 10.1), (Toy.yellow, 6.6, 10.6)];
   final put = <int, double>{};
 
   // the eye

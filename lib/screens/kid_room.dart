@@ -175,7 +175,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   void _ask(KidDeed deed, {bool brought = false}) {
     stage
       ..glows = _thing(deed)
-      ..coach.act(CoachMood.come, stage.t, still: stage.still);
+      ..coach.act(CoachMood.come, stage.t, go: homeCoach, still: stage.still);
     if (_eyes[deed] case final at? when !brought || deed != KidDeed.prayer) stage.look(Offset.lerp(at, KidStage.middle, brought ? 0.6 : 0)!);
     _say(
       _line(kidWords[deed]!.ask, prayer: _times.currentFard(_now)),
@@ -252,7 +252,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
     KidDeed.bag: const Offset(316, 176),
     KidDeed.study: const Offset(320, 202),
     KidDeed.training: const Offset(184, 196),
-    KidDeed.tidy: const Offset(150, 214),
+    KidDeed.tidy: const Offset(172, 214),
     for (final d in const [KidDeed.quran, KidDeed.story, KidDeed.adhkarAm, KidDeed.adhkarPm, KidDeed.adhkarSleep]) d: const Offset(196, 192),
   };
 
@@ -571,13 +571,16 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   void _plan() {
     final now = _now, today = _room.on(now.weekday);
     stage
-      ..look(const Offset(330, 142))
+      ..look(const Offset(312, 150))
       ..start('today')
       ..coach.act(CoachMood.point, stage.t, go: planCoach, still: stage.still)
       ..kid.act(CoachMood.listen, stage.t, go: planKid, still: stage.still);
     _say(_line(!_room.planned ? kidNoPlan : (today.lessons.isEmpty ? kidDayOff : kidToday), day: now.weekday), answers: [
       if (_room.on(bagDay(now)).lessons.isNotEmpty) _word(kidPack, () => _begin(KidDeed.bag), main: true),
-      _word(kidEditPlan, () => KidTimetableScreen.open(context), main: !_room.planned),
+      _word(kidEditPlan, () async {
+        await KidTimetableScreen.open(context);
+        if (mounted) _plan();
+      }, main: !_room.planned),
       _later,
     ]);
   }
@@ -592,7 +595,8 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       ..both(CoachMood.proud, CoachMood.jump, coachTo: wallCoach, kidTo: wallKid);
     final day = ref.read(dailyEntryProvider.notifier);
     day.updateRoleTask(KidDeed.drawing.key!, true);
-    if (kidStars(_day) > stars) stage.newStar(hungPath(0).getBounds().center);
+    final hangs = ref.read(kidDoodlesProvider).where((d) => d.hung).length;
+    if (kidStars(_day) > stars && hangs > 0) stage.newStar(hungPath(hangs - 1).getBounds().center);
     PaperSounds.play(PaperSound.check);
     _say(_line(kidWords[KidDeed.drawing]!.after.first), free: true);
     _restAfter(9);
@@ -681,7 +685,8 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       if (_free && _doing == null && stage.hiding < 0 && before != null && before.minute != now.minute && _undo == null) _suggest();
     });
     final room = ref.watch(kidRoomProvider), day = ref.watch(dailyEntryProvider), now = ref.watch(timeProvider), times = ref.watch(scheduleProvider), lang = ref.watch(localeProvider).languageCode;
-    final hangs = [for (final d in ref.watch(kidDoodlesProvider)) if (d.hung) d];
+    // each stays where it was hung when a new one comes
+    final hangs = [for (final d in ref.watch(kidDoodlesProvider).reversed) if (d.hung) d];
     for (final d in hangs) {
       if (d.photo case final name? when !_photos.containsKey(name)) _photo(name);
     }
