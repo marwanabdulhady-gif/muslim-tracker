@@ -426,8 +426,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         return ClipRect(
           child: TweenAnimationBuilder(
             tween: Tween(end: high),
-            duration: _still ? Duration.zero : const Duration(milliseconds: 620),
-            curve: Curves.easeOutCubic,
+            // put down only once the head has turned: there's nothing to see below the seat
+            duration: _still ? Duration.zero : Duration(milliseconds: _place == _Place.around ? 1150 : 620),
+            curve: _place == _Place.around ? const Interval(0.5, 1, curve: Curves.easeOutCubic) : Curves.easeOutCubic,
             builder: (context, up, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
               _scenes(context, size, size.height - up, top, around, room, nooks, sections, next),
               Positioned(
