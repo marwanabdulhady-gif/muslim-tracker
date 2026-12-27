@@ -235,7 +235,8 @@ class AdhanService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var startedAt = 0L
 
-    /** Any volume button silences it, as with a ringing phone: they come here while it sounds. */
+    /** A volume button silences it where the phone sends it here. Not all do, least of all with the
+     *  screen off, so the app only promises the Stop button on the note. */
     private var buttons: MediaSession? = null
 
     /** The same, for phones that change the volume themselves without asking the session. */
