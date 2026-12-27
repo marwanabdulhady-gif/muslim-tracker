@@ -42,7 +42,14 @@ class OpenNotebook extends StatelessWidget {
   /// What's on the page has margins of its own.
   final bool wide;
   final Widget child;
-  const OpenNotebook({super.key, this.wide = false, required this.tabs, required this.open, required this.onTab, required this.child, required this.onUp, required this.onDown, this.sunny = false, this.breeze});
+
+  /// The open corner's own pages, as dividers standing out from under the
+  /// page's free edge.
+  final List<PageTab> side;
+  final String? sideOpen;
+  final ValueChanged<String>? onSide;
+  static const sideOut = 28.0; // how far they stand out
+  const OpenNotebook({super.key, this.wide = false, required this.tabs, required this.open, required this.onTab, required this.child, required this.onUp, required this.onDown, this.sunny = false, this.breeze, this.side = const [], this.sideOpen, this.onSide});
 
   static double lift(double x, double w) => 8 * math.sin((x / w).clamp(0.0, 1.0) * math.pi * 0.92);
 
@@ -55,7 +62,24 @@ class OpenNotebook extends StatelessWidget {
         if (v > 180) onDown();
         if (v < -180) onUp();
       },
-      child: Stack(clipBehavior: Clip.none, children: [
+      child: side.isEmpty ? _book(context, rtl, dark) : Stack(clipBehavior: Clip.none, children: [
+        // under the notebook, so the page lies over their feet
+        PositionedDirectional(
+          end: 0,
+          top: _edge + 22,
+          bottom: 0,
+          width: sideOut + 18,
+          child: SingleChildScrollView(
+            child: Column(children: [for (final t in side) _Divider(t, open: t.id == sideOpen, high: side.length > 5 ? 68 : 84, onTap: () => onSide?.call(t.id))]),
+          ),
+        ),
+        Positioned.fill(child: Padding(padding: const EdgeInsetsDirectional.only(end: sideOut), child: _book(context, rtl, dark))),
+      ]),
+    );
+  }
+
+  Widget _book(BuildContext context, bool rtl, bool dark) {
+    return Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LeavesPainter(rtl, dark)))),
         Positioned(
           left: 6,
@@ -83,7 +107,52 @@ class OpenNotebook extends StatelessWidget {
           bottom: 0,
           child: child,
         ),
-      ]),
+      ]);
+  }
+}
+
+/// One of the corner's pages, standing out from under the free edge of the
+/// one that is open; the open one stands out the furthest.
+class _Divider extends StatelessWidget {
+  final PageTab tab;
+  final bool open;
+  final VoidCallback onTap;
+  final double high;
+  const _Divider(this.tab, {required this.open, required this.onTap, this.high = 84});
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Semantics(
+      button: true,
+      selected: open,
+      label: tab.label,
+      excludeSemantics: true,
+      child: TapScale(
+        onTap: onTap,
+        scale: 0.97,
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutBack,
+          padding: EdgeInsetsDirectional.only(end: open ? 0 : 8, top: 2, bottom: 2),
+          child: CustomPaint(
+            painter: SideTabPaper(tab.color, open, outRight: !rtl),
+            child: Container(
+              width: double.infinity,
+              height: high,
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 2, top: 6, bottom: 6),
+              alignment: Alignment.center,
+              child: RotatedBox(
+                quarterTurns: rtl ? 3 : 1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(tab.label, maxLines: 1, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: open ? FontWeight.w800 : FontWeight.w500, height: 1.1)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

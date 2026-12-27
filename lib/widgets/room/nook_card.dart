@@ -30,7 +30,10 @@ class NookCard extends ConsumerWidget {
   final ValueChanged<String> onSection;
   final ValueChanged<Deed> onDeed;
   final VoidCallback onWhole;
-  const NookCard({super.key, required this.sections, required this.open, required this.whole, required this.onSection, required this.onDeed, required this.onWhole, this.says, this.below = 0});
+
+  /// Draws its own tabs down the page; off when the notebook shows them.
+  final bool rail;
+  const NookCard({super.key, this.rail = true, required this.sections, required this.open, required this.whole, required this.onSection, required this.onDeed, required this.onWhole, this.says, this.below = 0});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +60,7 @@ class NookCard extends ConsumerWidget {
         ]),
       ),
     );
-    if (shown.length < 2) return page;
+    if (shown.length < 2 || !rail) return page;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     // down the page's free edge, like the dividers of a real notebook
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

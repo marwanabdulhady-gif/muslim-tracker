@@ -490,6 +490,12 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
           for (final n in [for (final o in const [RoomNook.rug, RoomNook.mat, RoomNook.seat, RoomNook.counter, RoomNook.desk, RoomNook.shelves, RoomNook.middle]) if (nooks.contains(o)) o]) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
         ];
         final page = _content(context, l10n, here, open, around, long, below);
+        // the corner's pages, as dividers under the open one
+        final side = <PageTab>[
+          if (_place == _Place.corner && open != null && _with == null && here.length > 1)
+            for (final s in [...here]..sort((a, b) => RoomNook.of(open.id).pages.indexOf(a.id).compareTo(RoomNook.of(open.id).pages.indexOf(b.id))))
+              PageTab(s.id, s.title, Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!),
+        ];
         return ClipRect(
           child: TweenAnimationBuilder(
             tween: Tween(end: high),
@@ -508,6 +514,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     tabs: tabs,
                     open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
                     onTab: _tab,
+                    side: side,
+                    sideOpen: open?.id,
+                    onSide: (id) => setState(() => _page = id),
                     onUp: _raise,
                     onDown: _lower,
                     wide: _place == _Place.corner && _wide && !journal || long,
@@ -537,6 +546,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         } else if (_place == _Place.corner && open != null) {
       page = NookCard(
         key: ValueKey(_at),
+        rail: false,
         sections: here,
         open: open,
         whole: _wide,
