@@ -66,7 +66,7 @@ class FloatingCoach {
   /// These answers are in the journal now.
   static Future<void> written(List<String> ids) => _ask<void>('written', ids);
 
-  /// Where a tap on the coach leads: 'azkar_morning' or 'azkar_evening'.
+  /// Where a tap on the coach leads: 'azkar_morning', 'azkar_evening' or 'coach'.
   static Future<String?> opens() => _ask<String>('opens');
 
   /// What to ask in the coming days; null stops the asking.
@@ -81,22 +81,23 @@ class FloatingCoach {
   /// over each as it is done, so an app closed halfway goes on from there. The
   /// phone keeps them for as long as [art], the name of the set, stays the same.
   static Future<void> drawArt(String art, Map<String, Future<Uint8List> Function()> pictures) async {
-    if (!supported || _drawing == art) return;
-    _drawing = art;
+    final job = '$art ${pictures.length}';
+    if (!supported || _drawing == job) return;
+    _drawing = job;
     try {
       final have = await _ask<List<Object?>>('art', art) ?? const [];
       for (final MapEntry(key: name, value: draw) in pictures.entries) {
         if (have.contains(name)) continue;
-        if (_drawing != art) return;
+        if (_drawing != job) return;
         final picture = await draw();
-        if (_drawing != art) return;
+        if (_drawing != job) return;
         await _ask<void>('saveArt', {'art': art, 'name': name, 'picture': picture});
         await Future<void>.delayed(const Duration(milliseconds: 16)); // let the app breathe
       }
     } catch (e) {
       debugPrint('floating coach questions: $e');
     } finally {
-      if (_drawing == art) _drawing = null;
+      if (_drawing == job) _drawing = null;
     }
   }
 

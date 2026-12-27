@@ -46,6 +46,7 @@ import 'news_screen.dart';
 import 'room_home.dart';
 import 'together_screen.dart';
 import 'welcome_back_screen.dart';
+import '../widgets/ai/ai_widgets.dart' show CoachScreen;
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/money/shared_message.dart';
@@ -216,6 +217,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      case 'coach':
+        openToday(ref);
+        nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
       // together_prayer, together_quran, ...: straight to doing it
       case _ when about.startsWith('together_') && Deed.values.asNameMap().containsKey(about.substring(9)):
         openToday(ref);
