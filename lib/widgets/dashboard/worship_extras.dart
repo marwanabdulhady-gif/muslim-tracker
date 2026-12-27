@@ -415,7 +415,8 @@ class _SalawatCounterState extends ConsumerState<SalawatCounter> with SingleTick
               const SizedBox(height: 8),
               _ScaleBar(count: count, color: c),
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                runSpacing: 6,
                 children: [
                   for (final n in const [10, 33])
                     Padding(

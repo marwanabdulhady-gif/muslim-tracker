@@ -478,7 +478,8 @@ class AdultFactory implements SectionFactory {
                 onTap: () => notifier.updateAzkar('sleep', !(data.azkar['sleep'] ?? false)),
               ),
             ),
-            ReadAdhkarButton(AdhkarTime.sleep, color: CategoryColors.evening),
+            // on a narrow page the button gives way, not the check
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: ReadAdhkarButton(AdhkarTime.sleep, color: CategoryColors.evening))),
           ]),
           const SizedBox(height: 16),
           SalawatCounter(color: c),

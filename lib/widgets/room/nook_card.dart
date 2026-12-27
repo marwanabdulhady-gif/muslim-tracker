@@ -33,7 +33,10 @@ class NookCard extends ConsumerWidget {
 
   /// Draws its own tabs down the page; off when the notebook shows them.
   final bool rail;
-  const NookCard({super.key, this.rail = true, required this.sections, required this.open, required this.whole, required this.onSection, required this.onDeed, required this.onWhole, this.says, this.below = 0});
+
+  /// On a narrow phone: the corner's pages as small tabs above the page.
+  final bool chips;
+  const NookCard({super.key, this.rail = true, this.chips = false, required this.sections, required this.open, required this.whole, required this.onSection, required this.onDeed, required this.onWhole, this.says, this.below = 0});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +63,25 @@ class NookCard extends ConsumerWidget {
         ]),
       ),
     );
+    if (shown.length > 1 && chips) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (final s in shown)
+            TapScale(
+              onTap: () => onSection(s.id),
+              child: CustomPaint(
+                painter: TabPaper(Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!, s.id == open.id),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 3, 8, 2),
+                  child: Text(s.title, style: context.text.labelMedium?.copyWith(color: const Color(0xFF2A3350), fontWeight: s.id == open.id ? FontWeight.w800 : FontWeight.w500)),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Expanded(child: page),
+      ]);
+    }
     if (shown.length < 2 || !rail) return page;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     // down the page's free edge, like the dividers of a real notebook

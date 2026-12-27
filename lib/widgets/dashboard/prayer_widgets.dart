@@ -397,7 +397,7 @@ class _PrayerRow extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            width: 40,
+            width: 36,
             child: spec.isFard
                 ? OnTimeStar(
                     on: status.onTime && status.fard,

@@ -32,6 +32,7 @@ import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/periods/period_views.dart';
 import 'package:muslim_leader/widgets/room/day_page.dart';
 import 'package:muslim_leader/widgets/room/nook_card.dart';
+import 'package:muslim_leader/widgets/room/notebook.dart';
 import 'package:muslim_leader/widgets/room/window_seat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -42,8 +43,8 @@ void main() {
   test('every section and every suggestion has its corner', () {
     final placed = [for (final n in RoomNook.values) ...n.pages];
     expect(placed.toSet(), hasLength(placed.length));
-    expect(RoomNook.of('water'), RoomNook.counter);
-    expect(RoomNook.of('something new'), RoomNook.middle);
+    expect(RoomNook.of('water'), RoomNook.mat);
+    expect(RoomNook.of('something new'), RoomNook.desk, reason: 'their own habits go on the desk');
     expect(pageOfStep(const NextStep('a', '💧', 'nsWater', action: CoachAction(StepAction.addWater, '', ''), weight: 1)), 'water');
     expect(pageOfStep(const NextStep('b', '🕌', 'x', lead: CoachAction(StepAction.together, '', 'prayer'), action: CoachAction('open_section', '', 'prayer'), weight: 1)), 'prayer');
     expect(pageOfStep(const NextStep('c', '✨', 'x', weight: 1)), isNull);
@@ -188,7 +189,7 @@ void main() {
 
     testWidgets('praying together happens in the room, and is recorded when it ends', (tester) async {
       final c = await open(tester);
-      await to(tester, '^Prayer\$');
+      await to(tester, '^My worship\$');
       expect(find.byType(NookCard), findsOneWidget);
       await tester.tap(find.text('Pray with me'));
       await wait(tester);
@@ -204,15 +205,10 @@ void main() {
     testWidgets('memorising is on the bookshelf, whole behind one tap', (tester) async {
       await open(tester);
       final l10n = AppLocalizations(const Locale('en'));
-      await to(tester, '^Quran\$');
-      await tester.ensureVisible(find.text(l10n.get('hzTitle')));
-      await wait(tester, 1);
-      await tester.tap(find.text(l10n.get('hzTitle')));
-      await wait(tester);
+      await to(tester, '^My worship\$');
+      await to(tester, '^${RegExp.escape(l10n.get('hzTitle'))}\$');
       expect(tester.widget<NookCard>(find.byType(NookCard)).open.id, 'hifz');
-      await tester.tap(find.text(l10n.get('roomMore')));
-      await wait(tester);
-      expect(find.text(l10n.get('hzStart')), findsOneWidget);
+      expect(find.text(l10n.get('hzStart')), findsOneWidget, reason: 'the side tab opens it whole');
       await close(tester);
     });
 
@@ -239,7 +235,7 @@ void main() {
 
     testWidgets('leaving it for later records nothing', (tester) async {
       final c = await open(tester);
-      await to(tester, '^Prayer\$');
+      await to(tester, '^My worship\$');
       await tester.tap(find.text('Pray with me'));
       await wait(tester);
       await tester.tap(find.text('Not now'));
@@ -251,7 +247,7 @@ void main() {
 
     testWidgets('back goes from a corner to the window, and from the list to the notebook', (tester) async {
       await open(tester);
-      await to(tester, '^Prayer\$');
+      await to(tester, '^My worship\$');
       expect(find.byType(WindowSeat), findsNothing);
       await tester.binding.handlePopRoute();
       await wait(tester);
@@ -269,10 +265,10 @@ void main() {
 
     testWidgets('with the notebook down the room is all around, and its things lead to their pages', (tester) async {
       await open(tester);
-      await to(tester, '^The room\$');
+      await tester.flingFrom(tester.getTopLeft(find.byType(OpenNotebook)) + const Offset(150, 22), const Offset(0, 400), 1500);
+      await wait(tester);
       expect(find.byType(WindowSeat), findsNothing);
-      expect(find.bySemanticsLabel('Prayer'), findsNWidgets(2), reason: 'its tab, and its name in the room');
-      await tester.tap(find.bySemanticsLabel('Prayer').first);
+      await tester.tap(find.bySemanticsLabel('My worship').last);
       await wait(tester);
       expect(find.byType(NookCard), findsOneWidget);
       await close(tester);
@@ -352,7 +348,7 @@ void main() {
     testWidgets('with motion off it is simply there', (tester) async {
       await open(tester, still: true, dark: true);
       expect(find.bySemanticsLabel(RegExp(r'^Asr$')), findsOneWidget);
-      await to(tester, '^Quran\$');
+      await to(tester, '^My worship\$');
       expect(find.byType(NookCard), findsOneWidget);
       await close(tester);
     });
@@ -365,7 +361,7 @@ void main() {
         final page = tester.getRect(find.byType(DayPage));
         expect(page.top, greaterThan(60));
         expect(page.bottom, lessThanOrEqualTo(568));
-        for (final word in ['deskNook_rug', 'deskRoom']) {
+        for (final word in ['deskNook_rug', 'deskNook_seat']) {
           await to(tester, '^${words.get(word)}\$');
           expect(tester.takeException(), isNull);
         }

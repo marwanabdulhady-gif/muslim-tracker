@@ -461,7 +461,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final l10n = AppLocalizations.of(context), data = ref.watch(dailyEntryProvider), period = ref.watch(periodProvider);
     final sections = SectionFactoryProvider.getFactory(ref.watch(userRoleProvider)).sections(context, ref, data);
     final step = ref.watch(nextStepsProvider).firstOrNull, next = step == null ? null : pageOfStep(step);
-    final here = [for (final s in sections) if (_at != null && RoomNook.of(s.id) == _at) s];
+    // in the corner's own order, so it opens on its first page
+    final here = [for (final s in sections) if (_at != null && RoomNook.of(s.id) == _at) s]
+      ..sort((a, b) => _at!.pages.indexOf(a.id).compareTo(_at!.pages.indexOf(b.id)));
     final open = here.where((s) => s.id == _page).firstOrNull ?? here.firstOrNull;
     final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
     final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
@@ -492,8 +494,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final page = _content(context, l10n, here, open, around, long, below);
         // the corner's pages, as dividers under the open one
         final side = <PageTab>[
-          if (_place == _Place.corner && open != null && _with == null && here.length > 1)
-            for (final s in [...here]..sort((a, b) => RoomNook.of(open.id).pages.indexOf(a.id).compareTo(RoomNook.of(open.id).pages.indexOf(b.id))))
+          if (_place == _Place.corner && open != null && _with == null && here.length > 1 && !_narrow(context))
+            for (final s in here)
               PageTab(s.id, s.title, Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!),
         ];
         return ClipRect(
@@ -538,6 +540,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     );
   }
 
+  /// A phone too narrow to spare the page's edge for dividers.
+  bool _narrow(BuildContext context) => MediaQuery.sizeOf(context).width < 360;
+
   /// What the notebook is open on.
   Widget _content(BuildContext context, AppLocalizations l10n, List<SectionDef> here, SectionDef? open, Ambience around, bool long, double below) {
     final Widget page;
@@ -547,6 +552,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       page = NookCard(
         key: ValueKey(_at),
         rail: false,
+        chips: _narrow(context),
         sections: here,
         open: open,
         whole: _wide,
