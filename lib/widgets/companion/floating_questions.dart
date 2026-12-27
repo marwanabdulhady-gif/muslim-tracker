@@ -10,6 +10,7 @@ import '../../data/encouragements.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/floating_asks.dart';
 import '../../logic/floating_talk.dart';
+import '../../logic/make_up.dart';
 import '../../logic/prayer_schedule.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
@@ -25,7 +26,7 @@ import 'floating_paper.dart';
 import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 7;
+const _artVersion = 8;
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -55,6 +56,7 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     today: DateUtils.isSameDay(open, now) ? page : notifier.pageOf(now),
     yesterday: DateUtils.isSameDay(open, yesterday) ? page : notifier.pageOf(yesterday),
     habits: ref.read(habitsProvider),
+    late: !her,
   ).where((a) => a.about == 'azkar' || !ref.read(openRestProvider)).toList();
   List<String> lines(String key) => askLines(key, what: askName(l10n, key), name: name, lang: lang, her: her);
   await FloatingCoach.plan(
@@ -66,12 +68,14 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
           'about': a.about,
           'times': [for (final t in a.times) t.millisecondsSinceEpoch],
           'until': a.until.millisecondsSinceEpoch,
-          'words': lines(a.key),
-          'yes': l10n.get(_yes(a.about)),
-          'later': l10n.get('askLater'),
-          'together': l10n.get(_together(a.about)),
+          if (a.from case final from?) 'from': from.millisecondsSinceEpoch,
+          if (a.after case final after?) 'after': after,
+          'words': a.about == 'late' ? [_moment(a.key == 'late_quran' ? 'say_late_quran' : 'say_late', lang, name, her).replaceAll('{p}', askName(l10n, a.key.substring(5)))] : lines(a.key),
+          'yes': l10n.get(a.key == 'late_quran' ? 'lateYesQuran' : _yes(a.about)),
+          'later': l10n.get(a.about == 'prayer' ? 'askSoon' : 'askLater', her: her),
+          'together': a.about == 'late' ? '' : l10n.get(_together(a.about)),
           // A woman may not be praying these days, and needn't say why.
-          'skip': a.about != 'prayer' ? l10n.get('askSkip') : (her ? l10n.get('askSkipPrayer') : ''),
+          'skip': a.about == 'late' ? l10n.get('lateSkip', her: her) : a.about != 'prayer' ? l10n.get('askSkip') : (her ? l10n.get('askSkipPrayer') : ''),
           'warnings': [for (final e in a.warnings) e.id],
           'verses': [for (final e in a.encouragement) if (!(her && e.id == 'isha_group')) e.id],
         },
@@ -101,6 +105,14 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
       'ticked_$about': (FloatingTick(l10n.get(_yes(about)), ticked: true), FloatingTick.size),
     },
     'not_yet': (FloatingSlip(l10n.get('askLater')), button),
+    'soon': (FloatingSlip(l10n.get('askSoon', her: her)), button),
+    if (!her)
+      for (final (name, word) in const [('late', 'lateYes'), ('late_quran', 'lateYesQuran')]) ...{
+        'yes_$name': (FloatingTick(l10n.get(word)), FloatingTick.size),
+        'ticked_$name': (FloatingTick(l10n.get(word), ticked: true), FloatingTick.size),
+      },
+    'margin': (FloatingSlip(l10n.get('lateMargin', her: her)), button),
+    'late_skip': (FloatingSlip(l10n.get('lateSkip', her: her)), button),
     for (final about in const ['prayer', 'azkar', 'quran']) 'together_$about': (FloatingSlip(l10n.get(_together(about)), about: about), button),
     if (her) ...{
       'skip_prayer': (FloatingSlip(l10n.get('askSkipPrayer')), button),
@@ -132,7 +144,8 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
   final name = ref.read(companionPrefsProvider).name.trim();
   const button = FloatingSlip.most;
   final things = <String, (Widget, Size)>{
-    for (final about in const ['prayer', 'azkar', 'quran']) 'sign_$about': (FloatingSign(about), const Size.square(FloatingSign.size)),
+    for (final about in floatingSigns) 'sign_$about': (FloatingSign(about), const Size.square(FloatingSign.size)),
+    'bed': (const FloatingBed(), const Size.square(FloatingBed.size)),
     'sheet': (const FloatingSheet(), FloatingSheet.size),
     'quick_water': (FloatingQuick('water', l10n.get('quickWater')), FloatingQuick.size),
     'quick_azkar': (FloatingQuick('azkar', l10n.get('quickAzkar')), FloatingQuick.size),
@@ -140,7 +153,15 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
     'now_water': (FloatingSlip(l10n.get('nowWater'), about: 'water', large: true), FloatingSlip.mostLarge),
     'now_azkar': (FloatingSlip(l10n.get('nowAzkar'), about: 'azkar', large: true), FloatingSlip.mostLarge),
     'now_talk': (FloatingSlip(l10n.get('nowTalk'), about: 'talk', large: true), FloatingSlip.mostLarge),
-    'more': (FloatingSlip(l10n.get('floatMore')), button),
+    'quick_calm': (FloatingQuick('calm', l10n.get('quickCalm')), FloatingQuick.size),
+    'quick_tasbih': (FloatingQuick('tasbih', l10n.get('quickTasbih')), FloatingQuick.size),
+    'more': (FloatingSlip(l10n.get('floatDay')), button),
+    'leave_me': (FloatingSlip(l10n.get('floatQuiet', her: her)), button),
+    'next': (FloatingSlip(l10n.get('stepNext')), button),
+    'better': (FloatingSlip(l10n.get('stepDone')), button),
+    'go_tasbih': (FloatingSlip(l10n.get('tasbihGo'), about: 'tasbih'), button),
+    'go_move': (FloatingSlip(l10n.get('moveGo'), about: 'shoe'), button),
+    'go_night': (FloatingSlip(l10n.get('nightGo'), about: 'moon'), button),
     'undo': (FloatingSlip(l10n.get('floatUndo')), button),
     'undo_cup': (const FloatingUndo(), const Size.square(FloatingUndo.size)),
     for (final MapEntry(key: name, value: word) in quietWords.entries)
@@ -161,7 +182,11 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
   }));
 }
 
-String _yes(String about) => switch (about) { 'azkar' => 'askYesAzkar', 'quran' => 'askYesQuran', _ => 'askYesPrayer' };
+/// One of [momentLines], with the name in it.
+String _moment(String key, String lang, String name, bool her) => momentLines[key]!.named(name).of(lang, her: her);
+
+String _yes(String about) => switch (about) {
+      'late' => 'lateYes', 'azkar' => 'askYesAzkar', 'quran' => 'askYesQuran', _ => 'askYesPrayer' };
 
 /// Doing it with the coach, in the app.
 String _together(String about) => switch (about) { 'azkar' => 'askTogether', 'quran' => 'tgQuran', _ => 'tgPrayer' };
@@ -195,28 +220,37 @@ Future<void> writeFloatingAnswers(WidgetRef ref) async {
         written.add(a.id);
         continue;
       }
+      // Written in the margin: the user's own list of what to make up.
+      if (a.key.startsWith('margin_')) {
+        final what = a.key.substring(7), list = ref.read(makeUpProvider);
+        if (MakeUp.kinds.contains(what)) ref.read(makeUpProvider.notifier).write(what, list.leftOf(what) + 1);
+        // Said to the phone at once, or a closed app would add it twice.
+        await FloatingCoach.written([a.id]);
+        continue;
+      }
       if (page != null && isAnswered(page, a.key)) {
         written.add(a.id);
         continue;
       }
-      PrayerDetails prayed(DailyEntry d) => (d.prayerStatus[a.key] ?? PrayerDetails())
-          .copyWith(fard: true, onTime: PrayerSchedule.of(ref.read(cityProvider), a.day).isOnTime(a.key, a.at));
+      final key = a.key.replaceFirst('late_', '');
+      PrayerDetails prayed(DailyEntry d) => (d.prayerStatus[key] ?? PrayerDetails())
+          .copyWith(fard: true, onTime: PrayerSchedule.of(ref.read(cityProvider), a.day).isOnTime(key, a.at));
       if (open) {
-        switch (a.key) {
+        switch (key) {
           case 'azkar_morning' || 'azkar_evening':
-            notifier.updateAzkar(a.key.substring(6), true);
+            notifier.updateAzkar(key.substring(6), true);
           case 'quran':
             notifier.updateQuranRead(true);
           default:
-            notifier.updatePrayer(a.key, prayed(page!));
+            notifier.updatePrayer(key, prayed(page!));
         }
       } else {
         final ok = await notifier.writeOn(
             a.day,
-            (d) => switch (a.key) {
-                  'azkar_morning' || 'azkar_evening' => d.copyWith(azkar: {...d.azkar, a.key.substring(6): true}),
+            (d) => switch (key) {
+                  'azkar_morning' || 'azkar_evening' => d.copyWith(azkar: {...d.azkar, key.substring(6): true}),
                   'quran' => d.copyWith(quranRead: true),
-                  _ => d.copyWith(prayerStatus: {...d.prayerStatus, a.key: prayed(d)}),
+                  _ => d.copyWith(prayerStatus: {...d.prayerStatus, key: prayed(d)}),
                 });
         if (!ok) continue; // tried again the next time the app opens
       }

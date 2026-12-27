@@ -11,13 +11,18 @@ import '../../data/cities.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
+import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/day_story.dart';
+import '../../logic/sport_day.dart';
+import '../../logic/floating_talk.dart';
 import '../../logic/period_summary.dart' show westernDigits;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/light_day.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/next_step_provider.dart' show lightOfferProvider;
 import '../../providers/preferences_provider.dart';
 import '../../providers/rukhsah_provider.dart';
 import '../../providers/seasonal_provider.dart';
@@ -62,10 +67,16 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final page = FloatingPage(title: _title(l10n, story.isEmpty, name), date: date, lines: story);
   final blank = FloatingPage(title: _title(l10n, true, name), date: '', lines: const []);
   final habits = ref.read(habitsProvider);
+  final her = role == UserRole.adultFemale;
   final dry = jsonEncode(ref.read(restingProvider) ? const <int>[] : fastingHours(ref.read(cityProvider), today, offsetDays: ref.read(hijriOffsetProvider)));
   final prayers = ref.read(restingProvider) ? '[]' : jsonEncode(comingPrayers(ref.read(cityProvider), today, l10n));
+  final entry = ref.read(dailyEntryProvider);
+  final done = [for (final k in fardPrayers) if (entry.prayerStatus[k]?.fard == true) k].join(',');
+  final light = ref.read(lightOfferProvider) || ref.read(lightDaysProvider).contains(dayKey(today)) ? '1' : '';
+  final move = habits.contains(Habit.fitness) ? ref.read(floatingMoveProvider) : null;
+  final sport = move == null ? '' : jsonEncode({'from': move.from.millisecondsSinceEpoch, 'until': move.until.millisecondsSinceEpoch, 'line': move.line.named(name).of(lang, her: her)});
   String gendered(String key) => quietWord(l10n, key, her: role == UserRole.adultFemale);
-  final key = [dry, prayers, if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final key = [dry, prayers, done, light, sport, if (ref.read(restingProvider)) 'rest', if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
@@ -90,7 +101,23 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'quick_water': l10n.get('quickWater'),
         'quick_azkar': l10n.get('quickAzkar'),
         'quick_talk': l10n.get('quickTalk'),
-        'more': l10n.get('floatMore'),
+        'more': l10n.get('floatDay'),
+        for (final MapEntry(key: name, value: say) in momentLines.entries) name: say.named(ref.read(companionPrefsProvider).name).of(lang, her: her),
+        'done': done,
+        'light': light,
+        'move': sport,
+        'resting': ref.read(restingProvider) ? '1' : '',
+        'sunrise': l10n.get('sunrise'),
+        'leave_me': l10n.get('floatQuiet', her: her),
+        'next': l10n.get('stepNext'),
+        'better': l10n.get('stepDone'),
+        'go_tasbih': l10n.get('tasbihGo'),
+        'go_move': l10n.get('moveGo'),
+        'go_night': l10n.get('nightGo'),
+        'margin': l10n.get('lateMargin', her: her),
+        'bed': l10n.get('floatSleep'),
+        'quick_calm': l10n.get('quickCalm'),
+        'quick_tasbih': l10n.get('quickTasbih'),
         'now_water': l10n.get('nowWater'),
         'now_azkar': l10n.get('nowAzkar'),
         'now_talk': l10n.get('nowTalk'),

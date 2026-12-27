@@ -17,6 +17,7 @@ import 'package:muslim_leader/logic/companion.dart' show TalkLevel;
 import 'package:muslim_leader/logic/day_story.dart';
 import 'package:muslim_leader/logic/floating_asks.dart';
 import 'package:muslim_leader/logic/floating_talk.dart';
+import 'package:muslim_leader/logic/make_up.dart';
 import 'package:muslim_leader/logic/prayer_rest.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
@@ -30,6 +31,7 @@ import 'package:muslim_leader/widgets/companion/floating_acts.dart';
 import 'package:muslim_leader/widgets/companion/floating_pictures.dart';
 import 'package:muslim_leader/widgets/companion/floating_questions.dart';
 import 'package:muslim_leader/widgets/companion/floating_settings.dart';
+import 'package:muslim_leader/widgets/companion/floating_things.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide UserResponse;
 
@@ -117,8 +119,8 @@ void main() {
     final city = cities.first;
     PrayerSchedule on(DateTime day) => PrayerSchedule.of(city, day);
     final morning = DateTime(2026, 12, 23, 0, 30);
-    List<FloatingAsk> plan({DateTime? now, DailyEntry? today, DailyEntry? yesterday, Set<String>? habits, TalkLevel level = TalkLevel.normal, int days = 1}) =>
-        planAsks(scheduleOf: on, now: now ?? morning, level: level, today: today, yesterday: yesterday, habits: habits, days: days);
+    List<FloatingAsk> plan({DateTime? now, DailyEntry? today, DailyEntry? yesterday, Set<String>? habits, TalkLevel level = TalkLevel.normal, int days = 1, bool late = false}) =>
+        planAsks(scheduleOf: on, now: now ?? morning, level: level, today: today, yesterday: yesterday, habits: habits, days: days, late: late);
 
     test('every prayer is asked about inside its time, more than once', () {
       final s = on(morning);
@@ -146,6 +148,20 @@ void main() {
       expect(plan(habits: const {'water'}), isEmpty);
     });
 
+    test('a prayer that went by is asked about once more, and only where that is wanted', () {
+      expect(plan().where((a) => a.about == 'late').map((a) => a.key), isNot(contains('late_dhuhr')));
+      final asks = plan(late: true), s = on(morning);
+      final late = asks.firstWhere((a) => a.key == 'late_dhuhr' && a.day.day == 23);
+      expect((late.times.length, late.after), (1, '2026-12-23 dhuhr'));
+      expect(late.times.single, s.windowOf('dhuhr')!.$2.add(const Duration(minutes: 30)));
+      expect(late.until, s.isha);
+      expect(asks.any((a) => a.key == 'late_isha'), isFalse);
+      final d = empty()..prayerStatus['dhuhr'] = PrayerDetails(fard: true);
+      expect(plan(late: true, today: d).any((a) => a.key == 'late_dhuhr' && a.day.day == 23), isFalse);
+      // It may be answered as soon as its time begins.
+      expect(asks.firstWhere((a) => a.key == 'asr' && a.day.day == 23).from, s.asr);
+    });
+
     test('last night’s Isha stays open after midnight, on its own day', () {
       final now = on(DateTime(2026, 12, 22)).isha.add(const Duration(hours: 3, minutes: 50));
       final a = plan(now: now).firstWhere((a) => a.key == 'isha');
@@ -153,7 +169,7 @@ void main() {
     });
 
     test('each question has something to encourage with, and Fajr’s hadith isn’t for Dhuhr', () {
-      for (final a in plan()) {
+      for (final a in plan().where((a) => a.about != 'late')) {
         expect(a.encouragement, isNotEmpty, reason: a.key);
       }
       expect(plan().firstWhere((a) => a.key == 'dhuhr').encouragement.map((e) => e.id), isNot(contains('bardayn')));
@@ -177,6 +193,19 @@ void main() {
       }
     }
     expect((laterReplies.length, doneReplies.length), (Tone.values.length, Tone.values.length));
+  });
+
+  test('its lines for each moment fit him and her, and leave the minutes to the phone', () {
+    for (final MapEntry(:key, value: say) in momentLines.entries) {
+      for (final (lang, her) in [('ar', false), ('ar', true), ('en', false)]) {
+        for (final name in ['', 'سارة']) {
+          final line = say.named(name).of(lang, her: her);
+          expect(line, isNot(contains('{n}')), reason: key);
+          expect(line.replaceAll(RegExp(r'\{[pqtcg]\}'), ''), isNot(contains('{')), reason: key);
+        }
+      }
+    }
+    expect(momentLines['say_urgent_firm']!.of('ar', her: true), isNot(contains('وحش')));
   });
 
   test('a rest covers its days and not the day it ends', () {
@@ -312,7 +341,10 @@ void main() {
         {'id': id(now, 'water.1'), 'at': now.millisecondsSinceEpoch},
         {'id': id(now, 'water.2'), 'at': now.millisecondsSinceEpoch},
         {'id': id(yesterday, 'water.3'), 'at': late.millisecondsSinceEpoch},
+        {'id': id(yesterday, 'late_dhuhr'), 'at': late.millisecondsSinceEpoch},
+        {'id': id(yesterday, 'margin_asr'), 'at': late.millisecondsSinceEpoch},
       ];
+      final toMakeUp = ref.read(makeUpProvider).leftOf('asr');
       final writing = writeFloatingAnswers(ref);
       await tester.runAsync(() => writing);
       final today = ref.read(dailyEntryProvider);
@@ -320,7 +352,10 @@ void main() {
       final isha = ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['isha']!;
       expect((isha.fard, isha.onTime), (true, true));
       expect((today.waterIntake, ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.waterIntake), (2, 1));
-      expect(written, hasLength(6));
+      expect(ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['dhuhr']!.fard, isTrue);
+      expect(ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['asr']?.fard, isNot(true));
+      expect(ref.read(makeUpProvider).leftOf('asr'), toMakeUp + 1);
+      expect(written, hasLength(7)); // the margin was told on its own, before
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
@@ -365,7 +400,7 @@ void main() {
     testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
       await open(tester);
       phone['isOn'] = true;
-      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'sheet', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in floatingSigns) 'sign_$s', 'sheet', 'bed', 'quick_calm', 'quick_tasbih', 'leave_me', 'next', 'better', 'go_tasbih', 'go_move', 'go_night', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;

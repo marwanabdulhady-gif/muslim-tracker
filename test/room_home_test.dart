@@ -323,6 +323,15 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('the coach over other apps opens the corner it was about', (tester) async {
+      addTearDown(() => NotificationService.opened.value = null);
+      NotificationService.opened.value = 'corner:water';
+      final c = await open(tester);
+      expect(find.byType(NookCard), findsOneWidget);
+      expect((c.read(bookOpenProvider), c.read(dayListProvider)), (true, false));
+      await close(tester);
+    });
+
     testWidgets('on days of rest a tapped adhan opens the day only', (tester) async {
       addTearDown(() => NotificationService.opened.value = null);
       final c = await open(tester, role: UserRole.adultFemale, resting: true);

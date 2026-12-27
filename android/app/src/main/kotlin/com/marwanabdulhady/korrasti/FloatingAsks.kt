@@ -28,6 +28,10 @@ class Ask(json: JSONObject) {
     val skip: String = json.optString("skip")
     val until: Long = json.getLong("until")
     val times: List<Long> = json.getJSONArray("times").let { a -> List(a.length()) { a.getLong(it) } }
+    /** When it may be answered: for a prayer, when its time begins. */
+    val from: Long = json.optLong("from", times.first())
+    /** Another question that had to go by without an answer first. */
+    val after: String = json.optString("after")
     val warnings: List<String> = json.getJSONArray("warnings").let { a -> List(a.length()) { a.getString(it) } }
     val verses: List<String> = json.getJSONArray("verses").let { a -> List(a.length()) { a.getString(it) } }
 
@@ -35,7 +39,8 @@ class Ask(json: JSONObject) {
     val rank get() = when (about) {
         "prayer" -> 0
         "azkar" -> 1
-        else -> 2
+        "quran" -> 2
+        else -> 3
     }
 }
 
@@ -69,20 +74,26 @@ object FloatingAsks {
         val answers = map(context, "answers")
         val closed = map(context, "closed")
         return plan(context)
-            .filter { it.times.first() <= now && it.until > now && !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
+            .filter { it.from <= now && it.until > now && !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
+            .filter { it.after.isEmpty() || !answers.has(it.after) && !closed.has(it.after) }
             .sortedWith(compareBy({ it.rank }, { -it.times.first() }))
     }
 
     /** The open question that should come up by itself now, if any. */
     fun due(context: Context): Ask? {
         settle(context)
-        if (isQuiet(context)) return null
-        return open(context).firstOrNull { isDue(it, map(context, "asked")) }
+        if (isQuiet(context) || isPraying(context) && open(context).none { FloatingMoment.isEnding(it) }) return null
+        return open(context).firstOrNull { isDue(it, map(context, "asked"), map(context, "soon")) }
     }
 
-    private fun isDue(ask: Ask, asked: JSONObject): Boolean {
+    private fun isDue(ask: Ask, asked: JSONObject, soon: JSONObject): Boolean {
         val now = System.currentTimeMillis()
         val last = asked.optLong(ask.id, 0)
+        // "In 5 minutes" is that, whatever the plan says.
+        val promised = soon.optLong(ask.id, 0)
+        if (promised > last) return promised <= now
+        // Once when the prayer is called.
+        if (FloatingMoment.isFresh(ask) && last < ask.from) return true
         // "Not yet" a moment before the next round shouldn't be asked again at once.
         return ask.times.any { it <= now && it > last } && now - last > 10 * 60_000
     }
@@ -97,6 +108,7 @@ object FloatingAsks {
      */
     fun tone(context: Context, ask: Ask): Int {
         val prayer = ask.about == "prayer"
+        if (ask.about == "late") return 0
         val put = if (prayer && ask.skip.isNotEmpty()) {
             map(context, "laters").optInt(ask.id, 0)
         } else {
@@ -105,13 +117,14 @@ object FloatingAsks {
         return put.coerceAtMost(if (prefs(context).getBoolean("gentle", false)) 1 else 3)
     }
 
+    fun mayPress(context: Context, ask: Ask) =
+        !(ask.skip.isNotEmpty() && tone(context, ask) == 0) && !prefs(context).getBoolean("gentle", false)
+
     /** Which of its lines to ask with now. */
     fun line(context: Context, ask: Ask): Int {
         val turn = prefs(context).getInt("turn", 0)
         if (ask.words.size < 10) return tone(context, ask)
-        // Isha is only asked about until late at night, not until its time ends.
-        val ending = ask.key != "isha" && !(ask.skip.isNotEmpty() && tone(context, ask) == 0) && !prefs(context).getBoolean("gentle", false) && ask.until - System.currentTimeMillis() < 22 * 60_000
-        return (if (ending) 4 else tone(context, ask)) * 2 + turn % 2
+        return (if (FloatingMoment.isUrgent(context, ask)) 4 else tone(context, ask)) * 2 + turn % 2
     }
 
     /** Counts the prayers that were asked about and whose time went by without an answer. */
@@ -132,7 +145,8 @@ object FloatingAsks {
 
     fun asked(context: Context, ask: Ask) {
         val now = System.currentTimeMillis()
-        val again = now - map(context, "asked").optLong(ask.id, 0) > 10 * 60_000
+        // The call to prayer is an invitation; asking begins after it.
+        val again = now - map(context, "asked").optLong(ask.id, 0) > 10 * 60_000 && !FloatingMoment.isFresh(ask)
         put(context, "asked", ask.id, now)
         // "Not yet" to a question that just came up is still the same time.
         if (!again) return
@@ -145,6 +159,15 @@ object FloatingAsks {
         put(context, "laters", ask.id, map(context, "laters").optInt(ask.id, 0) + 1)
         asked(context, ask)
     }
+
+    /** "In 5 minutes": it comes back then. */
+    fun soon(context: Context, ask: Ask) {
+        later(context, ask)
+        put(context, "soon", ask.id, System.currentTimeMillis() + 5 * 60_000)
+    }
+
+    /** Whether the user has said "later" to it. */
+    fun isPutOff(context: Context, ask: Ask) = map(context, "laters").optInt(ask.id, 0) > 0
 
     /** How many times this one has come up already. */
     fun rounds(context: Context, ask: Ask): Int = map(context, "rounds").optInt(ask.id, 0)
@@ -166,8 +189,14 @@ object FloatingAsks {
             missedBefore = prefs(context).getInt("missed", 0)
             prefs(context).edit().putInt("missed", 0).apply()
         }
-        put(context, "answers", ask.id, System.currentTimeMillis())
-        put(context, "shown", ask.id, "${ask.key}_$tone")
+        val now = System.currentTimeMillis()
+        put(context, "answers", ask.id, now)
+        if (ask.about != "late") put(context, "shown", ask.id, "${ask.key}_$tone")
+        if (ask.about == "prayer") {
+            val edit = prefs(context).edit().putLong("prayedAt", now).remove("prayingUntil")
+            if (allPrayed(context, ask.id.substringBefore(' '))) edit.putLong("allAt", now)
+            edit.apply()
+        }
         removeNotice(context)
         if (tell) FloatingCoach.tellApp("answered")
     }
@@ -177,8 +206,33 @@ object FloatingAsks {
     /** A slip of the finger: as if it was never answered. */
     fun undo(context: Context, ask: Ask) {
         takeBack(context, ask.id)
-        if (ask.about == "prayer") prefs(context).edit().putInt("missed", missedBefore).apply()
+        if (ask.about == "prayer") prefs(context).edit().putInt("missed", missedBefore).remove("prayedAt").remove("allAt").apply()
     }
+
+    /** Written in the margin of the notebook: to be made up some day. */
+    fun margin(context: Context, ask: Ask) {
+        put(context, "answers", ask.id.replace(" late_", " margin_"), System.currentTimeMillis())
+        put(context, "closed", ask.id, true)
+        removeNotice(context)
+        FloatingCoach.tellApp("answered")
+    }
+
+    fun prayedAt(context: Context) = prefs(context).getLong("prayedAt", 0)
+
+    /** When the last of a day's five was answered here. */
+    fun allAt(context: Context) = prefs(context).getLong("allAt", 0)
+
+    /** Whether all five of [day] are written, on the drawn page or here. */
+    fun allPrayed(context: Context, day: String): Boolean {
+        val drawn = if (FloatingCoach.word(context, "date") == day) FloatingCoach.word(context, "done").split(',') else emptyList()
+        val answers = map(context, "answers")
+        return listOf("fajr", "dhuhr", "asr", "maghrib", "isha").all { it in drawn || answers.has("$day $it") }
+    }
+
+    /** The user went to pray with the coach: it prays too, and says nothing meanwhile. */
+    fun pray(context: Context) = prefs(context).edit().putLong("prayingUntil", System.currentTimeMillis() + 8 * 60_000).apply()
+
+    fun isPraying(context: Context) = prefs(context).getLong("prayingUntil", 0) > System.currentTimeMillis()
 
     private fun takeBack(context: Context, id: String) {
         for (name in listOf("answers", "shown")) {
@@ -192,11 +246,21 @@ object FloatingAsks {
     fun drink(context: Context) {
         val now = System.currentTimeMillis()
         put(context, "answers", "${FloatingCoach.today()} water.$now", now)
+        drankBefore = drankAt(context)
+        drank(context, now)
     }
+
+    private var drankBefore = 0L
+
+    fun drankAt(context: Context) = prefs(context).getLong("drankAt", 0)
+
+    /** The app knows of another cup, or it was drunk here. */
+    fun drank(context: Context, at: Long) = prefs(context).edit().putLong("drankAt", at).apply()
 
     /** The last cup wasn't one. */
     fun undrink(context: Context) {
         map(context, "answers").keys().asSequence().filter { " water." in it }.maxOrNull()?.let { takeBack(context, it) }
+        drank(context, drankBefore)
     }
 
     /** Today's cups: those on the drawn page and those since. */
@@ -204,21 +268,6 @@ object FloatingAsks {
         val today = FloatingCoach.today()
         val drawn = if (FloatingCoach.word(context, "date") == today) FloatingCoach.word(context, "cups").toIntOrNull() ?: 0 else 0
         return drawn + map(context, "answers").keys().asSequence().count { it.startsWith("$today water.") }
-    }
-
-    /**
-     * The one thing worth offering now, when no question waits: a drink if the day's
-     * cups are behind its hours, the adhkar in their time, or else a talk.
-     */
-    fun fitsNow(context: Context, things: List<String>): String? {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val adhkar = plan(context).isEmpty() && (hour in 5..9 || hour in 16..19)
-        return when {
-            "azkar" in things && adhkar -> "azkar"
-            "water" in things && hour in 7..21 && cups(context) < (hour - 5) / 2 -> "water"
-            "talk" in things -> "talk"
-            else -> things.firstOrNull()
-        }
     }
 
     /** The hours of a fast: nobody is offered a drink, and the coach has none. */
@@ -245,14 +294,22 @@ object FloatingAsks {
     /** The next prayer: its time and its name. None during a rest. */
     fun nextPrayer(context: Context): Pair<Long, String>? = coming(context).firstOrNull()?.let { it.first to it.third }
 
+    private fun prayers(context: Context): List<Triple<Long, String, String>> {
+        val all = JSONArray(FloatingCoach.word(context, "prayers").ifEmpty { "[]" })
+        return List(all.length()) { all.getJSONArray(it) }.map { Triple(it.getLong(0), it.getString(1), it.getString(2)) }
+    }
+
+    fun lastPrayer(context: Context): Pair<Long, String>? = prayers(context).lastOrNull { it.first <= System.currentTimeMillis() }?.let { it.first to it.second }
+
+    fun prayerName(context: Context, key: String): String = prayers(context).firstOrNull { it.second == key }?.third ?: ""
+
     /** When tomorrow begins for the coach: at Fajr. */
     fun nextFajr(context: Context): Long = coming(context).firstOrNull { it.second == "fajr" }?.first ?: (midnight(1) + 5 * 3_600_000L)
 
     private fun coming(context: Context): List<Triple<Long, String, String>> {
         if (isResting(context)) return emptyList()
-        val all = JSONArray(FloatingCoach.word(context, "prayers").ifEmpty { "[]" })
         val now = System.currentTimeMillis()
-        return List(all.length()) { all.getJSONArray(it) }.map { Triple(it.getLong(0), it.getString(1), it.getString(2)) }.filter { it.first > now }
+        return prayers(context).filter { it.first > now }
     }
 
     /** No more about this today: for a prayer, about the day's other prayers either. */
@@ -346,13 +403,13 @@ object FloatingAsks {
             .putString("rest", args?.get("rest") as? String)
         edit.putString("asks", args?.get("asks") as? String ?: "[]").putBoolean("notices", args?.get("notices") == true).apply()
         // What was asked about old days isn't needed any more.
-        val ids = plan(context).map { it.id }.toSet()
+        val ids = plan(context).flatMap { listOf(it.id, it.after) }.toSet()
         // Written in the app itself: as good as a "yes" here.
         if (args != null && before.any { it.id !in ids }) {
             prefs(context).edit().putInt("missed", 0).apply()
             if (isResting(context)) endRest(context)
         }
-        for (name in listOf("asked", "rounds", "closed", "counted", "laters")) {
+        for (name in listOf("asked", "rounds", "closed", "counted", "laters", "soon")) {
             val old = map(context, name)
             val kept = JSONObject()
             for (id in old.keys()) if (id in ids) kept.put(id, old.get(id))
@@ -378,7 +435,7 @@ object FloatingAsks {
         val closed = map(context, "closed")
         return plan(context)
             .filter { !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
-            .flatMap { it.times }.filter { it > now }.minOrNull()
+            .flatMap { it.times + listOf(it.from, map(context, "soon").optLong(it.id, 0)) }.filter { it > now }.minOrNull()
     }
 
     /** Wakes [AskAlarm] for the next question. One alarm at a time, none when there is nothing to ask. */
@@ -407,7 +464,7 @@ object FloatingAsks {
     fun notice(context: Context) {
         if (!prefs(context).getBoolean("notices", false) || isQuiet(context)) return
         val noted = map(context, "noted")
-        val ask = open(context).firstOrNull { isDue(it, map(context, "asked")) && isDue(it, noted) } ?: return
+        val ask = open(context).firstOrNull { isDue(it, map(context, "asked"), map(context, "soon")) && isDue(it, noted, map(context, "soon")) && !FloatingMoment.isFresh(it) } ?: return
         prefs(context).edit().putString("noted", JSONObject().put(ask.id, System.currentTimeMillis()).toString()).apply()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -429,7 +486,7 @@ object FloatingAsks {
             NOTE_ID,
             builder
                 .setSmallIcon(R.drawable.floating_note)
-                .setContentTitle(ask.words[line(context, ask)])
+                .setContentTitle(ask.words[line(context, ask).coerceAtMost(ask.words.size - 1)])
                 .setContentIntent(PendingIntent.getActivity(context, 3, open, fixed))
                 .setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, ask.yes, tap(AskAlarm.YES, 4)).build())
@@ -465,7 +522,7 @@ class AskAlarm : BroadcastReceiver() {
                 FloatingAsks.answer(context, ask, FloatingAsks.tone(context, ask))
             }
             LATER -> {
-                if (ask != null) FloatingAsks.later(context, ask)
+                if (ask != null) if (ask.about == "prayer") FloatingAsks.soon(context, ask) else FloatingAsks.later(context, ask)
                 FloatingAsks.removeNotice(context)
             }
         }

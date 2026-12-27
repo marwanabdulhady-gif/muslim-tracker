@@ -44,6 +44,8 @@ enum Held {
   clover,
   balloons,
   cat,
+  rug(behind: true),
+  jug,
   book(behind: true),
   notebook(behind: true),
   key(behind: true);
@@ -692,6 +694,63 @@ CoachPose posePour(double t) {
     ..lean = p.lean + tip * 0.03;
 }
 
+/// The prayer has been called: its rug rolled up under the arm, it looks to
+/// one side, towards the qibla, and back.
+CoachPose poseRug(double t) {
+  final p = _alive(t);
+  final look = _hold(t, 0.2, 0.36, 0.62, 0.78);
+  return p
+    ..held = Held.rug
+    ..left = const Offset(33, 92)
+    ..leftElbow = const Offset(19, 82)
+    ..leftHand = 0.5
+    ..leftShape = Hand.grip
+    ..right = _mix(const Offset(60, 84), const Offset(54, 78), look)
+    ..rightElbow = const Offset(79, 88)
+    ..rightHand = math.pi + 0.35
+    ..rightShape = Hand.open
+    ..turn = _lerp(p.turn * 0.4, -1, look)
+    ..tilt = p.tilt - look * 0.05
+    ..nod = p.nod * 0.5 + look * 0.4;
+}
+
+/// Counting its tasbih on the fingers of the right hand.
+CoachPose poseTasbih(double t) {
+  final p = _alive(t);
+  final beat = (t * 5) % 1, press = _hold(beat, 0.1, 0.3, 0.55, 0.8);
+  return p
+    ..sits = true
+    ..right = Offset(59, 76 - press * 1.6)
+    ..rightElbow = const Offset(78, 91)
+    ..rightHand = 3 * math.pi / 2 - 0.25
+    ..rightShape = const [Hand.point, Hand.open, Hand.thumb, Hand.open, Hand.grip][(t * 5).floor() % 5]
+    ..left = const Offset(38, 95)
+    ..leftElbow = const Offset(22, 91)
+    ..leftHand = 0.1
+    ..turn = 0.25 + p.turn * 0.2
+    ..tilt = 0.04 + p.tilt * 0.5
+    ..nod = 1.4 + press * 0.5;
+}
+
+/// Wudu: tips a jug of water over the other hand.
+CoachPose poseWudu(double t) {
+  final p = _alive(t);
+  final tip = _hold(t, 0.12, 0.28, 0.76, 0.9), rub = _sin(t, 6) * tip;
+  return p
+    ..held = Held.jug
+    ..act = tip
+    ..right = Offset(67, 72 - tip * 2)
+    ..rightElbow = const Offset(82, 84)
+    ..rightHand = math.pi + 0.5
+    ..rightShape = Hand.grip
+    ..left = Offset(41 + rub, 90)
+    ..leftElbow = const Offset(20, 87)
+    ..leftHand = 0.05
+    ..leftShape = Hand.open
+    ..turn = p.turn * 0.3 - tip * 0.3
+    ..nod = p.nod * 0.4 + 0.9 + tip * 0.8;
+}
+
 CoachPose _with(CoachPose p, void Function(CoachPose p) change) {
   change(p);
   return p;
@@ -1097,6 +1156,10 @@ Paint _pen(Color c, double w) => Paint()
   ..strokeCap = StrokeCap.round
   ..strokeJoin = StrokeJoin.round;
 
+Path _curveTo(Offset a, Offset by, Offset b) => Path()
+  ..moveTo(a.dx, a.dy)
+  ..quadraticBezierTo(by.dx, by.dy, b.dx, b.dy);
+
 /// What the coach holds, placed from its hands.
 void paintHeld(Canvas canvas, CoachPose p) {
   switch (p.held) {
@@ -1424,6 +1487,60 @@ void paintHeld(Canvas canvas, CoachPose p) {
       canvas.drawPath(Path()..addPolygon(const [Offset(-4.6, 11), Offset(0, 5.6), Offset(4.6, 11)], true), _pen(ink, 0.6));
       canvas.drawLine(const Offset(-4.4, 24), const Offset(4.4, 24), _pen(brass, 2));
       canvas.restore();
+    case Held.rug:
+      canvas.save();
+      canvas.translate(p.left.dx - 6, p.left.dy - 6);
+      canvas.rotate(-1.15);
+      const green = Color(0xFF2F8F6B), ink = Color(0xFF1E4A3A), gold = Color(0xFFE0A93B);
+      final roll = RRect.fromRectAndRadius(const Rect.fromLTRB(-24, -7.5, 24, 7.5), const Radius.circular(5));
+      canvas.drawRRect(roll, _fill(green));
+      canvas.save();
+      canvas.clipRRect(roll);
+      canvas.drawRect(const Rect.fromLTRB(-24, 2.6, 24, 8), _fill(const Color(0xFF24705A)));
+      for (final x in const [-17.0, -13.0, 15.0]) {
+        canvas.drawLine(Offset(x, -8), Offset(x, 8), _pen(gold, 1.5));
+      }
+      canvas.restore();
+      canvas.drawRRect(roll, _pen(ink, 0.8));
+      final end = Rect.fromCenter(center: const Offset(23, 0), width: 8, height: 15);
+      canvas.drawOval(end, _fill(const Color(0xFFFFF6E6)));
+      canvas.drawOval(end, _pen(ink, 0.8));
+      canvas.drawOval(Rect.fromCenter(center: const Offset(23, 0), width: 4, height: 8), _pen(green, 1.4));
+      canvas.restore();
+    case Held.jug:
+      canvas.save();
+      canvas.translate(p.right.dx - 6, p.right.dy + 1);
+      canvas.rotate(-p.act * 0.55);
+      const brass = Color(0xFFD9A441), ink = Color(0xFF6E4A17);
+      final spout = _curveTo(const Offset(-5, 6), const Offset(-13, 4), const Offset(-13, -6));
+      canvas.drawPath(spout, _pen(ink, 3.6));
+      canvas.drawPath(spout, _pen(brass, 2.4));
+      canvas.drawArc(const Rect.fromLTRB(1, -9, 12, 8), -1.5, 3.1, false, _pen(ink, 2));
+      final body = Path()
+        ..moveTo(-3, -10)
+        ..lineTo(3, -10)
+        ..quadraticBezierTo(3, -4, 7, 2)
+        ..quadraticBezierTo(8, 11, 4, 12)
+        ..lineTo(-4, 12)
+        ..quadraticBezierTo(-8, 11, -7, 2)
+        ..quadraticBezierTo(-3, -4, -3, -10)
+        ..close();
+      canvas.drawPath(body, _fill(brass));
+      canvas.drawPath(body, _pen(ink, 0.8));
+      canvas.drawLine(const Offset(-6, 4), const Offset(6, 4), _pen(const Color(0xFFF7D98C), 1.2));
+      canvas.drawOval(const Rect.fromLTRB(-4, -12.5, 4, -9), _fill(const Color(0xFFF7D98C)));
+      canvas.drawOval(const Rect.fromLTRB(-4, -12.5, 4, -9), _pen(ink, 0.7));
+      canvas.restore();
+      if (p.act > 0.6) {
+        // from the spout's mouth, wherever the jug is tipped
+        final a = -p.act * 0.55, from = p.right + const Offset(-6, 1) + Offset(-13 * math.cos(a) + 6 * math.sin(a), -13 * math.sin(a) - 6 * math.cos(a));
+        final down = Offset(p.left.dx + 9, p.left.dy - 1);
+        canvas.drawPath(_curveTo(from, Offset(down.dx, from.dy + 1), down), _pen(const Color(0xFF6FB4D6), 2.2));
+        for (var i = 0; i < 4; i++) {
+          final fall = (i / 4 + p.breath * 3) % 1;
+          canvas.drawCircle(down + Offset(i * 3 - 5, 2 + fall * 12), 0.9, _fill(const Color(0xFF6FB4D6)));
+        }
+      }
     case Held.book:
       final m = (p.left + p.right) / 2 + const Offset(0, -4);
       canvas.drawPath(

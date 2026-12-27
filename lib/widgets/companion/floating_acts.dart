@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../logic/coach_look.dart';
+import '../illustrations/base.dart' show strokeP;
 import '../illustrations/coach_figure.dart';
 import '../illustrations/coach_pose.dart';
 
@@ -40,11 +41,27 @@ enum FloatingAct {
   /// What it does by itself, by the hour.
   stretch(poseStretch, 0.03, 0.95),
   tea(poseTea, 0.1, 0.95),
-  sleepy(poseSleepy);
+  sleepy(poseSleepy),
+
+  /// The prayer has been called, and its time goes by.
+  rug(poseRug),
+  mat(poseCare, 0, 1, _paintMat),
+  hurry(poseCome, 0.03, 0.9, _paintMat),
+
+  /// After it.
+  tasbih(poseTasbih, 0, 1, _paintSeatMat),
+  sport(poseRun),
+  write(poseWrite),
+
+  /// Light days: it sits on a cushion and is in no hurry.
+  rest(poseBreathe, 0, 1, _paintCushion),
+  wudu(poseWudu),
+  cheer(poseCheer, 0.02, 0.92);
 
   final CoachPose Function(double t) pose;
   final double from, to; // the part of the loop that is shown
-  const FloatingAct(this.pose, [this.from = 0, this.to = 1]);
+  final void Function(Canvas canvas)? under; // what is on the ground
+  const FloatingAct(this.pose, [this.from = 0, this.to = 1, this.under]);
 
   static const columns = 6, rows = 5;
   static const frames = columns * rows;
@@ -55,6 +72,45 @@ enum FloatingAct {
 
 /// One frame, in the phone's own units.
 const floatingActSize = Size(70, 106);
+
+const _line = Color(0xFF1E4A3A);
+
+void _rugAt(Canvas canvas, double y, double half, double deep) {
+  final rug = Path()
+    ..moveTo(50 - half + 6, y - deep)
+    ..lineTo(50 + half - 6, y - deep)
+    ..lineTo(50 + half, y + deep * 0.6)
+    ..lineTo(50 - half, y + deep * 0.6)
+    ..close();
+  canvas.drawPath(rug, Paint()..color = const Color(0xFF2F8F6B));
+  canvas.drawPath(rug, strokeP(_line, 0.9));
+  canvas.drawPath(
+      Path()
+        ..moveTo(50 - half + 9, y - deep + 1.6)
+        ..lineTo(50 + half - 9, y - deep + 1.6)
+        ..lineTo(50 + half - 4.6, y + deep * 0.6 - 1.6)
+        ..lineTo(50 - half + 4.6, y + deep * 0.6 - 1.6)
+        ..close(),
+      strokeP(const Color(0xFFE0A93B), 1.1));
+}
+
+void _paintMat(Canvas canvas) => _rugAt(canvas, 96, 28.5, 6);
+void _paintSeatMat(Canvas canvas) => _rugAt(canvas, 96, 29.5, 6);
+
+void _paintCushion(Canvas canvas) {
+  final soft = Path()
+    ..moveTo(21, 92)
+    ..quadraticBezierTo(50, 86, 79, 92)
+    ..quadraticBezierTo(84, 97, 78, 101)
+    ..quadraticBezierTo(50, 104, 22, 101)
+    ..quadraticBezierTo(16, 97, 21, 92)
+    ..close();
+  canvas.drawPath(soft, Paint()..color = const Color(0xFFD98A6B));
+  canvas.drawPath(soft, strokeP(const Color(0xFF6E3B2A), 0.9));
+  for (final x in const [32.0, 44.0, 56.0, 68.0]) {
+    canvas.drawCircle(Offset(x, 98.6), 1.1, Paint()..color = const Color(0xFFF7DDB0));
+  }
+}
 
 /// Lifted by the finger: arms up, legs swinging.
 CoachPose _poseHeld(double t) {
@@ -82,12 +138,12 @@ CoachPose _poseHeld(double t) {
 /// Draws [act] cut out like a paper sticker, so it reads over any app.
 Future<Uint8List> drawAct(FloatingAct act, {required bool her, required CoachLook look, required double ratio}) =>
     _draw([for (var i = 0; i < FloatingAct.frames; i++) act.from + (act.to - act.from) * i / (act.loops ? FloatingAct.frames : FloatingAct.frames - 1)], act.pose,
-        FloatingAct.columns, her, look, ratio);
+        FloatingAct.columns, her, look, ratio, act.under);
 
 /// The coach standing still, for when nothing may move.
 Future<Uint8List> drawStill({required bool her, required CoachLook look, required double ratio}) => _draw(const [0], poseCalm, 1, her, look, ratio);
 
-Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, int columns, bool her, CoachLook look, double ratio) async {
+Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, int columns, bool her, CoachLook look, double ratio, [void Function(Canvas canvas)? under]) async {
   // Whole pixels, or a frame would show the edge of the next.
   final w = (floatingActSize.width * ratio).round(), h = (floatingActSize.height * ratio).round();
   final width = w * columns, height = h * (times.length / columns).ceil();
@@ -111,6 +167,7 @@ Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, i
         ..scale(h / (pose == posePray ? 126 : 105))
         ..translate(pose == posePray ? -44 : -50, -102.5);
       if (pose == _poseHeld) canvas.clipRect(const Rect.fromLTRB(-50, -50, 150, 89.5)); // no ground, so no shadow on it
+      under?.call(canvas);
       paintCoach(canvas, pose(t), look, her: her, full: true);
       canvas.restore();
     }

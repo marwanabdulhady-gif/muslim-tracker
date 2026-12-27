@@ -297,7 +297,9 @@ final floatingMoveProvider = Provider<FloatingMove?>((ref) {
   final s = PrayerSchedule.of(ref.watch(cityProvider), now), after = ref.watch(afterPrayerMoveProvider);
   if (after != null) {
     final name = after.step.what.name, dose = after.step.dose('ar');
-    return FloatingMove(from: now, until: now.add(const Duration(minutes: 30)), minutes: 2, line: Say('حركة خفيفة بعد الصلاة: ${name.ar}، $dose.', 'A small move after the prayer: ${name.en}, ${after.step.dose('en')}.', 'حركة خفيفة بعد الصلاة: ${name.arHer ?? name.ar}، $dose.'));
+    // The half hour we are in and the next, so it stays the same offer from one minute to the other.
+    final from = DateTime(now.year, now.month, now.day, now.hour, now.minute < 30 ? 0 : 30);
+    return FloatingMove(from: from, until: from.add(const Duration(hours: 1)), minutes: 2, line: Say('حركة خفيفة بعد الصلاة: ${name.ar}، $dose.', 'A small move after the prayer: ${name.en}, ${after.step.dose('en')}.', 'حركة خفيفة بعد الصلاة: ${name.arHer ?? name.ar}، $dose.'));
   }
   final t = ref.watch(sportTodayProvider);
   if (!t.due) return null;
