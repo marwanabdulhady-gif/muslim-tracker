@@ -1,0 +1,26 @@
+35 Physical size: 1080x2400
+clock Sun Dec 27 09:36:00 +03 2026
+tapped أفتح يومي
+acts 195
+['dhuhr', 'late_dhuhr', 'asr', 'late_asr', 'maghrib', 'isha', 'azkar_evening', 'quran', 'late_quran']
+clock Sun Dec 27 12:21:56 +03 2026
+pressed (539, 1531)
+orb [(-84, 968, 121, 1225), (0, 0, 1, 2400)]
+['كُرّاستي notification: Korrasti · Today', 'تقبّل الله يا مروان. أذكار بعد الصلاة؟', 'العصر بعد 3 ساعات و4 دقائق', 'نسبّح سوا', 'افتح كُرّاستي', 'يومي لحد دلوقتي']
+['asr', 'late_asr', 'maghrib', 'isha', 'azkar_evening', 'quran', 'late_quran']
+STEP FAILED late KeyError('from')
+clock Sun Dec 27 17:46:56 +03 2026
+pressed (539, 1517)
+['maghrib', 'isha', 'azkar_evening', 'quran', 'late_quran']
+clock Sun Dec 27 19:16:56 +03 2026
+['isha', 'quran', 'late_quran']
+clock Sun Dec 27 21:22:00 +03 2026
+orb [(-11, 968, 194, 1225), (0, 0, 1, 2400)]
+orb [(-11, 968, 194, 1225), (0, 0, 1, 2400)]
+orb [(-84, 968, 121, 1225), (0, 0, 1, 2400)]
+clock Sun Dec 27 21:37:00 +03 2026
+orb [(-11, 968, 194, 1225), (0, 0, 1, 2400)]
+['كُرّاستي notification: Korrasti · Today', 'لو يومك كان تقيل يا مروان، صفحة واحدة تهوّنه. قريت وردك؟', 'قريت', 'نقرا سوا', 'لسه', 'بلاش النهارده', 'الفجر بعد 7 ساعات و58 دقيقة', 'افتح كُرّاستي', 'يومي لحد دلوقتي']
+12-27 09:36:02.664  3504  3548 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-27 09:36:03.247   552   997 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10210; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.marwanabdulhady.korrasti/.FloatingCoachService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 09:37:53.512  4757  4776 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
