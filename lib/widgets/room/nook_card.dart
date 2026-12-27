@@ -12,6 +12,7 @@ import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../journal/decor.dart' show OnPage;
 import '../../screens/mushaf_screen.dart';
+import '../ui/motion.dart';
 import 'notebook.dart';
 import 'page_marks.dart';
 import 'shelf.dart';
@@ -59,13 +60,13 @@ class NookCard extends ConsumerWidget {
     if (shown.length < 2) return page;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
-        width: 74,
+        width: 76,
         child: SingleChildScrollView(
           padding: EdgeInsets.only(top: 4, bottom: 12 + below),
           child: Column(children: [for (final s in shown) _SideTab(s, on: s.id == open.id, onTap: () => onSection(s.id))]),
         ),
       ),
-      const SizedBox(width: 8),
+      const SizedBox(width: 10),
       Expanded(child: page),
     ]);
   }
@@ -80,21 +81,33 @@ class _SideTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // the pale crayon of the tabs along the top
+    final color = Color.lerp(def.color, const Color(0xFFFFF8E6), 0.45)!;
     return Semantics(
       button: true,
       selected: on,
-      child: GestureDetector(
+      label: def.title,
+      excludeSemantics: true,
+      child: TapScale(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          margin: EdgeInsetsDirectional.only(bottom: 6, start: on ? 0 : 6),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-          decoration: BoxDecoration(
-            color: Color.lerp(def.color, context.isDark ? const Color(0xFF2B2926) : const Color(0xFFFFFBF2), on ? 0.35 : 0.72),
-            borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(12)).resolve(Directionality.of(context)),
-            border: Border.all(color: def.color.withValues(alpha: on ? 0.9 : 0.45), width: on ? 1.8 : 1.1),
+        scale: 0.97,
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutBack,
+          padding: EdgeInsetsDirectional.only(start: on ? 0 : 9, top: 1, bottom: 1),
+          child: CustomPaint(
+            painter: SideTabPaper(color, on, outRight: Directionality.of(context) == TextDirection.rtl),
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 50),
+              padding: const EdgeInsetsDirectional.fromSTEB(6, 8, 2, 8),
+              alignment: Alignment.center,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2,
+                child: Text(def.title, maxLines: 3, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: on ? FontWeight.w800 : FontWeight.w500, height: 1.2, fontSize: 13.5)),
+              ),
+            ),
           ),
-          child: Text(def.title, maxLines: 3, textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: context.myInk, height: 1.2, fontSize: 14.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
         ),
       ),
     );

@@ -5,7 +5,11 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/quran/quran_text.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/journal/page_header.dart';
+import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/paper.dart';
+import '../widgets/journal/sketch.dart';
 import '../widgets/room/notebook.dart';
 
 /// The mushaf, page by page as printed (604 pages), to read from in the app.
@@ -76,19 +80,36 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           data: (q) {
             _start(q);
             final first = q.pages[_page - 1].first;
+            final p = context.palette;
             return Scaffold(
-              appBar: AppBar(
-                title: Text('سورة ${q.name(first.surah)}', style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: context.myInk)),
-                actions: [
-                  Center(child: Text('${l10n.get('mushafJuz')} ${arabicDigits(q.juzOf(_page))}', style: context.text.labelLarge?.copyWith(color: context.pencil))),
-                  IconButton(tooltip: l10n.get('mushafIndex'), icon: const Icon(Icons.menu_book_rounded), onPressed: () => _index(q)),
-                ],
-              ),
-              body: PageView.builder(
-                controller: _pages,
-                itemCount: q.pages.length,
-                onPageChanged: _turned,
-                itemBuilder: (context, i) => _Page(q, i + 1),
+              backgroundColor: p.paper,
+              body: PaperBackground(
+                margin: false,
+                spacing: 48.3,
+                child: Column(children: [
+                  const CoverStrip(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 0),
+                    child: Row(children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        icon: Doodle(Icons.arrow_back_rounded, color: p.ink),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(child: Text('سورة ${q.name(first.surah)}', style: context.text.headlineSmall?.copyWith(color: p.ink))),
+                      Text('${l10n.get('mushafJuz')} ${arabicDigits(q.juzOf(_page))}', style: context.text.titleMedium?.copyWith(color: p.muted)),
+                      IconButton(tooltip: l10n.get('mushafIndex'), icon: Doodle(Icons.menu_book_rounded, color: p.ink), onPressed: () => _index(q)),
+                    ]),
+                  ),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: q.pages.length,
+                      onPageChanged: _turned,
+                      itemBuilder: (context, i) => _Page(q, i + 1),
+                    ),
+                  ),
+                ]),
               ),
             );
           },
@@ -109,11 +130,15 @@ class _Page extends StatelessWidget {
     final parts = <Widget>[];
     for (final r in q.pages[page - 1]) {
       if (r.from == 1) {
-        parts.add(Container(
-          margin: const EdgeInsets.only(top: 10, bottom: 4),
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          decoration: BoxDecoration(border: Border.all(color: context.coachInk.withValues(alpha: 0.6), width: 1.4), borderRadius: BorderRadius.circular(8)),
-          child: Text('سورة ${q.name(r.surah)}', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri', fontSize: 22, fontWeight: FontWeight.w700, color: context.coachInk)),
+        parts.add(Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 6),
+          child: SketchBorder(
+            color: context.coachInk.withValues(alpha: 0.7),
+            fill: const Color(0x14A9CDB6),
+            seed: r.surah,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('سورة ${q.name(r.surah)}', textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: context.coachInk)),
+          ),
         ));
         // the basmala opens every surah but al-Tawbah; in al-Fatiha it is its first ayah
         if (r.surah != 1 && r.surah != 9) parts.add(Text(q.ayah(1, 1), textAlign: TextAlign.center, style: verse));
@@ -130,14 +155,11 @@ class _Page extends StatelessWidget {
         style: verse,
       ));
     }
-    return PaperBackground(
-      margin: false,
-      child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(22, 8, 22, 24), children: [
         ...parts,
         const SizedBox(height: 12),
         Text(arabicDigits(page), textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri Quran', fontSize: 18, color: context.pencil)),
         if (page == 1) Text(AppLocalizations.of(context).get('mushafSource'), textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: context.pencil)),
-      ]),
-    );
+      ]);
   }
 }

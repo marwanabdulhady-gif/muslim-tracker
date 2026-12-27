@@ -178,9 +178,9 @@ class _DayPageState extends ConsumerState<DayPage> {
       Expanded(
         child: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.only(bottom: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PageTop(onInsights: widget.onInsights, onSettings: widget.onSettings),
-          const DayVerseCard(),
           if (around.resting) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('rukhsahTitle'), onTap: widget.onRest, patch: const Color(0xFFD98A86), on: true)) else const DayLanterns(),
           if (water) const DayGlasses(),
+          const DayVerseCard(),
           const IdeaDoor(inPage: true),
           if (says != null) ...[
             const SizedBox(height: 6),

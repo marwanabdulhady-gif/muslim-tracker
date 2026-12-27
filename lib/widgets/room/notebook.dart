@@ -282,6 +282,36 @@ class TabPaper extends CustomPainter {
   bool shouldRepaint(TabPaper old) => old.color != color || old.open != open;
 }
 
+/// The same paper tab, standing out of the side of the page: its rounded
+/// end faces the binding, its foot runs under the page.
+class SideTabPaper extends CustomPainter {
+  final Color color;
+  final bool open, outRight;
+  const SideTabPaper(this.color, this.open, {required this.outRight});
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (!outRight) {
+      canvas.translate(s.width, 0);
+      canvas.scale(-1, 1);
+    }
+    final c = CrayonCanvas(canvas, paper: const Color(0xFFFFF8E6), ink: const Color(0xFF3B2A22), hand: 0);
+    final p = Path()
+      ..moveTo(-10, 0)
+      ..lineTo(s.width - 11, 1)
+      ..quadraticBezierTo(s.width - 1, 2, s.width - 1.5, 12)
+      ..lineTo(s.width - 0.5, s.height - 12)
+      ..quadraticBezierTo(s.width - 1, s.height - 1.5, s.width - 12, s.height - 1)
+      ..lineTo(-10, s.height)
+      ..close();
+    c.drawPath(p, fillP(color));
+    canvas.drawPath(p, fillP(Color.lerp(color, Colors.white, open ? 0.25 : 0.05)!.withValues(alpha: 0.62)));
+  }
+
+  @override
+  bool shouldRepaint(SideTabPaper old) => old.color != color || old.open != open || old.outRight != outRight;
+}
+
 /// A word on the page that can be tapped, on a light patch of crayon when it's
 /// the one that is [on].
 class InkWord extends StatelessWidget {
