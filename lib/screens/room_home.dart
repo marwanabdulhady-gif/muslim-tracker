@@ -40,6 +40,7 @@ import '../widgets/illustrations/sheep_pet.dart';
 import '../widgets/journal/decor.dart' show OnPage;
 import '../widgets/periods/period_views.dart';
 import '../widgets/room/day_page.dart';
+import '../widgets/room/journal_page.dart';
 import '../widgets/room/nook_card.dart';
 import '../widgets/room/notebook.dart';
 import '../widgets/room/page_marks.dart';
@@ -281,6 +282,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   void _move(_Place place, {RoomNook? at, String? page}) {
     _then?.cancel();
     if (_with != null) _leave();
+    _closeJournal();
     HapticFeedback.selectionClick();
     PaperSounds.play(PaperSound.page);
     FocusScope.of(context).unfocus();
@@ -314,10 +316,14 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     }
   }
 
+  /// What was being written in the journal is kept; the page is read again.
+  void _closeJournal() => ref.read(journalWritingProvider.notifier).state = null;
+
   void _sit() => _place == _Place.window ? null : _move(_Place.window);
 
   void _go(RoomNook to, [String? page]) {
     if (to != _at) return _move(_Place.corner, at: to, page: page);
+    _closeJournal();
     if (page != null) setState(() => _page = page);
   }
 
@@ -327,12 +333,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       return _sit();
     }
     if (id == 'room') return _place == _Place.around ? null : _move(_Place.around);
+    if (id == 'journal') return _go(RoomNook.of(id), id);
+    // back from the journal, the desk's own page
+    if (_at == RoomNook.of('journal') && _page == 'journal' && id == _at!.name) return setState(() => _page = null);
     _go(RoomNook.values.byName(id));
   }
 
   /// One step back, towards the seat by the window.
   void _back() {
     if (_with != null) return _leave();
+    if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
     if (_place != _Place.window) return _sit();
     setPeriod(ref, Period.day);
@@ -345,6 +355,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   void _lower() {
     if (_writing) return FocusScope.of(context).unfocus();
+    if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide) return setState(() => _wide = false);
     if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
     if (_place != _Place.around && _with == null) _move(_Place.around);
@@ -438,6 +449,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
     final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
     final long = _place == _Place.window && period != Period.day;
+    final journal = _place == _Place.corner && _with == null && open?.id == 'journal', journaling = journal && ref.watch(journalWritingProvider) != null;
     final large = MediaQuery.textScalerOf(context).scale(1);
     return PopScope(
       canPop: _place == _Place.window && !long,
@@ -448,7 +460,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final base = math.min(size.height - top - 60, size.height * (0.56 + 0.12 * (large - 1).clamp(0.0, 1.0) + (size.height < 640 ? 0.08 : 0)));
         final high = !opened
             ? 0.0
-            : _writing && _place == _Place.window
+            : _writing && _place == _Place.window || journaling
                 ? math.max(base, size.height - top - 110)
                 : switch (_place) {
                     _Place.around => 58.0 + below,
@@ -459,6 +471,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final tabs = [
           PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
           PageTab('room', l10n.get('deskRoom'), const Color(0xFFE6D3A8)),
+          if (sections.any((s) => s.id == 'journal')) PageTab('journal', l10n.get('journalTitle'), const Color(0xFFE9B98A)),
           for (final n in nooks) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
         ];
         final page = _content(context, l10n, here, open, around, long, below);
@@ -478,11 +491,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 child: _Sheet(
                   OpenNotebook(
                     tabs: tabs,
-                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
+                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => journal ? 'journal' : _at!.name },
                     onTab: _tab,
                     onUp: _raise,
                     onDown: _lower,
-                    wide: _place == _Place.corner && _wide || long,
+                    wide: _place == _Place.corner && _wide && !journal || long,
                     sunny: _place == _Place.window && around.light.sun != null,
                     child: AnimatedOpacity(
                       opacity: _place == _Place.around ? 0 : 1,
@@ -506,6 +519,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final Widget page;
     if (_with case final deed? when _place == _Place.corner) {
       page = KeyedSubtree(key: const ValueKey('together'), child: _together(context, deed, below));
+    } else if (_place == _Place.corner && open?.id == 'journal') {
+      page = JournalPage(key: const ValueKey('journal'), below: below);
     } else if (_place == _Place.corner && open != null) {
       page = NookCard(
         key: ValueKey(_at),
@@ -540,6 +555,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         onInsights: widget.onInsights,
         onSettings: widget.onSettings,
         onRest: () => _go(RoomNook.rug, 'prayer'),
+        onJournal: _sections().any((s) => s.id == 'journal') ? () => _go(RoomNook.of('journal'), 'journal') : null,
       );
     }
     return AnimatedSwitcher(

@@ -10,7 +10,9 @@ import '../widgets/ui/undo.dart';
 import '../widgets/heart/us_card.dart';
 import '../widgets/illustrations/habit_icons.dart';
 import '../widgets/illustrations/pack_icons.dart';
+import '../data/docs/journal.dart';
 import '../data/docs/moments.dart';
+import '../widgets/room/journal_page.dart';
 import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
 import '../logic/voice_audio.dart' show clock;
@@ -296,6 +298,15 @@ class AdultFactory implements SectionFactory {
             ? l10n.get('familyAddShort')
             : '${fam.family!.name} · ${fam.members.length} 👤${fam.unseen > 0 ? ' · 💌 ${fam.unseen}' : ''}',
         build: (c) => const FamilyCard(index: 2),
+      ),
+      SectionDef(
+        id: 'journal',
+        title: l10n.get('journalTitle'),
+        color: CategoryColors.streak,
+        emoji: '📔',
+        // what is written there isn't shown outside it
+        summary: l10n.get((ref.watch(journalProvider)[dayKey(ref.watch(currentDateProvider))]?.pieces ?? const []).isEmpty ? 'journalSum' : 'journalSumDone'),
+        build: (c) => SectionCard(index: 2, title: l10n.get('journalTitle'), emoji: '📔', color: CategoryColors.streak, child: const SizedBox(height: 540, child: JournalPage())),
       ),
       SectionDef(
         id: 'reflection',

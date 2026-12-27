@@ -38,7 +38,7 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) => switch (id) {
       'prayer' => resting ? CoachMood.tea : CoachMood.dua,
       'quran' || 'hifz' => resting ? CoachMood.care : CoachMood.read,
-      'tasks' || 'reflection' => CoachMood.write,
+      'tasks' || 'reflection' || 'journal' => CoachMood.write,
       'household' => CoachMood.sweep,
       'parents' => CoachMood.call,
       'knowledge' => CoachMood.read,
@@ -78,7 +78,7 @@ class RoomPlace {
   static RoomPlace of(String page) => switch (page) {
         'prayer' || 'niyyah' => _rug,
         'quran' || 'hifz' || 'knowledge' => _books,
-        'tasks' || 'money' || 'stats' || 'reflection' || 'learnPlay' => _desk,
+        'tasks' || 'money' || 'stats' || 'reflection' || 'journal' || 'learnPlay' => _desk,
         'water' || 'household' => _counter,
         'fitness' || 'activities' => _mat,
         'mood' || 'parents' || 'voice' || 'ease' || 'coach' => _sofa,

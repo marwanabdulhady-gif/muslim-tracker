@@ -60,13 +60,16 @@ class DayPage extends ConsumerStatefulWidget {
   final ValueChanged<String> onNamed;
   final VoidCallback onInsights, onSettings, onRest;
 
+  /// To the journal, for whoever has one.
+  final VoidCallback? onJournal;
+
   /// Below the last line, for the phone's own bar.
   final double below;
 
   /// The writing line is being used.
   final FocusNode pen;
   final ValueChanged<bool> onWriting;
-  const DayPage({super.key, required this.pen, required this.onWriting, required this.says, required this.onTold, required this.asksName, required this.onNamed, required this.onInsights, required this.onSettings, required this.onRest, this.below = 0});
+  const DayPage({super.key, required this.pen, required this.onWriting, required this.says, required this.onTold, required this.asksName, required this.onNamed, required this.onInsights, required this.onSettings, required this.onRest, this.onJournal, this.below = 0});
 
   @override
   ConsumerState<DayPage> createState() => _DayPageState();
@@ -177,6 +180,8 @@ class _DayPageState extends ConsumerState<DayPage> {
             if (says.answers.isNotEmpty) Wrap(spacing: 6, children: [for (final (label, act) in says.answers) InkWord(label, small: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: act)]),
           ],
           for (final l in lines) _Line(l, key: ValueKey(l.id), fresh: l.id == _fresh, onRub: () => _rub(l), onPick: (p) => answerLine(ref, l10n, l, p, turn: _turn++), onAsk: () => _ask(l.said), onGrown: _toEnd),
+          if (widget.onJournal case final open?)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('journalOpen'), small: true, patch: const Color(0xFFD9A05B), onTap: open))),
         ])),
       ),
       Padding(

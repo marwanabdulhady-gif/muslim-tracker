@@ -60,6 +60,10 @@ const pageLines = <String, List<Say>>{
   'family': [
     Say('لمّة العيلة أحلى حاجة{n}.', 'Nothing beats family together{n}.'),
   ],
+  'journal': [
+    Say('اكتب براحتك{n}، أنا مش ببص.', 'Write freely{n}. I am not looking.', 'اكتبي براحتك{n}، أنا مش ببص.'),
+    Say('الصفحة دي بتاعتك لوحدك.', 'This page is only yours.', 'الصفحة دي بتاعتك لوحدك.'),
+  ],
   'reflection': [
     Say('سطر واحد عن يومك، وأنا ساكت.', 'One line about your day. I will be quiet.', 'سطر واحد عن يومك، وأنا ساكتة.'),
   ],
