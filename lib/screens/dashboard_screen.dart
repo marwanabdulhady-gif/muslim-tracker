@@ -29,9 +29,8 @@ import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
-import '../widgets/ui/motion.dart';
+import '../widgets/room/view_switch.dart';
 import '../widgets/ui/paper_motion.dart';
-import '../widgets/journal/doodle_icons.dart';
 
 /// "line" = the day on one line (default), "cards" = one-page overview,
 /// "full" = every section expanded, "room" = the coach's room.
@@ -74,6 +73,11 @@ class DashboardScreen extends ConsumerWidget {
           children: [
             const HeroHeader(),
             const PeriodSwitch(),
+            if (period == Period.day)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 8, AppSpace.page, 0),
+                child: DayLooks(now: mode == 'room' ? null : DayLook.values.asNameMap()[mode] ?? DayLook.line),
+              ),
             AnimatedSwitcher(
               duration: AppMotion.medium,
               switchInCurve: AppMotion.emphasized,
@@ -107,7 +111,7 @@ class DashboardScreen extends ConsumerWidget {
                             if (!own) PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
-                          _ViewHeader(title: l10n.get(switch (mode) { 'line' => 'lineTitle', 'room' => 'roomTitle', _ => 'dayAtGlance' }), mode: mode, line: adult),
+                          _ViewHeader(l10n.get(switch (mode) { 'line' => 'lineTitle', 'room' => 'roomTitle', _ => 'dayAtGlance' })),
                           if (mode == 'line') ...[
                             const DayLineView(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
@@ -142,69 +146,25 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Group heading with a small cards / full-page switch.
-class _ViewHeader extends ConsumerWidget {
-  final String title, mode;
-  final bool line; // offers the day's line and the room
-  const _ViewHeader({required this.title, required this.mode, required this.line});
+/// Group heading.
+class _ViewHeader extends StatelessWidget {
+  final String title;
+  const _ViewHeader(this.title);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
+  Widget build(BuildContext context) {
     final p = context.palette;
-    Widget opt(String m, IconData icon, String label) {
-      final sel = mode == m;
-      return Semantics(
-        button: true,
-        selected: sel,
-        label: label,
-        excludeSemantics: true,
-        child: TapScale(
-        onTap: () {
-          ref.read(overviewModeProvider.notifier).state = m;
-          Hive.box('settings').put('overviewMode', m);
-        },
-        child: AnimatedContainer(
-          duration: AppMotion.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: sel ? p.highlighter : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Doodle(icon, size: 16, color: sel ? p.pen : p.muted),
-            if (sel) ...[
-              const SizedBox(width: 3),
-              Text(label, style: context.text.labelMedium?.copyWith(color: p.pen)),
-            ],
-          ]),
-        ),
-      ));
-    }
-
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 22, AppSpace.page, 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Highlight(
-                color: p.highlighter,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink)),
-                ),
-              ),
-            ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Highlight(
+          color: p.highlighter,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(title, style: context.text.headlineSmall?.copyWith(color: p.ink)),
           ),
-          const SizedBox(width: 8),
-          if (line) opt('line', Icons.timeline_rounded, l10n.get('viewLine')),
-          if (line) opt('room', Icons.chair_rounded, l10n.get('viewRoom')),
-          opt('cards', Icons.grid_view_rounded, l10n.get('viewCards')),
-          opt('full', Icons.view_agenda_outlined, l10n.get('viewFull')),
-        ],
+        ),
       ),
     );
   }

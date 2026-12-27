@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../logic/room_look.dart';
 import '../illustrations/base.dart';
 import '../illustrations/crayon_canvas.dart';
 import '../illustrations/room.dart';
@@ -7,16 +8,17 @@ import '../illustrations/room.dart';
 /// The walls and floor going on past the drawn room, so it's all around you.
 class RoomBeyond extends CustomPainter {
   final double night;
+  final RoomLook look;
 
   /// How many rooms wide its picture is.
   static const rooms = 3.0;
-  const RoomBeyond(this.night);
+  const RoomBeyond(this.night, [this.look = RoomLook.korrasti]);
   @override
   void paint(Canvas plain, Size size) {
     plain.translate(roomSize.width, roomSize.height);
     final c = CrayonCanvas(plain, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0);
     Path poly(List<Offset> p) => Path()..addPolygon(p, true);
-    const sage = Color(0xFFCBD9BD), sand = Color(0xFFF4DBB9), boards = Color(0xFFE6BD8C);
+    final colors = roomColors(look), sage = colors.left, sand = colors.right, boards = colors.boards;
     final parts = [
       (poly([roomAt(0, 0, 8), roomAt(0, 16, 8), roomAt(0, 16, 26), roomAt(0, 0, 26)]), sage),
       (poly([roomAt(0, 10, 0), roomAt(0, 16, 0), roomAt(0, 16, 26), roomAt(0, 10, 26)]), sage),
@@ -58,5 +60,5 @@ class RoomBeyond extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoomBeyond old) => old.night != night;
+  bool shouldRepaint(RoomBeyond old) => old.night != night || old.look != look;
 }
