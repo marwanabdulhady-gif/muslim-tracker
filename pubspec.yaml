@@ -28,11 +28,14 @@ dependencies:
   url_launcher: ^6.3.3
   # The offline coach: runs a GGUF model on the phone (llama.cpp).
   llamadart: 0.26.2
+  http: ^1.2.0
   path_provider: ^2.1.6
   # Speech to text (android/app/src/main/cpp).
   ffi: ^2.1.4
   # Photos of receipts and of the day, through the phone's own camera app: no permission.
   image_picker: ^1.2.4
+  # The user's own AI key, encrypted on the phone: no permission.
+  flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
 
 dev_dependencies:

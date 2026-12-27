@@ -19,6 +19,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.marwanabdulhady.korrasti.voice.CoachVoice
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -30,7 +31,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
- * The microphone, playback and the phone's own reading voice. Recordings are
+ * The microphone, playback and reading aloud. Recordings are
  * WAV files (16 kHz, mono, 16 bit), written straight to the path the app gives;
  * nothing here goes online.
  */
@@ -52,6 +53,7 @@ class Voice(private val activity: Activity, messenger: BinaryMessenger) {
     private var player: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private val coach by lazy { CoachVoice(activity) }
     private val awake = HashSet<String>()
 
     private val focus = AudioManager.OnAudioFocusChangeListener { change ->
@@ -74,9 +76,13 @@ class Voice(private val activity: Activity, messenger: BinaryMessenger) {
                     stopPlaying()
                     result.success(null)
                 }
-                "speak" -> speak(call.argument<String>("text")!!, call.argument<String>("lang")!!, result)
+                "speak" -> speak(
+                    call.argument<String>("text")!!, call.argument<String>("lang")!!,
+                    call.argument<Boolean>("woman"), call.argument<Boolean>("toWoman") == true, result,
+                )
                 "stopSpeaking" -> {
                     tts?.stop()
+                    coach.stop()
                     dropFocus()
                     result.success(null)
                 }
@@ -267,21 +273,45 @@ class Voice(private val activity: Activity, messenger: BinaryMessenger) {
 
     // -------------------------------------------------------- reading aloud
 
-    private fun speak(text: String, lang: String, result: MethodChannel.Result) {
+    /** With [woman], the coach's own Egyptian voices; the phone's voice without, or if they fail. */
+    private fun speak(text: String, lang: String, woman: Boolean?, toWoman: Boolean, result: MethodChannel.Result) {
+        coach.stop()
+        tts?.stop()
+        if (woman == null || !coach.available()) return speakWithPhone(text, lang, result)
+        takeFocus()
+        coach.speak(text, woman, toWoman) { failed ->
+            main.post {
+                if (failed) {
+                    speakWithPhone(text, lang, null)
+                } else {
+                    dropFocus()
+                    tell("spoken")
+                }
+            }
+        }
+        result.success("ok")
+    }
+
+    /** Without a [result] the app was already told "ok", so silence has to end the speaking. */
+    private fun answer(result: MethodChannel.Result?, how: String) {
+        if (result != null) result.success(how) else if (how != "ok") tell("spoken")
+    }
+
+    private fun speakWithPhone(text: String, lang: String, result: MethodChannel.Result?) {
         if (ttsReady) return say(text, lang, result)
         tts?.shutdown()
         tts = TextToSpeech(activity.applicationContext) { status ->
             main.post {
                 ttsReady = status == TextToSpeech.SUCCESS
-                if (ttsReady) say(text, lang, result) else result.success("noVoice")
+                if (ttsReady) say(text, lang, result) else answer(result, "noVoice")
             }
         }
     }
 
-    private fun say(text: String, lang: String, result: MethodChannel.Result) {
-        val engine = tts ?: return result.success("noVoice")
+    private fun say(text: String, lang: String, result: MethodChannel.Result?) {
+        val engine = tts ?: return answer(result, "noVoice")
         val locale = if (lang == "ar") Locale("ar", "EG") else Locale("en")
-        if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) return result.success("noVoice")
+        if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) return answer(result, "noVoice")
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) = finished()
@@ -297,10 +327,10 @@ class Voice(private val activity: Activity, messenger: BinaryMessenger) {
         takeFocus()
         val said = engine.speak(text.take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, null, "coach")
         if (said == TextToSpeech.SUCCESS) {
-            result.success("ok")
+            answer(result, "ok")
         } else {
             dropFocus()
-            result.success("noVoice")
+            answer(result, "noVoice")
         }
     }
 
@@ -312,5 +342,6 @@ class Voice(private val activity: Activity, messenger: BinaryMessenger) {
         tts?.shutdown()
         tts = null
         ttsReady = false
+        coach.release()
     }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
+import 'calm_screen.dart';
 import 'ideas_screen.dart';
 import '../factories/section_factory.dart';
 import '../l10n/app_localizations.dart';
@@ -10,13 +11,17 @@ import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/dashboard/coach_room.dart';
 import '../widgets/dashboard/day_line_view.dart';
 import '../widgets/dashboard/hero_header.dart';
+import '../widgets/dashboard/light_day_view.dart';
 import '../widgets/dashboard/overview.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
 import '../widgets/dashboard/saved_days_note.dart';
 import '../widgets/dashboard/week_strip.dart';
 import '../widgets/dashboard/worship_extras.dart';
+import '../logic/light_day.dart';
+import '../logic/prayer_schedule.dart' show currentTime;
 import '../logic/period_summary.dart';
 import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -28,7 +33,7 @@ import '../widgets/room/view_switch.dart';
 import '../widgets/ui/paper_motion.dart';
 
 /// "line" = the day on one line (default), "cards" = one-page overview,
-/// "full" = every section expanded.
+/// "full" = every section expanded, "room" = the coach's room.
 final overviewModeProvider = StateProvider<String>(
   (ref) => Hive.box('settings').get('overviewMode', defaultValue: 'line') as String,
 );
@@ -45,13 +50,16 @@ class DashboardScreen extends ConsumerWidget {
     final date = ref.watch(currentDateProvider);
     final adult = role != UserRole.child;
     final chosen = ref.watch(overviewModeProvider);
-    final mode = !adult && chosen == 'line' ? 'cards' : chosen; // children keep their cards
+    final mode = !adult && (chosen == 'line' || chosen == 'room') ? 'cards' : chosen; // children keep their cards
+    final own = mode == 'line' || mode == 'room'; // the view comes first, and the notes after it
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final dayKey = '${DateFormat('yyyy-MM-dd').format(date)}_${role.name}';
     final period = ref.watch(periodProvider);
+    final today = DateUtils.isSameDay(date, currentTime(ref));
+    final light = today && ref.watch(lightLeftProvider) > 0;
 
     final top = <Widget>[
-      if (adult && mode != 'line') const NextPrayerCard(),
+      if (adult && !own) const NextPrayerCard(),
       if (adult && date.weekday == DateTime.friday) ...[const SizedBox(height: 22), const FridayCard()],
     ];
 
@@ -68,7 +76,7 @@ class DashboardScreen extends ConsumerWidget {
             if (period == Period.day)
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 8, AppSpace.page, 0),
-                child: DayLooks(now: DayLook.values.asNameMap()[mode] ?? DayLook.line),
+                child: DayLooks(now: mode == 'room' ? null : DayLook.values.asNameMap()[mode] ?? DayLook.line),
               ),
             AnimatedSwitcher(
               duration: AppMotion.medium,
@@ -87,23 +95,36 @@ class DashboardScreen extends ConsumerWidget {
                       const WeekStrip(),
                       if (DateUtils.isSameDay(date, DateTime.now())) const SavedDaysNote(),
                       const SizedBox(height: 10),
-                      Column(
+                      if (light) const LightDayView() else Column(
                         key: ValueKey('$dayKey$mode'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (adult && today)
+                            const Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 8, AppSpace.page, 0),
+                              child: Wrap(spacing: 10, runSpacing: 8, children: [LightDayDoor(), CalmDoor()]),
+                            ),
                           for (var i = 0; i < top.length; i++)
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
-                            if (mode != 'line') const CompanionCard(),
-                            if (mode != 'line') PaperIn(index: top.length, child: const NextStepCard()),
+                            if (!own) const CompanionCard(),
+                            if (!own) PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
-                          _ViewHeader(l10n.get(mode == 'line' ? 'lineTitle' : 'dayAtGlance')),
+                          _ViewHeader(l10n.get(switch (mode) { 'line' => 'lineTitle', 'room' => 'roomTitle', _ => 'dayAtGlance' })),
                           if (mode == 'line') ...[
                             const DayLineView(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const IdeaDoor(),
                             SectionDoors(sections: defs),
+                          ] else if (mode == 'room') ...[
+                            CoachRoom(sections: defs),
+                            if (DateUtils.isSameDay(date, DateTime.now())) ...[
+                              const SizedBox(height: 24),
+                              const NextPrayerCard(),
+                              const CompanionCard(),
+                              const NextStepCard(),
+                            ],
                           ] else if (mode == 'cards')
                             OverviewGrid(sections: defs)
                           else

@@ -1,10 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/logic/customs.dart';
+import 'package:muslim_leader/logic/dialect_profile.dart';
 import 'package:muslim_leader/logic/feast.dart';
 import 'package:muslim_leader/logic/seasonal_resolver.dart';
 import 'package:muslim_leader/providers/feast_provider.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/providers/seasonal_provider.dart';
+import 'package:muslim_leader/widgets/dashboard/coach_room.dart' show feastLine;
 
 import 'helpers/test_helper.dart';
 
@@ -62,5 +67,18 @@ void main() {
   test('nothing when the seasons are off, and a picked season has its own day', () async {
     expect((await at(DateTime(2027, 5, 1, 9), mode: SeasonalMode.off)).read(feastProvider).sheep, isNull);
     expect((await at(DateTime(2027, 1, 1, 9), mode: SeasonalMode.pinned, pinned: SeasonalEvent.eidAdha)).read(feastProvider).sheep, 1);
+  });
+
+  test('each people has its own words and sweets', () {
+    final l = AppLocalizations(const Locale('ar'));
+    String? say(Dialect d, int month, int day, SeasonalEvent e) => feastLine(Feast.on(month: month, day: day, event: e, customs: Customs.of(d)), l);
+    expect(say(Dialect.egyptian, 10, 1, SeasonalEvent.eidFitr), contains('الكحك'));
+    expect(say(Dialect.moroccan, 10, 1, SeasonalEvent.eidFitr), allOf(contains('مبارك عواشركم'), contains('كعب الغزال')));
+    expect(say(Dialect.algerian, 12, 9, SeasonalEvent.dhulHijjah), contains('العيد الكبير بكرة'));
+    expect(say(Dialect.egyptian, 12, 8, SeasonalEvent.dhulHijjah), contains('بعد يومين'));
+    expect(say(Dialect.egyptian, 6, 1, SeasonalEvent.none), isNull);
+    for (final d in Dialect.values) {
+      expect(DialectProfile.of(d).coachVoiceAr(), contains(Customs.of(d).wish));
+    }
   });
 }

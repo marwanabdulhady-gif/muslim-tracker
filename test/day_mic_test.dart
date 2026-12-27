@@ -139,6 +139,6 @@ class _Speech extends SpeechNotifier {
   @override
   Future<void> check() async {
     await found.future;
-    state = const SpeechState(SpeechStage.ready);
+    state = const SpeechState(SpeechStage.ready, has: {SpeechModel.light});
   }
 }

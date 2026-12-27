@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/docs/journal.dart' show SupabaseJournal;
 import '../data/docs/synced_doc.dart' show userDocsBox;
 import '../models/daily_entry.dart';
 import '../models/gamification_stats.dart';
@@ -90,7 +91,8 @@ class SupabaseBackupRemote implements BackupRemote {
 
   @override
   Future<Map<String, CloudDoc>> docs() async => {
-        for (final r in await client.from('user_docs').select().eq('user_id', uid))
+        // the journal has its own copy, only when the user asks for one
+        for (final r in await client.from('user_docs').select().eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%'))
           r['key'] as String: (
             content: Map<String, dynamic>.from(r['content'] as Map),
             updatedAt: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
@@ -307,8 +309,8 @@ class CloudBackup {
   // ---------------------------------------------------------------- settings
 
   static const _settingKeys = {
-    'khatma', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'onboarded', //
-    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'roomLook', 'myHabits',
+    'khatma', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
+    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'roomLook', 'coachDialect', 'smallSteps', 'journalCopy', 'myHabits', 'asrMadhab', 'calculationMethod',
   };
 
   static bool isBackedUp(Object? key) =>

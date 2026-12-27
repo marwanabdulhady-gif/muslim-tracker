@@ -117,6 +117,13 @@ class ExpensesDoc {
     return m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   }
 
+  /// The category this shop's latest spending has, if it was ever logged.
+  String? categoryFor(String shop) {
+    final name = shop.trim().toLowerCase();
+    if (name.isEmpty) return null;
+    return items.where((e) => e.note.trim().toLowerCase() == name).lastOrNull?.category;
+  }
+
   double monthTotal(DateTime d) {
     final prefix = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-';
     return items.where((e) => e.day.startsWith(prefix)).fold(0, (a, e) => a + e.amount);
@@ -199,7 +206,16 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
 
   void update(Expense e) => save(state.copyWith(items: [for (final x in state.items) x.id == e.id ? e : x]));
 
-  void remove(String id) => save(state.copyWith(items: state.items.where((e) => e.id != id).toList()));
+  /// What comes back undoes it.
+  void Function() remove(String id) {
+    final at = state.items.indexWhere((e) => e.id == id);
+    if (at < 0) return () {};
+    final gone = state.items[at];
+    save(state.copyWith(items: state.items.where((e) => e.id != id).toList()));
+    return () {
+      if (mounted && state.items.every((e) => e.id != id)) save(state.copyWith(items: putAt(state.items, at, gone)));
+    };
+  }
 
   void setCurrency(String c) => save(state.copyWith(currency: c));
 

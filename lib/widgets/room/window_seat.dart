@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../logic/ambience.dart';
+import '../../logic/garden.dart';
 import '../../logic/room_look.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../illustrations/base.dart';
 import '../illustrations/crayon_canvas.dart';
 import '../illustrations/flipbook.dart';
+import '../illustrations/garden_plants.dart';
 import '../illustrations/sheep_pet.dart';
 import '../sky/page_scene.dart' show RoomStill;
 
@@ -27,24 +29,36 @@ class WindowSeat extends StatefulWidget {
 
   /// Turns the eye a little, to either side: what is far moves less.
   final double lean;
-  final VoidCallback? onWindow, onCoach;
-  const WindowSeat({super.key, required this.around, required this.coach, required this.seen, this.lean = 0, this.onWindow, this.onCoach});
+  final VoidCallback? onCoach;
+
+  /// The window, tapped; with the box its [pane] is in.
+  final ValueChanged<BuildContext>? onWindow;
+  final String? windowLabel;
+
+  /// The user's own garden, if they have one.
+  final GardenGlimpse? garden;
+  const WindowSeat({super.key, required this.around, required this.coach, required this.seen, this.garden, this.windowLabel, this.lean = 0, this.onWindow, this.onCoach});
+
+  /// The clear glass beside the coach, from the top left round.
+  static const pane = [Offset(221, 134), Offset(346, 134), Offset(346, 304), Offset(221, 304)];
 
   @override
   State<WindowSeat> createState() => _WindowSeatState();
 }
 
 class _WindowSeatState extends State<WindowSeat> with FlipbookState {
+  final _box = GlobalKey();
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final z = box.maxWidth / WindowSeat._w, around = widget.around;
         final up = math.min(0.0, widget.seen - WindowSeat._sill * z);
         final dots = (z * MediaQuery.devicePixelRatioOf(context)).clamp(1.0, 4.0);
         const size = Size(WindowSeat._w, WindowSeat._h);
-        Widget still(_Layer layer) => Positioned.fill(child: RoomStill(size: size, scale: dots, painter: _WindowPainter(layer, around)));
+        Widget still(_Layer layer) => Positioned.fill(child: RoomStill(size: size, scale: dots, painter: _WindowPainter(layer, around, garden: widget.garden)));
         Widget moving(_Layer layer) => Positioned.fill(
               child: RepaintBoundary(
-                child: AnimatedBuilder(animation: page, builder: (context, _) => CustomPaint(painter: _WindowPainter(layer, around, t: page.value * 0.1 * around.pace, lean: widget.lean))),
+                child: FlipPaint(page: page, painter: () => _WindowPainter(layer, around, t: page.value * 0.1 * around.pace, lean: widget.lean, garden: widget.garden)),
               ),
             );
         return ColoredBox(
@@ -57,6 +71,7 @@ class _WindowSeatState extends State<WindowSeat> with FlipbookState {
               height: WindowSeat._h * z,
               child: FittedBox(
                 child: SizedBox.fromSize(
+                  key: _box,
                   size: size,
                   child: Stack(clipBehavior: Clip.none, children: [
                     still(_Layer.far),
@@ -64,7 +79,7 @@ class _WindowSeatState extends State<WindowSeat> with FlipbookState {
                     if (around.sheep) Positioned(left: 236, top: 252, child: SheepPet(around: around, scale: 0.6)),
                     still(_Layer.glass),
                     moving(_Layer.near),
-                    if (widget.onWindow case final open?) Positioned(left: 180, top: 130, width: 190, height: 200, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: open)),
+                    if (widget.onWindow case final open?) Positioned(left: 180, top: 130, width: 190, height: 200, child: Semantics(button: true, label: widget.windowLabel, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => open(_box.currentContext!)))),
                     Positioned(left: -28 - widget.lean, top: 128, child: GestureDetector(onTap: widget.onCoach, child: widget.coach)),
                   ]),
                 ),
@@ -114,7 +129,8 @@ class _WindowPainter extends CustomPainter {
   final _Layer layer;
   final Ambience around;
   final double t, lean;
-  const _WindowPainter(this.layer, this.around, {this.t = 0, this.lean = 0});
+  final GardenGlimpse? garden;
+  const _WindowPainter(this.layer, this.around, {this.garden, this.t = 0, this.lean = 0});
 
   static const _l = 62.0, _r = 372.0, _sill = 356.0, _spring = 128.0, _lead = Color(0xFF5B2F3E), _gold = Color(0xFFF2C14B);
   static const _panes = [Color(0xFFF2A81D), Color(0xFFE2486B), Color(0xFF2FA7A0), Color(0xFF3C6FD1)];
@@ -383,7 +399,7 @@ class _WindowPainter extends CustomPainter {
     };
     tree(96, 300, 105, 74, 0.6, 3, a, 2.2);
     tree(166, 296, 78, 58, 0.6, 8, b, 2.6);
-    tree(332, 304, 128, 84, 0.7, 5, d, 2.0);
+    if (garden?.trees.isEmpty ?? true) tree(332, 304, 128, 84, 0.7, 5, d, 2.0);
     c.drawPath(
         Path()
           ..moveTo(30, 300)
@@ -395,7 +411,8 @@ class _WindowPainter extends CustomPainter {
         fillP(_at(around.weather == Weather.autumn ? const Color(0xFFB9BE5E) : const Color(0xFF7CC26B), const Color(0xFF27497A))));
     canvas.save();
     canvas.translate(lean, 0);
-    for (var i = 0; i < 17; i++) {
+    if (garden case final g?) _planted(canvas, c, g);
+    for (var i = 0; i < (garden == null ? 17 : 0); i++) {
       final x = 60.0 + i * 20, y = 330 + (i * 37 % 19).toDouble(), s = math.sin(t * 1.5 - x * 0.02) * 2.6;
       c
         ..drawLine(Offset(x, y + 16), Offset(x + s, y), strokeP(_at(const Color(0xFF2F7F56), const Color(0xFF1D3A62)), 1.8))
@@ -420,6 +437,28 @@ class _WindowPainter extends CustomPainter {
             strokeP(const Color(0xFF35506B), 1.6));
       }
     }
+  }
+
+  /// The user's own: the trees that stay, and the week's beds with today's in
+  /// front, all where the coach leaves them to be seen.
+  void _planted(Canvas canvas, CrayonCanvas c, GardenGlimpse g) {
+    final bounds = Offset.zero & const Size(WindowSeat._w, WindowSeat._h);
+    if (_night > 0.02) canvas.saveLayer(bounds, Paint()..colorFilter = ColorFilter.mode(Color.lerp(Colors.white, gardenNight, _night)!, BlendMode.modulate));
+    double sway(double x) => math.sin(t * 0.9 - x * 0.012);
+    for (final (i, kind) in g.trees.indexed) {
+      final x = const [322.0, 236.0, 280.0][i];
+      drawGardenTree(c, Offset(x, 294), 92, kind, sway: sway(x));
+    }
+    void day(double? grown, Offset at, double size) {
+      drawBed(c, at, size * 0.62);
+      if (grown != null) drawDayPlant(c, at, size, grown, sway: sway(at.dx));
+    }
+
+    for (var i = 0; i < g.week.length - 1; i++) {
+      day(g.week[i], Offset(212.0 + i * 25, i.isEven ? 304 : 300), 30);
+    }
+    if (g.week.isNotEmpty) day(g.week.last ?? 0, const Offset(303, 340), 62);
+    if (_night > 0.02) canvas.restore();
   }
 
   void _glass(Canvas canvas, CrayonCanvas c, Size size) {
@@ -681,5 +720,41 @@ class _WindowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WindowPainter old) => old.t != t || old.lean != lean || old.around != around;
+  bool shouldRepaint(_WindowPainter old) => old.t != t || old.lean != lean || old.around != around || old.garden != garden;
+}
+
+/// The curtain that is passed when the head turns from the window to the room.
+class RoomCurtain extends StatelessWidget {
+  const RoomCurtain({super.key});
+
+  @override
+  Widget build(BuildContext context) => const CustomPaint(painter: _CurtainPainter());
+}
+
+class _CurtainPainter extends CustomPainter {
+  const _CurtainPainter();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final edge = Path()..moveTo(6, 0);
+    for (var y = 0.0; y <= s.height; y += 20) {
+      edge.lineTo(6 + math.sin(y * 0.02) * 4, y);
+    }
+    for (var y = s.height; y >= 0; y -= 20) {
+      edge.lineTo(s.width - 6 + math.sin(y * 0.02 + 1) * 4, y);
+    }
+    edge.close();
+    canvas.drawPath(edge, Paint()..color = const Color(0xFFB84A5C));
+    for (final x in const [18.0, 31.0, 45.0]) {
+      final fold = Path()..moveTo(x, 0);
+      for (var y = 0.0; y <= s.height; y += 24) {
+        fold.lineTo(x + math.sin(y * 0.02 + x) * 3, y);
+      }
+      canvas.drawPath(fold, strokeP(const Color(0x55702438), 4));
+    }
+    canvas.drawPath(edge, strokeP(const Color(0xFF3B2A22), 1.6));
+  }
+
+  @override
+  bool shouldRepaint(_CurtainPainter old) => false;
 }

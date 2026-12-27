@@ -21,9 +21,9 @@ class RoomBeyond extends CustomPainter {
     final colors = roomColors(look), sage = colors.left, sand = colors.right, boards = colors.boards;
     final parts = [
       (poly([roomAt(0, 0, 8), roomAt(0, 16, 8), roomAt(0, 16, 26), roomAt(0, 0, 26)]), sage),
-      (poly([roomAt(0, 10, 0), roomAt(0, 16, 0), roomAt(0, 16, 26), roomAt(0, 10, 26)]), sage),
+      (poly([roomAt(0, 10, 0), roomAt(0, 16, 0), roomAt(0, 16, 8), roomAt(0, 10, 8)]), sage),
       (poly([roomAt(0, 0, 8), roomAt(16, 0, 8), roomAt(16, 0, 26), roomAt(0, 0, 26)]), sand),
-      (poly([roomAt(10, 0, 0), roomAt(16, 0, 0), roomAt(16, 0, 26), roomAt(10, 0, 26)]), sand),
+      (poly([roomAt(10, 0, 0), roomAt(16, 0, 0), roomAt(16, 0, 8), roomAt(10, 0, 8)]), sand),
       (poly([roomAt(0, 9.8), roomAt(9.8, 9.8), roomAt(9.8, 0), roomAt(24, 0), roomAt(24, 24), roomAt(0, 24)]), boards),
     ];
     for (final (p, col) in parts) {

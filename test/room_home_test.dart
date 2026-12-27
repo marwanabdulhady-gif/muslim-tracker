@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,7 @@ import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/day_talk_provider.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
+import 'package:muslim_leader/screens/garden_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/kid_room.dart';
 import 'package:muslim_leader/screens/room_home.dart';
@@ -125,6 +128,29 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('water is heard as the coach drinks it, and a prayer never', (tester) async {
+      final heard = <String>[];
+      const channel = MethodChannel('korrasti/sounds');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        heard.add(call.arguments as String);
+        return null;
+      });
+      await open(tester);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      Future<List<String>> after(String label) async {
+        heard.clear();
+        await to(tester, label);
+        await wait(tester, 10);
+        return [...heard];
+      }
+
+      final water = await after(r' 1$'), prayer = await after(r'^Asr$');
+      debugDefaultTargetPlatformOverride = null;
+      expect(water.where((s) => s == 'drink'), hasLength(1));
+      expect(prayer, isEmpty);
+      await close(tester);
+    });
+
     Future<void> write(WidgetTester tester, String words) async {
       await tester.enterText(find.byType(TextField), words);
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -172,6 +198,42 @@ void main() {
       await wait(tester, 14);
       expect(c.read(dailyEntryProvider).prayerStatus['asr']?.fard, isTrue);
       expect(find.byType(NookCard), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('memorising is on the bookshelf, whole behind one tap', (tester) async {
+      await open(tester);
+      final l10n = AppLocalizations(const Locale('en'));
+      await to(tester, '^Quran\$');
+      await tester.ensureVisible(find.text(l10n.get('hzTitle')));
+      await wait(tester, 1);
+      await tester.tap(find.text(l10n.get('hzTitle')));
+      await wait(tester);
+      expect(tester.widget<NookCard>(find.byType(NookCard)).open.id, 'hifz');
+      await tester.tap(find.text(l10n.get('roomMore')));
+      await wait(tester);
+      expect(find.text(l10n.get('hzStart')), findsOneWidget);
+      await close(tester);
+    });
+
+    for (final (size, text) in [(const Size(390, 844), 1.0), (const Size(320, 568), 1.6)]) {
+      testWidgets('out through the window to the garden, and back to the room, $size', (tester) async {
+        await open(tester, size: size, text: text);
+        final l10n = AppLocalizations(const Locale('en'));
+        await to(tester, l10n.get('gardenOpen'));
+        expect(find.byType(GardenScreen), findsOneWidget);
+        await tester.tap(find.text(l10n.get('roomBack')));
+        await wait(tester);
+        expect(find.byType(GardenScreen), findsNothing);
+        expect(find.byType(RoomHome), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.get('gardenOpen')), findsOneWidget, reason: 'beside the window again');
+        await close(tester);
+      });
+    }
+
+    testWidgets('children have no way to a garden', (tester) async {
+      await open(tester, role: UserRole.child);
+      expect(find.bySemanticsLabel(AppLocalizations(const Locale('en')).get('gardenOpen')), findsNothing);
       await close(tester);
     });
 

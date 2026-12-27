@@ -45,6 +45,20 @@ void main() {
       }
     });
 
+    test('GPS in the Levant is levantine, not Hijazi or Egyptian', () {
+      const places = {
+        'Amman': (31.95, 35.93),
+        'Jerusalem': (31.78, 35.22),
+        'Gaza': (31.50, 34.47),
+        'Beirut': (33.89, 35.50),
+        'Damascus': (33.51, 36.29),
+      };
+      places.forEach((name, at) => expect(DialectProfile.fromCity(City.custom(at.$1, at.$2)).dialect, Dialect.levantine, reason: name));
+      // Neighbours keep their own.
+      expect(DialectProfile.fromCity(City.custom(28.38, 36.57)).dialect, Dialect.hijazi, reason: 'Tabuk');
+      expect(DialectProfile.fromCity(City.custom(31.13, 33.80)).dialect, Dialect.egyptian, reason: 'Arish');
+    });
+
     test('GPS in Maghreb boxes → matching dialect', () {
       // Algiers
       expect(DialectProfile.fromCity(City.custom(36.7538, 3.0588)).dialect, Dialect.algerian);
@@ -82,11 +96,24 @@ void main() {
       expect(DialectProfile.fromCity(c).dialect, Dialect.formal);
     });
 
-    test('coach voice mentions city for egyptian', () {
+    test('coach voice speaks to a woman as a sister, and never names the city', () {
       final d = DialectProfile.fromCity(cityById('cairo'));
       final v = d.coachVoiceAr();
       expect(v, contains('المصرية'));
-      expect(v, contains('القاهرة'));
+      expect(v, isNot(contains('القاهرة')));
+      for (final dialect in Dialect.values) {
+        final p = DialectProfile.of(dialect);
+        expect(p.coachVoiceAr(her: true), allOf(contains('أخت كبيرة'), contains('المؤنث')));
+        expect(p.coachVoiceAr(), allOf(contains('أخ كبير'), contains('المذكر')));
+        expect(p.moodAsk('ar', her: true), contains('اختاري '), reason: dialect.name);
+      }
+      expect(const DialectProfile.of(Dialect.egyptian).moodAsk('ar', short: true, her: true), 'عاملة إيه النهارده؟');
+      expect(const DialectProfile.of(Dialect.algerian).moodAsk('ar', short: true, her: true), startsWith('واش راكي'));
+      expect(const DialectProfile.of(Dialect.moroccan).moodAsk('ar', short: true, her: true), startsWith('كيدايرة'));
+      // «وش» is a face in Egypt only
+      for (final dialect in Dialect.values.where((d) => d != Dialect.egyptian)) {
+        expect(DialectProfile.of(dialect).moodAsk('ar'), isNot(contains(' وش ')), reason: dialect.name);
+      }
       expect(d.code, 'egyptian');
     });
 

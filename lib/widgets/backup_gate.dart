@@ -8,12 +8,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/docs/expenses.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/heart.dart';
+import '../data/docs/journal.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
+import '../providers/garden_provider.dart' show smallStepsProvider;
 import '../providers/app_providers.dart';
-import '../providers/gamification_provider.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/theme_mode_provider.dart';
@@ -30,6 +32,7 @@ import 'journal/ink_text.dart';
 import 'companion/coach_moment.dart';
 import 'illustrations/coach_scenes.dart';
 import 'illustrations/figures.dart';
+import '../logic/prayer_settings.dart';
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -47,18 +50,21 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(habitsProvider);
   ref.invalidate(habitPrefsProvider);
   ref.invalidate(cityProvider);
+  ref.invalidate(prayerRulesProvider);
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);
   ref.invalidate(khatmaPlanProvider);
+  ref.invalidate(hifzProvider);
+  ref.invalidate(smallStepsProvider);
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);
-  ref.invalidate(gamificationProvider);
   ref.invalidate(libraryProvider);
   ref.invalidate(fitnessProvider);
   ref.invalidate(relativesProvider);
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);
+  ref.invalidate(journalProvider);
   ref.invalidate(aiDocProvider);
   // A new install has to ask again before reminders can show.
   if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());

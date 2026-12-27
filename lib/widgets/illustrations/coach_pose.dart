@@ -407,6 +407,11 @@ CoachPose poseSleepy(double t) {
     ..breath = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
 }
 
+/// Sitting quietly and breathing, hands at rest.
+CoachPose poseBreathe(double t) => _alive(t)
+  ..sits = true
+  ..breath = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
+
 /// Waking up: a long stretch to one side and the other, then a yawn behind
 /// the hand.
 CoachPose poseStretch(double t) {

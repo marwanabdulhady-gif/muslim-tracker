@@ -21,6 +21,7 @@ import '../illustrations/figures.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../ui/undo.dart';
 import '../journal/ink_text.dart';
 
 const _c = CategoryColors.family;
@@ -418,7 +419,8 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                 if (existing != null)
                   TextButton(
                     onPressed: () {
-                      ref.read(relativesProvider.notifier).remove(existing.id);
+                      final back = ref.read(relativesProvider.notifier).remove(existing.id);
+                      offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('removedNamed', {'what': existing.name}), back);
                       Navigator.pop(ctx);
                     },
                     child: Text(l10n.get('delete'), style: TextStyle(color: p.margin)),

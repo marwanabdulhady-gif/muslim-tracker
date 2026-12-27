@@ -9,11 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/settings/coach_dialect_picker.dart';
 import 'package:muslim_leader/widgets/journal/ink_text.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/screens/news_screen.dart';
 import 'package:muslim_leader/screens/ideas_screen.dart';
 import 'package:muslim_leader/screens/agreed_screen.dart';
+import 'package:muslim_leader/logic/dialect_profile.dart';
 import 'package:muslim_leader/logic/family_look.dart';
 import 'package:muslim_leader/data/ideas.dart';
 import 'package:muslim_leader/logic/day_score.dart';
@@ -45,7 +47,6 @@ import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/coach_look_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
-import 'package:muslim_leader/screens/onboarding_screen.dart';
 import 'package:muslim_leader/screens/welcome_back_screen.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
@@ -302,30 +303,17 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('a new journal asks one thing at a time, and starts with what matters', (tester) async {
-      final c = await open(tester, const OnboardingScreen(), morning);
-      Future<void> go(String button) async {
-        await tester.tap(find.text(button));
-        await settle(tester);
-      }
-
-      await go('Woman');
-      await go('Continue');
-      await tester.enterText(find.byType(TextField), '  Sara ');
-      await tester.pump();
-      await go('Continue');
-      expect(find.textContaining('Nice to meet you, Sara'), findsOneWidget);
-      await go('Money');
-      await go('Home and family');
-      await go('Continue');
-      await go('Continue'); // the city
-      await go('Not now');
-      await go('Open my journal');
-      expect(c.read(onboardedProvider), isTrue);
-      expect(c.read(asksNameProvider), isFalse);
-      expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
-      expect(c.read(remindersProvider).companion, isFalse);
-      expect(tester.takeException(), isNull);
+    testWidgets('the coach speaks the dialect picked, Egyptian until then', (tester) async {
+      Hive.box('settings').putAll({'locale': 'ar', 'cityId': 'jeddah'});
+      Hive.box('settings').delete('coachDialect');
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: CoachDialectPicker())), morning);
+      expect(c.read(coachDialectProvider), Dialect.egyptian);
+      expect(find.text('عامل إيه النهارده؟'), findsOneWidget);
+      await tester.tap(find.text('شامية'));
+      await settle(tester);
+      expect(find.text('كيف كان نهارك؟'), findsOneWidget);
+      expect(CoachDialectNotifier().state, Dialect.levantine); // kept
+      Hive.box('settings').delete('coachDialect');
       await close(tester);
     });
 

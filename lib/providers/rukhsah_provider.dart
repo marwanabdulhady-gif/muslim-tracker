@@ -5,6 +5,7 @@ import '../logic/prayer_schedule.dart';
 import '../logic/rest_days.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart' show userRoleProvider;
+import 'companion_provider.dart' show prayerRestProvider;
 import 'preferences_provider.dart' show cityProvider;
 
 /// Rukhsah (legal excuse) — menstruation / postpartum / illness rest days.
@@ -74,9 +75,13 @@ class RestDaysNotifier extends StateNotifier<RestDays> {
   }
 }
 
-/// Whether the coach leaves prayer and Quran alone for now. Only women have the
-/// switch, so one left on under another role does nothing.
-final restingProvider = Provider<bool>((ref) => ref.watch(rukhsahProvider) && ref.watch(userRoleProvider) == UserRole.adultFemale);
+/// Only women have the switch, so one left on under another role does nothing.
+final openRestProvider = Provider<bool>((ref) => ref.watch(rukhsahProvider) && ref.watch(userRoleProvider) == UserRole.adultFemale);
+
+/// Whether the coach leaves prayer and Quran alone for now: with the switch, or
+/// for the days she told the coach over other apps.
+final restingProvider = Provider<bool>(
+    (ref) => ref.watch(openRestProvider) || (ref.watch(prayerRestProvider)?.covers(ref.watch(timeProvider)) ?? false));
 
 /// Whether the day should count as "excused" for streak / prayer UI.
 /// True when rukhsah is on for the current user session.

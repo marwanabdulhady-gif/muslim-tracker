@@ -241,10 +241,7 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
     final paper = context.palette.paper;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     Widget moving(CustomPainter Function(int frame) painter) => RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: page,
-            builder: (context, _) => CustomPaint(painter: painter(still ? 40 : _frame)),
-          ),
+          child: FlipPaint(page: page, painter: () => painter(still ? 40 : _frame)),
         );
     final height = widget.height ?? (roof == null ? SkyStrip.lowHeight : SkyStrip.height);
     return SizedBox(

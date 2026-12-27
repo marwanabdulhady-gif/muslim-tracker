@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../providers/preferences_provider.dart';
 import '../theme/app_tokens.dart';
 import 'illustrations/base.dart';
+import 'heart/care_card.dart' show careColor;
 import 'illustrations/habit_icons.dart';
+import 'illustrations/pack_icons.dart';
 import 'illustrations/scenes.dart';
 
 /// Illustration + color for each habit area (used in onboarding and settings).
@@ -26,6 +28,7 @@ class HabitMeta {
         HabitMeta(Habit.fitness, sportPainter(her: female), CategoryColors.fitness),
         HabitMeta(Habit.selfCare, female ? hijabBloomPainter : loweredGazePainter, female ? CategoryColors.hijab : CategoryColors.selfCare,
             female ? 'hijabProgress' : 'gazeLowering'),
+        if (female) const HabitMeta(Habit.care, creamPainter, careColor, 'careTitle'),
         const HabitMeta(Habit.water, glassPainter, CategoryColors.water),
         const HabitMeta(Habit.money, walletPainter, CategoryColors.money),
       ];

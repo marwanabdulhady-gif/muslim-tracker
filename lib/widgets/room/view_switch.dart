@@ -30,10 +30,11 @@ enum DayLook {
 }
 
 /// All the ways to look at the day, each drawn with its name under it, in the
-/// same place on every one of them. [now] is the one that's open. A child's
-/// room is their own, without the notebook.
+/// same place on every one of them. [now] is the one that's open; null on
+/// the first room, kept for whoever had chosen it. A child's room is their
+/// own, without the notebook.
 class DayLooks extends ConsumerWidget {
-  final DayLook now;
+  final DayLook? now;
   const DayLooks({super.key, required this.now});
 
   static void go(WidgetRef ref, DayLook to) {

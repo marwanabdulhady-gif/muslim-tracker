@@ -13,14 +13,21 @@ import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
+import '../logic/adhan_plan.dart';
+import '../providers/adhan_provider.dart';
+import '../services/adhan.dart';
+import '../services/floating_coach.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_sync.dart';
+import '../logic/hifz.dart';
+import '../logic/light_day.dart';
 import '../logic/next_step.dart';
 import '../logic/together.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../providers/us_provider.dart';
 import '../services/paper_sounds.dart';
+import '../services/shared_text.dart';
 import '../logic/companion.dart';
 import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
@@ -29,7 +36,10 @@ import '../logic/period_summary.dart' show Period;
 import '../widgets/periods/period_views.dart' show periodProvider;
 import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
+import '../widgets/companion/floating_pictures.dart';
+import '../widgets/companion/floating_questions.dart';
 import '../widgets/companion/photos.dart';
+import '../data/docs/moments.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 import 'doodle_screen.dart';
@@ -40,8 +50,10 @@ import 'news_screen.dart';
 import 'room_home.dart';
 import 'together_screen.dart';
 import 'welcome_back_screen.dart';
+import '../widgets/ai/ai_widgets.dart' show CoachScreen;
 import '../widgets/ai/coach_orb.dart';
 import '../widgets/illustrations/animated_emoji.dart';
+import '../widgets/money/shared_message.dart';
 import '../widgets/room/notebook.dart' show TabPaper;
 import '../widgets/sky/coach_stage.dart';
 import '../widgets/sky/page_air.dart';
@@ -57,6 +69,7 @@ import '../logic/habit_reminders.dart';
 import '../data/docs/meetings.dart';
 import '../data/docs/relatives.dart';
 import '../widgets/journal/doodle_icons.dart';
+import '../logic/prayer_settings.dart';
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -140,6 +153,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduleReminders();
+      SharedText.listen(_onSharedText);
+      _floatLife; // from now on, on every return
+      FloatingCoach.listen(() {
+        ref.read(prayerRestProvider.notifier).look();
+        writeFloatingAnswers(ref);
+      });
+      _onFloating();
       _back = backAfterAWhile(DateTime.now()) && ref.read(userRoleProvider) != UserRole.child;
       NotificationService.opened.addListener(_onNotification);
       if (NotificationService.opened.value != null) {
@@ -156,6 +176,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         _widgetTaps = HomeWidget.widgetClicked.listen(_onWidgetTap);
       }
     });
+  }
+
+  /// A message shared into the app: offer it as an expense.
+  void _onSharedText(String text) {
+    if (mounted && ref.read(onboardedProvider)) showSharedMessage(context, ref, text);
   }
 
   /// The first time the app is open after Fajr, the coach says good morning;
@@ -197,6 +222,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      case 'coach':
+        openToday(ref);
+        nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
       // together_prayer, together_quran, ...: straight to doing it
       case _ when about.startsWith('together_') && Deed.values.asNameMap().containsKey(about.substring(9)):
         openToday(ref);
@@ -219,6 +247,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         if (_greeting) return;
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const MorningScreen()));
+      case 'hifz':
+        openToday(ref);
+        if (!ref.read(restingProvider)) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'hifz')));
       case 'us':
         openToday(ref);
         if (ref.read(usProvider).on) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));
@@ -271,10 +302,24 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     });
   }
 
+  /// What was answered on the coach's button goes into the day, and a tap on
+  /// "say them now" opens the adhkar.
+  Future<void> _onFloating() async {
+    ref.read(prayerRestProvider.notifier).look();
+    await writeFloatingAnswers(ref);
+    final opens = await FloatingCoach.opens();
+    if (opens != null && mounted) NotificationService.opened.value = opens;
+  }
+
+  late final _floatLife = AppLifecycleListener(onResume: _onFloating);
+
   @override
   void dispose() {
     _life.dispose();
+    _floatLife.dispose();
+    FloatingCoach.listen(null);
     paperRoutes.unsubscribe(this);
+    SharedText.stop();
     NotificationService.opened.removeListener(_onNotification);
     _hushTimer?.cancel();
     _debounce?.cancel();
@@ -285,7 +330,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   /// Rebuilds the local reminders (debounced) whenever something relevant changes.
   void _scheduleReminders() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 2), () {
+    _debounce = Timer(const Duration(seconds: 2), () async {
+      if (!mounted) return;
+      final asking = await updateFloatingAsks(ref);
       if (!mounted) return;
       final prefs = ref.read(remindersProvider);
       final today = DateTime.now();
@@ -304,7 +351,16 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           habits: ref.read(habitsProvider),
         ));
       }
+      updateFloatingCoach(ref);
+      final adhan = ref.read(adhanPrefsProvider), resting = ref.read(restingProvider);
+      Adhan.plan(
+        prefs: adhan,
+        calls: adhanCalls(city: ref.read(cityProvider), now: today, prefs: adhan, loggedToday: logged, resting: resting),
+        lang: ref.read(localeProvider).languageCode,
+      );
+      if (resting) Adhan.stop();
       NotificationService.reschedule(
+        adhanFor: Adhan.works.value && adhan.ready ? adhan.prayers : const {},
         city: ref.read(cityProvider),
         prefs: prefs,
         loggedToday: logged,
@@ -321,12 +377,16 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         page: isToday ? data : null,
         history: HistoryRepo.forRole(ref.read(userRoleProvider)),
         gentle: ref.read(gentleProvider),
-        resting: ref.read(restingProvider),
+        resting: ref.read(openRestProvider),
         hijriOffset: ref.read(hijriOffsetProvider),
+        lightDays: ref.read(lightDaysProvider),
         meetings: [for (final m in ref.read(meetingsProvider)) if (m.remind) m.at],
         mine: ref.read(habitPrefsProvider).remind && ref.read(userRoleProvider) != UserRole.child
             ? [for (final h in ref.read(myHabitsProvider)) (id: h.id, call: h.private ? null : h.call, from: h.from)]
             : const [],
+        hifzAt: ref.read(userRoleProvider) == UserRole.child || ref.read(restingProvider)
+            ? const {}
+            : hifzReminders(ref.read(hifzProvider), today, ref.read(lightDaysProvider)),
         beforeHome: ref.read(speaksToHerProvider) ? ref.read(usProvider).remindsAt : null,
         metToday: {
           for (final v in Visit.values)
@@ -336,6 +396,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
           for (final e in data.azkar.entries)
             if (isToday && e.value) e.key,
         },
+        floatingAsks: asking,
+        rest: ref.read(prayerRestProvider),
       );
     });
   }
@@ -375,20 +437,33 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
+    ref.listen(coachLookProvider, (_, __) => _scheduleReminders());
+    ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
+    ref.listen(adhanPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(relativesProvider, (_, __) => _scheduleReminders());
     ref.listen(meetingsProvider, (_, __) => _scheduleReminders());
     ref.listen(myHabitsProvider, (_, __) => _scheduleReminders());
     ref.listen(habitPrefsProvider.select((h) => h.remind), (_, __) => _scheduleReminders());
     ref.listen(usProvider.select((u) => u.remindsAt), (_, __) => _scheduleReminders());
     ref.listen(cityProvider, (_, __) => _scheduleReminders());
+    ref.listen(hifzProvider, (_, __) => _scheduleReminders());
+    // an undo belongs to the page it was offered on
+    ref.listen(currentDateProvider, (a, b) {
+      if (a != null && !DateUtils.isSameDay(a, b)) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    });
+    ref.listen(prayerRulesProvider, (_, __) => _scheduleReminders());
     ref.listen(visitsProvider, (_, __) => _scheduleReminders());
-    ref.listen(restingProvider, (_, __) => _scheduleReminders());
+    ref.listen(openRestProvider, (_, __) => _scheduleReminders());
+    ref.listen(lightDaysProvider, (_, __) => _scheduleReminders());
     ref.listen(companionPrefsProvider, (_, __) => _scheduleReminders());
     ref.listen(visitProvider, (_, next) {
       if (next == Visit.morning) _greet();
     });
     ref.listen(dailyEntryProvider, (_, __) => _scheduleReminders());
     ref.listen(localeProvider, (_, __) => _scheduleReminders());
+    ref.listen(momentsProvider, (_, __) => _scheduleReminders());
+    ref.listen(prayerRestProvider, (_, __) => _scheduleReminders());
+    ref.listen(userRoleProvider, (_, __) => _scheduleReminders());
     ref.listen(dailyEntryProvider, (_, __) => _shareWithFamily());
     ref.listen(dailyEntryProvider, (before, after) {
       if (before == null || ref.read(userRoleProvider) == UserRole.child) return; // children have their own

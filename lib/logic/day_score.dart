@@ -2,6 +2,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'light_day.dart';
 import 'rest_days.dart';
 
 /// The five obligatory prayers, in order.
@@ -30,6 +31,8 @@ bool isCustomTodoKey(String key) =>
 class DayScore {
   final int completed;
   final int total;
+  /// Only tells whether the day grew or shrank. Never shown: reward is God's
+  /// to count.
   final int hasanat;
   final int fardDone;
   final int stars; // kids
@@ -128,6 +131,17 @@ class DayScore {
       if (on(area)) item(done, 5);
     });
 
+    // a light day asks for the five and two small things; whatever else was
+    // done still brings its hasanat
+    if (LightDays.covers(d)) {
+      return DayScore(
+        completed: fardDone + (LightDays.azkarDone(d) ? 1 : 0) + (LightDays.secondDone(d) ? 1 : 0),
+        total: fardPrayers.length + 2,
+        hasanat: hasanat,
+        fardDone: fardDone,
+        stars: 0,
+      );
+    }
     return DayScore(completed: completed, total: total, hasanat: hasanat, fardDone: fardDone, stars: 0);
   }
 }

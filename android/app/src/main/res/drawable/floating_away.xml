@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where the floating coach is dropped to put it away: a paper disc with a pen-drawn cross -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#FFFBF3E0" android:strokeColor="#FFC2553F" android:strokeWidth="2.2"
+        android:pathData="M32,3.5C48,3 61,16 60.5,32C60.8,48 48,60.8 32,60.3C16,61 3.2,48 3.6,32C3,16 16,3.4 33.5,4.2" />
+    <path android:strokeColor="#FFC2553F" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M22,21.5C27,27.5 36,35.5 42.5,42.8" />
+    <path android:strokeColor="#FFC2553F" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M42.8,21C36.5,27.5 28.5,35 21.3,43" />
+</vector>

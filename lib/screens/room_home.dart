@@ -20,16 +20,19 @@ import '../logic/prayer_schedule.dart';
 import '../logic/room_map.dart';
 import '../logic/room_own.dart';
 import '../logic/season_life.dart';
+import '../logic/coach_sounds.dart';
 import '../logic/together.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
+import '../providers/garden_provider.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
+import '../widgets/garden/window_route.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
@@ -38,13 +41,14 @@ import '../widgets/illustrations/sheep_pet.dart';
 import '../widgets/journal/decor.dart' show OnPage;
 import '../widgets/periods/period_views.dart';
 import '../widgets/room/day_page.dart';
+import '../widgets/room/journal_page.dart';
 import '../widgets/room/nook_card.dart';
 import '../widgets/room/notebook.dart';
 import '../widgets/room/page_marks.dart';
 import '../widgets/room/pop_up.dart';
 import '../widgets/room/room_beyond.dart';
 import '../widgets/room/window_seat.dart';
-import '../widgets/sky/coach_stage.dart' show answerTo;
+import '../widgets/sky/coach_stage.dart' show answerTo, worshipIn;
 import '../widgets/sky/page_scene.dart';
 import '../widgets/sky/sky_strip.dart' show SkySpeech, coachFigure;
 import '../widgets/ui/motion.dart';
@@ -106,7 +110,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   int? _lighting, _petted; // the lantern a spark is flying to; the page the cat was stroked on
   int _said = 0;
   final _pen = FocusNode(); // the day's writing line
-  Timer? _opening, _hush, _then;
+  Timer? _opening, _hush, _then, _sound;
+  bool _paced = false; // what it does now has a sound, and keeps its pace
+  int _plays = 0;
 
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   Offset get _feet => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
@@ -166,7 +172,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _life.dispose();
     _pen.dispose();
     if (_with != null) Flipbook.leave();
-    for (final t in [_opening, _hush, _then]) {
+    for (final t in [_opening, _hush, _then, _sound]) {
       t?.cancel();
     }
     for (final c in [_cover, _turn, _cam, _walk, _fly]) {
@@ -217,7 +223,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     setState(() {
       _says = text;
       _now = mood;
+      _paced = false;
     });
+    _sound?.cancel();
     _hush?.cancel();
     _hush = Timer(hold, () {
       if (mounted) setState(() => _says = _now = null);
@@ -225,6 +233,21 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   void _act(CoachMood mood, [List<Say>? lines]) => _say(lines == null ? null : PageSceneState.line(ref, lines, _said++), mood);
+
+  /// [_act] from its beginning, with the light sound of [mood] if it has one.
+  void _actHeard(CoachMood mood, List<Say>? lines) {
+    final does = soundOf(mood);
+    if (does == null || _still || _walk.isAnimating) return _act(mood, lines);
+    _say(lines == null ? null : PageSceneState.line(ref, lines, _said++), mood, hold: heardPace * 0.95);
+    if (!mounted) return;
+    setState(() {
+      _paced = true;
+      _plays++;
+    });
+    _sound = Timer(heardPace * does.at, () {
+      if (mounted && _paced && _now == mood) PaperSounds.play(does.sound);
+    });
+  }
 
   void _recorded(DailyEntry? before, DailyEntry after) {
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
@@ -241,7 +264,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (answer == null) return;
     // what was written on the page is answered under it
     scheduleMicrotask(() {
-      if (DateTime.now().difference(_told) > const Duration(milliseconds: 600)) _act(answer.mood, answer.lines);
+      if (DateTime.now().difference(_told) > const Duration(milliseconds: 600)) (worshipIn(before!, after) ? _act : _actHeard)(answer.mood, answer.lines);
     });
   }
 
@@ -261,6 +284,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   void _move(_Place place, {RoomNook? at, String? page}) {
     _then?.cancel();
     if (_with != null) _leave();
+    _closeJournal();
     HapticFeedback.selectionClick();
     PaperSounds.play(PaperSound.page);
     FocusScope.of(context).unfocus();
@@ -294,10 +318,14 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     }
   }
 
+  /// What was being written in the journal is kept; the page is read again.
+  void _closeJournal() => ref.read(journalWritingProvider.notifier).state = null;
+
   void _sit() => _place == _Place.window ? null : _move(_Place.window);
 
   void _go(RoomNook to, [String? page]) {
     if (to != _at) return _move(_Place.corner, at: to, page: page);
+    _closeJournal();
     if (page != null) setState(() => _page = page);
   }
 
@@ -307,12 +335,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       return _sit();
     }
     if (id == 'room') return _place == _Place.around ? null : _move(_Place.around);
+    if (id == 'journal') return _go(RoomNook.of(id), id);
+    // back from the journal, the desk's own page
+    if (_at == RoomNook.of('journal') && _page == 'journal' && id == _at!.name) return setState(() => _page = null);
     _go(RoomNook.values.byName(id));
   }
 
   /// One step back, towards the seat by the window.
   void _back() {
     if (_with != null) return _leave();
+    if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
     if (_place != _Place.window) return _sit();
     setPeriod(ref, Period.day);
@@ -325,6 +357,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   void _lower() {
     if (_writing) return FocusScope.of(context).unfocus();
+    if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide) return setState(() => _wide = false);
     if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
     if (_place != _Place.around && _with == null) _move(_Place.around);
@@ -433,17 +466,18 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
     final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
     final long = _place == _Place.window && period != Period.day;
+    final journal = _place == _Place.corner && _with == null && open?.id == 'journal', journaling = journal && ref.watch(journalWritingProvider) != null;
     final large = MediaQuery.textScalerOf(context).scale(1);
     return PopScope(
       canPop: _place == _Place.window && !long,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
-      child: LayoutBuilder(builder: (context, box) {
+      child: QuietPlace(on: _place == _Place.corner && const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(_with?.page ?? open?.id), child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
         // a small page or large writing needs more of the screen
         final base = math.min(size.height - top - 60, size.height * (0.56 + 0.12 * (large - 1).clamp(0.0, 1.0) + (size.height < 640 ? 0.08 : 0)));
         final high = !opened
             ? 0.0
-            : _writing && _place == _Place.window
+            : _writing && _place == _Place.window || journaling
                 ? math.max(base, size.height - top - 110)
                 : switch (_place) {
                     _Place.around => 58.0 + below,
@@ -454,6 +488,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final tabs = [
           PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
           PageTab('room', l10n.get('deskRoom'), const Color(0xFFE6D3A8)),
+          if (sections.any((s) => s.id == 'journal')) PageTab('journal', l10n.get('journalTitle'), const Color(0xFFE9B98A)),
           for (final n in nooks) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
         ];
         final page = _content(context, l10n, here, open, around, long, below);
@@ -473,11 +508,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 child: _Sheet(
                   OpenNotebook(
                     tabs: tabs,
-                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
+                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => journal ? 'journal' : _at!.name },
                     onTab: _tab,
                     onUp: _raise,
                     onDown: _lower,
-                    wide: _place == _Place.corner && _wide || long,
+                    wide: _place == _Place.corner && _wide && !journal || long,
                     sunny: _place == _Place.window && around.light.sun != null,
                     child: AnimatedOpacity(
                       opacity: _place == _Place.around ? 0 : 1,
@@ -492,7 +527,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             ]),
           ),
         );
-      }),
+      })),
     );
   }
 
@@ -501,6 +536,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final Widget page;
     if (_with case final deed? when _place == _Place.corner) {
       page = KeyedSubtree(key: const ValueKey('together'), child: _together(context, deed, below));
+    } else if (_place == _Place.corner && open?.id == 'journal') {
+      page = JournalPage(key: const ValueKey('journal'), below: below);
     } else if (_place == _Place.corner && open != null) {
       page = NookCard(
         key: ValueKey(_at),
@@ -535,6 +572,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         onInsights: widget.onInsights,
         onSettings: widget.onSettings,
         onRest: () => _go(RoomNook.rug, 'prayer'),
+        onJournal: _sections().any((s) => s.id == 'journal') ? () => _go(RoomNook.of('journal'), 'journal') : null,
       );
     }
     return AnimatedSwitcher(
@@ -555,12 +593,15 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   Widget _scenes(BuildContext context, Size size, double edge, double top, Ambience around, Widget room, List<RoomNook> nooks, List<SectionDef> sections, String? next) {
     final rtl = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
     final idle = _writing ? CoachMood.listen : seasonMood(around) ?? moodForPage('mood', resting: around.resting, fasting: around.fasting);
+    final garden = ref.watch(gardenGlimpseProvider);
     final window = WindowSeat(
       around: around,
       seen: edge + 6,
-      onWindow: () => _move(_Place.around),
+      garden: garden,
+      windowLabel: AppLocalizations.of(context).get(garden == null ? 'deskRoom' : 'gardenOpen'),
+      onWindow: (seat) => garden == null ? _move(_Place.around) : openGardenThrough(seat, WindowSeat.pane, home: true),
       onCoach: _greet,
-      coach: CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
+      coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
       animation: Listenable.merge([_turn, _cam]),
@@ -598,7 +639,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               ),
             ),
           // the curtain between the window and the room
-          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const CustomPaint(painter: _CurtainPainter())),
+          if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const RoomCurtain()),
         ]);
       },
     );
@@ -636,7 +677,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
     const all = RoomBeyond.rooms;
     final own = ref.watch(roomOwnProvider);
-    final coach = CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
+    final still = _still, lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true];
+    final coach = CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
     return SizedBox.fromSize(
       size: roomSize,
       child: ExcludeSemantics(
@@ -649,6 +691,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 scale: (1.7 * dots).clamp(2.0, 5.0),
                 painter: RoomPainter(
                   around: around,
+                  garden: ref.watch(gardenGlimpseProvider),
                   hour: now.hour,
                   minute: now.minute,
                   water: data.waterIntake,
@@ -667,19 +710,17 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             ),
             Positioned.fill(
               child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: page,
-                  builder: (context, _) {
+                child: FlipPaint(
+                  page: page,
+                  painter: () {
                     final p = _petted == null ? null : (page.value - _petted!) / 30;
-                    return CustomPaint(
-                      painter: RoomLifePainter(
-                        sheep: false,
-                        grown: own.grown,
-                        petted: p == null || p > 1 ? null : p,
-                        around: around,
-                        lanterns: [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true],
-                        frame: _still ? 12 : page.value,
-                      ),
+                    return RoomLifePainter(
+                      sheep: false,
+                      grown: own.grown,
+                      petted: p == null || p > 1 ? null : p,
+                      around: around,
+                      lanterns: lit,
+                      frame: still ? 12 : page.value,
                     );
                   },
                 ),
@@ -712,7 +753,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       const SizedBox(height: 8),
       // prayer isn't timed
       if (deed != Deed.prayer)
-        Flip(builder: (context, _, __) {
+        Flip(of: (_) => DateTime.now().difference(_since).inSeconds, builder: (context, _, __) {
           final s = DateTime.now().difference(_since).inSeconds;
           return Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: context.text.headlineSmall?.copyWith(color: context.myInk));
         }),
@@ -783,7 +824,7 @@ class _Name extends StatelessWidget {
       button: true,
       label: name,
       excludeSemantics: true,
-      child: TapScale(onTap: onTap, child: next ? Flip(builder: (context, page, _) => Transform.rotate(angle: math.sin(page * 0.5) * 0.04, child: mark)) : mark),
+      child: TapScale(onTap: onTap, child: next ? FlipMove(move: (page) => Matrix4.rotationZ(math.sin(page * 0.5) * 0.04), child: mark) : mark),
     );
   }
 }
@@ -801,33 +842,4 @@ class _NameLine extends CustomPainter {
 
   @override
   bool shouldRepaint(_NameLine old) => old.next != next;
-}
-
-/// The curtain that is passed when the head turns from the window to the room.
-class _CurtainPainter extends CustomPainter {
-  const _CurtainPainter();
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final edge = Path()..moveTo(6, 0);
-    for (var y = 0.0; y <= s.height; y += 20) {
-      edge.lineTo(6 + math.sin(y * 0.02) * 4, y);
-    }
-    for (var y = s.height; y >= 0; y -= 20) {
-      edge.lineTo(s.width - 6 + math.sin(y * 0.02 + 1) * 4, y);
-    }
-    edge.close();
-    canvas.drawPath(edge, Paint()..color = const Color(0xFFB84A5C));
-    for (final x in const [18.0, 31.0, 45.0]) {
-      final fold = Path()..moveTo(x, 0);
-      for (var y = 0.0; y <= s.height; y += 24) {
-        fold.lineTo(x + math.sin(y * 0.02 + x) * 3, y);
-      }
-      canvas.drawPath(fold, strokeP(const Color(0x55702438), 4));
-    }
-    canvas.drawPath(edge, strokeP(const Color(0xFF3B2A22), 1.6));
-  }
-
-  @override
-  bool shouldRepaint(_CurtainPainter old) => false;
 }
