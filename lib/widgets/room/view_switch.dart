@@ -30,7 +30,8 @@ enum DayLook {
 }
 
 /// All the ways to look at the day, each drawn with its name under it, in the
-/// same place on every one of them. [now] is the one that's open.
+/// same place on every one of them. [now] is the one that's open. A child's
+/// room is their own, without the notebook.
 class DayLooks extends ConsumerWidget {
   final DayLook now;
   const DayLooks({super.key, required this.now});
@@ -51,7 +52,7 @@ class DayLooks extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context), rtl = Directionality.of(context) == TextDirection.rtl;
-    final looks = ref.watch(userRoleProvider) == UserRole.child ? const [DayLook.cards, DayLook.full] : DayLook.values;
+    final looks = ref.watch(userRoleProvider) == UserRole.child ? const [DayLook.room, DayLook.cards, DayLook.full] : DayLook.values;
     return Row(children: [
       for (final look in looks)
         Expanded(
