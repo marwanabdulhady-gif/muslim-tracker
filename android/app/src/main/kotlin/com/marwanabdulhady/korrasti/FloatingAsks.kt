@@ -73,8 +73,10 @@ object FloatingAsks {
         val now = System.currentTimeMillis()
         val answers = map(context, "answers")
         val closed = map(context, "closed")
+        val wrote = map(context, "wrote")
         return plan(context)
             .filter { it.from <= now && it.until > now && !answers.has(it.id) && !closed.has(it.id) && !resting(context, it) }
+            .filter { now - wrote.optLong(it.id, 0) !in 0..60_000 } // the app has it, and sends a new plan in a moment
             .filter { it.after.isEmpty() || !answers.has(it.after) && !closed.has(it.after) }
             .sortedWith(compareBy({ it.rank }, { -it.times.first() }))
     }
@@ -390,7 +392,10 @@ object FloatingAsks {
 
     fun written(context: Context, ids: List<*>) {
         // Answered, so never counted as missed once its time is over.
-        for (id in ids) put(context, "counted", id as String, true)
+        for (id in ids) {
+            put(context, "counted", id as String, true)
+            put(context, "wrote", id, System.currentTimeMillis())
+        }
         val answers = map(context, "answers")
         for (id in ids) answers.remove(id as String)
         prefs(context).edit().putString("answers", answers.toString()).apply()
@@ -409,7 +414,7 @@ object FloatingAsks {
             prefs(context).edit().putInt("missed", 0).apply()
             if (isResting(context)) endRest(context)
         }
-        for (name in listOf("asked", "rounds", "closed", "counted", "laters", "soon")) {
+        for (name in listOf("asked", "rounds", "closed", "counted", "laters", "soon", "wrote")) {
             val old = map(context, name)
             val kept = JSONObject()
             for (id in old.keys()) if (id in ids) kept.put(id, old.get(id))
