@@ -6,6 +6,8 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../data/docs/heart.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/ambience.dart';
+import '../logic/coach_look.dart';
 import '../logic/period_summary.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
@@ -30,6 +32,10 @@ class PrintContext {
   final Set<String>? habits;
   final List<DailyEntry> history;
   final HeartDoc heart;
+
+  /// The room to draw on the pages, as it looks now; without it, none.
+  final Ambience? room;
+  final CoachLook coach;
   const PrintContext({
     required this.lang,
     required this.l10n,
@@ -37,6 +43,8 @@ class PrintContext {
     required this.history,
     this.habits,
     this.heart = const HeartDoc(),
+    this.room,
+    this.coach = const CoachLook(),
   });
 }
 
@@ -63,6 +71,8 @@ Future<Uint8List> buildJournalPdf(PrintRequest req, PrintContext ctx, {double pi
     heart: ctx.heart,
     anchor: req.anchor,
     blank: req.blank,
+    room: ctx.room,
+    coach: ctx.coach,
   );
   final doc = pw.Document(title: ctx.l10n.get('appTitle'), author: ctx.l10n.get('appTitle'));
   for (final page in printPages(req.period, data)) {

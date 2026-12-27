@@ -33,6 +33,7 @@ import '../ui/motion.dart';
 import '../voice/speech_widgets.dart';
 import 'notebook.dart';
 import 'page_marks.dart';
+import 'view_switch.dart';
 
 const _marks = {
   'prayer': Color(0xFFE9A93C),
@@ -56,7 +57,7 @@ class DayPage extends ConsumerStatefulWidget {
   /// The coach is asking what to call the user, and what to do once it's told.
   final bool asksName;
   final ValueChanged<String> onNamed;
-  final VoidCallback onList, onInsights, onSettings, onRest;
+  final VoidCallback onInsights, onSettings, onRest;
 
   /// Below the last line, for the phone's own bar.
   final double below;
@@ -64,7 +65,7 @@ class DayPage extends ConsumerStatefulWidget {
   /// The writing line is being used.
   final FocusNode pen;
   final ValueChanged<bool> onWriting;
-  const DayPage({super.key, required this.pen, required this.onWriting, required this.says, required this.onTold, required this.asksName, required this.onNamed, required this.onList, required this.onInsights, required this.onSettings, required this.onRest, this.below = 0});
+  const DayPage({super.key, required this.pen, required this.onWriting, required this.says, required this.onTold, required this.asksName, required this.onNamed, required this.onInsights, required this.onSettings, required this.onRest, this.below = 0});
 
   @override
   ConsumerState<DayPage> createState() => _DayPageState();
@@ -175,10 +176,6 @@ class _DayPageState extends ConsumerState<DayPage> {
             if (says.answers.isNotEmpty) Wrap(spacing: 6, children: [for (final (label, act) in says.answers) InkWord(label, small: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: act)]),
           ],
           for (final l in lines) _Line(l, key: ValueKey(l.id), fresh: l.id == _fresh, onRub: () => _rub(l), onPick: (p) => answerLine(ref, l10n, l, p, turn: _turn++), onAsk: () => _ask(l.said), onGrown: _toEnd),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: InkWord(l10n.get('roomList'), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.5), onTap: widget.onList),
-          ),
         ])),
       ),
       Padding(
@@ -295,6 +292,7 @@ class PageTop extends ConsumerWidget {
             InkWord(l10n.get('deskToday', her: her), small: true, patch: const Color(0xFFD98A86), onTap: () => openDay(ref, DateTime.now())),
         ]),
       ),
+      if (period == Period.day) const Padding(padding: EdgeInsets.only(top: 2, bottom: 6), child: DayLooks(now: DayLook.book)),
     ]);
   }
 }

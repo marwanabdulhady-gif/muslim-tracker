@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../logic/ambience.dart';
 import '../../logic/garden.dart';
+import '../../logic/room_look.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../illustrations/base.dart';
 import '../illustrations/crayon_canvas.dart';
@@ -61,7 +62,7 @@ class _WindowSeatState extends State<WindowSeat> with FlipbookState {
               ),
             );
         return ColoredBox(
-          color: _WindowPainter.seat(around.light.stars),
+          color: _WindowPainter.seat(around.light.stars, around.look),
           child: Stack(clipBehavior: Clip.hardEdge, children: [
             Positioned(
               left: 0,
@@ -89,6 +90,39 @@ class _WindowSeatState extends State<WindowSeat> with FlipbookState {
       });
 }
 
+/// The window by itself, still and without the coach.
+class WindowPicture extends StatelessWidget {
+  final Ambience around;
+  const WindowPicture({super.key, required this.around});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        const size = Size(WindowSeat._w, WindowSeat._h);
+        return FittedBox(
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          child: RoomStill(size: size, scale: (box.maxWidth / size.width * MediaQuery.devicePixelRatioOf(context)).clamp(0.5, 4.0), painter: _WholeWindow(around)),
+        );
+      });
+}
+
+class _WholeWindow extends CustomPainter {
+  final Ambience around;
+  const _WholeWindow(this.around);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final layer in _Layer.values) {
+      canvas.save();
+      _WindowPainter(layer, around).paint(canvas, size);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WholeWindow old) => old.around != around;
+}
+
 enum _Layer { far, garden, glass, near }
 
 class _WindowPainter extends CustomPainter {
@@ -107,7 +141,19 @@ class _WindowPainter extends CustomPainter {
     ..lineTo(_r, _sill)
     ..close();
 
-  static Color seat(double night) => Color.lerp(const Color(0xFF3557A8), const Color(0xFF1F2B66), night)!;
+  static const _wood = Color(0xFF8A5634), _green = Color(0xFF4E8F7C);
+  static const _dark = Color(0xFF14204F);
+
+  static Color seat(double night, [RoomLook look = RoomLook.korrasti]) => switch (look) {
+        RoomLook.korrasti => Color.lerp(const Color(0xFF3557A8), const Color(0xFF1F2B66), night)!,
+        RoomLook.egypt => Color.lerp(const Color(0xFFB8413A), const Color(0xFF5B2348), night)!,
+        RoomLook.hijaz || RoomLook.jeddah => Color.lerp(const Color(0xFF9C2F45), const Color(0xFF4A1F48), night)!,
+      };
+
+  RoomLook get _look => around.look;
+
+  /// What's seen through: under a round arch, or the roshan's straight top.
+  Path get _open => _look.roshan ? (Path()..addRect(const Rect.fromLTRB(_l, 96, _r, _sill))) : _arch;
 
   double get _night => around.light.stars;
   Color _at(Color day, Color dusk) => Color.lerp(day, dusk, _night)!;
@@ -119,7 +165,7 @@ class _WindowPainter extends CustomPainter {
       case _Layer.far:
         _far(canvas, c, size);
       case _Layer.garden:
-        canvas.clipPath(_arch);
+        canvas.clipPath(_open);
         _garden(canvas, c);
       case _Layer.glass:
         _glass(canvas, c, size);
@@ -129,16 +175,21 @@ class _WindowPainter extends CustomPainter {
   }
 
   void _far(Canvas canvas, CrayonCanvas c, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = _at(const Color(0xFF2F8A8C), const Color(0xFF1D4460)));
+    canvas.drawRect(Offset.zero & size, Paint()
+          ..color = switch (_look) {
+            RoomLook.korrasti => _at(const Color(0xFF2F8A8C), const Color(0xFF1D4460)),
+            RoomLook.egypt => _at(const Color(0xFFE3B36B), const Color(0xFF5A4266)),
+            RoomLook.hijaz || RoomLook.jeddah => _at(const Color(0xFFEDE4D2), const Color(0xFF55557F)),
+          });
     final pen = Paint()
       ..color = Colors.white.withValues(alpha: 0.10)
       ..strokeWidth = 1.2;
     for (var x = -size.height; x < size.width; x += 7) {
       canvas.drawLine(Offset(x, size.height), Offset(x + size.height * 0.8, 0), pen);
     }
-    c.drawPath(_arch, strokeP(_gold, 20));
+    if (!_look.roshan) c.drawPath(_arch, strokeP(_look == RoomLook.egypt ? _wood : _gold, 20));
     canvas.save();
-    canvas.clipPath(_arch);
+    canvas.clipPath(_open);
     final light = around.light, vivid = _at(const Color(0xFF58B4DC), const Color(0xFF14204F)), warm = _at(const Color(0xFFFFE08A), const Color(0xFF5A4A92));
     canvas.drawRect(
         Offset.zero & size,
@@ -164,8 +215,20 @@ class _WindowPainter extends CustomPainter {
       final moon = Path()..addOval(Rect.fromCircle(center: orb, radius: 19));
       c.drawPath(around.feast.sheep != null || around.ramadan ? Path.combine(PathOperation.difference, moon, Path()..addOval(Rect.fromCircle(center: orb + const Offset(9, -5), radius: 17))) : moon, fillP(const Color(0xFFFDF2C8)));
     }
-    // minarets and a dome, far off
-    final far = Color.lerp(_at(const Color(0xFF7FA9C9), const Color(0xFF2C3570)), light.skyLow, 0.2)!;
+    switch (_look) {
+      case RoomLook.korrasti:
+        _town(c);
+      case RoomLook.egypt:
+        _cairo(c);
+      case RoomLook.hijaz || RoomLook.jeddah:
+        _hijaz(c);
+    }
+    canvas.restore();
+  }
+
+  /// Minarets and a dome, far off.
+  void _town(CrayonCanvas c) {
+    final far = Color.lerp(_at(const Color(0xFF7FA9C9), const Color(0xFF2C3570)), around.light.skyLow, 0.2)!;
     c
       ..drawPath(Path()..addPolygon(const [Offset(196, 262), Offset(196, 196), Offset(200, 190), Offset(200, 176), Offset(204, 164), Offset(208, 176), Offset(208, 190), Offset(212, 196), Offset(212, 262)], true), fillP(far))
       ..drawPath(
@@ -178,7 +241,129 @@ class _WindowPainter extends CustomPainter {
             ..close(),
           fillP(far))
       ..drawPath(Path()..addPolygon(const [Offset(120, 262), Offset(120, 226), Offset(150, 226), Offset(150, 238), Offset(196, 238), Offset(196, 262)], true), fillP(Color.lerp(far, Colors.white, 0.12)!));
-    canvas.restore();
+  }
+
+  /// [day] seen from afar, in the air of the hour.
+  Color _away(Color day, [double by = 0.22]) => Color.lerp(_at(day, Color.lerp(day, _dark, 0.6)!), around.light.skyLow, by)!;
+
+  /// The Nile with a felucca, and behind it domes, palms and the stepped
+  /// minarets of old Cairo.
+  void _cairo(CrayonCanvas c) {
+    final stone = _away(const Color(0xFFD9A868)), shade = _away(const Color(0xFFB98650)), water = _away(const Color(0xFF4F9FC4), 0.12);
+    c.drawPath(Path()..addPolygon(const [Offset(62, 262), Offset(62, 246), Offset(104, 246), Offset(104, 238), Offset(140, 238), Offset(140, 250), Offset(200, 250), Offset(200, 242), Offset(300, 242), Offset(300, 236), Offset(372, 236), Offset(372, 262)], true), fillP(_away(const Color(0xFFE6C48E), 0.35)));
+    void minaret(double x, double top, double k) {
+      Path box(double w, double y0, double y1) => Path()..addRect(Rect.fromLTRB(x - w * k, y0, x + w * k, y1));
+      final h = 262 - top;
+      c
+        ..drawPath(box(7, top + h * 0.52, 262), fillP(stone))
+        ..drawPath(box(9.5, top + h * 0.49, top + h * 0.54), fillP(shade))
+        ..drawPath(box(5, top + h * 0.26, top + h * 0.49), fillP(stone))
+        ..drawPath(box(7.4, top + h * 0.23, top + h * 0.27), fillP(shade))
+        ..drawPath(box(2.8, top + h * 0.13, top + h * 0.23), fillP(stone))
+        ..drawPath(Path()..addOval(Rect.fromCenter(center: Offset(x, top + h * 0.08), width: 8 * k, height: 14 * k)), fillP(stone))
+        ..drawLine(Offset(x, top), Offset(x, top - 6), strokeP(shade, 1.4));
+    }
+
+    minaret(206, 146, 1);
+    minaret(286, 172, 0.8);
+    final dome = Path()
+      ..moveTo(222, 262)
+      ..lineTo(222, 226)
+      ..quadraticBezierTo(220, 204, 244, 192)
+      ..quadraticBezierTo(268, 204, 266, 226)
+      ..lineTo(266, 262)
+      ..close();
+    c.drawPath(dome, fillP(stone));
+    for (final x in const [232.0, 244.0, 256.0]) {
+      c.drawPath(
+          Path()
+            ..moveTo(244, 194)
+            ..quadraticBezierTo(x + (x - 244) * 0.35, 206, x + (x - 244) * 0.3, 226),
+          strokeP(shade, 1.2));
+    }
+    c.drawPath(Path()..addRect(const Rect.fromLTRB(40, 260, 390, 300)), fillP(water));
+    for (final (x, y) in const [(212.0, 270.0), (262.0, 276.0), (322.0, 268.0)]) {
+      c.drawLine(Offset(x, y), Offset(x + 18, y), strokeP(Colors.white.withValues(alpha: 0.55), 1.4));
+    }
+    c
+      ..drawPath(Path()..addPolygon(const [Offset(246, 272), Offset(256, 222), Offset(278, 262)], true), fillP(_away(const Color(0xFFFFF8E8), 0.05)))
+      ..drawLine(const Offset(252, 274), const Offset(256, 220), strokeP(_away(_wood, 0.05), 1.8))
+      ..drawPath(
+          Path()
+            ..moveTo(234, 272)
+            ..lineTo(282, 270)
+            ..quadraticBezierTo(272, 281, 244, 280)
+            ..close(),
+          fillP(_away(_wood, 0.05)));
+  }
+
+  /// The old town's white houses with their roshans and one minaret, under the
+  /// mountains or by the sea.
+  void _hijaz(CrayonCanvas c) {
+    final sea = _look == RoomLook.jeddah;
+    if (sea) {
+      final water = _away(const Color(0xFF3FA3B5), 0.1);
+      c.drawPath(Path()..addRect(const Rect.fromLTRB(40, 246, 390, 300)), fillP(water));
+      for (final (x, y) in const [(312.0, 256.0), (330.0, 268.0), (300.0, 274.0)]) {
+        c.drawLine(Offset(x, y), Offset(x + 16, y), strokeP(Colors.white.withValues(alpha: 0.55), 1.4));
+      }
+    } else {
+      for (final (peak, wide, col) in const [(Offset(330, 158), 120.0, Color(0xFFB39A8C)), (Offset(150, 152), 130.0, Color(0xFFA98C7A)), (Offset(262, 172), 110.0, Color(0xFFC2A48C))]) {
+        c.drawPath(
+            Path()
+              ..moveTo(peak.dx - wide, 296)
+              ..lineTo(peak.dx - wide * 0.5, 236)
+              ..lineTo(peak.dx - wide * 0.3, 222)
+              ..lineTo(peak.dx - 8, peak.dy)
+              ..lineTo(peak.dx + 14, peak.dy + 8)
+              ..lineTo(peak.dx + wide * 0.4, 228)
+              ..lineTo(peak.dx + wide, 296)
+              ..close(),
+            fillP(_away(col, 0.16)));
+      }
+    }
+    final wall = _away(const Color(0xFFFBF3E4), 0.1), line = _away(const Color(0xFFCBB694), 0.1), wood = _away(const Color(0xFF9A6238), 0.08), green = _away(const Color(0xFF3F8676), 0.08);
+    // the minaret behind them
+    c
+      ..drawPath(Path()..addPolygon(const [Offset(233, 262), Offset(235, 168), Offset(247, 168), Offset(249, 262)], true), fillP(wall))
+      ..drawPath(Path()..addRect(const Rect.fromLTRB(230, 164, 252, 170)), fillP(line))
+      ..drawPath(Path()..addPolygon(const [Offset(236, 164), Offset(246, 164), Offset(241, 142)], true), fillP(green));
+    void house(double x, double wide, double top, Color bay, List<double> bays) {
+      c.drawPath(Path()..addRect(Rect.fromLTRB(x, top, x + wide, 292)), fillP(wall));
+      for (var k = 0; k < wide ~/ 8; k++) {
+        c.drawPath(Path()..addPolygon([Offset(x + k * 8, top), Offset(x + k * 8 + 4, top - 6), Offset(x + k * 8 + 8, top)], true), fillP(wall));
+      }
+      for (var y = top + 30; y < 290; y += 34) {
+        c.drawLine(Offset(x, y), Offset(x + wide, y), strokeP(line, 1.1));
+      }
+      for (final b in bays) {
+        // a roshan runs up the storeys, each on its brackets under a small roof
+        for (var y = top + 8; y < 268; y += 34) {
+          final r = Rect.fromLTWH(x + b - 8, y, 16, 24);
+          c
+            ..drawPath(Path()..addRect(r), fillP(_night > 0.4 && (y ~/ 34 + b).round() % 3 == 0 ? const Color(0xFFF3BE62) : bay))
+            ..drawPath(Path()..addPolygon([r.topLeft + const Offset(-2.5, 0), r.topRight + const Offset(2.5, 0), r.topRight + const Offset(0, -4), r.topLeft + const Offset(0, -4)], true), fillP(bay))
+            ..drawPath(Path()..addPolygon([r.bottomLeft, r.bottomRight, r.bottomRight + const Offset(-3, 5), r.bottomLeft + const Offset(3, 5)], true), fillP(bay))
+            ..drawLine(r.centerLeft, r.centerRight, strokeP(wall, 1.1))
+            ..drawLine(r.topCenter, r.bottomCenter, strokeP(wall, 1.1));
+        }
+      }
+    }
+
+    house(252, 50, 176, wood, const [14, 36]);
+    house(186, 44, 198, green, const [22]);
+    house(112, 60, 184, wood, const [16, 42]);
+    if (!sea) return;
+    // a boat with its slanting sail
+    c
+      ..drawPath(Path()..addPolygon(const [Offset(322, 262), Offset(330, 226), Offset(350, 256)], true), fillP(_away(const Color(0xFFFFF8E8), 0.05)))
+      ..drawPath(
+          Path()
+            ..moveTo(310, 262)
+            ..lineTo(356, 260)
+            ..quadraticBezierTo(346, 271, 320, 270)
+            ..close(),
+          fillP(_away(_wood, 0.05)));
   }
 
   void _garden(Canvas canvas, CrayonCanvas c) {
@@ -277,6 +462,10 @@ class _WindowPainter extends CustomPainter {
   }
 
   void _glass(Canvas canvas, CrayonCanvas c, Size size) {
+    if (_look.roshan) {
+      _roshan(canvas, c, size);
+      return _shelf(canvas, c, size);
+    }
     canvas.save();
     canvas.clipPath(_arch);
     const mid = Offset(217, 128);
@@ -303,13 +492,99 @@ class _WindowPainter extends CustomPainter {
     c
       ..drawLine(const Offset(_l, 129), const Offset(_r, 129), strokeP(_lead, 7))
       ..drawLine(const Offset(217, 130), const Offset(217, _sill), strokeP(_lead, 5));
+    if (_look == RoomLook.egypt) {
+      // the lattice, open to either side
+      _lattice(canvas, c, const Rect.fromLTRB(_l, 132, 108, _sill), _wood);
+      _lattice(canvas, c, const Rect.fromLTRB(350, 132, _r, _sill), _wood);
+    }
     canvas.restore();
-    // the sill, the pots, then the seat with its cushion
+    _shelf(canvas, c, size);
+  }
+
+  /// Turned wood: beads in rows, tied by thin spindles.
+  void _lattice(Canvas canvas, CrayonCanvas c, Rect at, Color wood) {
+    final col = _at(wood, Color.lerp(wood, _dark, 0.55)!), thin = Paint()
+      ..color = col
+      ..strokeWidth = 2;
+    canvas.save();
+    canvas.clipRect(at);
+    canvas.drawRect(at, Paint()..color = col.withValues(alpha: 0.22));
+    const step = 11.0;
+    for (var y = at.top + 6; y < at.bottom + step; y += step) {
+      for (var x = at.left + 5.5; x < at.right + step; x += step) {
+        final o = Offset(x, y);
+        canvas
+          ..drawLine(o, o + const Offset(step, 0), thin)
+          ..drawLine(o, o + const Offset(0, step), thin)
+          ..drawCircle(o, 3.3, Paint()..color = col)
+          ..drawCircle(o + const Offset(-1, -1), 1.1, Paint()..color = Colors.white.withValues(alpha: 0.35));
+      }
+    }
+    canvas.restore();
+    c.drawPath(Path()..addRect(at), strokeP(col, 5));
+  }
+
+  /// The Hijaz's wooden bay seen from inside: a carved crown over three lights,
+  /// with lattice at their sides and their foot.
+  void _roshan(Canvas canvas, CrayonCanvas c, Size size) {
+    final wood = _at(_green, const Color(0xFF274B63)), deep = Color.lerp(wood, _dark, 0.35)!, pale = _at(const Color(0xFFF3E3C0), const Color(0xFF8F8DB8));
+    // the crown, scalloped along its top
+    final crown = Path()..moveTo(44, 98);
+    crown.lineTo(44, 30);
+    for (var i = 0; i < 8; i++) {
+      final x = 44.0 + i * 43.5;
+      crown
+        ..quadraticBezierTo(x + 6, 8, x + 21.75, 2)
+        ..quadraticBezierTo(x + 37.5, 8, x + 43.5, 30);
+    }
+    crown
+      ..lineTo(392, 98)
+      ..close();
+    c.drawPath(crown, fillP(wood));
+    for (var i = 0; i < 8; i++) {
+      final o = Offset(65.75 + i * 43.5, 34);
+      for (var k = 0; k < 8; k++) {
+        c.drawPath(Path()..addOval(Rect.fromCenter(center: o + Offset.fromDirection(k * math.pi / 4, 7.5), width: 6, height: 6)), fillP(pale));
+      }
+      c.drawCircle(o, 3.4, fillP(_gold));
+    }
+    c
+      ..drawPath(Path()..addRect(const Rect.fromLTRB(40, 54, 396, 60)), fillP(deep))
+      ..drawPath(Path()..addRect(const Rect.fromLTRB(40, 92, 396, 101)), fillP(deep));
+    // little arches of coloured glass under it
+    for (var i = 0; i < 10; i++) {
+      final x = 52.0 + i * 34;
+      final arch = Path()
+        ..moveTo(x, 90)
+        ..lineTo(x, 76)
+        ..quadraticBezierTo(x + 2, 66, x + 13, 63)
+        ..quadraticBezierTo(x + 24, 66, x + 26, 76)
+        ..lineTo(x + 26, 90)
+        ..close();
+      final glass = _panes[i % 4];
+      canvas.drawPath(arch, fillP(_at(Color.lerp(glass, Colors.white, 0.12)!, Color.lerp(glass, _dark, 0.45)!)));
+      c.drawPath(arch, strokeP(deep, 2.4));
+    }
+    canvas.save();
+    canvas.clipRect(const Rect.fromLTRB(_l - 14, 96, _r + 14, _sill));
+    _lattice(canvas, c, const Rect.fromLTRB(_l, 101, 104, _sill), wood);
+    _lattice(canvas, c, const Rect.fromLTRB(352, 101, _r, _sill), wood);
+    _lattice(canvas, c, const Rect.fromLTRB(104, 334, 352, _sill), wood);
+    for (final x in const [104.0, 217.0, 352.0]) {
+      c.drawLine(Offset(x, 101), Offset(x, _sill), strokeP(wood, 6));
+    }
+    c.drawPath(Path()..addRect(const Rect.fromLTRB(_l - 5, 96, _r + 5, _sill)), strokeP(wood, 12));
+    canvas.restore();
+  }
+
+  /// The sill, the pots, then the seat with its cushion.
+  void _shelf(Canvas canvas, CrayonCanvas c, Size size) {
     c.drawPath(Path()..addPolygon(const [Offset(30, 352), Offset(400, 352), Offset(400, 374), Offset(30, 374)], true), fillP(_at(const Color(0xFFF7E9CF), const Color(0xFF6D6AA5))));
     for (final (x, col) in _pots) {
       c.drawPath(Path()..addPolygon([Offset(x - 15, 332), Offset(x + 15, 332), Offset(x + 11, 358), Offset(x - 11, 358)], true), fillP(_at(col, Color.lerp(col, const Color(0xFF14204F), 0.4)!)));
     }
-    c.drawPath(Path()..addRect(Rect.fromLTRB(-10, 374, size.width + 10, size.height + 10)), fillP(seat(_night)));
+    c.drawPath(Path()..addRect(Rect.fromLTRB(-10, 374, size.width + 10, size.height + 10)), fillP(seat(_night, _look)));
+    if (_look != RoomLook.korrasti) return _cushions(c, size);
     for (var i = 0; i < 9; i++) {
       final o = Offset(20.0 + i * 46, 398);
       c.drawPath(Path()..addPolygon([o + const Offset(0, -12), o + const Offset(12, 0), o + const Offset(0, 12), o + const Offset(-12, 0)], true), fillP(i.isEven ? _gold : const Color(0xFFE2486B)));
@@ -322,6 +597,48 @@ class _WindowPainter extends CustomPainter {
             ..quadraticBezierTo(318, 356.0 + i * 24, 378, 366.0 + i * 24),
           strokeP(const Color(0xFFF9D9DF), 3));
     }
+  }
+
+  /// Appliqué in Egypt; velvet with a gold band in the Hijaz.
+  void _cushions(CrayonCanvas c, Size size) {
+    final cream = _at(const Color(0xFFFFF3DC), const Color(0xFFB9B4DA)), blue = _at(const Color(0xFF2F5E9E), const Color(0xFF263A78)), gold = _at(_gold, const Color(0xFFB08F5A));
+    Path star(Offset o, double r) => Path()..addPolygon([for (var k = 0; k < 16; k++) o + Offset.fromDirection(k * math.pi / 8, k.isEven ? r : r * 0.62)], true);
+    final cushion = Path()..addRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(252, 338, 386, 440), const Radius.circular(26)));
+    if (_look == RoomLook.egypt) {
+      for (var i = 0; i < 9; i++) {
+        final o = Offset(20.0 + i * 46, 398);
+        c
+          ..drawPath(star(o, 14), fillP(i.isEven ? cream : blue))
+          ..drawPath(star(o, 6), fillP(i.isEven ? blue : gold));
+      }
+      const mid = Offset(319, 374);
+      c
+        ..drawPath(cushion, fillP(blue))
+        ..drawPath(Path()..addRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(260, 346, 378, 434), const Radius.circular(20))), strokeP(cream, 2.4))
+        ..drawPath(star(mid, 24), fillP(cream))
+        ..drawPath(star(mid, 16), fillP(_at(const Color(0xFFC8453E), const Color(0xFF7C2F56))))
+        ..drawCircle(mid, 5, fillP(gold));
+      for (final x in const [276.0, 362.0]) {
+        c.drawPath(star(Offset(x, 366), 8), fillP(gold));
+      }
+      return;
+    }
+    c
+      ..drawLine(Offset(-10, 384), Offset(size.width + 10, 384), strokeP(gold, 3))
+      ..drawLine(Offset(-10, 412), Offset(size.width + 10, 412), strokeP(gold, 3));
+    for (var i = 0; i < 10; i++) {
+      final o = Offset(14.0 + i * 42, 398);
+      for (final a in const [0.0, 1.0, 2.0, 3.0]) {
+        c.drawPath(Path()..addOval(Rect.fromCenter(center: o + Offset.fromDirection(a * math.pi / 2, 5), width: 7, height: 7)), fillP(cream));
+      }
+      c.drawCircle(o, 2.6, fillP(gold));
+    }
+    c.drawPath(cushion, fillP(_at(const Color(0xFFF7EBD3), const Color(0xFF8C86B4))));
+    for (final x in const [274.0, 288.0, 350.0, 364.0]) {
+      c.drawLine(Offset(x, 341), Offset(x, 436), strokeP(_at(const Color(0xFF9C2F45), const Color(0xFF5B2A5A)), 4));
+    }
+    c.drawPath(Path()..addPolygon(const [Offset(319, 350), Offset(337, 372), Offset(319, 394), Offset(301, 372)], true), fillP(_at(_green, const Color(0xFF274B63))));
+    c.drawCircle(const Offset(319, 372), 6, fillP(gold));
   }
 
   static const _pots = [(262.0, Color(0xFF3C6FD1)), (344.0, Color(0xFFE2486B))];
@@ -341,10 +658,11 @@ class _WindowPainter extends CustomPainter {
             fillP(_at(i > 0 ? const Color(0xFF7CC26B) : const Color(0xFF2F8A6A), const Color(0xFF2B5A7C))));
       }
     }
+    final rail = _look.roshan ? 101.0 : 78.0; // under the crown
     for (final s in const [1.0, -1.0]) {
       final edge = s > 0 ? 34.0 : 400.0, g = math.sin(t * 0.9 - edge * 0.012);
-      Offset fold(double u, double k) => Offset(edge + s * (4 + 52 * k * (1 - 0.35 * math.sin(u * math.pi)) + (g + 1) * 13 * u * u * k), 78 + 330 * u);
-      final p = Path()..moveTo(edge - s * 60, 78);
+      Offset fold(double u, double k) => Offset(edge + s * (4 + 52 * k * (1 - 0.35 * math.sin(u * math.pi)) + (g + 1) * 13 * u * u * k), rail + (408 - rail) * u);
+      final p = Path()..moveTo(edge - s * 60, rail);
       for (var i = 0; i <= 14; i++) {
         final o = fold(i / 14, 1);
         p.lineTo(o.dx, o.dy);
@@ -352,16 +670,26 @@ class _WindowPainter extends CustomPainter {
       p
         ..lineTo(edge - s * 60, 408)
         ..close();
-      c.drawPath(p, fillP(_at(const Color(0xFFF9D9DF), const Color(0xFF7C79B8))));
+      c.drawPath(p, fillP(switch (_look) {
+            RoomLook.korrasti => _at(const Color(0xFFF9D9DF), const Color(0xFF7C79B8)),
+            RoomLook.egypt => _at(const Color(0xFFF6E3BE), const Color(0xFF7A709E)),
+            RoomLook.hijaz || RoomLook.jeddah => _at(const Color(0xFFFFFAF0), const Color(0xFF8E90C0)),
+          }));
       for (final k in const [0.3, 0.65]) {
-        final q = Path()..moveTo(fold(0, k).dx, 78);
+        final q = Path()..moveTo(fold(0, k).dx, rail);
         for (var i = 1; i <= 14; i++) {
           q.lineTo(fold(i / 14, k).dx, fold(i / 14, k).dy);
         }
-        c.drawPath(q, strokeP(_at(const Color(0xFFD98AA0), const Color(0xFF4B4A88)), 1.6));
+        c.drawPath(q, strokeP(
+                switch (_look) {
+                  RoomLook.korrasti => _at(const Color(0xFFD98AA0), const Color(0xFF4B4A88)),
+                  RoomLook.egypt => _at(const Color(0xFFB8413A), const Color(0xFF4F3A72)),
+                  RoomLook.hijaz || RoomLook.jeddah => _at(const Color(0xFFCDB27A), const Color(0xFF4B4A88)),
+                },
+                _look == RoomLook.korrasti ? 1.6 : 2.6));
       }
     }
-    c.drawLine(const Offset(6, 78), const Offset(392, 74), strokeP(_gold, 5));
+    c.drawLine(Offset(6, rail), Offset(392, rail - 4), strokeP(_gold, 5));
     if (around.ramadan) {
       for (var i = 0; i < 5; i++) {
         _lantern(canvas, c, Offset(118.0 + i * 50, 80), 18.0 + (i.isOdd ? 16 : 0), math.sin(t * 1.1 + i) * 0.07, _panes[i % 4]);

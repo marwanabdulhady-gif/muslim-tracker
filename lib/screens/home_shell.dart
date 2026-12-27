@@ -228,7 +228,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) TogetherScreen.open(context, ref, deed);
         });
-      case _ when about == 'meeting' || about.startsWith('adhan:'):
+      // adhan:asr, ...: the prayer page, at the lanterns
+      case _ when about.startsWith('adhan:'):
+        openToday(ref);
+        final room = ref.read(userRoleProvider) != UserRole.child;
+        ref.read(dayListProvider.notifier).state = !room;
+        if (room && !ref.read(restingProvider)) ref.read(roomPageProvider.notifier).state = 'prayer';
+        setState(() => _index = 0);
+      case 'meeting':
         openToday(ref);
         ref.read(dayListProvider.notifier).state = true;
         setState(() => _index = 0);
@@ -505,10 +512,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
             PositionedDirectional(
               start: AppSpace.page,
               bottom: below + 2,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: context.palette.card, borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: context.palette.shadow, blurRadius: 8, offset: const Offset(0, 3))]),
-                child: PaperButton(label: l10n.get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: _toRoom),
-              ),
+              child: PaperButton(filled: true, label: l10n.get('roomBack', her: ref.watch(speaksToHerProvider)), onTap: _toRoom),
             ),
           if (said != null)
             PositionedDirectional(
