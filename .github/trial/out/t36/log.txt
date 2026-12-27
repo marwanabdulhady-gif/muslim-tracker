@@ -1,0 +1,75 @@
+api 36
+12-27 00:25:16.131  2235  2235 I flutter : TRIAL planned 1798331115938
+12-27 00:25:16.132  2235  2235 I flutter : TRIAL opened null, sounding null, onTime false
+
+before permission ['tag=*walarm*:korrasti.adhan.RING']
+after permission ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING', 'type=RTC_WAKEUP tag=*walarm*:korrasti.adhan.RING']
+['Next alarm clock information: \n    user:0 pendingSend:false time:1798331205938 = 2026-12-27 00:26:45.938 = +1m22s133ms\n  \n  29 pending alarms: \n    RTC #1: Alarm{b40f2c7 type 1 origWhen 1798288005938 whenElapsed 72615 com.android.systemui}\n      tag=*alarm*:lock_screen_next_alarm\n      type=RTC origWhen=2026-12-26 12:26:45.938']
+closed, pid: ''
+doze Unable to go deep idle; stopped at INACTIVE
+A just before | playing 0 | service False | notes [] | pid 
+A started after ms 1206
+A asleep phone, sounding? | playing 1 | service True | notes ['دخل وقت الفجر'] | pid 4872
+['AudioPlaybackConfiguration piid:167 deviceIds:[2] type:android.media.MediaPlayer u/pid:10216/4872 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null sessionId:169 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x1, sampleRate=8000}']
+tapped stop True
+A after stop | playing 0 | service False | notes [] | pid 4872
+B sounding? | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 4872
+B after volume button | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 4872
+C sounding? | playing 1 | service True | notes ['دخل وقت العصر'] | pid 4872
+C after its end | playing 0 | service False | notes ['دخل وقت العصر'] | pid 4872
+dnd 
+closed, pid: ''
+D do not disturb: a note only | playing 0 | service False | notes ['دخل وقت المغرب'] | pid 5722
+
+reinstall Performing Streamed Install
+Success
+after update ['tag=*walarm*:korrasti.adhan.RING', 'tag=*walarm*:korrasti.adhan.RING', 'type=RTC_WAKEUP tag=*walarm*:korrasti.adhan.RING']
+E after an update, app never opened | playing 1 | service True | notes ['دخل وقت العشاء'] | pid 5787
+tapped note True
+12-27 00:25:16.131  2235  2235 I flutter : TRIAL planned 1798331115938
+12-27 00:25:16.132  2235  2235 I flutter : TRIAL opened null, sounding null, onTime false
+12-27 00:31:26.410  5787  5787 I flutter : TRIAL opened adhan:isha, sounding isha, onTime true
+
+E opened from the note | playing 1 | service True | notes ['دخل وقت العشاء'] | pid 5787
+closed, pid: '5787'
+doze Unable to go deep idle; stopped at INACTIVE
+F closed and asleep, sounding? | playing 1 | service True | notes ['دخل وقت الفجر'] | pid 5787
+F after a volume button, still asleep | playing 1 | service True | notes ['دخل وقت الفجر'] | pid 5787
+closed, pid: '5787'
+doze Unable to go deep idle; stopped at INACTIVE
+G closed and asleep, sounding? | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 5787
+G after a volume button, still asleep | playing 1 | service True | notes ['دخل وقت الظهر'] | pid 5787
+crashes 
+12-27 00:25:11.685   638   692 I ActivityManager: Start proc 2235:com.marwanabdulhady.korrasti/u0a216 for next-top-activity {com.marwanabdulhady.korrasti/com.marwanabdulhady.korrasti.MainActivity}
+12-27 00:25:30.292   638  1773 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.wellbeing; callingUid: 10140; uidState: BTOP; uidBFSL: [BFSL]; intent: Intent { xflg=0x4 cmp=com.google.android.apps.wellbeing/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_ACTIVITY_PERMISSION; tempAllowListReason:<null>; allowWiu:58; targetSdkVersion:35; callerTargetSdkVersion:35; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:25:32.167   638  1773 I ActivityManager: Killing 2235:com.marwanabdulhady.korrasti/u0a216 (adj 700): kill background
+12-27 00:25:52.353   638  1909 W ActivityManager: Background start not allowed: service Intent { xflg=0x4 cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService } to com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService from pid=3887 uid=10145 pkg=com.google.android.apps.messaging startFg?=false
+12-27 00:25:52.383   638  1903 W ActivityManager: Background start not allowed: service Intent { xflg=0x4 cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService } to com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService from pid=3887 uid=10145 pkg=com.google.android.apps.messaging startFg?=false
+12-27 00:25:53.965   638  1991 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.messaging; callingUid: 10145; uidState: TRNB; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_FGS_PERMISSION; tempAllowListReason:<null>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:25:59.828   638  1087 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.messaging; callingUid: 10145; uidState: FGS ; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService }; code:PROC_STATE_FGS; tempAllowListReason:<null>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:1; bindFromPackage:null: isBindService:false] (Called on SHORT_SERVICE)
+12-27 00:26:00.447   638  1224 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.messaging; callingUid: 10145; uidState: FGS ; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService }; code:PROC_STATE_BFGS; tempAllowListReason:<null>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:1; bindFromPackage:null: isBindService:false] (Called on SHORT_SERVICE)
+12-27 00:26:45.959   638   692 I ActivityManager: Start proc 4872:com.marwanabdulhady.korrasti/u0a216 for broadcast {com.marwanabdulhady.korrasti/com.marwanabdulhady.korrasti.AdhanReceiver}
+12-27 00:26:46.061  4872  4872 I Adhan   : ring fajr, late by 123 ms
+12-27 00:26:46.081   638  1991 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10216; uidState: RCVR; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.marwanabdulhady.korrasti/.AdhanService (has extras) }; code:ALARM_MANAGER_ALARM_CLOCK; tempAllowListReason:<d4ae581 korrasti.adhan.RING/u0,reasonCode:ALARM_MANAGER_ALARM_CLOCK,duration:10000,callingUid:10216>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:26:46.222   638  1908 W AS.HardeningEnforcer: AudioHardening focus request for req 2 would be ignored for com.marwanabdulhady.korrasti (10216), android.media.AudioManager@d6bb089u1@99a188e, level: full
+12-27 00:27:45.945  4872  4872 I Adhan   : ring dhuhr, late by 7 ms
+12-27 00:27:45.949   638  1056 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10216; uidState: RCVR; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.marwanabdulhady.korrasti/.AdhanService (has extras) }; code:ALARM_MANAGER_ALARM_CLOCK; tempAllowListReason:<1371a75 korrasti.adhan.RING/u0,reasonCode:ALARM_MANAGER_ALARM_CLOCK,duration:10000,callingUid:10216>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:27:45.968   638  1882 W AS.HardeningEnforcer: AudioHardening focus request for req 2 would be ignored for com.marwanabdulhady.korrasti (10216), android.media.AudioManager@6f6b34au1@6e712bb, level: full
+12-27 00:28:45.941  4872  4872 I Adhan   : ring asr, late by 3 ms
+12-27 00:28:45.943   638  1762 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10216; uidState: RCVR; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.marwanabdulhady.korrasti/.AdhanService (has extras) }; code:ALARM_MANAGER_ALARM_CLOCK; tempAllowListReason:<21eb004 korrasti.adhan.RING/u0,reasonCode:ALARM_MANAGER_ALARM_CLOCK,duration:10000,callingUid:10216>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:28:45.965   638  1762 W AS.HardeningEnforcer: AudioHardening focus request for req 2 would be ignored for com.marwanabdulhady.korrasti (10216), android.media.AudioManager@6c2d125u1@44a82fa, level: full
+12-27 00:29:12.872   638  1762 I ActivityManager: Killing 4872:com.marwanabdulhady.korrasti/u0a216 (adj 905): kill background
+12-27 00:29:45.949   638   692 I ActivityManager: Start proc 5722:com.marwanabdulhady.korrasti/u0a216 for broadcast {com.marwanabdulhady.korrasti/com.marwanabdulhady.korrasti.AdhanReceiver}
+12-27 00:29:45.996  5722  5722 I Adhan   : ring maghrib, late by 58 ms
+12-27 00:29:50.654   638   691 I ActivityManager: Killing 5722:com.marwanabdulhady.korrasti/u0a216 (adj 905): stop com.marwanabdulhady.korrasti due to installPackageLI
+12-27 00:29:50.834   638   692 I ActivityManager: Start proc 5787:com.marwanabdulhady.korrasti/u0a216 for broadcast {com.marwanabdulhady.korrasti/com.marwanabdulhady.korrasti.AdhanReceiver}
+12-27 00:31:15.946  5787  5787 I Adhan   : ring isha, late by 7 ms
+12-27 00:31:15.951   638  1056 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10216; uidState: RCVR; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.marwanabdulhady.korrasti/.AdhanService (has extras) }; code:ALARM_MANAGER_ALARM_CLOCK; tempAllowListReason:<b24a0c7 korrasti.adhan.RING/u0,reasonCode:ALARM_MANAGER_ALARM_CLOCK,duration:10000,callingUid:10216>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:31:15.973   638   671 W AS.HardeningEnforcer: AudioHardening focus request for req 2 would be ignored for com.marwanabdulhady.korrasti (10216), android.media.AudioManager@fae3efdu1@91017f2, level: full
+12-27 00:32:35.940  5787  5787 I Adhan   : ring fajr, late by 2 ms
+12-27 00:32:35.943   638   922 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10216; uidState: RCVR; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.marwanabdulhady.korrasti/.AdhanService (has extras) }; code:ALARM_MANAGER_ALARM_CLOCK; tempAllowListReason:<e10fef0 korrasti.adhan.RING/u0,reasonCode:ALARM_MANAGER_ALARM_CLOCK,duration:10000,callingUid:10216>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:32:35.969   638  1204 W AS.HardeningEnforcer: AudioHardening focus request for req 2 would be ignored for com.marwanabdulhady.korrasti (10216), android.media.AudioManager@bd6df96u1@6a11717, level: full
+12-27 00:33:55.963  5787  5787 I Adhan   : ring dhuhr, late by 25 ms
+12-27 00:33:55.966   638  1224 I ActivityManager: Background started FGS: Allowed [callingPackage: com.marwanabdulhady.korrasti; callingUid: 10216; uidState: RCVR; uidBFSL: n/a; intent: Intent { xflg=0x4 cmp=com.marwanabdulhady.korrasti/.AdhanService (has extras) }; code:ALARM_MANAGER_ALARM_CLOCK; tempAllowListReason:<21a93c1 korrasti.adhan.RING/u0,reasonCode:ALARM_MANAGER_ALARM_CLOCK,duration:10000,callingUid:10216>; allowWiu:-1; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 00:33:55.983   638  1087 W AS.HardeningEnforcer: AudioHardening focus request for req 2 would be ignored for com.marwanabdulhady.korrasti (10216), android.media.AudioManager@438621u1@e245a46, level: full
+
