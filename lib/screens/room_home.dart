@@ -58,6 +58,11 @@ const awhile = Duration(minutes: 10);
 /// Whether today is shown as a list, rather than as the room.
 final dayListProvider = StateProvider<bool>((ref) => false);
 
+/// The page the room is asked to open from outside it, such as 'prayer' from a
+/// tapped notification, or 'book' and 'room' for the window seat and the whole
+/// room; null once it's open.
+final roomPageProvider = StateProvider<String?>((ref) => null);
+
 /// Where the user is: on the seat by the window with the day's page, at a
 /// corner of the room with its page, or looking around with the notebook down.
 enum _Place { window, corner, around }
@@ -76,7 +81,7 @@ class RoomHome extends ConsumerStatefulWidget {
 
 class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMixin, FlipbookState {
   static const _whole = Offset(184, 166), _close = 1.85, _around = 1.9, _coach = 112.0;
-  static final _spot = roomAt(6.0, 4.0); // where the coach is when nothing's going on
+  static final _spot = roomAt(3.9, 6.0); // where the coach is when nothing's going on
 
   late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
   late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 850)); // of the head: 0 the window, 1 the room
@@ -138,7 +143,20 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (!DateUtils.isSameDay(ref.read(currentDateProvider), ref.read(timeProvider))) openToday(ref);
       setPeriod(ref, Period.day);
       scheduleCoachNote(ref, AppLocalizations.of(context));
+      _asked(ref.read(roomPageProvider));
     });
+  }
+
+  /// Opens [page] at its corner, past the cover.
+  void _asked(String? page) {
+    if (!mounted || page == null) return;
+    ref.read(roomPageProvider.notifier).state = null;
+    final place = switch (page) { 'book' => _Place.window, 'room' => _Place.around, _ => null };
+    if (place == null && !_sections().any((s) => s.id == page)) return;
+    _opening?.cancel();
+    _cover.value = 1;
+    if (place != null) return place == _place ? null : _move(place);
+    _go(RoomNook.of(page), page);
   }
 
   @override
@@ -382,6 +400,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     ref.listen(dailyEntryProvider, _recorded);
+    ref.listen(roomPageProvider, (_, page) => _asked(page));
     if (_cover.value == 0 && _opening == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
       _opening = Timer(const Duration(milliseconds: 450), () {
         _opening = null;
@@ -424,8 +443,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         return ClipRect(
           child: TweenAnimationBuilder(
             tween: Tween(end: high),
-            duration: _still ? Duration.zero : const Duration(milliseconds: 620),
-            curve: Curves.easeOutCubic,
+            // put down only once the head has turned: there's nothing to see below the seat
+            duration: _still ? Duration.zero : Duration(milliseconds: _place == _Place.around ? 1150 : 620),
+            curve: _place == _Place.around ? const Interval(0.5, 1, curve: Curves.easeOutCubic) : Curves.easeOutCubic,
             builder: (context, up, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
               _scenes(context, size, size.height - up, top, around, room, nooks, sections, next),
               Positioned(
@@ -495,10 +515,6 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         asksName: ref.watch(asksNameProvider),
         onNamed: (name) => _say(pleased(name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)), CoachMood.happy),
         onWriting: (w) => mounted ? setState(() => _writing = w) : null,
-        onList: () {
-          PaperSounds.play(PaperSound.page);
-          ref.read(dayListProvider.notifier).state = true;
-        },
         onInsights: widget.onInsights,
         onSettings: widget.onSettings,
         onRest: () => _go(RoomNook.rug, 'prayer'),
@@ -571,7 +587,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   /// A thing's name, written beside it; at the edge while it's out of sight.
   Widget _name(Size size, Offset at, String name, VoidCallback onTap, {bool next = false}) => Positioned(
-        left: at.dx.clamp(46.0, size.width - 46) - 90,
+        left: at.dx.clamp(20.0 + name.length * 4.5, size.width - 20 - name.length * 4.5) - 90,
         top: at.dy - 24,
         width: 180,
         height: 48,
@@ -626,7 +642,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               top: -roomSize.height,
               width: roomSize.width * all,
               height: roomSize.height * all,
-              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars))),
+              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look))),
             ),
             Positioned.fill(
               child: RepaintBoundary(
