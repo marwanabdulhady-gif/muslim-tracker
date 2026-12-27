@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/page_lines.dart';
 import '../../data/together_lines.dart';
 import '../../logic/ambience.dart';
+import '../../logic/coach_sounds.dart';
 import '../../logic/companion.dart' show Say, finishedNow;
 import '../../logic/day_score.dart';
 import '../../logic/season_life.dart';
@@ -18,6 +19,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../screens/together_screen.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_tokens.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/sheep_pet.dart';
@@ -27,6 +29,13 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 /// Whether the coach has left its circle beside the tabs for the page.
 final coachOutProvider = StateProvider<bool>((ref) => false);
 
+/// Whether a prayer, Quran or adhkar is among what changed.
+bool worshipIn(DailyEntry before, DailyEntry after) =>
+    before.quranRead != after.quranRead ||
+    before.quranPages != after.quranPages ||
+    before.azkar.toString() != after.azkar.toString() ||
+    fardPrayers.any((k) => before.prayerStatus[k]?.fard != after.prayerStatus[k]?.fard);
+
 /// What the coach does and says about something added to the day; no lines when
 /// it was taken back, and null when it's nothing to it.
 ({CoachMood mood, List<Say>? lines})? answerTo(WidgetRef ref, DailyEntry? before, DailyEntry after, {bool worship = false, int turn = 0}) {
@@ -35,11 +44,7 @@ final coachOutProvider = StateProvider<bool>((ref) => false);
   final role = ref.read(userRoleProvider), habits = role == UserRole.child ? null : ref.read(habitsProvider);
   final was = DayScore.of(before, role, habits: habits).hasanat, now = DayScore.of(after, role, habits: habits).hasanat;
   if (now == was) return null;
-  worship = worship ||
-      before.quranRead != after.quranRead ||
-      before.quranPages != after.quranPages ||
-      before.azkar.toString() != after.azkar.toString() ||
-      fardPrayers.any((k) => before.prayerStatus[k]?.fard != after.prayerStatus[k]?.fard);
+  worship = worship || worshipIn(before, after);
   if (now < was) return (mood: worship ? CoachMood.care : CoachMood.shrug, lines: null);
   final act = actNow(ref, before, after), glad = gladMoods(ref.read(ambienceProvider));
   return (mood: act?.move ?? (worship ? CoachMood.happy : glad[turn % glad.length]), lines: act?.says ?? (worship ? acceptedLines : recordedLines));
@@ -81,7 +86,7 @@ class _Stage extends InheritedWidget {
 
 class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProviderStateMixin {
   static const _size = 124.0, _patience = Duration(seconds: 9);
-  static const _act = Duration(milliseconds: 4200); // what's done beside the user, from its beginning to its end
+  static const _act = heardPace; // what's done beside the user, from its beginning to its end
 
   /// Whether the coach is on the page, so not in its room.
   final out = ValueNotifier(false);
@@ -98,7 +103,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   CoachMood _mood = CoachMood.happy;
   Deed? _offer; // what it came to do together, opened by a tap
   String? _says;
-  Timer? _back, _invite;
+  Timer? _back, _invite, _sound;
   int _turn = 0;
   Offset? _tap;
   DateTime _tappedAt = DateTime(0);
@@ -126,6 +131,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
     _back?.cancel();
     _invite?.cancel();
+    _sound?.cancel();
     _jump.dispose();
     out.dispose();
     super.dispose();
@@ -169,6 +175,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     final answer = answerTo(ref, before, after, worship: _worship, turn: _turn);
     if (answer == null) return;
     final (:mood, :lines) = answer;
+    final heard = !_worship && !worshipIn(before!, after);
     if (lines == null) {
       _room?.act(mood);
       return;
@@ -180,9 +187,9 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
     }
     final size = box.size, tap = _tap != null && DateTime.now().difference(_tappedAt).inSeconds < 3 ? box.globalToLocal(_tap!) : size.center(Offset.zero);
     final room = _room?.coachRect;
-    if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines); // touched up in the room
+    if (room != null && tap.dy < box.globalToLocal(room.bottomLeft).dy) return visit(_besideTitle(box, room), mood, lines, heard: heard); // touched up in the room
     // beside what was touched, on the side with more room
-    visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines);
+    visit(tap + Offset(tap.dx < size.width / 2 ? 70 : -70, 44), mood, lines, heard: heard);
   }
 
   Rect? get _from {
@@ -197,8 +204,9 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   }
 
   /// Comes to stand at [feet] on the page, does [mood] and says one of [lines].
-  /// [offer]: a tap on it, or on what it says, begins that.
-  void visit(Offset feet, CoachMood mood, List<Say> lines, {Deed? offer}) {
+  /// [offer]: a tap on it, or on what it says, begins that. [heard]: with the
+  /// light sound of what it does; never when it comes by itself, or for worship.
+  void visit(Offset feet, CoachMood mood, List<Say> lines, {Deed? offer, bool heard = false}) {
     final from = _from, box = context.findRenderObject() as RenderBox?;
     if (from == null || box == null) {
       _room?.act(mood, lines);
@@ -215,9 +223,15 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
       _feet = to;
     });
     _back?.cancel();
+    _sound?.cancel();
     _set(true);
     _jump.forward(from: 0).then((_) {
       if (!mounted || !out.value) return;
+      if (heard) {
+        PaperSounds.play(PaperSound.land);
+        final does = soundOf(mood);
+        if (does != null) _sound = Timer(_act * does.at, () => PaperSounds.play(does.sound));
+      }
       setState(() => _says = PageSceneState.line(ref, lines, _turn++));
       _back = Timer(offer == null ? _act * 0.9 : const Duration(seconds: 6), goBack);
     });
@@ -231,6 +245,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
   void goBack() {
     if (!mounted || !out.value) return;
     _back?.cancel();
+    _sound?.cancel();
     setState(() => _says = _offer = null);
     _home = _from ?? _home;
     _jump.reverse().then((_) {
@@ -246,6 +261,7 @@ class CoachStageState extends ConsumerState<CoachStage> with SingleTickerProvide
 
   void _gone() {
     _back?.cancel();
+    _sound?.cancel();
     _jump.value = 0;
     _says = _offer = null;
     _set(false);

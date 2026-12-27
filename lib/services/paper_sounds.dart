@@ -20,9 +20,40 @@ enum PaperSound {
 
   /// A page being turned.
   page,
+
+  // What the coach does (see soundOf); each lasts no longer than the move.
+
+  /// It lands on the page.
+  land,
+
+  /// A few sips of water.
+  drink,
+
+  /// Watering the plants.
+  pour,
+
+  /// Its hands, clapping or meeting yours.
+  clap,
+
+  /// The broom.
+  sweep,
+
+  /// The toothbrush.
+  brush,
+
+  /// Running feet.
+  steps,
+
+  /// Writing a line.
+  scribble,
+
+  /// Its clothes, when it hugs or stretches.
+  cloth,
 }
 
-/// Plays short paper sounds on Android (see PaperSounds.kt); silent elsewhere.
+/// Plays short, very light sounds on Android (see PaperSounds.kt); silent
+/// elsewhere, and in a [QuietPlace]. The sounds are made by
+/// tool/make_sounds.py.
 class PaperSounds {
   static const _ch = MethodChannel('korrasti/sounds');
   static const settingKey = 'paperSounds';
@@ -35,6 +66,10 @@ class PaperSounds {
   static int played = 0;
   /// Silent while the microphone is recording.
   static bool muted = false;
+
+  /// The [QuietPlace]s open now.
+  static final _quiet = <Object>{};
+  static bool get quiet => _quiet.isNotEmpty;
   static DateTime _lastWrite = DateTime(0);
 
   static void play(PaperSound sound) {
@@ -45,9 +80,12 @@ class PaperSounds {
       _lastWrite = now;
     }
     played++;
-    if (muted || !supported || !enabled) return;
+    if (muted || quiet || !supported || !enabled) return;
     _ch.invokeMethod<void>('play', sound.name).catchError((Object e) => debugPrint('sound: $e'));
   }
+
+  /// Recorded without a sound: an act of worship.
+  static void silently() => played++;
 
   /// Runs a tap's action, with a light rustle unless it made its own sound.
   static void tap(VoidCallback action) {
@@ -66,6 +104,41 @@ class PaperSoundsNotifier extends StateNotifier<bool> {
     state = on;
     Hive.box('settings').put(PaperSounds.settingKey, on);
   }
+}
+
+/// While it's on, no sound effect is heard: prayer, Quran and adhkar.
+class QuietPlace extends StatefulWidget {
+  final bool on;
+  final Widget child;
+  const QuietPlace({super.key, this.on = true, required this.child});
+
+  @override
+  State<QuietPlace> createState() => _QuietPlaceState();
+}
+
+class _QuietPlaceState extends State<QuietPlace> {
+  void _set(bool on) => on ? PaperSounds._quiet.add(this) : PaperSounds._quiet.remove(this);
+
+  @override
+  void initState() {
+    super.initState();
+    _set(widget.on);
+  }
+
+  @override
+  void didUpdateWidget(QuietPlace old) {
+    super.didUpdateWidget(old);
+    _set(widget.on);
+  }
+
+  @override
+  void dispose() {
+    _set(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Turns the page for a new screen and lifts a slip of paper for a sheet or
