@@ -13,7 +13,7 @@ import '../providers/preferences_provider.dart';
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../providers/app_providers.dart';
-import '../logic/floating_move.dart';
+import '../logic/sport_day.dart';
 import '../logic/adhan_plan.dart';
 import '../providers/adhan_provider.dart';
 import '../services/adhan.dart';

@@ -41,10 +41,10 @@ object FloatingMoment {
             return Moment("adhan", "lantern", listOf("rug"), prayer, out = !FloatingAsks.isPutOff(context, prayer))
         }
         if (now - FloatingAsks.prayedAt(context) < 5 * MINUTE) return Moment("after", "tasbih", listOf("tasbih", "dua"))
+        if (prayer != null) return Moment("window", "lanternHalf", listOf("mat", "pray", "watch"), prayer)
         open.firstOrNull { it.about == "azkar" }?.let { return Moment("adhkar", "azkar", listOf("dua", "come"), it) }
         open.firstOrNull { it.about == "quran" }?.let { return Moment("quran", "quran", listOf("read", "come"), it) }
         open.firstOrNull { it.about == "late" }?.let { return Moment("late", "pencil", listOf("write"), it) }
-        if (prayer != null) return Moment("window", "lanternHalf", listOf("mat", "pray", "watch"), prayer)
         val light = word(context, "light") == "1"
         if (isThirsty(context)) return Moment("water", "water", if (light) listOf("rest", "water") else listOf("water"))
         if (now - FloatingAsks.allAt(context) < 30_000) return Moment("all", "star", listOf("cheer"))
@@ -111,6 +111,8 @@ object FloatingMoment {
             Measure(minutes % 60, MeasureUnit.MINUTE).takeIf { minutes % 60 > 0 },
         )
         return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE).formatMeasures(*left.toTypedArray())
+            // As it is said, not as it is written in books.
+            .replace("ساعتان", "ساعتين").replace("دقيقتان", "دقيقتين")
     }
 
     /** One of the app's lines (momentLines in floating_talk.dart) with what is true now; empty if the app left none yet. */

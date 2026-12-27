@@ -29,9 +29,6 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.icu.text.MeasureFormat
-import android.icu.util.Measure
-import android.icu.util.MeasureUnit
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -2080,15 +2077,9 @@ class FloatingCoachService : Service() {
     /** The next prayer, and how long there is until it. */
     private fun comingUp(): View? {
         val (time, name) = FloatingAsks.nextPrayer(this) ?: return null
-        val minutes = ((time - System.currentTimeMillis()) / 60_000 + 1).toInt()
-        val locale = Locale.forLanguageTag(FloatingCoach.word(this, "locale").ifEmpty { "en" })
-        val left = listOfNotNull(
-            Measure(minutes / 60, MeasureUnit.HOUR).takeIf { minutes >= 60 },
-            Measure(minutes % 60, MeasureUnit.MINUTE).takeIf { minutes % 60 > 0 },
-        )
         return TextView(this).apply {
             text = FloatingCoach.word(context, "comingUp").replace("{p}", name)
-                .replace("{t}", MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE).formatMeasures(*left.toTypedArray()))
+                .replace("{t}", FloatingMoment.span(context, time))
             textSize = 19f
             includeFontPadding = false
             minHeight = dp(34)

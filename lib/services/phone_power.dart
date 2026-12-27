@@ -14,4 +14,14 @@ class PhonePower {
       return false; // nobody to ask
     }
   }
+
+  /// Keeps the screen lit, while something is done with the phone put down.
+  static Future<void> stayOn(bool on) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await const MethodChannel('muslim_leader/screen').invokeMethod<void>('keepOn', on);
+    } catch (_) {
+      // it goes dark as usual
+    }
+  }
 }

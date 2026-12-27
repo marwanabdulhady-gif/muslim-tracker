@@ -13,7 +13,7 @@ import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
 import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/day_story.dart';
-import '../../logic/floating_move.dart';
+import '../../logic/sport_day.dart';
 import '../../logic/floating_talk.dart';
 import '../../logic/period_summary.dart' show westernDigits;
 import '../../logic/prayer_schedule.dart';

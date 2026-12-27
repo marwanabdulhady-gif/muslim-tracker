@@ -7,11 +7,13 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/ambience.dart';
 import '../../logic/prayer_schedule.dart';
 import '../../logic/room_own.dart';
+import '../../logic/sport_day.dart';
 import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../dashboard/prayer_widgets.dart' show fmtLeft, fmtTime;
+import '../fitness/sport_panel.dart' show SportGlance;
 import '../illustrations/base.dart';
 import '../journal/decor.dart' show OnPage;
 import '../journal/doodle_icons.dart';
@@ -43,6 +45,7 @@ class NookCard extends ConsumerWidget {
     final deed = ref.watch(deedProvider(open.id)), resting = ref.watch(ambienceProvider).resting;
     final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
     final lanterns = open.id == 'prayer' && !resting;
+    final session = open.id == 'fitness' && ref.watch(sportTodayProvider).due; // that is what's done together
     final fold = InkWord(l10n.get(whole ? 'roomLess' : 'roomMore', her: her), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.5), onTap: onWhole);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -65,16 +68,15 @@ class NookCard extends ConsumerWidget {
         child: whole
             ? OnPage(child: SingleChildScrollView(key: ValueKey(open.id), padding: EdgeInsets.only(bottom: 20 + below), child: Builder(builder: open.build)))
             : ListView(key: ValueKey('${open.id}-short'), padding: EdgeInsets.only(bottom: 12 + below), children: [
-                _Note(open, lanterns: lanterns),
-                const SizedBox(height: 10),
-                if (lanterns) const DayLanterns() else if (open.id == 'water') const DayGlasses() else if (open.id == 'knowledge') const RoomShelf() else _Way(open),
+                if (open.id != 'fitness') ...[_Note(open, lanterns: lanterns), const SizedBox(height: 10)], // its week says it
+                if (lanterns) const DayLanterns() else if (open.id == 'water') const DayGlasses() else if (open.id == 'knowledge') const RoomShelf() else if (open.id == 'fitness') const SportGlance() else _Way(open),
                 if (says != null) ...[
                   const SizedBox(height: 8),
                   Handwritten(says, key: ValueKey(says), color: context.coachInk, size: 23, writes: true),
                 ],
                 const SizedBox(height: 8),
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, children: [
-                  if (deed != null) InkWord(deedWords[deed]!.ask.of(lang, her: her), on: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => onDeed(deed)),
+                  if (deed != null && !session) InkWord(deedWords[deed]!.ask.of(lang, her: her), on: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => onDeed(deed)),
                   fold,
                 ]),
               ]),

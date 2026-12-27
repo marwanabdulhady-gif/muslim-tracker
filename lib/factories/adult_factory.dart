@@ -55,7 +55,7 @@ import '../widgets/illustrations/light_icons.dart' show blanketPainter;
 import '../screens/make_up_screen.dart' show MakeUpDoor;
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
-import '../widgets/fitness/fitness_widgets.dart';
+import '../widgets/fitness/sport_panel.dart';
 import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/expenses.dart';
@@ -198,8 +198,8 @@ class AdultFactory implements SectionFactory {
           title: l10n.get('fitnessZone'),
           color: female ? CategoryColors.tasks : CategoryColors.fitness,
           painter: sportPainter(her: female),
-          progress: (fitMin / 30).clamp(0.0, 1.0),
-          summary: '⏱ $fitMin ${l10n.get('minShort')}${fit.plan != null ? ' · 📋' : ''}',
+          progress: fitMin > 0 ? 1 : null, // never a share of some target
+          summary: '⏱ $fitMin ${l10n.get('minShort')}',
           build: (c) => _fitness(c, ref, data, 1),
         ),
       if (on(Habit.selfCare))
@@ -854,7 +854,6 @@ class AdultFactory implements SectionFactory {
     final notifier = ref.read(dailyEntryProvider.notifier);
     final c = female ? CategoryColors.tasks : CategoryColors.fitness;
     final extra = data.roleSpecificTasks.entries.where((e) => e.key.startsWith('fitness_')).toList();
-    final done = (data.fitnessDuration > 0 ? 1 : 0) + extra.where((e) => e.value).length;
 
     return SectionCard(
       index: i,
@@ -863,11 +862,10 @@ class AdultFactory implements SectionFactory {
         painter: sportPainter(her: female),
         color: c,
         size: 92,
-        done: data.fitnessDuration >= 30,
+        done: data.fitnessDuration > 0,
         period: const Duration(seconds: 7),
       ),
       color: c,
-      progress: done / (1 + extra.length),
       paper: PaperKind.grid,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
