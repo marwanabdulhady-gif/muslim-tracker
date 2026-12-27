@@ -194,8 +194,7 @@ void main() {
       await wait(tester);
       expect(find.byType(NookCard), findsNothing);
       expect(find.byType(WindowSeat), findsOneWidget);
-      await tester.ensureVisible(find.text('Your whole day as a list'));
-      await tester.tap(find.text('Your whole day as a list'));
+      await to(tester, '^Cards\$');
       await wait(tester);
       expect(find.byType(DashboardScreen), findsOneWidget);
       await tester.binding.handlePopRoute();

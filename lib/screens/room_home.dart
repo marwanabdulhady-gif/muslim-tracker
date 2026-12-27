@@ -59,7 +59,8 @@ const awhile = Duration(minutes: 10);
 final dayListProvider = StateProvider<bool>((ref) => false);
 
 /// The page the room is asked to open from outside it, such as 'prayer' from a
-/// tapped notification; null once it's open.
+/// tapped notification, or 'book' and 'room' for the window seat and the whole
+/// room; null once it's open.
 final roomPageProvider = StateProvider<String?>((ref) => null);
 
 /// Where the user is: on the seat by the window with the day's page, at a
@@ -150,9 +151,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   void _asked(String? page) {
     if (!mounted || page == null) return;
     ref.read(roomPageProvider.notifier).state = null;
-    if (!_sections().any((s) => s.id == page)) return;
+    final place = switch (page) { 'book' => _Place.window, 'room' => _Place.around, _ => null };
+    if (place == null && !_sections().any((s) => s.id == page)) return;
     _opening?.cancel();
     _cover.value = 1;
+    if (place != null) return place == _place ? null : _move(place);
     _go(RoomNook.of(page), page);
   }
 
@@ -512,10 +515,6 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         asksName: ref.watch(asksNameProvider),
         onNamed: (name) => _say(pleased(name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider)), CoachMood.happy),
         onWriting: (w) => mounted ? setState(() => _writing = w) : null,
-        onList: () {
-          PaperSounds.play(PaperSound.page);
-          ref.read(dayListProvider.notifier).state = true;
-        },
         onInsights: widget.onInsights,
         onSettings: widget.onSettings,
         onRest: () => _go(RoomNook.rug, 'prayer'),
@@ -643,7 +642,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               top: -roomSize.height,
               width: roomSize.width * all,
               height: roomSize.height * all,
-              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars))),
+              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look))),
             ),
             Positioned.fill(
               child: RepaintBoundary(
