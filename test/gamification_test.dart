@@ -943,7 +943,9 @@ void main() {
     Future<void> say(String t) async {
       await tester.enterText(find.byType(TextField), t);
       await tester.testTextInput.receiveAction(TextInputAction.send);
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1)); // it scrolls to the answer
+      }
     }
 
     await say('remind me tomorrow at 7 to call dad');
@@ -1008,8 +1010,9 @@ void main() {
     Future<void> say(String t) async {
       await tester.enterText(find.byType(TextField), t);
       await tester.testTextInput.receiveAction(TextInputAction.send);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1)); // it scrolls to the answer
+      }
     }
 
     await say('how much did I spend on pizza this month?');
