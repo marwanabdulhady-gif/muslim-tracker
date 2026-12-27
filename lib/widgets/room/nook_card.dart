@@ -58,16 +58,21 @@ class NookCard extends ConsumerWidget {
       ),
     );
     if (shown.length < 2) return page;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // down the page's free edge, like the dividers of a real notebook
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        width: 76,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(top: 4, bottom: 12 + below),
-          child: Column(children: [for (final s in shown) _SideTab(s, on: s.id == open.id, onTap: () => onSection(s.id))]),
+      Expanded(child: page),
+      const SizedBox(width: 10),
+      Transform.translate(
+        offset: Offset(rtl ? -15 : 15, 0),
+        child: SizedBox(
+          width: 66,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(top: 4, bottom: 12 + below),
+            child: Column(children: [for (final s in shown) _SideTab(s, on: s.id == open.id, onTap: () => onSection(s.id))]),
+          ),
         ),
       ),
-      const SizedBox(width: 10),
-      Expanded(child: page),
     ]);
   }
 }
@@ -94,17 +99,17 @@ class _SideTab extends StatelessWidget {
         child: AnimatedPadding(
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutBack,
-          padding: EdgeInsetsDirectional.only(start: on ? 0 : 9, top: 1, bottom: 1),
+          padding: EdgeInsetsDirectional.only(end: on ? 0 : 12, top: 1, bottom: 1),
           child: CustomPaint(
-            painter: SideTabPaper(color, on, outRight: Directionality.of(context) == TextDirection.rtl),
+            painter: SideTabPaper(color, on, outRight: Directionality.of(context) != TextDirection.rtl),
             child: Container(
               width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 50),
-              padding: const EdgeInsetsDirectional.fromSTEB(6, 8, 2, 8),
+              constraints: const BoxConstraints(minHeight: 42),
+              padding: const EdgeInsetsDirectional.fromSTEB(2, 6, 6, 6),
               alignment: Alignment.center,
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.2,
-                child: Text(def.title, maxLines: 3, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: on ? FontWeight.w800 : FontWeight.w500, height: 1.2, fontSize: 13.5)),
+                child: Text(def.title, maxLines: 3, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: on ? FontWeight.w800 : FontWeight.w500, height: 1.15, fontSize: 12.5)),
               ),
             ),
           ),

@@ -5,10 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/quran/quran_text.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_tokens.dart';
-import '../widgets/journal/page_header.dart';
 import '../widgets/journal/doodle_icons.dart';
-import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/room/notebook.dart';
 
@@ -82,34 +79,41 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
             final first = q.pages[_page - 1].first;
             final p = context.palette;
             return Scaffold(
-              backgroundColor: p.paper,
-              body: PaperBackground(
-                margin: false,
-                spacing: 48.3,
-                child: Column(children: [
-                  const CoverStrip(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 0),
-                    child: Row(children: [
-                      IconButton(
-                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                        icon: Doodle(Icons.arrow_back_rounded, color: p.ink),
-                        onPressed: () => Navigator.of(context).maybePop(),
+              // the notebook lies open on the desk, as in the room
+              backgroundColor: const Color(0xFFC9A57A),
+              body: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: OpenNotebook(
+                    tabs: [PageTab('mushaf', l10n.isRtl ? 'المصحف' : 'Mushaf', const Color(0xFFA9CDB6))],
+                    open: 'mushaf',
+                    onTab: (_) {},
+                    onUp: () {},
+                    onDown: () {},
+                    wide: true,
+                    child: Column(children: [
+                      Row(children: [
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                          icon: Doodle(Icons.arrow_back_rounded, color: p.ink),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                        Expanded(child: Text('سورة ${q.name(first.surah)}', style: context.text.headlineSmall?.copyWith(color: p.ink))),
+                        Text('${l10n.get('mushafJuz')} ${arabicDigits(q.juzOf(_page))}', style: context.text.titleMedium?.copyWith(color: p.muted)),
+                        IconButton(tooltip: l10n.get('mushafIndex'), icon: Doodle(Icons.menu_book_rounded, color: p.ink), onPressed: () => _index(q)),
+                      ]),
+                      Expanded(
+                        child: PageView.builder(
+                          controller: _pages,
+                          itemCount: q.pages.length,
+                          onPageChanged: _turned,
+                          itemBuilder: (context, i) => _Page(q, i + 1),
+                        ),
                       ),
-                      Expanded(child: Text('سورة ${q.name(first.surah)}', style: context.text.headlineSmall?.copyWith(color: p.ink))),
-                      Text('${l10n.get('mushafJuz')} ${arabicDigits(q.juzOf(_page))}', style: context.text.titleMedium?.copyWith(color: p.muted)),
-                      IconButton(tooltip: l10n.get('mushafIndex'), icon: Doodle(Icons.menu_book_rounded, color: p.ink), onPressed: () => _index(q)),
                     ]),
                   ),
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pages,
-                      itemCount: q.pages.length,
-                      onPageChanged: _turned,
-                      itemBuilder: (context, i) => _Page(q, i + 1),
-                    ),
-                  ),
-                ]),
+                ),
               ),
             );
           },
@@ -155,7 +159,7 @@ class _Page extends StatelessWidget {
         style: verse,
       ));
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(22, 8, 22, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(4, 4, 4, 24), children: [
         ...parts,
         const SizedBox(height: 12),
         Text(arabicDigits(page), textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri Quran', fontSize: 18, color: context.pencil)),
