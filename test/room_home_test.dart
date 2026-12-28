@@ -68,11 +68,12 @@ void main() {
       await Hive.box('user_docs').clear();
       await Hive.box<DailyEntry>('daily_entries').clear();
       Hive.box('settings').putAll({'onboarded': true, 'companionMet': true, 'newsSeen': 99});
+      RoomHome.opened = false;
     });
     tearDownAll(Hive.close);
 
     Future<ProviderContainer> open(WidgetTester tester,
-        {Size size = const Size(390, 844), double text = 1, String lang = 'en', UserRole role = UserRole.adultMale, bool resting = false, bool still = false, bool dark = false}) async {
+        {Size size = const Size(390, 844), double text = 1, String lang = 'en', UserRole role = UserRole.adultMale, bool resting = false, bool still = false, bool dark = false, bool room = false}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -91,6 +92,14 @@ void main() {
       ));
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 500));
+      }
+      // The app opens on the room; most of these start from the day's page.
+      final day = find.bySemanticsLabel(RegExp('^${AppLocalizations(Locale(lang)).get('deskDay')}\$'));
+      if (!room && find.byType(RoomHome).evaluate().isNotEmpty && find.byType(NookCard).evaluate().isEmpty && find.byType(WindowSeat).evaluate().isEmpty && day.evaluate().isNotEmpty) {
+        await tester.tap(day.first, warnIfMissed: false);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
       }
       return ProviderScope.containerOf(tester.element(find.byType(HomeShell)));
     }
@@ -114,6 +123,14 @@ void main() {
       await tester.tap(it);
       await wait(tester);
     }
+
+    testWidgets('the app opens on the whole room', (tester) async {
+      final c = await open(tester, room: true);
+      expect(c.read(bookOpenProvider), isTrue);
+      expect(find.byType(WindowSeat), findsNothing);
+      expect(find.byType(NookCard), findsNothing);
+      await close(tester);
+    });
 
     testWidgets('the book opens by itself on the day, and a prayer is one tap away', (tester) async {
       final c = await open(tester);

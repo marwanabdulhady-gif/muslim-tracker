@@ -83,6 +83,9 @@ class RoomHome extends ConsumerStatefulWidget {
   final VoidCallback onInsights, onSettings;
   const RoomHome({super.key, required this.onInsights, required this.onSettings});
 
+  /// The app has opened, on the whole room; set back to open it afresh.
+  static bool opened = false;
+
   @override
   ConsumerState<RoomHome> createState() => _RoomHomeState();
 }
@@ -135,10 +138,18 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    // The app opens on the whole room, as if it had already turned to it;
+    // back from the statistics or the settings, it is the day's page again.
+    if (!RoomHome.opened) {
+      RoomHome.opened = true;
+      _place = _Place.around;
+      _turn.value = 1;
+    }
     _life = AppLifecycleListener(
       onHide: () => _gone = DateTime.now(),
       onShow: () {
-        if (_gone != null && _with == null && DateTime.now().difference(_gone!) > awhile) _sit();
+        // back after a while, the app opens on the room again
+        if (_gone != null && _with == null && DateTime.now().difference(_gone!) > awhile) _place == _Place.around ? null : _move(_Place.around);
       },
     );
     if (ref.read(bookOpenProvider)) _cover.value = 1;

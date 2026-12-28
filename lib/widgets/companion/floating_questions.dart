@@ -170,14 +170,18 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
           : (FloatingSlip(quietWord(l10n, word, her: her)), button),
     if (her) 'rest_end': (FloatingSlip(l10n.get('restEnd')), button),
   };
-  // Many frames to an act: a little less sharp keeps them light to carry.
-  final acts = ratio.clamp(1.0, 2.5);
+  // Many frames to an act: a little less sharp keeps them light to carry,
+  // and quick enough to draw that it moves soon after the app is opened.
+  final acts = ratio.clamp(1.0, 2.0);
+  // What it does all day comes first; what is rarer after.
+  const first = [FloatingAct.calm, FloatingAct.thumb, FloatingAct.jump, FloatingAct.stretch, FloatingAct.water, FloatingAct.sleepy, FloatingAct.dua, FloatingAct.read];
   Future<Uint8List> draw((Widget, Size) it) => drawFloating(it.$1, it.$2, role: role, lang: lang, ratio: ratio);
   unawaited(FloatingCoach.drawArt([_artVersion, lang, role.name, name, ratio, look.encode()].join(' '), {
     'act_wave': () => drawAct(FloatingAct.wave, her: her, look: look, ratio: acts),
+    for (final act in first) 'act_${act.name}': () => drawAct(act, her: her, look: look, ratio: acts),
     for (final MapEntry(:key, :value) in things.entries) key: () => draw(value),
     for (final act in FloatingAct.values)
-      if (act != FloatingAct.wave) 'act_${act.name}': () => drawAct(act, her: her, look: look, ratio: acts),
+      if (act != FloatingAct.wave && !first.contains(act)) 'act_${act.name}': () => drawAct(act, her: her, look: look, ratio: acts),
     for (final MapEntry(:key, :value) in questions.entries) key: () => draw(value),
   }));
 }

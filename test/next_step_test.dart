@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_leader/screens/room_home.dart' show roomPageProvider;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:muslim_leader/data/cities.dart';
@@ -195,6 +196,11 @@ void main() {
       final c = await open(tester, const HomeShell());
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 500)); // the cover turns
+      }
+      // it opens on the room; the day's page has the coach at hand
+      c.read(roomPageProvider.notifier).state = 'book';
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
       }
       // on Today the coach says it in its room
       c.read(steps.notifier).state = [relative];

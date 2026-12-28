@@ -74,14 +74,18 @@ class Actor(context: Context) : View(context) {
         this.act = act
         if (!FloatingActs.mayMove(context)) {
             rest()
+            // Saving the battery, it still stirs a little; with animations off, not at all.
+            if (FloatingActs.slow(context) > 0) nudge(act)
             if (then != null) postDelayed({ then() }, 600)
             return
         }
         FloatingActs.get(context, act) { drawn ->
             if (this.act != act) return@get // something else came up
             if (drawn == null) {
+                // Its frames are still being drawn by the app: it moves as it can meanwhile.
                 rest()
-                then?.invoke()
+                nudge(act)
+                if (then != null) postDelayed({ then() }, 700)
                 return@get
             }
             sheet = drawn
@@ -95,6 +99,19 @@ class Actor(context: Context) : View(context) {
     }
 
     private fun hold(act: String) = (FloatingActs.hold(act) * FloatingActs.slow(context)).toLong()
+
+    /** A hop, a sway or a breath of the standing picture, for when the act's frames aren't there. */
+    private fun nudge(act: String) {
+        if (act == "calm" || act == "sleepy" || act == "rest") {
+            animate().scaleY(1.04f).scaleX(0.98f).setDuration(420).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).withEndAction { animate().scaleY(1f).scaleX(1f).setDuration(420).start() }.start()
+            return
+        }
+        val up = -resources.displayMetrics.density * if (act == "jump" || act == "cheer" || act == "hurry") 16 else 8
+        animate().translationY(up).setDuration(180).setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                animate().translationY(0f).setDuration(260).setInterpolator(android.view.animation.BounceInterpolator()).start()
+            }.start()
+    }
 
     private fun next() {
         val now = act ?: return
