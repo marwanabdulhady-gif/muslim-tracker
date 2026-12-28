@@ -25,7 +25,8 @@ class QuranTogether extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final fam = ref.watch(familyProvider), friends = ref.watch(friendsProvider);
     final read = [fam, friends].where((s) => s.family != null).fold<int>(0, (a, s) => a > s.khatma.read ? a : s.khatma.read);
-    return Row(children: [
+    // the two ways stand the same height, side by side
+    return IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: _Way(
           color: familyColor,
@@ -49,7 +50,7 @@ class QuranTogether extends ConsumerWidget {
           },
         ),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -73,7 +74,7 @@ class _Way extends StatelessWidget {
           seed: title.length,
           fill: color.withValues(alpha: 0.07),
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-          child: Column(children: [
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             art,
             const SizedBox(height: 6),
             Text(title, textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w700)),

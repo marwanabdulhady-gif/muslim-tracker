@@ -357,6 +357,12 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     _save();
   }
 
+  /// One more page read in the mushaf.
+  void addQuranPage() {
+    state = state.copyWith(quranPages: state.quranPages + 1, quranRead: true);
+    _save();
+  }
+
   void updatePrayer(String prayer, PrayerDetails details) {
     final newStatus = Map<String, PrayerDetails>.from(state.prayerStatus);
     newStatus[prayer] = details;

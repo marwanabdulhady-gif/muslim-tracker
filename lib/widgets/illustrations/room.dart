@@ -19,6 +19,7 @@ import 'habit_icons.dart' show heartMark;
 import 'sheep.dart';
 
 part 'room_things.dart';
+part 'room_halaqa.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
@@ -78,7 +79,11 @@ class RoomPainter extends CustomPainter {
 
   /// The coach has the computer on its knees, so the desk is left without it.
   final bool laptopOut;
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false});
+
+  /// The floor cleared for a halaqa: the small carpet, the reading cushion and
+  /// the mushaf's stand make way for [HalaqaRugPainter]'s big rug.
+  final bool halaqa;
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -96,7 +101,7 @@ class RoomPainter extends CustomPainter {
     _bookcase(c);
     _drawings(c, canvas);
     _desk(c);
-    _chair(c);
+    if (!halaqa) _chair(c);
     if (own != null) _journal(c);
     _counter(c);
     _seat(c);
@@ -823,11 +828,11 @@ class RoomPainter extends CustomPainter {
   void _floorThings(Canvas c) {
     // the round carpet in the middle
     final mid = roomAt(5.1, 4.7);
-    c
+    if (!halaqa) c
       ..drawOval(_disc(mid, 1.75), fillP(_look == RoomLook.korrasti ? _clay : roomColors(_look).seat))
       ..drawOval(_disc(mid, 1.4), fillP(_cream))
       ..drawOval(_disc(mid, 1.05), fillP(_tint(_gold)));
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; !halaqa && i < 8; i++) {
       final a = i * math.pi / 4;
       c.drawCircle(mid + Offset(math.cos(a) * 29.5, math.sin(a) * 15), 1.8, fillP(_green));
     }
@@ -848,6 +853,7 @@ class RoomPainter extends CustomPainter {
       c.drawLine(roomAt(4.3, y), roomAt(4.55, y), strokeP(_cream, 1.5));
       c.drawLine(roomAt(0.7, y), roomAt(0.45, y), strokeP(_cream, 1.5));
     }
+    if (halaqa) return;
     _sport(c);
     // a cushion to read on, and the mushaf on its stand
     final seat = roomAt(2.45, 4.45);
@@ -917,7 +923,7 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa;
 }
 
 final roomCat = roomAt(9.0, 4.4);

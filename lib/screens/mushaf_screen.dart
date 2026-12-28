@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/quran/quran_text.dart';
+import '../providers/app_providers.dart' show DailyEntryNotifier, dailyEntryProvider;
 import '../l10n/app_localizations.dart';
 import '../theme/app_palette.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -25,6 +26,9 @@ class MushafScreen extends ConsumerStatefulWidget {
   /// Where the reader stopped last time.
   static int get lastPage => (Hive.box('settings').get('mushafPage') as int?) ?? 1;
 
+  /// How long a page is looked at before turning on counts it as read.
+  static const readAfter = Duration(seconds: 20);
+
   @override
   ConsumerState<MushafScreen> createState() => _MushafScreenState();
 }
@@ -40,6 +44,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     if (_pages != null) return;
     _page = (widget.page ?? (widget.surah != null ? q.pageOf(widget.surah!, widget.ayah ?? 1) : MushafScreen.lastPage)).clamp(1, q.pages.length);
     _pages = PageController(initialPage: _page - 1);
+    _day = ref.read(dailyEntryProvider.notifier);
+    _since = DateTime.now();
     // sit in the halaqa of this page
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -49,7 +55,28 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     });
   }
 
+  DateTime _since = DateTime.now(); // when the page now open was turned to
+  DailyEntryNotifier? _day; // kept, so the last page can still count as the mushaf closes
+
+  /// A page read counts once a day toward today's pages, and so toward the
+  /// day's portion and the khatma, which are worked out from them.
+  void _read(int page) {
+    final box = Hive.box('settings');
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month}-${now.day}';
+    final kept = box.get('mushafRead') as Map?;
+    final seen = kept?['day'] == today ? (kept!['pages'] as List).cast<int>() : <int>[];
+    if (seen.contains(page)) return;
+    box.put('mushafRead', {'day': today, 'pages': [...seen, page]});
+    _day?.addQuranPage();
+  }
+
+  bool get _stayed => DateTime.now().difference(_since) >= MushafScreen.readAfter;
+
   void _turned(int i) {
+    // turning on to the next page after reading this one
+    if (i + 1 == _page + 1 && _stayed) _read(_page);
+    _since = DateTime.now();
     setState(() => _page = i + 1);
     Hive.box('settings').put('mushafPage', i + 1);
     _sit(i + 1);
@@ -79,6 +106,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   @override
   void dispose() {
+    // the last page, read to its end before closing
+    if (_pages != null && DateTime.now().difference(_since) >= MushafScreen.readAfter * 2) _read(_page);
     if (_halaqa?.mounted ?? false) _halaqa!.on(0); // closing the mushaf leaves the halaqa
     _pages?.dispose();
     super.dispose();

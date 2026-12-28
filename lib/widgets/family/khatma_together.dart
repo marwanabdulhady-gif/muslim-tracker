@@ -77,7 +77,14 @@ class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
         // the circle itself: everyone on the rug round the mushaf
         if (widget.circle) Center(child: KhatmaCircle(state: s, onInvite: () => _invite(context, l10n))),
         if (widget.circle) ...[
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => _invite(context, l10n),
+            icon: const Icon(Icons.person_add_alt_rounded, size: 18, color: familyColor),
+            label: Text(l10n.get('khatmaInviteSomeone'), style: context.text.labelLarge?.copyWith(color: familyColor)),
+          ),
+        ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(

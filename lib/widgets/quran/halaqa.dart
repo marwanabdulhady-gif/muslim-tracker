@@ -8,6 +8,7 @@ import '../../data/quran/quran_text.dart' show arabicDigits;
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_palette.dart';
 import '../illustrations/base.dart' show fillP, strokeP;
+import 'rug_scene.dart';
 
 const _seats = 12;
 const _you = Color(0xFF4F8F6E), _ink = Color(0xFF5A4632), _rug = Color(0xFFE9D9B8);
@@ -146,14 +147,7 @@ class _HalaqaSheet extends ConsumerStatefulWidget {
   ConsumerState<_HalaqaSheet> createState() => _HalaqaSheetState();
 }
 
-class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> with SingleTickerProviderStateMixin {
-  late final _breath = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-
-  @override
-  void dispose() {
-    _breath.dispose();
-    super.dispose();
-  }
+class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> {
 
   @override
   Widget build(BuildContext context) {
@@ -166,12 +160,9 @@ class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> with SingleTickerPro
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(l10n.get('halaqaTitle'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
           const SizedBox(height: 14),
-          SizedBox.square(
-            dimension: 210,
-            child: AnimatedBuilder(animation: _breath, builder: (context, _) => CustomPaint(painter: HalaqaPainter(count.here, breathe: _breath.value, elsewhere: count.everywhere))),
-          ),
+          HalaqaScene(here: count.here, elsewhere: count.everywhere, width: math.min(MediaQuery.sizeOf(context).width - 40, 340)),
           const SizedBox(height: 14),
-          Text(count.here == 0 ? l10n.get('halaqaHere0') : l10n.fmt('halaqaHere', {'n': arabicOr(l10n, count.here)}),
+          Text(count.here == 0 ? l10n.get('halaqaHere0') : count.here <= 2 ? l10n.get('halaqaHere${count.here}') : l10n.fmt('halaqaHere', {'n': arabicOr(l10n, count.here)}),
               textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),
           const SizedBox(height: 4),
           Text(l10n.fmt(count.here == 0 && count.everywhere > 0 ? 'halaqaWorldLights' : 'halaqaWorld', {'n': arabicOr(l10n, count.everywhere)}), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.muted)),
