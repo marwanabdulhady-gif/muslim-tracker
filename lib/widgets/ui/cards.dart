@@ -49,6 +49,18 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final done = (progress ?? 0) >= 1;
+    // a part of a page of parts: its name is already the word picked above it
+    if (InPart.of(context)) {
+      return JournalNote(
+        index: index,
+        paper: paper,
+        tint: tint,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (trailing != null) Align(alignment: AlignmentDirectional.centerEnd, child: trailing!),
+          child,
+        ]),
+      );
+    }
     return JournalNote(
       index: index,
       paper: paper,
@@ -485,4 +497,13 @@ class AnimatedCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SketchCheckbox(checked: checked, color: color, boxColor: context.palette.ink.withValues(alpha: 0.7), size: size);
+}
+
+/// Marks a card shown as one part of a page that holds several, so it leaves
+/// out the title the page already shows.
+class InPart extends InheritedWidget {
+  const InPart({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InPart>() != null;
+  @override
+  bool updateShouldNotify(InPart old) => false;
 }

@@ -623,7 +623,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         sections: here,
         open: open,
         whole: _wide,
-        says: _says ?? _about(open.id, around),
+        says: _says ?? _about(ref.watch(pagePartProvider(open.id)) ?? open.id, around),
         below: below,
         onSection: (id) => setState(() => _page = id),
         onDeed: _begin,
