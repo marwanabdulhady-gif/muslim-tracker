@@ -1588,7 +1588,7 @@ class FloatingCoachService : Service() {
     /** Steps out from behind the edge. */
     private fun comeOut() {
         main.removeCallbacks(tuck)
-        orb?.actor?.animate()?.rotation(0f)?.setDuration(260)?.start()
+        orb?.actor?.animate()?.rotation(0f)?.translationX(0f)?.setDuration(260)?.start()
         glide(edge(atLeft, false), home(), 360, 1.6f)
     }
 
@@ -1601,7 +1601,8 @@ class FloatingCoachService : Service() {
         if (FloatingMoment.now(this).out) return comeOut()
         body.actor.pivotX = body.actor.width / 2f
         body.actor.pivotY = body.actor.height.toFloat()
-        body.actor.animate().rotation(if (atLeft) 9f else -9f).setDuration(320).start()
+        // Half of it behind the edge, while 48 dp of the window stays there to be touched.
+        body.actor.animate().rotation(if (atLeft) 9f else -9f).translationX(dp(if (atLeft) -14 else 14).toFloat()).setDuration(320).start()
         glide(edge(atLeft, true), home(), 380, 0f)
     }
 
@@ -1728,6 +1729,7 @@ class FloatingCoachService : Service() {
                         view.actor.pivotX = view.actor.width / 2f
                         view.actor.pivotY = view.actor.height * 0.12f
                         view.actor.rotation = 0f
+                        view.actor.translationX = 0f
                         view.actor.play("held", 1000)
                         showTarget()
                     }
