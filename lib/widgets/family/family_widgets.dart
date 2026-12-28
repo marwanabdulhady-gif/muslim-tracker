@@ -274,7 +274,7 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, String kind, {req
                 const SizedBox(height: 4),
                 Wrap(spacing: 4, children: [
                   for (final a in familyAvatars)
-                    ChoiceChip(label: Text(a, style: const TextStyle(fontSize: 20)), selected: avatar == a, onSelected: (_) => setState(() => avatar = a)),
+                    ChoiceChip(label: EmojiGlyph(a, size: 26), selected: avatar == a, onSelected: (_) => setState(() => avatar = a)),
                 ]),
                 if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
                 const SizedBox(height: 14),
@@ -409,7 +409,7 @@ class _FamilyBody extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 18),
-        KhatmaTogether(kind: kind, state: state, circle: false),
+        KhatmaTogether(kind: kind, state: state, inviteLine: false),
         if (state.inbox.isNotEmpty) ...[
           const SizedBox(height: 16),
           Row(children: [

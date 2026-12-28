@@ -464,7 +464,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Mood through the day'), findsOneWidget);
     expect(find.text('Renew your intention'), findsOneWidget);
-    expect(find.text('Mom'), findsOneWidget);
+    expect(find.text('Mom'), findsWidgets); // her tile, and her place on the rug
     expect(find.text('Keep going!'), findsOneWidget);
     // pick a mood
     await tester.tap(find.byWidgetPredicate((w) => w is EmojiGlyph && w.emoji == '😄').first);

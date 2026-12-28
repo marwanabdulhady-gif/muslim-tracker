@@ -32,6 +32,7 @@ import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/backup_gate.dart';
 import '../widgets/settings/vault_export_card.dart';
+import '../widgets/quran/flag_picker.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
@@ -78,7 +79,7 @@ class SettingsScreen extends ConsumerWidget {
       return null;
     }
     return switch (w) {
-      WorshipToolsCard() => 'prayer',
+      WorshipToolsCard() || HalaqaFlagCard() => 'prayer',
       FunRemindersCard() => 'habits',
       CompanionSettingsCard() || AiSettingsCard() || ApiSettingsCard() || LocalModelsSettingsCard() || CoachVoiceCard() => 'coach',
       BackupCard() || VaultExportCard() => 'account',
@@ -163,6 +164,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       if (role != UserRole.child) ...[const SizedBox(height: 26), const WorshipToolsCard(index: 10)],
+      if (role != UserRole.child) ...[const SizedBox(height: 26), const HalaqaFlagCard(index: 11)],
       if (role != UserRole.child) ...[
         const SizedBox(height: 26),
         SectionCard(

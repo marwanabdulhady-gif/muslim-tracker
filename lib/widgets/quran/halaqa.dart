@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'flag_picker.dart';
+import 'flags.dart';
 
 import '../../data/halaqa.dart';
 import '../../data/quran/quran_text.dart' show arabicDigits;
@@ -163,7 +164,7 @@ class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(l10n.get('halaqaTitle'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
           const SizedBox(height: 14),
-          HalaqaWorldScene(here: count.here, elsewhere: count.everywhere, countries: count.countries, mine: Hive.box('settings').get('halaqaCountry') as String?, width: math.min(MediaQuery.sizeOf(context).width - 40, 360), hour: ref.watch(timeProvider).hour),
+          HalaqaWorldScene(here: count.here, elsewhere: count.everywhere, countries: count.countries, mine: halaqaCountry, width: math.min(MediaQuery.sizeOf(context).width - 40, 360), hour: ref.watch(timeProvider).hour),
           const SizedBox(height: 14),
           Text(count.here == 0 ? l10n.get('halaqaHere0') : count.here <= 2 ? l10n.get('halaqaHere${count.here}') : l10n.fmt('halaqaHere', {'n': arabicOr(l10n, count.here)}),
               textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),
@@ -171,7 +172,14 @@ class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> {
           Text(l10n.fmt(count.here == 0 && count.everywhere > 0 ? 'halaqaWorldLights' : 'halaqaWorld', {'n': arabicOr(l10n, count.everywhere)}), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.muted)),
           const SizedBox(height: 12),
           Text(l10n.get('halaqaQuiet'), textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: () async {
+              if (await showFlagPicker(context) && mounted) setState(() {});
+            },
+            icon: halaqaCountry == null ? const Icon(Icons.flag_outlined, size: 18) : HandFlag(halaqaCountry!, size: 16, tall: 20),
+            label: Text(l10n.get(halaqaCountry == null ? 'flagPickShort' : 'flagChangeShort'), style: context.text.labelLarge?.copyWith(color: p.pen)),
+          ),
           TextButton(
             onPressed: () {
               ref.read(halaqaProvider.notifier).set(false, 0);

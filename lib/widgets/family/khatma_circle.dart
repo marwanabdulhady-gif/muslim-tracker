@@ -83,6 +83,7 @@ class _Tag extends StatelessWidget {
           border: Border.all(color: const Color(0x554A3A2A)),
           boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 2, offset: Offset(0, 1))],
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        // a long name or another language shrinks to fit its place on the rug
+        child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: children)),
       );
 }

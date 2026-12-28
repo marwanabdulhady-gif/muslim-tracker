@@ -36,12 +36,29 @@ class SupabaseHalaqa implements HalaqaBackend {
   @override
   bool get signedIn => _c?.auth.currentUser != null;
 
+  bool _flagsLive = true; // false once the server turns out not to know flags yet
+
   @override
   Future<HalaqaCount> here(int page) async {
-    final rows = await _c!.rpc('halaqa_here', params: {'p_page': page}) as List;
+    List rows;
+    if (_flagsLive) {
+      try {
+        rows = await _c!.rpc('halaqa_here', params: {'p_page': page, 'p_country': halaqaCountry}) as List;
+      } on PostgrestException catch (e) {
+        if (e.code != 'PGRST202') rethrow; // no such function: a server from before the flags
+        _flagsLive = false;
+        rows = await _c!.rpc('halaqa_here', params: {'p_page': page}) as List;
+      }
+    } else {
+      rows = await _c!.rpc('halaqa_here', params: {'p_page': page}) as List;
+    }
     if (rows.isEmpty) return const HalaqaCount();
     final r = rows.first as Map;
-    return HalaqaCount(here: r['here'] as int? ?? 0, everywhere: r['everywhere'] as int? ?? 0);
+    return HalaqaCount(
+      here: r['here'] as int? ?? 0,
+      everywhere: r['everywhere'] as int? ?? 0,
+      countries: [for (final c in (r['countries'] as List? ?? const [])) '$c'],
+    );
   }
 }
 
@@ -60,6 +77,12 @@ class MemoryHalaqa implements HalaqaBackend {
 }
 
 final halaqaBackendProvider = Provider<HalaqaBackend>((ref) => SupabaseHalaqa());
+
+/// The flag you chose to show in the halaqa (two letters, like EG), or null
+/// to show none. Chosen by hand in settings; never taken from where you are.
+String? get halaqaCountry => Hive.box('settings').get('halaqaCountry') as String?;
+set halaqaCountry(String? code) =>
+    code == null ? Hive.box('settings').delete('halaqaCountry') : Hive.box('settings').put('halaqaCountry', code.toUpperCase());
 
 /// Whether you sit in the halaqa while reading. On unless you step out.
 bool get halaqaOn => Hive.box('settings').get('halaqaOn', defaultValue: true) as bool;

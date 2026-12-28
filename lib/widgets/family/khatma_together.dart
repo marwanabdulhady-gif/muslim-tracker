@@ -22,10 +22,12 @@ const _read = Color(0xFF4F8F6E);
 class KhatmaTogether extends ConsumerStatefulWidget {
   final String kind;
   final FamilyState state;
-  /// Everyone on the rug round the mushaf. Left out where the members already
-  /// show just above, as on the family page.
+  /// Everyone on the rug round the mushaf.
   final bool circle;
-  const KhatmaTogether({super.key, required this.kind, required this.state, this.circle = true});
+  /// The «invite someone» line under the rug. Left out where the page has its
+  /// own invite just above, as on the family page.
+  final bool inviteLine;
+  const KhatmaTogether({super.key, required this.kind, required this.state, this.circle = true, this.inviteLine = true});
 
   @override
   ConsumerState<KhatmaTogether> createState() => _KhatmaTogetherState();
@@ -78,7 +80,7 @@ class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
         if (widget.circle) Center(child: KhatmaCircle(state: s, onInvite: () => _invite(context, l10n))),
         if (widget.circle) ...[
         const SizedBox(height: 6),
-        Center(
+        if (widget.inviteLine) Center(
           child: TextButton.icon(
             onPressed: () => _invite(context, l10n),
             icon: const Icon(Icons.person_add_alt_rounded, size: 18, color: familyColor),
