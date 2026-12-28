@@ -22,6 +22,8 @@ import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../ui/undo.dart';
 import '../journal/ink_text.dart';
+import 'lib_cover_sheet.dart';
+import 'lib_objects.dart';
 
 /// Ink colors to tell library items apart.
 const libColors = [
@@ -35,6 +37,7 @@ IlloPainterFn libPainter(LibType t) => switch (t) {
       LibType.series => seriesPainter,
       LibType.podcast => podcastPainter,
       LibType.video => videoPainter,
+      LibType.playlist => seriesPainter,
     };
 
 /// "My library": the books, courses and series being worked through.
@@ -135,12 +138,10 @@ class LibraryCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Illustration(
-                  painter: libPainter(item.type),
-                  color: color,
-                  size: 64,
-                  done: today > 0,
-                  period: const Duration(seconds: 3),
+                // the thing itself, with its cover
+                GestureDetector(
+                  onTap: () => showCoverSheet(context, ref, item),
+                  child: SizedBox(height: 74, child: Center(child: LibObject(item, height: item.type == LibType.book || item.type == LibType.course ? 74 : 54))),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -169,9 +170,11 @@ class LibraryCard extends ConsumerWidget {
                     }
                     if (v == 'delete') offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('removedNamed', {'what': item.title}), n.remove(item.id));
                     if (v == 'link') _editLink(context, ref, item);
+                    if (v == 'cover') showCoverSheet(context, ref, item);
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'link', child: InkText('🔗 ${l10n.get(item.url.isEmpty ? 'libAddLink' : 'libEditLink')}')),
+                    PopupMenuItem(value: 'cover', child: InkText('📷 ${l10n.get('libCover')}')),
                     PopupMenuItem(value: 'finish', child: InkText('🏅 ${l10n.get('markFinished')}')),
                     PopupMenuItem(value: 'delete', child: InkText('🗑 ${l10n.get('delete')}')),
                   ],
@@ -428,16 +431,22 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType s
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libBadLink'))));
                         return;
                       }
-                      ref.read(libraryProvider.notifier).add(LibItem(
-                            id: newId(),
-                            type: type,
-                            title: title.text.trim(),
-                            author: author.text.trim(),
-                            total: n,
-                            color: color,
-                            createdAt: DateTime.now(),
-                            url: url.isEmpty ? '' : cleanLink(url).toString(),
-                          ));
+                      final address = url.isEmpty ? '' : cleanLink(url).toString();
+                      final added = LibItem(
+                        id: newId(),
+                        type: type,
+                        title: title.text.trim(),
+                        author: author.text.trim(),
+                        total: n,
+                        color: color,
+                        createdAt: DateTime.now(),
+                        url: address,
+                        // a YouTube video brings its own picture
+                        cover: type == LibType.video && youtubeVideo(address) != null ? youtubeThumb(youtubeVideo(address)!) : '',
+                      );
+                      ref.read(libraryProvider.notifier).add(added);
+                      // a playlist's picture comes from YouTube, without a key
+                      if (youtubePlaylist(address) != null) suggestPlaylistCover(ref, added);
                       Navigator.pop(context);
                     },
                     child: Text(l10n.get('addToLibrary')),

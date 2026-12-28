@@ -27,7 +27,7 @@ class HalaqaPerson {
 /// man; anyone else is drawn as a man. [seed] varies the clothes.
 (FigureStyle, CoachLook) figureOfAvatar(String avatar, int seed) {
   final person = seed.abs() % CoachLook.people;
-  const women = {'🧕', '👩', '👵', '👱‍♀️', '👩‍🦱', '👩‍🦰', '🙋‍♀️'};
+  const women = {'🧕', '👩', '👵'};
   const kids = {'👦', '👧', '🧒', '👶'};
   if (kids.contains(avatar)) return (FigureStyle.kid, CoachLook(person: person, age: CoachAge.kid));
   if (women.contains(avatar)) return (FigureStyle.woman, CoachLook(person: person, age: avatar == '👵' ? CoachAge.elder : CoachAge.young));

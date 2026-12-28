@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'synced_doc.dart';
 
 /// What kind of learning item it is; decides the unit and the illustration.
-enum LibType { book, course, series, podcast, video }
+enum LibType { book, course, series, podcast, video, playlist }
 
 extension LibTypeX on LibType {
   /// l10n key of the unit ("pages", "lessons", "episodes").
@@ -13,6 +13,7 @@ extension LibTypeX on LibType {
         LibType.series => 'unitEpisodes',
         LibType.podcast => 'unitEpisodes',
         LibType.video => 'unitVideos',
+        LibType.playlist => 'unitVideos',
       };
   String get labelKey => 'lib_$name';
 }
@@ -30,6 +31,10 @@ class LibItem {
   final Map<String, int> log; // dayKey → units done that day
   final String url; // optional link (course page, playlist, PDF…)
 
+  /// Its cover: a photo kept on the phone ("photo:<name>"), or a picture's
+  /// https address found for it; empty draws one.
+  final String cover;
+
   const LibItem({
     required this.id,
     required this.type,
@@ -41,6 +46,7 @@ class LibItem {
     this.finishedAt,
     this.log = const {},
     this.url = '',
+    this.cover = '',
   });
 
   int get done => log.values.fold(0, (a, b) => a + b).clamp(0, total);
@@ -66,6 +72,7 @@ class LibItem {
     bool clearFinished = false,
     Map<String, int>? log,
     String? url,
+    String? cover,
   }) =>
       LibItem(
         id: id,
@@ -78,6 +85,7 @@ class LibItem {
         finishedAt: clearFinished ? null : (finishedAt ?? this.finishedAt),
         log: log ?? this.log,
         url: url ?? this.url,
+        cover: cover ?? this.cover,
       );
 
   Map<String, dynamic> toJson() => {
@@ -91,6 +99,7 @@ class LibItem {
         if (finishedAt != null) 'finishedAt': finishedAt!.toIso8601String(),
         'log': log,
         if (url.isNotEmpty) 'url': url,
+        if (cover.isNotEmpty) 'cover': cover,
       };
 
   static LibItem fromJson(Map<String, dynamic> j) => LibItem(
@@ -104,6 +113,7 @@ class LibItem {
         finishedAt: DateTime.tryParse(j['finishedAt'] as String? ?? ''),
         log: (j['log'] as Map? ?? const {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
         url: j['url'] as String? ?? '',
+        cover: j['cover'] as String? ?? '',
       );
 }
 
