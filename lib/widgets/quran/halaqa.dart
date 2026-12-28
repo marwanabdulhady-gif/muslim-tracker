@@ -18,7 +18,11 @@ const _you = Color(0xFF4F8F6E), _ink = Color(0xFF5A4632), _rug = Color(0xFFE9D9B
 class HalaqaPainter extends CustomPainter {
   final int others;
   final double breathe; // 0 to 1, a slow rise and fall of the readers
-  const HalaqaPainter(this.others, {this.breathe = 0});
+  /// Those reading elsewhere. When nobody else is on your page, the empty
+  /// cushions are left out and these show as small lights round the rug's
+  /// edge, so sitting alone at night never looks like an empty room.
+  final int elsewhere;
+  const HalaqaPainter(this.others, {this.breathe = 0, this.elsewhere = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -45,6 +49,19 @@ class HalaqaPainter extends CustomPainter {
     canvas.drawLine(Offset(c.dx, c.dy - r * 0.15), Offset(c.dx, c.dy - r * 0.02), strokeP(const Color(0xFF4F8F6E), r * 0.02));
 
     final sat = math.min(others, _seats - 1);
+    final alone = others == 0 && elsewhere > 0;
+    if (alone) {
+      final lights = math.min(elsewhere, 24);
+      for (var i = 0; i < lights; i++) {
+        // spread evenly round the rug, each glowing in its own time
+        // round the rug, leaving clear the bottom, where you sit
+        final a = math.pi / 2 + 0.7 + (i + 0.5) * (2 * math.pi - 1.4) / lights;
+        final at = c + Offset(math.cos(a), math.sin(a)) * r * 0.76;
+        final glow = 0.5 + 0.5 * math.sin((breathe + i / lights) * 2 * math.pi);
+        canvas.drawCircle(at, r * 0.075, fillP(const Color(0xFFF2C66D).withValues(alpha: 0.3 * glow)));
+        canvas.drawCircle(at, r * 0.03, fillP(const Color(0xFFE0A93E).withValues(alpha: 0.6 + 0.35 * glow)));
+      }
+    }
     // seats go round from yours, at the bottom, both ways, so a few fill the
     // circle evenly about you
     for (var i = 0; i < _seats; i++) {
@@ -52,6 +69,7 @@ class HalaqaPainter extends CustomPainter {
       final at = c + Offset(math.cos(a), math.sin(a)) * r * 0.64;
       final order = i == 0 ? 0 : (i <= _seats / 2 ? i * 2 - 1 : (_seats - i) * 2);
       final taken = i == 0 || order <= sat;
+      if (alone && i != 0) continue;
       canvas.drawOval(Rect.fromCenter(center: at, width: r * 0.3, height: r * 0.26), fillP(i == 0 ? const Color(0xFFCFE3D4) : const Color(0xFFE7C6A0)));
       canvas.drawOval(Rect.fromCenter(center: at, width: r * 0.3, height: r * 0.26), strokeP(_ink.withValues(alpha: 0.3), r * 0.015));
       if (!taken) continue;
@@ -101,7 +119,7 @@ class HalaqaBadge extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => showHalaqa(context),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox.square(dimension: 52, child: CustomPaint(painter: HalaqaPainter(count.here))),
+          SizedBox.square(dimension: 52, child: CustomPaint(painter: HalaqaPainter(count.here, elsewhere: count.everywhere))),
           const SizedBox(width: 6),
           Text(count.here == 0 ? l10n.get('halaqaShort0') : l10n.fmt('halaqaShort', {'n': arabicOr(l10n, count.here)}),
               style: context.text.labelLarge?.copyWith(color: const Color(0xFF3B2A22))),
@@ -150,13 +168,13 @@ class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> with SingleTickerPro
           const SizedBox(height: 14),
           SizedBox.square(
             dimension: 210,
-            child: AnimatedBuilder(animation: _breath, builder: (context, _) => CustomPaint(painter: HalaqaPainter(count.here, breathe: _breath.value))),
+            child: AnimatedBuilder(animation: _breath, builder: (context, _) => CustomPaint(painter: HalaqaPainter(count.here, breathe: _breath.value, elsewhere: count.everywhere))),
           ),
           const SizedBox(height: 14),
           Text(count.here == 0 ? l10n.get('halaqaHere0') : l10n.fmt('halaqaHere', {'n': arabicOr(l10n, count.here)}),
               textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),
           const SizedBox(height: 4),
-          Text(l10n.fmt('halaqaWorld', {'n': arabicOr(l10n, count.everywhere)}), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.muted)),
+          Text(l10n.fmt(count.here == 0 && count.everywhere > 0 ? 'halaqaWorldLights' : 'halaqaWorld', {'n': arabicOr(l10n, count.everywhere)}), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.muted)),
           const SizedBox(height: 12),
           Text(l10n.get('halaqaQuiet'), textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
           const SizedBox(height: 8),

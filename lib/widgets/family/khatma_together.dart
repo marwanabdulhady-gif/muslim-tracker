@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/family/family.dart';
@@ -11,7 +12,8 @@ import '../journal/doodle_icons.dart' show EmojiGlyph;
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
-import 'family_widgets.dart' show circleOf, familyColor;
+import 'family_widgets.dart' show circleOf, circleWord, familyColor;
+import 'khatma_circle.dart';
 
 const _read = Color(0xFF4F8F6E);
 
@@ -20,7 +22,10 @@ const _read = Color(0xFF4F8F6E);
 class KhatmaTogether extends ConsumerStatefulWidget {
   final String kind;
   final FamilyState state;
-  const KhatmaTogether({super.key, required this.kind, required this.state});
+  /// Everyone on the rug round the mushaf. Left out where the members already
+  /// show just above, as on the family page.
+  final bool circle;
+  const KhatmaTogether({super.key, required this.kind, required this.state, this.circle = true});
 
   @override
   ConsumerState<KhatmaTogether> createState() => _KhatmaTogetherState();
@@ -28,6 +33,7 @@ class KhatmaTogether extends ConsumerStatefulWidget {
 
 class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
   bool _fresh = false; // a new khatma asked for, before its first part is taken
+  bool? _parts; // the thirty parts shown: open by default while you have none
 
   String _n(AppLocalizations l10n, int n) => l10n.isRtl ? arabicDigits(n) : '$n';
 
@@ -68,6 +74,20 @@ class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
           ]),
         ),
       ] else ...[
+        // the circle itself: everyone on the rug round the mushaf
+        if (widget.circle) Center(child: KhatmaCircle(state: s, onInvite: () => _invite(context, l10n))),
+        if (widget.circle) ...[
+        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _parts = !(_parts ?? s.khatma.takenBy(me ?? '').isEmpty)),
+            icon: Icon((_parts ?? s.khatma.takenBy(me ?? '').isEmpty) ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: p.muted),
+            label: Text(l10n.get('khatmaAllParts'), style: context.text.labelLarge?.copyWith(color: p.ink)),
+          ),
+        ),
+        ],
+        if (!widget.circle || (_parts ?? s.khatma.takenBy(me ?? '').isEmpty)) ...[
         Text(l10n.get('khatmaHint'), style: context.text.labelMedium?.copyWith(color: p.muted)),
         const SizedBox(height: 8),
         GridView.count(
@@ -81,6 +101,7 @@ class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
             for (var juz = 1; juz <= 30; juz++) _part(context, l10n, blank ? null : k.of(juz), juz, me),
           ],
         ),
+        ],
       ],
     ]);
   }
@@ -127,6 +148,35 @@ class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
     if (err != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get(err.contains('duplicate') || err.contains('taken') ? 'khatmaTaken' : 'familyOffline'))));
     }
+  }
+
+  // a free place on the rug: the code to send, and a way to copy it
+  Future<void> _invite(BuildContext context, AppLocalizations l10n) {
+    final code = widget.state.family?.code ?? '';
+    return showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.get('khatmaInviteTitle'), textAlign: TextAlign.center),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(circleWord(l10n, widget.kind, 'familyInviteHint'), textAlign: TextAlign.center, style: c.text.bodyMedium?.copyWith(color: c.palette.muted, height: 1.5)),
+          const SizedBox(height: 12),
+          Text(code, style: c.text.headlineSmall?.copyWith(color: familyColor, fontWeight: FontWeight.w800, letterSpacing: 3)),
+        ]),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: familyColor),
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: Text(l10n.get('khatmaInviteCopy')),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code));
+              Navigator.pop(c);
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(circleWord(l10n, widget.kind, 'familyCodeCopied').replaceAll('{code}', code))));
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   void _theirs(BuildContext context, AppLocalizations l10n, KhatmaPart part) => ScaffoldMessenger.of(context)

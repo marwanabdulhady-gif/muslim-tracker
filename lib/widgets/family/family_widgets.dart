@@ -272,7 +272,7 @@ class _FamilyBody extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 18),
-        KhatmaTogether(kind: kind, state: state),
+        KhatmaTogether(kind: kind, state: state, circle: false),
         if (state.inbox.isNotEmpty) ...[
           const SizedBox(height: 16),
           Row(children: [

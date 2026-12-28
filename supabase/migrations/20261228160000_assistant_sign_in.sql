@@ -188,21 +188,7 @@ begin
 end;
 $$;
 
-create or replace function public.assistant_days(p_token text, p_from date, p_to date)
-returns jsonb
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  link public.assistant_links;
-begin
-  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 92 then
-    raise exception 'bad range';
-  end if;
-  link := public.assistant_use(p_token);
-  if not link.parts && array['worship', 'tasks', 'body'] then raise exception 'part closed'; end if;
-  return public.assistant_days_of(link.user_id, link.parts, p_from, p_to);
-end;
-$$;
+-- The link's own assistant_days and assistant_spending stay as they are.
 
 -- One month's spending for one person, as totals; notes and shop names stay out.
 create or replace function public.assistant_spending_of(p_user uuid, p_month date)
@@ -242,20 +228,6 @@ begin
       'monthly_budget', nullif(coalesce((doc ->> 'monthlyBudget')::numeric, 0), 0)
     )
   );
-end;
-$$;
-
-create or replace function public.assistant_spending(p_token text, p_month date)
-returns jsonb
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  link public.assistant_links;
-begin
-  if p_month is null then raise exception 'bad range'; end if;
-  link := public.assistant_use(p_token);
-  if not 'money' = any(link.parts) then raise exception 'part closed'; end if;
-  return public.assistant_spending_of(link.user_id, p_month);
 end;
 $$;
 
