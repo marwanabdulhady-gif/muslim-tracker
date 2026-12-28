@@ -404,11 +404,12 @@ void main() {
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;
-      final next = ((jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>()
-            ..sort((a, b) => _nextOf(a, now).compareTo(_nextOf(b, now))))
-          .first;
+      final asks = (jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>();
+      final soonest = asks.map((a) => _nextOf(a, now)).reduce((a, b) => a < b ? a : b);
+      // two asks can fall due at the same moment: either may be drawn first
+      final next = {for (final a in asks) if (_nextOf(a, now) == soonest) 'ask_${a['key']}_0'};
       await drawn(tester, () => art.isNotEmpty);
-      expect(art.first['name'], 'ask_${next['key']}_0');
+      expect(next, contains(art.first['name']));
       await tester.runAsync(FloatingCoach.turnOff);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
