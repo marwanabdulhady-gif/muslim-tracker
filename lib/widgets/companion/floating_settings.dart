@@ -9,6 +9,7 @@ import '../../theme/app_palette.dart';
 import '../ui/cards.dart';
 import '../ui/paper_button.dart';
 import 'floating_pictures.dart';
+import 'floating_questions.dart' show updateFloatingAsks;
 
 /// Settings: the coach over other apps. Off until turned on here and allowed
 /// in the phone's settings.
@@ -117,6 +118,19 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
             onTap: () {
               final prefs = ref.read(companionPrefsProvider);
               ref.read(companionPrefsProvider.notifier).set(prefs.copyWith(asks: !prefs.asks));
+            },
+          ),
+        if (_on && ref.watch(companionPrefsProvider).asks)
+          CheckRow(
+            label: l10n.get('floatWordless'),
+            subtitle: l10n.get('floatWordlessSub'),
+            color: p.pen,
+            checked: Hive.box('settings').get('floatingWordless') == true,
+            onTap: () {
+              final box = Hive.box('settings');
+              box.put('floatingWordless', box.get('floatingWordless') != true);
+              setState(() {});
+              updateFloatingAsks(ref);
             },
           ),
         if (_on && (ref.watch(prayerRestProvider)?.covers(DateTime.now()) ?? false))

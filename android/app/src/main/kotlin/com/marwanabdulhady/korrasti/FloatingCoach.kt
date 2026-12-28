@@ -461,7 +461,7 @@ class FloatingCoachService : Service() {
     }
 
     /** Asks beside the coach, without covering or stopping what the user is doing. */
-    private fun askNow() {
+    private fun askNow(force: Boolean = false) {
         FloatingAsks.setAlarm(this)
         if (appInFront || card != null || question != null || orb == null) return
         if (!(getSystemService(POWER_SERVICE) as PowerManager).isInteractive ||
@@ -476,7 +476,17 @@ class FloatingCoachService : Service() {
             return
         }
         if (keysTop > 0) return // asks when the keyboard goes
-        val now = FloatingAsks.due(this) ?: return
+        val now = (if (force) FloatingAsks.open(this).firstOrNull() else FloatingAsks.due(this)) ?: return
+        if (!force && FloatingAsks.wordless(this)) {
+            // Nothing written where others may see: it steps out with its card, and waits for a tap.
+            comeOut()
+            showSign()
+            orb?.actor?.play("come", 2)
+            FloatingAsks.asked(this, now)
+            FloatingAsks.removeNotice(this)
+            rested()
+            return
+        }
         if (full) {
             // Only a prayer whose time is nearly over looks in on a video.
             if (FloatingMoment.isUrgent(this, now)) return peek()
@@ -953,10 +963,20 @@ class FloatingCoachService : Service() {
         orb?.actor?.play("water")
     }
 
-    /** Held down: what it can do with the user wherever they are. */
+    /** A tap: what waits is asked now, with its answers; with nothing waiting, three things for now. */
+    private fun onTap() {
+        if (FloatingAsks.isQuiet(this)) return offerQuiet()
+        if (question == null && FloatingAsks.open(this).isNotEmpty()) {
+            askNow(force = true)
+            if (question != null) return
+        }
+        offerMenu()
+    }
+
+    /** Three things it can do with the user wherever they are, and the way to the day. */
     private fun offerMenu() {
         if (FloatingAsks.isQuiet(this)) return offerQuiet()
-        val things = listOfNotNull("calm", "tasbih", "water".takeIf { mayDrink() }, "talk")
+        val things = listOfNotNull("calm", "tasbih", "water".takeIf { mayDrink() }, "talk").take(3)
         val shown = showPaper(20_000) { note ->
             note.addText(FloatingMoment.say(this, "say_menu"))
             note.addView(
@@ -984,7 +1004,7 @@ class FloatingCoachService : Service() {
                 },
                 wide(),
             )
-            note.addView(row().apply { addButton(FloatingCoach.picture(context, "leave_me"), FloatingCoach.word(context, "leave_me")) { offerQuiet(note) } }, wide())
+            note.addView(row().apply { addButton(FloatingCoach.picture(context, "more"), FloatingCoach.word(context, "more")) { closeQuestion(quickly = true); main.postDelayed({ openCard() }, slow(260)) } }, wide())
         }
         if (shown) orb?.actor?.play("wave")
     }
@@ -1287,9 +1307,10 @@ class FloatingCoachService : Service() {
         }
         val view = Body(this, dp(62), dp(94), dp(27)).apply {
             contentDescription = FloatingCoach.word(this@FloatingCoachService, "orbLabel")
-            setOnClickListener { openCard() }
+            setOnClickListener { onTap() }
+            // Held down: «leave me», for an hour, until the next prayer or until fajr.
             setOnLongClickListener {
-                offerMenu()
+                offerQuiet()
                 true
             }
             // It rests on the edge, where a swipe would otherwise mean "back".
@@ -1525,7 +1546,7 @@ class FloatingCoachService : Service() {
 
     /** Where it stands: all of it, or [peeking] from behind the edge. */
     private fun edge(left: Boolean, peeking: Boolean): Int {
-        val seen = if (peeking) dp(46) else orbWide - dp(4)
+        val seen = if (peeking) dp(48) else orbWide - dp(4)
         return if (left) seen - orbWide else resources.displayMetrics.widthPixels - seen
     }
 
@@ -1538,7 +1559,8 @@ class FloatingCoachService : Service() {
     private fun home() = inside((FloatingCoach.prefs(this).getFloat("height", 0.35f) * resources.displayMetrics.heightPixels).roundToInt())
 
     private fun inside(y: Int): Int {
-        val floor = if (keysTop > 0) keysTop - dp(84) else resources.displayMetrics.heightPixels
+        // Clear of the bar at the bottom, where most apps keep their send button.
+        val floor = if (keysTop > 0) keysTop - dp(84) else resources.displayMetrics.heightPixels - dp(96)
         return y.coerceIn(dp(40), (floor - orbHigh - dp(24)).coerceAtLeast(dp(40)))
     }
 
@@ -1606,7 +1628,9 @@ class FloatingCoachService : Service() {
         }
         showQuiet() // it may have just ended
         val moment = FloatingMoment.now(this)
-        val name = moment.acts.random()
+        // Half behind the edge it keeps still, so it is calm to see and costs no battery:
+        // only now and then a breath. It steps out only when it has something.
+        val name = if (moment.out) moment.acts.random() else "calm"
         act(name)
         // Sitting with nothing to do, it hums to itself now and then.
         if (moment.id in listOf("idle", "rest", "light", "all") && name in listOf("calm", "tea", "read", "stretch", "watch", "rest")) hum.maybe()
@@ -1614,8 +1638,8 @@ class FloatingCoachService : Service() {
             // Its lantern flickers.
             body.sign.animate().alpha(0.35f).setDuration(300).withEndAction { body.sign.animate().alpha(1f).setDuration(300).start() }.start()
         }
-        // Praying takes its time.
-        liveIn(if (name == "pray") 2 * LIFE else LIFE)
+        // Praying takes its time; resting, it waits long between breaths.
+        liveIn(if (name == "pray") 2 * LIFE else if (moment.out) LIFE else 4 * LIFE)
     }
 
     private fun add(view: View, at: WindowManager.LayoutParams): Boolean = try {
@@ -1743,6 +1767,14 @@ class FloatingCoachService : Service() {
                         caught != null -> {
                             removeTarget()
                             // Home first, then to sleep.
+                            place(at)
+                            windows.updateViewLayout(v, at)
+                            view.actor.animate().rotation(0f).setDuration(200).start()
+                            sleep()
+                        }
+                        // Thrown down: asleep at its edge until the next prayer.
+                        vy > dp(1600) && vy > abs(vx) * 1.5f -> {
+                            removeTarget()
                             place(at)
                             windows.updateViewLayout(v, at)
                             view.actor.animate().rotation(0f).setDuration(200).start()

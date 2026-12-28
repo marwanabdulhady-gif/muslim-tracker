@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/heart.dart';
@@ -82,6 +83,8 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     ],
     // After a low mood it stays gentle, however long it waits.
     gentle: moodScore(ref.read(heartProvider).lastMood(dayKey(now)) ?? '') == 1,
+    // Nothing written over other apps, for whoever sits beside them: a tap shows the words.
+    wordless: Hive.box('settings').get('floatingWordless') == true,
     rest: her ? [for (final k in _restWords) l10n.get(k)] : const [],
     // A sound when the phone isn't in use, for those who asked for reminders.
     notices: ref.read(remindersProvider).prayers || ref.read(remindersProvider).companion,

@@ -53,6 +53,7 @@ object FloatingAsks {
     const val OPEN_AZKAR = "floating_azkar"
     private const val CHANNEL = "floating_asks"
     private const val NOTE_ID = 7302
+    private const val SPEAKS_EVERY = 3 * 3_600_000L // outside the prayers
 
     private fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("floating_asks", Context.MODE_PRIVATE)
 
@@ -85,15 +86,17 @@ object FloatingAsks {
     fun due(context: Context): Ask? {
         settle(context)
         if (isQuiet(context) || isPraying(context) && open(context).none { FloatingMoment.isEnding(it) }) return null
-        return open(context).firstOrNull { isDue(it, map(context, "asked"), map(context, "soon")) }
+        return open(context).firstOrNull { isDue(context, it, map(context, "asked"), map(context, "soon")) }
     }
 
-    private fun isDue(ask: Ask, asked: JSONObject, soon: JSONObject): Boolean {
+    private fun isDue(context: Context, ask: Ask, asked: JSONObject, soon: JSONObject): Boolean {
         val now = System.currentTimeMillis()
         val last = asked.optLong(ask.id, 0)
         // "In 5 minutes" is that, whatever the plan says.
         val promised = soon.optLong(ask.id, 0)
         if (promised > last) return promised <= now
+        // Outside the prayers it speaks once in 3 hours at most.
+        if (ask.about != "prayer" && ask.about != "late" && now - prefs(context).getLong("spoke", 0) < SPEAKS_EVERY) return false
         // Once when the prayer is called.
         if (FloatingMoment.isFresh(ask) && last < ask.from) return true
         // "Not yet" a moment before the next round shouldn't be asked again at once.
@@ -150,6 +153,7 @@ object FloatingAsks {
         // The call to prayer is an invitation; asking begins after it.
         val again = now - map(context, "asked").optLong(ask.id, 0) > 10 * 60_000 && !FloatingMoment.isFresh(ask)
         put(context, "asked", ask.id, now)
+        if (ask.about != "prayer" && ask.about != "late") prefs(context).edit().putLong("spoke", now).apply()
         // "Not yet" to a question that just came up is still the same time.
         if (!again) return
         put(context, "rounds", ask.id, rounds(context, ask) + 1)
@@ -281,6 +285,9 @@ object FloatingAsks {
 
     // ------------------------------------------------------------ left alone
 
+    /** Nothing written over other apps: the coach steps out with its card, and a tap shows the words. */
+    fun wordless(context: Context) = prefs(context).getBoolean("wordless", false)
+
     /** The user asked for some quiet: the coach sleeps at its edge and asks nothing until then. */
     fun isQuiet(context: Context) = quietUntil(context) > System.currentTimeMillis()
 
@@ -404,7 +411,7 @@ object FloatingAsks {
     fun save(context: Context, args: Map<*, *>?) {
         settle(context)
         val before = plan(context).filter { it.about == "prayer" && it.until > System.currentTimeMillis() && it.times.first() <= System.currentTimeMillis() }
-        val edit = prefs(context).edit().putBoolean("gentle", args?.get("gentle") == true)
+        val edit = prefs(context).edit().putBoolean("gentle", args?.get("gentle") == true).putBoolean("wordless", args?.get("wordless") == true)
             .putString("rest", args?.get("rest") as? String)
         edit.putString("asks", args?.get("asks") as? String ?: "[]").putBoolean("notices", args?.get("notices") == true).apply()
         // What was asked about old days isn't needed any more.
@@ -469,7 +476,7 @@ object FloatingAsks {
     fun notice(context: Context) {
         if (!prefs(context).getBoolean("notices", false) || isQuiet(context)) return
         val noted = map(context, "noted")
-        val ask = open(context).firstOrNull { isDue(it, map(context, "asked"), map(context, "soon")) && isDue(it, noted, map(context, "soon")) && !FloatingMoment.isFresh(it) } ?: return
+        val ask = open(context).firstOrNull { isDue(context, it, map(context, "asked"), map(context, "soon")) && isDue(context, it, noted, map(context, "soon")) && !FloatingMoment.isFresh(it) } ?: return
         prefs(context).edit().putString("noted", JSONObject().put(ask.id, System.currentTimeMillis()).toString()).apply()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
