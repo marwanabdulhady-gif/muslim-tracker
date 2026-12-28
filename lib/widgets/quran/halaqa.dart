@@ -2,13 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../data/halaqa.dart';
 import '../../data/quran/quran_text.dart' show arabicDigits;
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_palette.dart';
 import '../illustrations/base.dart' show fillP, strokeP;
-import 'rug_scene.dart';
+import 'halaqa_room.dart';
+import '../../logic/prayer_schedule.dart' show timeProvider;
 
 const _seats = 12;
 const _you = Color(0xFF4F8F6E), _ink = Color(0xFF5A4632), _rug = Color(0xFFE9D9B8);
@@ -160,7 +162,7 @@ class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(l10n.get('halaqaTitle'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
           const SizedBox(height: 14),
-          HalaqaScene(here: count.here, elsewhere: count.everywhere, width: math.min(MediaQuery.sizeOf(context).width - 40, 340)),
+          HalaqaWorldScene(here: count.here, elsewhere: count.everywhere, countries: count.countries, mine: Hive.box('settings').get('halaqaCountry') as String?, width: math.min(MediaQuery.sizeOf(context).width - 40, 360), hour: ref.watch(timeProvider).hour),
           const SizedBox(height: 14),
           Text(count.here == 0 ? l10n.get('halaqaHere0') : count.here <= 2 ? l10n.get('halaqaHere${count.here}') : l10n.fmt('halaqaHere', {'n': arabicOr(l10n, count.here)}),
               textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),

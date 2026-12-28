@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,8 @@ import '../../logic/coach_look.dart';
 import '../illustrations/figures.dart';
 import '../illustrations/room.dart';
 import '../sky/page_scene.dart' show CoachWhole, RoomStill;
+import '../sky/sky_strip.dart' show coachFigure;
+import 'flags.dart';
 
 /// Someone sitting in the halaqa, drawn like the room's own coach: no face,
 /// their own clothes, reading.
@@ -14,7 +18,9 @@ class HalaqaPerson {
   final CoachLook look;
   final bool you, lit; // lit: reading a part right now
   final Widget? label; // name and part, on a paper label under them
-  const HalaqaPerson({required this.style, required this.look, this.you = false, this.lit = false, this.label});
+  final String? country; // the flag they chose to show, if any
+  final double? walking; // 0 to 1 while still walking in to their place
+  const HalaqaPerson({required this.style, required this.look, this.you = false, this.lit = false, this.label, this.country, this.walking});
 }
 
 /// Who an avatar stands for, as far as it says: a woman, a child or an older
@@ -38,7 +44,10 @@ class HalaqaRoomScene extends ConsumerWidget {
   final double width;
   final void Function(int place)? onEmpty;
   final String? emptyLabel; // read out for a free place
-  const HalaqaRoomScene({super.key, required this.people, required this.places, required this.width, this.onEmpty, this.emptyLabel});
+  final int hour; // the room's light: afternoon, or the small hours
+  final int lights; // those reading elsewhere, as small lights round the rug
+  final double breathe; // 0 to 1, for the lights and the flags
+  const HalaqaRoomScene({super.key, required this.people, required this.places, required this.width, this.onEmpty, this.emptyLabel, this.hour = 16, this.lights = 0, this.breathe = 0});
 
   /// The part of the room shown: the floor round the rug, with the window and
   /// lanterns above it.
@@ -80,20 +89,37 @@ class HalaqaRoomScene extends ConsumerWidget {
               child: SizedBox.fromSize(
                 size: roomSize,
                 child: Stack(clipBehavior: Clip.none, children: [
-                  Positioned.fill(child: RoomStill(scale: (k * dots).clamp(1.0, 5.0), painter: RoomPainter(around: around, hour: 16, minute: 30, reading: 1, halaqa: true))),
+                  Positioned.fill(child: RoomStill(scale: (k * dots).clamp(1.0, 5.0), painter: RoomPainter(around: around, hour: hour, minute: 30, reading: 1, halaqa: true))),
                   Positioned.fill(child: CustomPaint(painter: RoomLifePainter(around: around, lanterns: List.filled(5, true), frame: 12, sheep: false))),
-                  Positioned.fill(child: CustomPaint(painter: HalaqaRugPainter(look: around.look, taken: taken, lit: lit))),
+                  Positioned.fill(child: CustomPaint(painter: HalaqaRugPainter(look: around.look, taken: taken, lit: lit, lights: lights, glow: breathe))),
                   for (final i in drawOrder)
                     if (at[i] case final who?)
                       () {
                         // a child is drawn smaller than the grown-ups round them
                         final size = who.style == FigureStyle.kid ? figure * 0.76 : figure;
+                        final seat = halaqaSeat(i, n);
+                        final w = who.walking;
+                        if (w != null && w < 1) {
+                          // still walking in from the room's edge
+                          final mid = roomAt(halaqaMid.x, halaqaMid.y);
+                          final out = seat - mid;
+                          final from = seat + out / out.distance * 70;
+                          final at = Offset.lerp(from, seat, Curves.easeInOut.transform(w))!;
+                          return Positioned(
+                            left: at.dx - size / 2,
+                            top: at.dy - size * 0.95,
+                            child: CoachWhole(key: const ValueKey('walks'), style: who.style, look: who.look, mood: CoachMood.walk, size: size, room: true),
+                          );
+                        }
                         return Positioned(
-                          left: halaqaSeat(i, n).dx - size / 2,
-                          top: halaqaSeat(i, n).dy - size * 0.86,
+                          left: seat.dx - size / 2,
+                          top: seat.dy - size * 0.86,
                           child: CoachWhole(style: who.style, look: who.look, mood: CoachMood.read, size: size, sits: true, room: true),
                         );
                       }(),
+                  // the small hours: the room goes blue, and the lantern over the
+                  // rug keeps the circle warm
+                  if (hour >= 20 || hour < 5) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NightPainter(breathe)))),
                 ]),
               ),
             ),
@@ -125,6 +151,14 @@ class HalaqaRoomScene extends ConsumerWidget {
                   ),
                 ),
               ),
+          // the flag each one chose, planted by their cushion
+          for (var i = 0; i < n; i++)
+            if (at[i] case final who? when who.country != null && (who.walking ?? 1) >= 1)
+              Positioned(
+                left: screen(halaqaSeat(i, n)).dx + 15 * k,
+                top: screen(halaqaSeat(i, n)).dy - 20 * k,
+                child: IgnorePointer(child: HandFlag(who.country!, size: 11 * k, wave: breathe + i / n)),
+              ),
           // a quiet word on each free cushion
           for (var i = 0; i < n; i++)
             if (!taken[i] && emptyLabel != null)
@@ -146,4 +180,92 @@ class HalaqaRoomScene extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The world halaqa in the room: you at the front, those on your page round
+/// you, each with the flag they chose, and each newcomer walking in to sit
+/// down. Alone, there are no empty cushions: those reading elsewhere glow as
+/// small lights round the rug.
+class HalaqaWorldScene extends ConsumerStatefulWidget {
+  final int here, elsewhere;
+  final List<String> countries; // of those on your page, as they chose to show
+  final String? mine;
+  final double width;
+  final int? hour; // left out, the room keeps its afternoon light
+  const HalaqaWorldScene({super.key, required this.here, this.elsewhere = 0, this.countries = const [], this.mine, required this.width, this.hour});
+
+  @override
+  ConsumerState<HalaqaWorldScene> createState() => _HalaqaWorldSceneState();
+}
+
+class _HalaqaWorldSceneState extends ConsumerState<HalaqaWorldScene> with TickerProviderStateMixin {
+  late final _breath = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  late final _arrive = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200), value: 1);
+  int _from = 0; // readers already seated when the newest began walking in
+
+  @override
+  void didUpdateWidget(HalaqaWorldScene old) {
+    super.didUpdateWidget(old);
+    if (widget.here > old.here) {
+      _from = old.here;
+      _arrive.forward(from: 0);
+    } else if (widget.here < old.here) {
+      _from = widget.here;
+    }
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    _arrive.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final others = widget.here;
+    final alone = others == 0;
+    final places = alone ? 1 : (others + 1).clamp(8, 12);
+    final me = coachFigure(ref);
+    return AnimatedBuilder(
+      animation: Listenable.merge([_breath, _arrive]),
+      builder: (context, _) => HalaqaRoomScene(
+        width: widget.width,
+        places: places,
+        hour: widget.hour ?? 16,
+        lights: alone ? widget.elsewhere : 0,
+        breathe: _breath.value,
+        people: [
+          HalaqaPerson(style: me, look: CoachLook(age: me == FigureStyle.kid ? CoachAge.kid : CoachAge.grown), you: true, country: widget.mine),
+          for (var k = 1; k <= others && k < places; k++)
+            HalaqaPerson(
+              style: k % 3 == 1 ? FigureStyle.woman : FigureStyle.man,
+              look: CoachLook(person: (k * 3) % CoachLook.people, age: k % 4 == 3 ? CoachAge.elder : CoachAge.grown, beard: k.isEven ? CoachBeard.full : CoachBeard.light),
+              country: k - 1 < widget.countries.length ? widget.countries[k - 1] : null,
+              walking: k > _from ? _arrive.value : null,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NightPainter extends CustomPainter {
+  final double breathe;
+  const _NightPainter(this.breathe);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()
+      ..blendMode = BlendMode.multiply
+      ..color = const Color(0xFF8E92C4));
+    final mid = roomAt(halaqaMid.x, halaqaMid.y) - const Offset(0, 14);
+    final g = 0.9 + 0.1 * math.sin(breathe * 2 * math.pi);
+    canvas.drawCircle(mid, 120, Paint()
+      ..blendMode = BlendMode.screen
+      ..shader = RadialGradient(colors: [const Color(0xFFFFC65A).withValues(alpha: 0.55 * g), const Color(0x00FFC65A)]).createShader(Rect.fromCircle(center: mid, radius: 120)));
+  }
+
+  @override
+  bool shouldRepaint(_NightPainter old) => old.breathe != breathe;
 }

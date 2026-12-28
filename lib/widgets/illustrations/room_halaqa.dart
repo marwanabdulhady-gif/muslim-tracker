@@ -16,7 +16,9 @@ Offset halaqaSeat(int i, int n) {
 class HalaqaRugPainter extends CustomPainter {
   final RoomLook look;
   final List<bool> taken, lit; // one for each place
-  const HalaqaRugPainter({required this.look, required this.taken, this.lit = const []});
+  final int lights; // those reading elsewhere: small lights round the rug
+  final double glow; // 0 to 1, how the lights breathe
+  const HalaqaRugPainter({required this.look, required this.taken, this.lit = const [], this.lights = 0, this.glow = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -52,6 +54,18 @@ class HalaqaRugPainter extends CustomPainter {
     for (var k = 0; k < 10; k++) {
       final a = k * 2 * math.pi / 10 + 0.3;
       c.drawCircle(mid + Offset(math.cos(a) * 1.8 * 24, math.sin(a) * 1.8 * 12.3), 1.8, fillP(_gold));
+    }
+    // a small light round the rug for each one reading somewhere else,
+    // leaving the front clear
+    final shown = math.min(lights, 16);
+    for (var i = 0; i < shown; i++) {
+      final a = math.pi / 4 + 0.75 + (i + 0.5) * (2 * math.pi - 1.5) / shown;
+      final p = roomAt(halaqaMid.x + math.cos(a) * (_rugR + 0.5), halaqaMid.y + math.sin(a) * (_rugR + 0.5)) - const Offset(0, 6);
+      final g = 0.55 + 0.45 * math.sin((glow + i / 5) * 2 * math.pi);
+      canvas.drawCircle(p, 7, Paint()
+        ..color = const Color(0xFFF6D58A).withValues(alpha: 0.5 * g)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawCircle(p, 2.2, Paint()..color = const Color(0xFFF2C66D).withValues(alpha: 0.75 + 0.25 * g));
     }
     // a cushion at each place: quieter where nobody sits yet
     final n = taken.length;
@@ -92,6 +106,6 @@ class HalaqaRugPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(HalaqaRugPainter old) => old.look != look || old.taken.length != taken.length || !_same(old.taken, taken) || !_same(old.lit, lit);
+  bool shouldRepaint(HalaqaRugPainter old) => old.lights != lights || old.glow != glow || old.look != look || old.taken.length != taken.length || !_same(old.taken, taken) || !_same(old.lit, lit);
   static bool _same(List<bool> a, List<bool> b) => a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
 }

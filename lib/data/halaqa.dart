@@ -11,7 +11,9 @@ import 'docs/synced_doc.dart' show authUserIdProvider;
 class HalaqaCount {
   final int here; // others on the same page
   final int everywhere; // others reading anywhere
-  const HalaqaCount({this.here = 0, this.everywhere = 0});
+  /// The flags of those on your page who chose to show one, no names.
+  final List<String> countries;
+  const HalaqaCount({this.here = 0, this.everywhere = 0, this.countries = const []});
 }
 
 /// Where the halaqa is kept. Supabase in the app; in memory for tests.
@@ -46,13 +48,14 @@ class SupabaseHalaqa implements HalaqaBackend {
 class MemoryHalaqa implements HalaqaBackend {
   final Map<int, int> readers; // page → others there
   int? at;
-  MemoryHalaqa([this.readers = const {}]);
+  final Map<int, List<String>> flags; // page → the flags shown there
+  MemoryHalaqa([this.readers = const {}, this.flags = const {}]);
   @override
   bool get signedIn => true;
   @override
   Future<HalaqaCount> here(int page) async {
     at = page;
-    return HalaqaCount(here: readers[page] ?? 0, everywhere: readers.values.fold(0, (a, b) => a + b));
+    return HalaqaCount(here: readers[page] ?? 0, everywhere: readers.values.fold(0, (a, b) => a + b), countries: flags[page] ?? const []);
   }
 }
 
