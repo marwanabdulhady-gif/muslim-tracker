@@ -34,6 +34,7 @@ import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import 'companion_card.dart' show momentText;
 import 'floating_acts.dart';
+import '../../services/paper_sounds.dart' show PaperSounds;
 
 /// Draws what the floating coach shows (itself standing still, today's page and the two
 /// buttons) and hands it to the phone. Does nothing while it is off.
@@ -76,7 +77,7 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final move = habits.contains(Habit.fitness) ? ref.read(floatingMoveProvider) : null;
   final sport = move == null ? '' : jsonEncode({'from': move.from.millisecondsSinceEpoch, 'until': move.until.millisecondsSinceEpoch, 'line': move.line.named(name).of(lang, her: her)});
   String gendered(String key) => quietWord(l10n, key, her: role == UserRole.adultFemale);
-  final key = [dry, prayers, done, light, sport, if (ref.read(restingProvider)) 'rest', if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final key = [dry, prayers, done, light, sport, if (ref.read(restingProvider)) 'rest', if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, PaperSounds.enabled, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
@@ -97,6 +98,8 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'noteTitle': l10n.get('floatNote'),
         'hidden': l10n.get('floatHidden'),
         'cups': '${ref.read(dailyEntryProvider).waterIntake}',
+        // whose voice hums while the coach sits idle; nothing when sounds are off
+        'hum': PaperSounds.enabled ? (role == UserRole.adultFemale ? 'woman' : 'man') : '',
         'quick': [if (habits.contains(Habit.water)) 'water', 'azkar', 'talk'].join(','),
         'quick_water': l10n.get('quickWater'),
         'quick_azkar': l10n.get('quickAzkar'),

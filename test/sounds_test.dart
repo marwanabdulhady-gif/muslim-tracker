@@ -40,6 +40,19 @@ void main() {
     expect(files.where((f) => f.startsWith('paper_') || f.startsWith('coach_')).toSet(), used);
   });
 
+  test('the coach hums in a real voice, on files of its own, as quietly as the rest', () {
+    final kotlin = File('android/app/src/main/kotlin/com/marwanabdulhady/korrasti/FloatingHum.kt').readAsStringSync();
+    final used = RegExp(r'R\.raw\.(\w+)').allMatches(kotlin).map((m) => m[1]!).toSet();
+    expect(used, isNotEmpty);
+    for (final name in used) {
+      final f = File('android/app/src/main/res/raw/$name.wav');
+      expect(f.existsSync(), isTrue, reason: name);
+      final samples = f.readAsBytesSync().buffer.asInt16List(44);
+      final peak = samples.fold(0, (m, s) => s.abs() > m ? s.abs() : m);
+      expect(peak, inInclusiveRange(400, 6553), reason: name);
+    }
+  });
+
   test('no sound is loud: a peak under a fifth of full scale', () {
     for (final f in Directory('android/app/src/main/res/raw').listSync().whereType<File>().where((f) => RegExp(r'/(paper|coach)_\w+\.wav$').hasMatch(f.path))) {
       final samples = f.readAsBytesSync().buffer.asInt16List(44);

@@ -321,6 +321,7 @@ class FloatingCoachService : Service() {
     private val hush = Runnable { closeQuestion() }
     private val tuck = Runnable { tuckAway() }
     private val live = Runnable { doSomething() }
+    private val hum by lazy { FloatingHum(this) }
     private val tap = Runnable {
         tapped = false
         orb?.performClick()
@@ -396,6 +397,7 @@ class FloatingCoachService : Service() {
 
     override fun onDestroy() {
         running = null
+        hum.release()
         unregisterReceiver(screen)
         main.removeCallbacks(ask)
         main.removeCallbacks(onTime)
@@ -1606,6 +1608,8 @@ class FloatingCoachService : Service() {
         val moment = FloatingMoment.now(this)
         val name = moment.acts.random()
         act(name)
+        // Sitting with nothing to do, it hums to itself now and then.
+        if (moment.id in listOf("idle", "rest", "light", "all") && name in listOf("calm", "tea", "read", "stretch", "watch", "rest")) hum.maybe()
         if (moment.id == "urgent") {
             // Its lantern flickers.
             body.sign.animate().alpha(0.35f).setDuration(300).withEndAction { body.sign.animate().alpha(1f).setDuration(300).start() }.start()

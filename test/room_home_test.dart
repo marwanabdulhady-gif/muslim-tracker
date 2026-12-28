@@ -129,6 +129,12 @@ void main() {
       expect(c.read(bookOpenProvider), isTrue);
       expect(find.byType(WindowSeat), findsNothing);
       expect(find.byType(NookCard), findsNothing);
+      expect(find.bySemanticsLabel('The room'), findsNothing, reason: 'the door is for the way back');
+      // the door over the tabs takes the day's page back to the room
+      await to(tester, '^My day\$');
+      expect(find.byType(WindowSeat), findsOneWidget);
+      await to(tester, '^The room\$');
+      expect(find.byType(WindowSeat), findsNothing);
       await close(tester);
     });
 

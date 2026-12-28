@@ -41,6 +41,7 @@ import '../widgets/illustrations/sheep_pet.dart';
 import '../widgets/journal/decor.dart' show OnPage;
 import '../widgets/periods/period_views.dart';
 import '../logic/tab_layout.dart';
+import '../widgets/room/room_door.dart';
 import '../widgets/room/day_page.dart';
 import '../widgets/room/tabs_sheet.dart';
 import '../widgets/room/journal_page.dart';
@@ -460,6 +461,12 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     RoomNook.middle: Color(0xFFE8C39A),
   };
 
+  /// The door's plaque: whose room it is, or just the room.
+  String _doorName(AppLocalizations l10n) {
+    final name = ref.watch(companionPrefsProvider).name.trim();
+    return name.isEmpty ? l10n.get('roomDoor') : l10n.fmt('roomDoorOf', {'name': name});
+  }
+
   /// A tab moved along its row: the ones put away keep their places after it.
   void _moveTabs(String group, List<String> ids) {
     final layout = ref.read(tabLayoutProvider), hidden = layout.hidden[group] ?? const <String>{};
@@ -582,6 +589,21 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                   ),
                 ),
               ),
+              // the way back to the whole room, just above the tabs
+              if (opened && high > 0)
+                // on the right in either language, where most thumbs are
+                Positioned(
+                  right: 16,
+                  top: size.height - up - RoomDoor.size.height + 10,
+                  child: AnimatedOpacity(
+                    opacity: _place == _Place.around ? 0 : 1,
+                    duration: AppMotion.medium,
+                    child: IgnorePointer(
+                      ignoring: _place == _Place.around,
+                      child: RoomDoor(label: _doorName(l10n), onTap: () => _move(_Place.around)),
+                    ),
+                  ),
+                ),
               AnimatedBuilder(animation: _fly, builder: (context, _) => _spark(_eye(size, size.height - up, top))),
               TurningCover(open: _cover, name: ref.watch(companionPrefsProvider).name, onTap: _open),
             ]),

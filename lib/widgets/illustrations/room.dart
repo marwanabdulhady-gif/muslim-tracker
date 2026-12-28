@@ -93,6 +93,7 @@ class RoomPainter extends CustomPainter {
     _bookcase(c);
     _drawings(c, canvas);
     _desk(c);
+    _chair(c);
     if (own != null) _journal(c);
     _counter(c);
     _seat(c);
@@ -425,6 +426,18 @@ class RoomPainter extends CustomPainter {
   void _cup(Canvas c, Offset at, Color color, double k) => c
     ..drawArc(Rect.fromCenter(center: at + Offset(4.6 * k, -4 * k), width: 6 * k, height: 6 * k), -math.pi / 2, math.pi, false, strokeP(_shade(color), 1.4))
     ..drawPath(_poly([at + Offset(-4.6 * k, -8.6 * k), at + Offset(4.6 * k, -8.6 * k), at + Offset(3.4 * k, 0), at + Offset(-3.4 * k, 0)]), fillP(color));
+
+  /// The chair at the desk, pulled out for the coach to sit and work.
+  void _chair(Canvas c) {
+    const x0 = 2.45, x1 = 3.55, y0 = 2.4, y1 = 3.35, h = 1.05;
+    // four legs, then the seat with its cushion, then the back against the desk side
+    for (final (x, y) in const [(x0 + 0.08, y0 + 0.08), (x1 - 0.2, y0 + 0.08), (x0 + 0.08, y1 - 0.2), (x1 - 0.2, y1 - 0.2)]) {
+      _box(c, x, y, 0, x + 0.12, y + 0.12, h - 0.15, _wood);
+    }
+    _box(c, x0, y0, h - 0.15, x1, y1, h, _wood, top: roomColors(_look).cushion);
+    _box(c, x0, y0 - 0.06, h, x1, y0 + 0.1, h + 1.45, _wood);
+    c.drawPath(_alongX(y0 + 0.1, x0 + 0.2, h + 0.35, x1 - 0.2, h + 1.2), fillP(roomColors(_look).cushion));
+  }
 
   /// A low seat to have tea on.
   void _seat(Canvas c) {
