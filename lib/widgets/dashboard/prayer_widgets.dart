@@ -350,8 +350,8 @@ class PrayerTimeline extends ConsumerWidget {
 
     return Column(
       children: [
-        // column headings
-        Padding(
+        // column headings, left out when only a few sunnah rows are asked for
+        if (only == null) Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(
             children: [
@@ -370,6 +370,7 @@ class PrayerTimeline extends ConsumerWidget {
             status: data.prayerStatus[adultPrayers[i].key] ?? PrayerDetails(),
             color: adultPrayers[i].isFard ? color : p.accent,
             seed: i,
+            plain: only != null,
           ),
       ],
     );
@@ -383,8 +384,9 @@ class _PrayerRow extends ConsumerWidget {
   final PrayerDetails status;
   final Color color;
   final int seed;
+  final bool plain; // one box, no star, no empty cells
 
-  const _PrayerRow({required this.spec, required this.status, required this.color, required this.seed});
+  const _PrayerRow({required this.spec, required this.status, required this.color, required this.seed, this.plain = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -440,7 +442,7 @@ class _PrayerRow extends ConsumerWidget {
               ),
             ),
           ),
-          SizedBox(
+          if (!plain) SizedBox(
             width: box.maxWidth >= 300 ? 36 : 30,
             child: spec.isFard
                 ? OnTimeStar(
@@ -449,7 +451,7 @@ class _PrayerRow extends ConsumerWidget {
                   )
                 : const SizedBox(),
           ),
-          _Box(
+          if (!plain) _Box(
             count: spec.before,
             checked: status.sunnahBefore,
             color: color,
@@ -462,9 +464,10 @@ class _PrayerRow extends ConsumerWidget {
             color: color,
             seed: seed * 3 + 1,
             main: true,
+            showCount: !plain,
             onTap: () => setFard(context, ref, spec.key, !status.fard),
           ),
-          _Box(
+          if (!plain) _Box(
             count: spec.after,
             checked: status.sunnahAfter,
             color: color,
@@ -483,9 +486,11 @@ class _Box extends StatelessWidget {
   final Color color;
   final int seed;
   final bool main;
+  final bool showCount;
   final VoidCallback onTap;
 
   const _Box({
+    this.showCount = true,
     required this.count,
     required this.checked,
     required this.color,
@@ -518,7 +523,7 @@ class _Box extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              if (showCount) Text(
                 '$count',
                 style: context.text.labelSmall?.copyWith(color: p.muted, height: 1),
               ),
