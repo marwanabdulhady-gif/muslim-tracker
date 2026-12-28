@@ -87,6 +87,8 @@ class _VaultExportCardState extends ConsumerState<VaultExportCard> {
         toggle('vaultReflection', 'vaultReflection'),
         toggle('vaultHidden', 'vaultHidden'),
         toggle('vaultJournal', 'vaultJournal'),
+        Text(l10n.get('vaultOwn', her: her), style: context.text.labelMedium?.copyWith(color: p.muted, height: 1.4)),
+        const SizedBox(height: 4),
         Text(l10n.get('vaultWarn', her: her), style: context.text.labelMedium?.copyWith(color: p.muted, height: 1.4)),
         const SizedBox(height: 10),
         Builder(

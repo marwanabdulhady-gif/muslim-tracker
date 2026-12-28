@@ -21,7 +21,7 @@ const _calm = Color(0xFF4F7F95);
 /// The four doors of «خفّف عنك»: whispers and sadness, anger, a slip or a
 /// pull, and worry over work and provision. Each is a few small things done
 /// with the coach, one at a time. Nothing is asked, counted or kept.
-enum ResetDoor { whispers, anger, slip, worry }
+enum ResetDoor { whispers, anger, slip, worry, sad }
 
 /// One thing to do: what the coach shows, the words, and the button that says
 /// it's done. A step with [breathe] is the breathing circle.
@@ -39,6 +39,12 @@ const _steps = {
     _Step('rsMove', 'rsMoveLine', 'rsMoved'),
     _Step('calmBreathe', 'calmBreatheLine', 'calmEnough', breathe: true),
   ],
+  // sadness is not the devil's: sitting, breathing, and someone to talk to
+  ResetDoor.sad: [
+    _Step('rsSadSit', 'rsSadSitLine', 'rsMoved', scene: CoachScene.rest),
+    _Step('calmBreathe', 'calmBreatheLine', 'calmEnough', breathe: true),
+    _Step('rsSadTell', 'rsSadTellLine', 'rsWill', scene: CoachScene.hello),
+  ],
   ResetDoor.slip: [
     _Step('rsLeave', 'rsLeaveLine', 'rsLeft', scene: CoachScene.hello),
     _Step('rsWater', 'rsWaterLine', 'rsMoved'),
@@ -53,6 +59,7 @@ const _steps = {
 
 const _after = {
   ResetDoor.whispers: ('calmAfter', 'rsAfterWhispers'),
+  ResetDoor.sad: ('calmAfter', 'rsAfterSad'),
   ResetDoor.slip: ('rsAfterSlip', 'rsAfterSlipLine'),
   ResetDoor.worry: ('calmAfter', 'rsAfterWorry'),
 };
@@ -65,7 +72,7 @@ class ResetDoors extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context), her = ref.watch(speaksToHerProvider);
     Widget door(ResetDoor d) => DoorPill(
-          painter: switch (d) { ResetDoor.whispers => whispersPainter, ResetDoor.anger => kettlePainter, ResetDoor.slip => mendedHeartPainter, ResetDoor.worry => worryPainter },
+          painter: switch (d) { ResetDoor.whispers || ResetDoor.sad => whispersPainter, ResetDoor.anger => kettlePainter, ResetDoor.slip => mendedHeartPainter, ResetDoor.worry => worryPainter },
           color: _calm,
           seed: 40 + d.index,
           label: l10n.get('rsDoor_${d.name}', her: her),
@@ -94,7 +101,10 @@ class ResetScreen extends ConsumerStatefulWidget {
 class _ResetScreenState extends ConsumerState<ResetScreen> {
   int _step = 0;
 
-  List<_Step> get _all => _steps[widget.door]!;
+  /// Behind the whispers-or-sadness door, which of the two; asked first.
+  late ResetDoor? _door = widget.door == ResetDoor.whispers ? null : widget.door;
+
+  List<_Step> get _all => _steps[_door]!;
 
   void _next() {
     HapticFeedback.selectionClick();
@@ -108,12 +118,13 @@ class _ResetScreenState extends ConsumerState<ResetScreen> {
     final her = ref.watch(speaksToHerProvider);
     String say(String key) => l10n.get(key, her: her);
     Text line(String key) => Text(say(key), textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.5));
+    if (_door == null) return _choose(context, say, p);
     final last = _step == _all.length;
     final s = last ? null : _all[_step];
 
     final List<Widget> body;
     if (s == null) {
-      final (title, words) = _after[widget.door]!;
+      final (title, words) = _after[_door]!;
       body = [
         const CoachPicture(CoachScene.rest, size: 230),
         const SizedBox(height: 14),
@@ -167,4 +178,33 @@ class _ResetScreenState extends ConsumerState<ResetScreen> {
       ),
     );
   }
+
+  /// Whispers, or sadness: each has its own way, so a sad heart isn't told
+  /// it is the devil.
+  Widget _choose(BuildContext context, String Function(String) say, AppPalette p) => Scaffold(
+        backgroundColor: p.paper,
+        body: PaperBackground(
+          child: SafeArea(
+            child: Column(children: [
+              Row(children: [const BackButton(), Expanded(child: Text(say('rsDoor_whispers'), textAlign: TextAlign.center, style: bigTitle(context, size: 24))), const SizedBox(width: 48)]),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(children: [
+                      const CoachPicture(CoachScene.rest, size: 210),
+                      const SizedBox(height: 14),
+                      Text(say('rsWhich'), textAlign: TextAlign.center, style: bigTitle(context)),
+                      const SizedBox(height: 20),
+                      InkButton(label: say('rsWhichWhispers'), onPressed: () => setState(() => _door = ResetDoor.whispers)),
+                      const SizedBox(height: 10),
+                      InkButton(label: say('rsWhichSad'), onPressed: () => setState(() => _door = ResetDoor.sad)),
+                    ]),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
