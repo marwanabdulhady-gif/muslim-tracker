@@ -43,6 +43,7 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
   /// Nothing is open until the user ticks it.
   final _parts = <AssistantPart>{};
   bool _busy = false;
+  bool _old = false; // the old copied link, folded away once signing in works
   String? _url;
 
   String _name(_Which w, AppLocalizations l10n) => switch (w) {
@@ -129,6 +130,7 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
     final her = ref.watch(speaksToHerProvider);
     final small = context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5);
     final links = ref.watch(openAssistantLinksProvider);
+    final ready = ref.watch(assistantSignInReadyProvider).valueOrNull == true;
 
     return Scaffold(
       backgroundColor: p.paper,
@@ -145,9 +147,27 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
                 const Center(child: CoachPicture(CoachScene.hello, size: 150)),
                 Text(l10n.get('aiLinkTitle'), textAlign: TextAlign.center, style: context.text.headlineSmall),
                 const SizedBox(height: 6),
-                Text(l10n.get('aiLinkIntro', her: her), textAlign: TextAlign.center, style: small),
+                Text(l10n.get(ready ? 'grantIntro' : 'aiLinkIntro', her: her), textAlign: TextAlign.center, style: small),
                 const SizedBox(height: 22),
-                const AssistantGrantsSection(),
+                if (ready) ...[
+                  const AssistantGrantsSection(),
+                  const SizedBox(height: 18),
+                  Semantics(
+                    button: true,
+                    expanded: _old,
+                    child: InkWell(
+                      onTap: () => setState(() => _old = !_old),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Row(children: [
+                          Expanded(child: Text(l10n.get('aiLinkOldWay'), style: small)),
+                          Icon(_old ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: p.muted),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ],
+                if (!ready || _old) ...[
                 if (_url == null) ..._form(l10n, her, small) else ..._ready(l10n, her, small),
                 const SizedBox(height: 30),
                 ...links.when(
@@ -165,6 +185,7 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
                     ),
                   ],
                 ),
+                ],
               ],
             ),
           ),

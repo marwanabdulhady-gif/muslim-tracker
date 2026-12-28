@@ -61,11 +61,15 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('From Claude'), findsOneWidget);
+    expect(find.text('2 things came from Claude'), findsOneWidget, reason: 'one closed line until tapped');
+    expect(find.text('Take it back'), findsNothing);
     expect(c.read(dailyEntryProvider).waterIntake, 3, reason: 'water records by itself');
     expect(hub.marks['w'], 'applied');
     expect(c.read(dailyEntryProvider).prayerStatus['asr']?.fard, isNot(true), reason: 'a prayer waits for the tap');
     expect(find.textContaining('5 glasses'), findsNothing, reason: 'another day waits for its own page');
+
+    await tester.tap(find.text('2 things came from Claude'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Take it back'));
     await tester.pumpAndSettle();

@@ -1,5 +1,8 @@
 import '../logic/companion.dart' show Say;
 
+/// The one line on a page that tells how to use it: shown once, then left out.
+const helpLines = <String, int>{'prayer': 0};
+
 /// What the coach says on each page when it's tapped, by the section's id (or
 /// 'stats' and 'settings'). Lines take turns.
 const pageLines = <String, List<Say>>{

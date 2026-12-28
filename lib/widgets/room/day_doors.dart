@@ -165,6 +165,7 @@ class _InboxCardState extends ConsumerState<InboxCard> {
   final _undo = <String, void Function()>{}; // applied here, by id
   final _shown = <String, InboxItem>{};
   final _handled = <String>{};
+  bool _open = false; // one closed line until tapped
 
   String _line(AppLocalizations l10n, InboxItem it, bool her) {
     final t = (it.item['text'] as String? ?? '').trim();
@@ -214,6 +215,32 @@ class _InboxCardState extends ConsumerState<InboxCard> {
     if (items.isEmpty) return const SizedBox();
     final sources = {for (final it in items) it.source}.join(l10n.isRtl ? '، ' : ', ');
     const ink = Color(0xFF3F6E9A);
+    final n = items.length;
+    final count = l10n.fmt(switch (n) { 1 => 'inboxCount1', 2 => 'inboxCount2', <= 10 => 'inboxCount', _ => 'inboxCountMany' }, {'n': n, 's': sources});
+    final waitingNow = [for (final it in items) if (it.status == 'waiting') it];
+    if (!_open) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Semantics(
+          button: true,
+          label: count,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => setState(() => _open = true),
+            borderRadius: BorderRadius.circular(10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(children: [
+                const Icon(Icons.mark_email_unread_outlined, size: 20, color: ink),
+                const SizedBox(width: 8),
+                Expanded(child: Text(count, style: context.text.titleMedium?.copyWith(color: context.myInk, height: 1.3))),
+                Icon(l10n.isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: context.pencil),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: SketchBorder(
@@ -222,7 +249,10 @@ class _InboxCardState extends ConsumerState<InboxCard> {
         fill: ink.withValues(alpha: 0.05),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(l10n.fmt('inboxFrom', {'s': sources}), style: context.text.headlineSmall?.copyWith(color: context.myInk, height: 1.3)),
+          InkWell(
+            onTap: () => setState(() => _open = false),
+            child: Text(count, style: context.text.titleMedium?.copyWith(color: context.myInk, height: 1.3)),
+          ),
           for (final it in items)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -245,6 +275,15 @@ class _InboxCardState extends ConsumerState<InboxCard> {
                 else if (it.status == 'applied')
                   Text('✓', style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E6E50))),
               ]),
+            ),
+          if (waitingNow.length > 1)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InkWord(l10n.get('inboxTakeAll', her: her), small: true, on: true, patch: const Color(0xFF6BAA8A), onTap: () {
+                for (final it in waitingNow) {
+                  _take(it, 'applied');
+                }
+              }),
             ),
           if (items.every((it) => it.status != 'waiting'))
             Align(

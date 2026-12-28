@@ -491,13 +491,8 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('prayerZone'),
-      illustration: Illustration(
-        painter: prayingPainter(her: female),
-        color: c,
-        size: 92,
-        done: fardProgress(data) >= 1,
-        period: const Duration(seconds: 10),
-      ),
+      // no praying figure here: the guide is already in the room above
+      icon: Icons.mosque_rounded,
       color: c,
       progress: fardProgress(data),
       subtitle: '${fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length} / 5 ${l10n.get('fard')}',

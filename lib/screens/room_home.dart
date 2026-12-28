@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/page_lines.dart';
 import '../logic/merged_pages.dart';
@@ -468,7 +469,21 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   /// What the coach says on a corner's page, a different line each day.
-  String _about(String page, Ambience around) => PageSceneState.line(ref, pageLines[page] ?? anyPageLines, ref.read(currentDateProvider).day);
+  /// A line that tells how to use the page shows on the first visit, then
+  /// never again; the others take turns by the day.
+  String _about(String page, Ambience around) {
+    final all = pageLines[page] ?? anyPageLines;
+    final help = helpLines[page];
+    if (help == null) return PageSceneState.line(ref, all, ref.read(currentDateProvider).day);
+    final box = Hive.box('settings'), seen = List<String>.from(box.get('helpSeen', defaultValue: const <String>[]) as List);
+    if (_helpNow.contains(page) || !seen.contains(page)) {
+      if (_helpNow.add(page)) box.put('helpSeen', [...seen, page]);
+      return PageSceneState.line(ref, [all[help]], 0);
+    }
+    return PageSceneState.line(ref, [for (var i = 0; i < all.length; i++) if (i != help) all[i]], ref.read(currentDateProvider).day);
+  }
+
+  final _helpNow = <String>{}; // shown on this visit, so it stays until the next
 
   List<SectionDef> _sections() => SectionFactoryProvider.getFactory(ref.read(userRoleProvider)).sections(context, ref, ref.read(dailyEntryProvider));
 
