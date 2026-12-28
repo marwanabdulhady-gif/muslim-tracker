@@ -12,7 +12,7 @@ import '../journal/doodle_icons.dart' show EmojiGlyph;
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
-import 'family_widgets.dart' show circleOf, circleWord, familyColor;
+import 'family_widgets.dart' show circleOf, familyColor, showCircleInvite;
 import 'khatma_circle.dart';
 
 const _read = Color(0xFF4F8F6E);
@@ -157,34 +157,8 @@ class _KhatmaTogetherState extends ConsumerState<KhatmaTogether> {
     }
   }
 
-  // a free place on the rug: the code to send, and a way to copy it
-  Future<void> _invite(BuildContext context, AppLocalizations l10n) {
-    final code = widget.state.family?.code ?? '';
-    return showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l10n.get('khatmaInviteTitle'), textAlign: TextAlign.center),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(circleWord(l10n, widget.kind, 'familyInviteHint'), textAlign: TextAlign.center, style: c.text.bodyMedium?.copyWith(color: c.palette.muted, height: 1.5)),
-          const SizedBox(height: 12),
-          Text(code, style: c.text.headlineSmall?.copyWith(color: familyColor, fontWeight: FontWeight.w800, letterSpacing: 3)),
-        ]),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: familyColor),
-            icon: const Icon(Icons.copy_rounded, size: 18),
-            label: Text(l10n.get('khatmaInviteCopy')),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: code));
-              Navigator.pop(c);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(circleWord(l10n, widget.kind, 'familyCodeCopied').replaceAll('{code}', code))));
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  // a free place on the rug: a new invite for one person
+  Future<void> _invite(BuildContext context, AppLocalizations l10n) => showCircleInvite(context, ref, widget.kind);
 
   void _theirs(BuildContext context, AppLocalizations l10n, KhatmaPart part) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(l10n.fmt('khatmaHas', {'n': _n(l10n, part.juz), 'name': widget.state.nameOf(part.taker)}))));

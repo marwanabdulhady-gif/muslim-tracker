@@ -415,7 +415,22 @@ void main() {
     expect(b.cheers.where((c) => c.toUser == 'mom').single.emoji, '🤲');
     await n.markAllSeen();
     expect(n.state.unseen, 0);
-    expect(await n.join('WRONG', 'x', '🙂'), contains('not found'));
+    // invites: one person, asking only, the keeper says yes or no
+    expect(n.state.iKeep, isTrue);
+    expect(inviteIn('come read with me: k7qm pxrw 9dht 4nab'), 'K7QM-PXRW-9DHT-4NAB');
+    expect(inviteIn('A1B2C3'), isNull);
+    expect((await n.ask('WRONG', 'x', '🙂')).status, JoinStatus.notFound);
+    expect((await n.ask('A1B2C3', 'x', '🙂')).status, JoinStatus.oldCode);
+    final code = await n.makeInvite();
+    expect((await n.ask(code, 'x', '🙂')).status, JoinStatus.asked);
+    expect((await n.ask(code, 'x', '🙂')).status, JoinStatus.notFound, reason: 'an invite is for one person');
+    b.asks.add(const JoinRequest(userId: 'kid', name: 'Salma', avatar: '👧'));
+    await n.load();
+    expect(n.state.requests.single.name, 'Salma');
+    expect(await n.answer('kid', true), isNull);
+    expect(n.state.members.map((m) => m.userId), contains('kid'));
+    expect(await n.remove('kid'), isNull);
+    expect(n.state.members.map((m) => m.userId), isNot(contains('kid')));
     final out = await n.leave();
     expect(out, isNull);
     expect(n.state.family, isNull);

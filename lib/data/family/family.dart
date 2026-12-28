@@ -10,7 +10,45 @@ import '../docs/synced_doc.dart';
 class FamilyGroup {
   final String id, name, code;
   final String kind; // 'family' or 'friends'
-  const FamilyGroup({required this.id, required this.name, required this.code, this.kind = 'family'});
+  final String? createdBy;
+  const FamilyGroup({required this.id, required this.name, required this.code, this.kind = 'family', this.createdBy});
+}
+
+/// Someone who used an invite and waits for the circle's keeper to say yes.
+class JoinRequest {
+  final String userId, name, avatar;
+  const JoinRequest({required this.userId, required this.name, required this.avatar});
+}
+
+/// What came of using an invite.
+enum JoinStatus { asked, already, notFound, oldCode, tooMany, busy }
+
+class JoinAnswer {
+  final JoinStatus status;
+  final String? name, kind;
+  const JoinAnswer(this.status, {this.name, this.kind});
+  bool get ok => status == JoinStatus.asked || status == JoinStatus.already;
+
+  static JoinAnswer from(Map r) => JoinAnswer(
+        switch (r['status']) {
+          'asked' => JoinStatus.asked,
+          'already' => JoinStatus.already,
+          'old_code' => JoinStatus.oldCode,
+          'too_many' => JoinStatus.tooMany,
+          'busy' => JoinStatus.busy,
+          _ => JoinStatus.notFound,
+        },
+        name: r['name'] as String?,
+        kind: r['kind'] as String?,
+      );
+}
+
+/// An invite as people type or paste it: sixteen letters, maybe inside a
+/// whole message, maybe with dashes or spaces. Null when there is none.
+String? inviteIn(String text) {
+  final m = RegExp(r'([A-HJ-NP-Z2-9]{4})[-\s]?([A-HJ-NP-Z2-9]{4})[-\s]?([A-HJ-NP-Z2-9]{4})[-\s]?([A-HJ-NP-Z2-9]{4})')
+      .firstMatch(text.toUpperCase());
+  return m == null ? null : '${m[1]}-${m[2]}-${m[3]}-${m[4]}';
 }
 
 /// One of the thirty parts of a khatma read together: who took it, and whether
@@ -69,7 +107,16 @@ abstract class FamilyBackend {
   Future<Map<String, MemberDay>> statusOn(String familyId, String day);
   Future<List<Cheer>> inbox(String familyId);
   Future<FamilyGroup> create(String name, String displayName, String avatar, {String kind = 'family'});
-  Future<FamilyGroup> join(String code, String displayName, String avatar);
+  /// Uses an invite: asks the circle's keeper to let you in.
+  Future<JoinAnswer> ask(String code, String displayName, String avatar);
+  /// A new invite for one person, good for a day.
+  Future<String> makeInvite(String familyId);
+  /// Who waits to be let in (only the keeper sees them).
+  Future<List<JoinRequest>> requests(String familyId);
+  /// Whether you asked to join a circle and still wait.
+  Future<bool> waiting();
+  Future<void> answer(String familyId, String userId, bool yes);
+  Future<void> remove(String familyId, String userId);
   Future<void> leave(String familyId);
   Future<void> publish(String familyId, String day, MemberDay d);
   Future<void> cheer(String familyId, String toUser, String emoji, String message);
@@ -95,8 +142,12 @@ class SupabaseFamilyBackend extends FamilyBackend {
   @override
   String? get myId => _c?.auth.currentUser?.id;
 
-  FamilyGroup _family(Map row) =>
-      FamilyGroup(id: row['id'] as String, name: row['name'] as String, code: row['code'] as String, kind: row['kind'] as String? ?? 'family');
+  FamilyGroup _family(Map row) => FamilyGroup(
+      id: row['id'] as String,
+      name: row['name'] as String,
+      code: row['code'] as String? ?? '',
+      kind: row['kind'] as String? ?? 'family',
+      createdBy: row['created_by'] as String?);
 
   @override
   Future<FamilyGroup?> myFamily({String kind = 'family'}) async {
@@ -104,7 +155,7 @@ class SupabaseFamilyBackend extends FamilyBackend {
     if (uid == null) return null;
     final rows = await _client
         .from('family_members')
-        .select('joined_at, families!inner(id, name, code, kind)')
+        .select('joined_at, families!inner(id, name, code, kind, created_by)')
         .eq('user_id', uid)
         .eq('families.kind', kind)
         .order('joined_at')
@@ -170,10 +221,37 @@ class SupabaseFamilyBackend extends FamilyBackend {
   }
 
   @override
-  Future<FamilyGroup> join(String code, String displayName, String avatar) async {
-    final r = await _client.rpc('join_family', params: {'p_code': code, 'p_display_name': displayName, 'p_avatar': avatar});
-    return _family(r as Map);
+  Future<JoinAnswer> ask(String code, String displayName, String avatar) async {
+    final r = await _client.rpc('ask_to_join_circle', params: {'p_code': code, 'p_display_name': displayName, 'p_avatar': avatar});
+    return JoinAnswer.from(r as Map);
   }
+
+  @override
+  Future<String> makeInvite(String familyId) async => await _client.rpc('make_circle_invite', params: {'p_family': familyId}) as String;
+
+  @override
+  Future<List<JoinRequest>> requests(String familyId) async {
+    final rows = await _client.from('circle_requests').select().eq('family_id', familyId).order('asked_at');
+    return [
+      for (final r in rows)
+        if (r['user_id'] != myId) JoinRequest(userId: r['user_id'] as String, name: r['display_name'] as String, avatar: r['avatar'] as String? ?? '🙂'),
+    ];
+  }
+
+  @override
+  Future<bool> waiting() async {
+    final uid = myId;
+    if (uid == null) return false;
+    final rows = await _client.from('circle_requests').select('family_id').eq('user_id', uid).limit(1);
+    return rows.isNotEmpty;
+  }
+
+  @override
+  Future<void> answer(String familyId, String userId, bool yes) =>
+      _client.rpc('answer_circle_request', params: {'p_family': familyId, 'p_user': userId, 'p_yes': yes});
+
+  @override
+  Future<void> remove(String familyId, String userId) => _client.rpc('remove_circle_member', params: {'p_family': familyId, 'p_user': userId});
 
   @override
   Future<void> leave(String familyId) async {
@@ -266,6 +344,20 @@ class SupabaseFamilyBackend extends FamilyBackend {
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'family_id', value: familyId),
           callback: (_) => out.add(null),
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'circle_requests',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'family_id', value: familyId),
+          callback: (_) => out.add(null),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'family_members',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'family_id', value: familyId),
+          callback: (_) => out.add(null),
+        )
         .subscribe();
     return out.stream;
   }
@@ -280,6 +372,9 @@ class MemoryFamilyBackend extends FamilyBackend {
   final List<FamilyMember> people;
   final Map<String, Map<String, MemberDay>> status; // day → user → status
   final List<Cheer> cheers;
+  final List<JoinRequest> asks = [];
+  final Set<String> invites = {};
+  bool asked = false;
 
   MemoryFamilyBackend({this.myId = 'me', this.family, List<FamilyMember>? people, Map<String, Map<String, MemberDay>>? status, List<Cheer>? cheers})
       : people = people ?? [],
@@ -297,7 +392,7 @@ class MemoryFamilyBackend extends FamilyBackend {
 
   @override
   Future<FamilyGroup> create(String name, String displayName, String avatar, {String kind = 'family'}) async {
-    family = FamilyGroup(id: 'f1', name: name, code: 'A1B2C3', kind: kind);
+    family = FamilyGroup(id: 'f1', name: name, code: 'A1B2C3', kind: kind, createdBy: myId);
     people
       ..clear()
       ..add(FamilyMember(userId: myId!, name: displayName, avatar: avatar));
@@ -305,12 +400,38 @@ class MemoryFamilyBackend extends FamilyBackend {
   }
 
   @override
-  Future<FamilyGroup> join(String code, String displayName, String avatar) async {
-    if (code.trim().toUpperCase() != (family?.code ?? 'A1B2C3')) throw Exception('family code not found');
-    family ??= FamilyGroup(id: 'f1', name: 'Family', code: code.toUpperCase());
-    people.add(FamilyMember(userId: myId!, name: displayName, avatar: avatar));
-    return family!;
+  Future<JoinAnswer> ask(String code, String displayName, String avatar) async {
+    final c = inviteIn(code);
+    if (c == null || !invites.remove(c)) {
+      return JoinAnswer(code.trim().toUpperCase() == 'A1B2C3' ? JoinStatus.oldCode : JoinStatus.notFound);
+    }
+    asked = true;
+    return JoinAnswer(JoinStatus.asked, name: family?.name ?? 'Family', kind: family?.kind ?? 'family');
   }
+
+  @override
+  Future<String> makeInvite(String familyId) async {
+    const made = ['K7QM-PXRW-9DHT-4NAB', 'M3VC-ZE8L-QY2F-6GJS', 'T9WB-H4RN-XK7P-2CUD'];
+    final c = made[invites.length % made.length];
+    invites.add(c);
+    return c;
+  }
+
+  @override
+  Future<List<JoinRequest>> requests(String familyId) async => List.of(asks);
+
+  @override
+  Future<bool> waiting() async => asked;
+
+  @override
+  Future<void> answer(String familyId, String userId, bool yes) async {
+    final r = asks.firstWhere((a) => a.userId == userId);
+    asks.remove(r);
+    if (yes) people.add(FamilyMember(userId: r.userId, name: r.name, avatar: r.avatar));
+  }
+
+  @override
+  Future<void> remove(String familyId, String userId) async => people.removeWhere((p) => p.userId == userId);
 
   @override
   Future<void> leave(String familyId) async {
@@ -377,6 +498,8 @@ class FamilyState {
   final String? error;
   final String? myId;
   final SharedKhatma khatma;
+  final List<JoinRequest> requests;
+  final bool waiting; // asked to join somewhere, not let in yet
 
   const FamilyState({
     this.loading = false,
@@ -388,7 +511,19 @@ class FamilyState {
     this.error,
     this.myId,
     this.khatma = const SharedKhatma(),
+    this.requests = const [],
+    this.waiting = false,
   });
+
+  /// Who lets people in and can take them out: whoever made the circle while
+  /// they are in it, otherwise whoever joined first (as on the server).
+  String? get keeper {
+    final maker = family?.createdBy;
+    if (maker != null && members.any((m) => m.userId == maker)) return maker;
+    return members.isEmpty ? null : members.first.userId;
+  }
+
+  bool get iKeep => myId != null && keeper == myId;
 
   int get unseen => inbox.where((c) => !c.seen).length;
   String nameOf(String userId) =>
@@ -423,7 +558,9 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
     try {
       final fam = await backend.myFamily(kind: kind);
       if (fam == null) {
-        state = FamilyState(signedIn: true, myId: me);
+        final waiting = await backend.waiting().catchError((Object _) => false);
+        if (!mounted) return;
+        state = FamilyState(signedIn: true, myId: me, waiting: waiting);
         return;
       }
       final results = await Future.wait([
@@ -432,6 +569,7 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
         backend.inbox(fam.id),
         // a circle made before the khatma came reads as one not started
         backend.khatma(fam.id).catchError((Object _) => const SharedKhatma()),
+        backend.requests(fam.id).catchError((Object _) => <JoinRequest>[]),
       ]);
       if (!mounted) return;
       state = FamilyState(
@@ -442,6 +580,7 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
         today: results[1] as Map<String, MemberDay>,
         inbox: results[2] as List<Cheer>,
         khatma: results[3] as SharedKhatma,
+        requests: results[4] as List<JoinRequest>,
       );
       _live ??= backend.changes(fam.id).listen((_) => load());
     } catch (e) {
@@ -451,7 +590,16 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
   }
 
   Future<String?> create(String name, String displayName, String avatar) => _run(() => backend.create(name, displayName, avatar, kind: kind));
-  Future<String?> join(String code, String displayName, String avatar) => _run(() => backend.join(code, displayName, avatar));
+  /// Uses an invite. Throws when offline; otherwise says what came of it.
+  Future<JoinAnswer> ask(String code, String displayName, String avatar) async {
+    final a = await backend.ask(code, displayName, avatar);
+    await load();
+    return a;
+  }
+
+  Future<String> makeInvite() => backend.makeInvite(state.family!.id);
+  Future<String?> answer(String userId, bool yes) => _run(() => backend.answer(state.family!.id, userId, yes));
+  Future<String?> remove(String userId) => _run(() => backend.remove(state.family!.id, userId));
 
   Future<String?> leave() async {
     final f = state.family;
