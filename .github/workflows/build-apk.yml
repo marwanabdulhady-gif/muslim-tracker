@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:  # Allows manual trigger from GitHub UI
+    inputs:
+      move_key:
+        description: 'Only move the signing key into Secrets (docs/signing-keys.md); builds nothing'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * 1,4'  # Monday and Thursday: keeps the signing keys in the cache alive
 
@@ -36,9 +41,44 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: gh workflow run build-apk.yml --repo "$GITHUB_REPOSITORY" --ref local-coach -f keep_key_only=true
 
+  # Once, by hand (docs/signing-keys.md): the test key and its password, unchanged,
+  # from the Actions cache into Secrets. Prints only the key's public fingerprint.
+  move-signing-key:
+    if: github.event_name == 'workflow_dispatch' && inputs.move_key
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+    - name: Restore the signing key from the cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/release-key
+        key: android-release-key-v1
+        fail-on-cache-miss: true
+
+    - name: Check it is the key the test APKs are signed with
+      run: |
+        PW=$(cat ~/release-key/password)
+        echo "::add-mask::$PW"
+        FP=$(keytool -list -v -keystore ~/release-key/release.jks -storepass "$PW" -alias muslimleader | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
+        echo "Fingerprint: $FP"
+        [ "$FP" = "6103f97d0146a0c18467828f3221cca0f91e8318f31bca5de5a83ccdda339ff6" ] || { echo "::error::Not the test APKs' key; nothing moved."; exit 1; }
+
+    - name: Put the key and its password in Secrets
+      env:
+        GH_TOKEN: ${{ secrets.MOVE_KEY_TOKEN }}
+      run: |
+        [ -n "$GH_TOKEN" ] || { echo "::error::Add the MOVE_KEY_TOKEN secret first."; exit 1; }
+        base64 -w0 ~/release-key/release.jks | gh secret set ANDROID_KEYSTORE_BASE64 --repo "$GITHUB_REPOSITORY"
+        gh secret set ANDROID_KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY" < ~/release-key/password
+        echo "Moved. Now delete the MOVE_KEY_TOKEN secret and the token itself."
+
+    - name: Remove the key from this machine
+      if: always()
+      run: rm -f ~/release-key/release.jks ~/release-key/password
+
   # Must pass before anything is built or released. Never touches the signing key.
   checks:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.move_key
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -141,9 +181,24 @@ jobs:
     # each of main and local-coach has its own.
     # Pull requests skip it: their APK is signed with the debug key, so it is
     # only for trying out and won't install over the released app.
+    # Once moved (docs/signing-keys.md), the key comes from the repo's Secrets,
+    # which pull requests from other people's copies of the repo can't read.
+    - name: Take the signing key from Secrets
+      id: secretkey
+      if: github.event_name != 'pull_request'
+      env:
+        KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      run: |
+        if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then echo "found=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+        mkdir -p ~/release-key
+        printf '%s' "$KEYSTORE" | base64 -d > ~/release-key/release.jks
+        printf '%s' "$PASSWORD" > ~/release-key/password
+        echo "found=true" >> "$GITHUB_OUTPUT"
+
     - name: Restore the signing key
       id: signkey
-      if: github.event_name != 'pull_request'
+      if: github.event_name != 'pull_request' && steps.secretkey.outputs.found != 'true'
       uses: actions/cache/restore@v4
       with:
         path: ~/release-key
@@ -151,9 +206,9 @@ jobs:
 
     # Never make a replacement key: phones refuse an update signed with one.
     - name: Stop if the signing key is missing
-      if: github.event_name != 'pull_request' && steps.signkey.outputs.cache-hit != 'true'
+      if: github.event_name != 'pull_request' && steps.secretkey.outputs.found != 'true' && steps.signkey.outputs.cache-hit != 'true'
       run: |
-        echo "::error::The signing key is not in the Actions cache for this branch. Nothing was built, because an APK signed with a new key can't update the installed app."
+        echo "::error::The signing key is neither in Secrets nor in the Actions cache for this branch. Nothing was built, because an APK signed with a new key can't update the installed app."
         exit 1
 
     - name: Use the signing key

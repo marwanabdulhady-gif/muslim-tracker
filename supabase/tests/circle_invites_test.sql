@@ -23,7 +23,7 @@ insert into auth.users (id) values
 select pg_temp.be('00000000-0000-4000-8000-0000000000a1');
 create temp table t (k text primary key, v text);
 grant all on t to authenticated;
-insert into t select 'fam', (public.create_family('بيت', 'أبو سلمان', '👨')).id::text;
+insert into t select 'fam', (public.create_family('بيت', 'أبو أحمد', '👨')).id::text;
 insert into t select 'oldcode', code from public.families where id = (select v::uuid from t where k = 'fam');
 insert into t values ('inv', public.make_circle_invite((select v::uuid from t where k = 'fam')));
 select pg_temp.check((select v from t where k = 'inv') ~ '^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$', 'invite is 16 clear letters in four groups');

@@ -3233,7 +3233,7 @@ class AppLocalizations {
       'familyCreate': 'اعمل عيلة',
       'familyJoin': 'ادخل بدعوة',
       'familyCode': 'كود الدعوة',
-      'familyName': 'اسم العيلة (مثلًا: بيت عبدالهادي)',
+      'familyName': 'اسم العيلة (مثلًا: بيت الحاج أحمد)',
       'familyYourName': 'اسمك في العيلة (مثلًا: بابا)',
       'familyAvatar': 'اختار شكلك',
       'familyFillBoth': 'املا الخانتين',
