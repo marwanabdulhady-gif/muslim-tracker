@@ -42,7 +42,7 @@ class HalaqaRoomScene extends ConsumerWidget {
 
   /// The part of the room shown: the floor round the rug, with the window and
   /// lanterns above it.
-  static const view = Rect.fromLTWH(56, 112, 248, 200);
+  static const view = Rect.fromLTWH(70, 132, 220, 176);
   static const figure = 60.0;
 
   /// The seat each person takes, front first, then both ways round.
@@ -85,11 +85,15 @@ class HalaqaRoomScene extends ConsumerWidget {
                   Positioned.fill(child: CustomPaint(painter: HalaqaRugPainter(look: around.look, taken: taken, lit: lit))),
                   for (final i in drawOrder)
                     if (at[i] case final who?)
-                      Positioned(
-                        left: halaqaSeat(i, n).dx - figure / 2,
-                        top: halaqaSeat(i, n).dy - figure * 0.86,
-                        child: CoachWhole(style: who.style, look: who.look, mood: CoachMood.read, size: figure, sits: true, room: true),
-                      ),
+                      () {
+                        // a child is drawn smaller than the grown-ups round them
+                        final size = who.style == FigureStyle.kid ? figure * 0.76 : figure;
+                        return Positioned(
+                          left: halaqaSeat(i, n).dx - size / 2,
+                          top: halaqaSeat(i, n).dy - size * 0.86,
+                          child: CoachWhole(style: who.style, look: who.look, mood: CoachMood.read, size: size, sits: true, room: true),
+                        );
+                      }(),
                 ]),
               ),
             ),
@@ -101,7 +105,7 @@ class HalaqaRoomScene extends ConsumerWidget {
               // label covers someone sitting in front
               Positioned(
                 left: screen(halaqaSeat(i, n)).dx - 56,
-                top: halaqaSeat(i, n).dy < roomAt(halaqaMid.x, halaqaMid.y).dy ? screen(halaqaSeat(i, n)).dy - figure * 0.74 * k - 16 : screen(halaqaSeat(i, n)).dy + 3,
+                top: halaqaSeat(i, n).dy < roomAt(halaqaMid.x, halaqaMid.y).dy ? screen(halaqaSeat(i, n)).dy - figure * 0.74 * k - 16 : screen(halaqaSeat(i, n)).dy + 9.5 * k,
                 width: 112,
                 child: Center(child: label),
               )
@@ -118,6 +122,23 @@ class HalaqaRoomScene extends ConsumerWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onEmpty!(i),
                     child: const SizedBox.expand(), // the cushion itself is the place to tap
+                  ),
+                ),
+              ),
+          // a quiet word on each free cushion
+          for (var i = 0; i < n; i++)
+            if (!taken[i] && emptyLabel != null)
+              Positioned(
+                left: screen(halaqaSeat(i, n)).dx - 40,
+                top: screen(halaqaSeat(i, n)).dy - 7,
+                width: 80,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(color: const Color(0x99FFFBF2), borderRadius: BorderRadius.circular(6)),
+                      child: Text(emptyLabel!, maxLines: 1, style: const TextStyle(fontSize: 9.5, height: 1.1, color: Color(0xCC6F6353))),
+                    ),
                   ),
                 ),
               ),

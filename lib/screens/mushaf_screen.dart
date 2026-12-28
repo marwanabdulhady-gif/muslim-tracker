@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/quran/quran_text.dart';
+import '../data/quran/ribbons.dart';
 import '../providers/app_providers.dart' show DailyEntryNotifier, dailyEntryProvider;
 import '../l10n/app_localizations.dart';
 import '../theme/app_palette.dart';
@@ -104,6 +105,60 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
         ),
       );
 
+  /// The four ribbons: leave one on this page, move it here, go back to one,
+  /// or take it off.
+  void _ribbons(QuranText q) => showModalBottomSheet<void>(
+        context: context,
+        builder: (sheet) => Consumer(builder: (sheet, ref, _) {
+          final l10n = AppLocalizations.of(sheet);
+          final on = ref.watch(ribbonsProvider);
+          final n = ref.read(ribbonsProvider.notifier);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(l10n.get('ribbons'), style: sheet.text.headlineSmall?.copyWith(color: sheet.palette.ink)),
+                const SizedBox(height: 2),
+                Text(l10n.get('ribbonsLine'), style: sheet.text.bodyMedium?.copyWith(color: sheet.palette.muted)),
+                const SizedBox(height: 8),
+                for (var c = 0; c < ribbonColors.length; c++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      const SizedBox(width: 14, height: 40).withRibbon(ribbonColors[c]),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(l10n.get(ribbonNames[c]), style: sheet.text.titleMedium?.copyWith(color: sheet.palette.ink)),
+                          Text(
+                            on[c] == null
+                                ? l10n.get('ribbonFree')
+                                : on[c] == _page
+                                    ? l10n.get('ribbonHere')
+                                    : l10n.fmt('ribbonAt', {'n': arabicDigits(on[c]!), 's': q.name(q.pages[on[c]! - 1].first.surah)}),
+                            style: sheet.text.labelMedium?.copyWith(color: sheet.palette.muted),
+                          ),
+                        ]),
+                      ),
+                      if (on[c] != null && on[c] != _page)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(sheet);
+                            _pages?.jumpToPage(on[c]! - 1);
+                          },
+                          child: Text(l10n.get('ribbonGo')),
+                        ),
+                      on[c] == _page
+                          ? TextButton(onPressed: () => n.lift(c), child: Text(l10n.get('ribbonLift'), style: TextStyle(color: sheet.palette.muted)))
+                          : TextButton(onPressed: () => n.place(c, _page), child: Text(l10n.get(on[c] == null ? 'ribbonPut' : 'ribbonMove'))),
+                    ]),
+                  ),
+              ]),
+            ),
+          );
+        }),
+      );
+
   @override
   void dispose() {
     // the last page, read to its end before closing
@@ -123,6 +178,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
             _start(q);
             ref.listen(halaqaProvider.notifier, (_, n) => n.on(_page));
             final first = q.pages[_page - 1].first;
+            final ribbons = ref.watch(ribbonsProvider);
+            final here = [for (final e in ribbons.entries) if (e.value == _page) e.key]..sort();
             final p = context.palette;
             return Scaffold(
               // the notebook lies open on the desk, as in the room
@@ -148,6 +205,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                         ),
                         Expanded(child: Text('سورة ${q.name(first.surah)}', style: context.text.headlineSmall?.copyWith(color: p.ink))),
                         Text('${l10n.get('mushafJuz')} ${arabicDigits(q.juzOf(_page))}', style: context.text.titleMedium?.copyWith(color: p.muted)),
+                        IconButton(
+                          tooltip: l10n.get('ribbons'),
+                          icon: Doodle(ribbons.containsValue(_page) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: p.ink),
+                          onPressed: () => _ribbons(q),
+                        ),
                         IconButton(tooltip: l10n.get('mushafIndex'), icon: Doodle(Icons.menu_book_rounded, color: p.ink), onPressed: () => _index(q)),
                       ]),
                       Expanded(
@@ -166,6 +228,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                   const Positioned(right: 104, top: 0, child: RoomDoorHome()),
                   // who reads this page with you, on the other side
                   Positioned(left: 14, top: 6, child: HalaqaBadge(page: _page)),
+                  // the ribbons left on this page hang over its top edge
+                  for (final (k, colour) in here.indexed)
+                    Positioned(
+                      left: 78 + k * 20.0,
+                      top: 50,
+                      child: Semantics(
+                        button: true,
+                        label: '${l10n.get('ribbons')}: ${l10n.get(ribbonNames[colour])}',
+                        child: GestureDetector(
+                          onTap: () => _ribbons(q),
+                          child: const SizedBox(width: 16, height: 66).withRibbon(ribbonColors[colour]),
+                        ),
+                      ),
+                    ),
                 ]),
               ),
             );

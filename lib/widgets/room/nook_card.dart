@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/quran/quran_text.dart' show arabicDigits;
 import '../../data/together_lines.dart';
 import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
@@ -56,7 +57,7 @@ class NookCard extends ConsumerWidget {
           if (says != null) Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Handwritten(says, key: ValueKey(says), color: context.coachInk, size: 21, writes: true)),
           Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (deed != null && !session) InkWord(deedWords[deed]!.ask.of(lang, her: her), on: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => onDeed(deed)),
-            if (open.id == 'quran') InkWord(l10n.get('mushafOpen'), small: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => MushafScreen.open(context)),
+            if (open.id == 'quran') InkWord(MushafScreen.lastPage > 1 ? l10n.fmt('mushafGoOn', {'n': l10n.isRtl ? arabicDigits(MushafScreen.lastPage) : MushafScreen.lastPage}) : l10n.get('mushafOpen'), small: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => MushafScreen.open(context)),
           ]),
           if (open.id == 'knowledge') ...[const RoomShelf(), const SizedBox(height: 10)],
           Builder(builder: open.build),
