@@ -109,6 +109,7 @@ class AdultFactory implements SectionFactory {
     final moods = heart.moodsOn(day);
     final renewed = heart.renewedOn(day).length;
     final fam = ref.watch(familyProvider);
+    final friends = ref.watch(friendsProvider);
     final spend = ref.watch(expensesProvider);
     final moments = ref.watch(momentsProvider).on(day);
     final recordings = ref.watch(voiceNotesProvider(day)).valueOrNull ?? const [];
@@ -309,6 +310,16 @@ class AdultFactory implements SectionFactory {
             ? l10n.get('familyAddShort')
             : '${fam.family!.name} · ${fam.members.length} 👤${fam.unseen > 0 ? ' · 💌 ${fam.unseen}' : ''}',
         build: (c) => const FamilyCard(index: 2),
+      ),
+      SectionDef(
+        id: 'friends',
+        title: l10n.get('friendsTitle'),
+        color: familyColor,
+        emoji: friends.unseen > 0 ? '💌' : '🤝',
+        summary: friends.family == null
+            ? l10n.get('friendsAddShort')
+            : '${friends.family!.name} · ${friends.members.length} 👤${friends.unseen > 0 ? ' · 💌 ${friends.unseen}' : ''}',
+        build: (c) => const FamilyCard(index: 2, kind: 'friends'),
       ),
       SectionDef(
         id: 'journal',

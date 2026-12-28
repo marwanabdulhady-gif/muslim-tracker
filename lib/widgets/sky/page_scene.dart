@@ -52,7 +52,7 @@ CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) =
       'mood' || 'voice' => CoachMood.listen,
       'ease' => CoachMood.tea,
       'niyyah' || 'selfCare' => CoachMood.care,
-      'family' => CoachMood.hug,
+      'family' || 'friends' => CoachMood.hug,
       'treasure' => CoachMood.gift,
       'learnPlay' || 'stats' => CoachMood.think,
       'settings' => CoachMood.key,

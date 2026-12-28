@@ -414,15 +414,19 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   void _shareWithFamily() {
     final open = ref.read(currentDateProvider);
     if (!DateUtils.isSameDay(open, DateTime.now())) return;
-    if (ref.read(familyProvider).family == null) return;
+    final circles = [for (final c in [familyProvider, friendsProvider]) if (ref.read(c).family != null) c];
+    if (circles.isEmpty) return;
     final data = ref.read(dailyEntryProvider);
     final score = DayScore.of(data, ref.read(userRoleProvider), habits: ref.read(habitsProvider));
-    ref.read(familyProvider.notifier).publishToday(MemberDay(
-          percent: score.percent,
-          fard: score.fardDone,
-          quranPages: data.quranPages,
-          mood: ref.read(heartProvider).lastMood(dayKey(open)),
-        ));
+    final day = MemberDay(
+      percent: score.percent,
+      fard: score.fardDone,
+      quranPages: data.quranPages,
+      mood: ref.read(heartProvider).lastMood(dayKey(open)),
+    );
+    for (final c in circles) {
+      ref.read(c.notifier).publishToday(day);
+    }
   }
 
   void _turnTo(int page) {
@@ -484,6 +488,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     });
     ref.listen(heartProvider, (_, __) => _shareWithFamily());
     ref.listen(familyProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
+    ref.listen(friendsProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
     final l10n = AppLocalizations.of(context);
     ref.listen<String?>(nextStepsProvider.select((s) => s.firstOrNull?.id), _onNextStep);
     final tabs = [

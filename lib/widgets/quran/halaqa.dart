@@ -1,0 +1,174 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/halaqa.dart';
+import '../../data/quran/quran_text.dart' show arabicDigits;
+import '../../l10n/app_localizations.dart';
+import '../../theme/app_palette.dart';
+import '../illustrations/base.dart' show fillP, strokeP;
+
+const _seats = 12;
+const _you = Color(0xFF4F8F6E), _ink = Color(0xFF5A4632), _rug = Color(0xFFE9D9B8);
+
+/// A halaqa seen from above: a rug, a stand with the open mushaf in the middle,
+/// and cushions all round. Those reading the same page sit on them; you sit at
+/// the bottom, nearest whoever looks.
+class HalaqaPainter extends CustomPainter {
+  final int others;
+  final double breathe; // 0 to 1, a slow rise and fall of the readers
+  const HalaqaPainter(this.others, {this.breathe = 0});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide / 2, c = size.center(Offset.zero);
+    canvas.drawCircle(c, r * 0.98, fillP(_rug));
+    canvas.drawCircle(c, r * 0.98, strokeP(_ink.withValues(alpha: 0.35), r * 0.025));
+    canvas.drawCircle(c, r * 0.86, strokeP(const Color(0xFFC9A57A).withValues(alpha: 0.7), r * 0.02));
+    // the stand and the book open on it
+    final stand = Path()
+      ..moveTo(c.dx - r * 0.2, c.dy + r * 0.1)
+      ..lineTo(c.dx, c.dy - r * 0.04)
+      ..lineTo(c.dx + r * 0.2, c.dy + r * 0.1);
+    canvas.drawPath(stand, strokeP(const Color(0xFF8A5A3B), r * 0.05)..strokeCap = StrokeCap.round);
+    for (final side in const [-1.0, 1.0]) {
+      final page = Path()
+        ..moveTo(c.dx, c.dy - r * 0.02)
+        ..quadraticBezierTo(c.dx + side * r * 0.1, c.dy - r * 0.12, c.dx + side * r * 0.21, c.dy - r * 0.06)
+        ..lineTo(c.dx + side * r * 0.21, c.dy - r * 0.19)
+        ..quadraticBezierTo(c.dx + side * r * 0.1, c.dy - r * 0.25, c.dx, c.dy - r * 0.15)
+        ..close();
+      canvas.drawPath(page, fillP(const Color(0xFFFFFBF2)));
+      canvas.drawPath(page, strokeP(_ink.withValues(alpha: 0.6), r * 0.015));
+    }
+    canvas.drawLine(Offset(c.dx, c.dy - r * 0.15), Offset(c.dx, c.dy - r * 0.02), strokeP(const Color(0xFF4F8F6E), r * 0.02));
+
+    final sat = math.min(others, _seats - 1);
+    // seats go round from yours, at the bottom, both ways, so a few fill the
+    // circle evenly about you
+    for (var i = 0; i < _seats; i++) {
+      final a = math.pi / 2 + i * 2 * math.pi / _seats;
+      final at = c + Offset(math.cos(a), math.sin(a)) * r * 0.64;
+      final order = i == 0 ? 0 : (i <= _seats / 2 ? i * 2 - 1 : (_seats - i) * 2);
+      final taken = i == 0 || order <= sat;
+      canvas.drawOval(Rect.fromCenter(center: at, width: r * 0.3, height: r * 0.26), fillP(i == 0 ? const Color(0xFFCFE3D4) : const Color(0xFFE7C6A0)));
+      canvas.drawOval(Rect.fromCenter(center: at, width: r * 0.3, height: r * 0.26), strokeP(_ink.withValues(alpha: 0.3), r * 0.015));
+      if (!taken) continue;
+      // a reader from above: shoulders and a head, turned to the middle
+      final lift = math.sin((breathe + i / _seats) * 2 * math.pi) * r * 0.008;
+      final toward = Offset(c.dx - at.dx, c.dy - at.dy) / (r * 0.64);
+      final body = i == 0 ? _you : const Color(0xFFB98B67);
+      canvas.drawOval(Rect.fromCenter(center: at - toward * r * 0.02, width: r * 0.22 + lift, height: r * 0.16 + lift), fillP(body));
+      canvas.drawCircle(at + toward * r * 0.05, r * 0.065 + lift * 0.5, fillP(i == 0 ? const Color(0xFFF7F3E8) : const Color(0xFF6B4A35)));
+      canvas.drawCircle(at + toward * r * 0.05, r * 0.065 + lift * 0.5, strokeP(_ink.withValues(alpha: 0.45), r * 0.012));
+    }
+  }
+
+  @override
+  bool shouldRepaint(HalaqaPainter old) => old.others != others || old.breathe != breathe;
+}
+
+/// The small halaqa at the top of the mushaf: tap it to see who reads with you.
+class HalaqaBadge extends ConsumerWidget {
+  final int page;
+  const HalaqaBadge({super.key, required this.page});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(halaqaProvider);
+    final l10n = AppLocalizations.of(context);
+    if (count == null) {
+      // stepped out: a faint halaqa to sit back in
+      if (halaqaOn || !ref.read(halaqaBackendProvider).signedIn) return const SizedBox.shrink();
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => ref.read(halaqaProvider.notifier).set(true, page),
+        child: Opacity(
+          opacity: 0.55,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox.square(dimension: 40, child: CustomPaint(painter: HalaqaPainter(0))),
+            const SizedBox(width: 6),
+            Text(l10n.get('halaqaJoin'), style: context.text.labelLarge?.copyWith(color: const Color(0xFF3B2A22))),
+          ]),
+        ),
+      );
+    }
+    return Semantics(
+      button: true,
+      label: l10n.fmt('halaqaHere', {'n': count.here}),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showHalaqa(context),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox.square(dimension: 52, child: CustomPaint(painter: HalaqaPainter(count.here))),
+          const SizedBox(width: 6),
+          Text(count.here == 0 ? l10n.get('halaqaShort0') : l10n.fmt('halaqaShort', {'n': arabicOr(l10n, count.here)}),
+              style: context.text.labelLarge?.copyWith(color: const Color(0xFF3B2A22))),
+        ]),
+      ),
+    );
+  }
+}
+
+String arabicOr(AppLocalizations l10n, int n) => l10n.isRtl ? arabicDigits(n) : '$n';
+
+/// The halaqa, large: how many read the same page with you, and how many read
+/// anywhere. No names and no messages, so nobody can be reached through it.
+Future<void> showHalaqa(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFFFFBF2),
+      builder: (context) => const _HalaqaSheet(),
+    );
+
+class _HalaqaSheet extends ConsumerStatefulWidget {
+  const _HalaqaSheet();
+  @override
+  ConsumerState<_HalaqaSheet> createState() => _HalaqaSheetState();
+}
+
+class _HalaqaSheetState extends ConsumerState<_HalaqaSheet> with SingleTickerProviderStateMixin {
+  late final _breath = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final count = ref.watch(halaqaProvider) ?? const HalaqaCount();
+    final p = context.palette;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l10n.get('halaqaTitle'), style: context.text.headlineSmall?.copyWith(color: p.ink)),
+          const SizedBox(height: 14),
+          SizedBox.square(
+            dimension: 210,
+            child: AnimatedBuilder(animation: _breath, builder: (context, _) => CustomPaint(painter: HalaqaPainter(count.here, breathe: _breath.value))),
+          ),
+          const SizedBox(height: 14),
+          Text(count.here == 0 ? l10n.get('halaqaHere0') : l10n.fmt('halaqaHere', {'n': arabicOr(l10n, count.here)}),
+              textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),
+          const SizedBox(height: 4),
+          Text(l10n.fmt('halaqaWorld', {'n': arabicOr(l10n, count.everywhere)}), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.muted)),
+          const SizedBox(height: 12),
+          Text(l10n.get('halaqaQuiet'), textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () {
+              ref.read(halaqaProvider.notifier).set(false, 0);
+              Navigator.pop(context);
+            },
+            child: Text(l10n.get('halaqaLeave'), style: context.text.labelLarge?.copyWith(color: p.muted)),
+          ),
+        ]),
+      ),
+    );
+  }
+}

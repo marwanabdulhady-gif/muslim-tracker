@@ -17,15 +17,28 @@ import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
+import 'khatma_together.dart';
 
 const familyColor = Color(0xFFEA580C);
 const familyAvatars = ['🧔', '👩', '👨', '🧕', '👦', '👧', '👴', '👵', '🧒', '🙂'];
 const cheerEmojis = ['👏', '💪', '🤲', '❤️', '🌟', '🔥'];
 const cheerMessageKeys = ['cheer1', 'cheer2', 'cheer3', 'cheer4', 'cheer5', 'cheer6'];
 
+/// The circle of this [kind]: the family, or the friends.
+StateNotifierProvider<FamilyGroupNotifier, FamilyState> circleOf(String kind) => kind == 'friends' ? friendsProvider : familyProvider;
+
+/// The family's words, or the friends' where they differ.
+String circleWord(AppLocalizations l10n, String kind, String key) {
+  if (kind != 'friends') return l10n.get(key);
+  final theirs = key.replaceFirst('family', 'friends');
+  final w = l10n.get(theirs);
+  return w == theirs ? l10n.get(key) : w;
+}
+
 class FamilyCard extends ConsumerStatefulWidget {
   final int index;
-  const FamilyCard({super.key, this.index = 0});
+  final String kind;
+  const FamilyCard({super.key, this.index = 0, this.kind = 'family'});
 
   @override
   ConsumerState<FamilyCard> createState() => _FamilyCardState();
@@ -37,31 +50,32 @@ class _FamilyCardState extends ConsumerState<FamilyCard> {
     super.initState();
     // Seeing the card counts as reading your cheers.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Future.delayed(const Duration(seconds: 3), () => mounted ? ref.read(familyProvider.notifier).markAllSeen() : null);
+      if (mounted) Future.delayed(const Duration(seconds: 3), () => mounted ? ref.read(circleOf(widget.kind).notifier).markAllSeen() : null);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final s = ref.watch(familyProvider);
+    final kind = widget.kind;
+    final s = ref.watch(circleOf(kind));
     final p = context.palette;
 
     Widget body;
     if (s.loading) {
       body = const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
     } else if (!s.signedIn) {
-      body = Text(l10n.get('familySignIn'), style: context.text.bodyLarge?.copyWith(color: p.muted));
+      body = Text(circleWord(l10n, kind, 'familySignIn'), style: context.text.bodyLarge?.copyWith(color: p.muted));
     } else if (s.family == null) {
-      body = _NoFamily(error: s.error);
+      body = _NoFamily(kind: kind, error: s.error);
     } else {
-      body = _FamilyBody(state: s);
+      body = _FamilyBody(kind: kind, state: s);
     }
 
     return SectionCard(
       index: widget.index,
-      title: l10n.get('familyTitle'),
-      emoji: '👨‍👩‍👧‍👦',
+      title: circleWord(l10n, kind, 'familyTitle'),
+      emoji: kind == 'friends' ? '🤝' : '👨‍👩‍👧‍👦',
       color: familyColor,
       paper: PaperKind.dots,
       trailing: s.family == null
@@ -69,7 +83,7 @@ class _FamilyCardState extends ConsumerState<FamilyCard> {
           : IconButton(
               tooltip: l10n.get('refresh'),
               icon: Doodle(Icons.refresh_rounded, color: p.muted),
-              onPressed: () => ref.read(familyProvider.notifier).load(),
+              onPressed: () => ref.read(circleOf(kind).notifier).load(),
             ),
       child: AnimatedSwitcher(duration: AppMotion.medium, child: KeyedSubtree(key: ValueKey(s.family?.id ?? s.loading), child: body)),
     );
@@ -77,8 +91,9 @@ class _FamilyCardState extends ConsumerState<FamilyCard> {
 }
 
 class _NoFamily extends ConsumerWidget {
+  final String kind;
   final String? error;
-  const _NoFamily({this.error});
+  const _NoFamily({required this.kind, this.error});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,7 +104,7 @@ class _NoFamily extends ConsumerWidget {
       children: [
         Center(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (final (i, e) in ['👨', '👩', '👧', '👦'].indexed)
+            for (final (i, e) in (kind == 'friends' ? ['🧔', '👨', '🧕', '👩'] : ['👨', '👩', '👧', '👦']).indexed)
               AnimatedEmoji(e, motion: EmojiMotion.bounce, size: 34, active: true)
                   .animate(delay: (120 * i).ms)
                   .fadeIn()
@@ -97,20 +112,20 @@ class _NoFamily extends ConsumerWidget {
           ]),
         ),
         const SizedBox(height: 8),
-        Text(l10n.get('familyPitch'), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.5)),
+        Text(circleWord(l10n, kind, 'familyPitch'), textAlign: TextAlign.center, style: context.text.bodyLarge?.copyWith(color: p.ink, height: 1.5)),
         const SizedBox(height: 14),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: familyColor, padding: const EdgeInsets.symmetric(vertical: 12)),
           icon: const Doodle(Icons.add_home_rounded),
-          label: Text(l10n.get('familyCreate')),
-          onPressed: () => _familySheet(context, ref, join: false),
+          label: Text(circleWord(l10n, kind, 'familyCreate')),
+          onPressed: () => _familySheet(context, ref, kind, join: false),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: familyColor, padding: const EdgeInsets.symmetric(vertical: 12)),
           icon: const Doodle(Icons.vpn_key_rounded),
           label: Text(l10n.get('familyJoin')),
-          onPressed: () => _familySheet(context, ref, join: true),
+          onPressed: () => _familySheet(context, ref, kind, join: true),
         ),
         if (error != null) ...[
           const SizedBox(height: 8),
@@ -121,7 +136,7 @@ class _NoFamily extends ConsumerWidget {
   }
 }
 
-Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool join}) async {
+Future<void> _familySheet(BuildContext context, WidgetRef ref, String kind, {required bool join}) async {
   final l10n = AppLocalizations.of(context);
   final first = TextEditingController();
   final me = TextEditingController();
@@ -142,14 +157,14 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                InkText(join ? '🔑 ${l10n.get('familyJoin')}' : '🏡 ${l10n.get('familyCreate')}', style: ctx.text.headlineSmall),
+                InkText(join ? '🔑 ${l10n.get('familyJoin')}' : '${kind == 'friends' ? '🤝' : '🏡'} ${circleWord(l10n, kind, 'familyCreate')}', style: ctx.text.headlineSmall),
                 const SizedBox(height: 8),
                 TextField(
                   controller: first,
                   textCapitalization: join ? TextCapitalization.characters : TextCapitalization.sentences,
-                  decoration: InputDecoration(labelText: l10n.get(join ? 'familyCode' : 'familyName')),
+                  decoration: InputDecoration(labelText: join ? l10n.get('familyCode') : circleWord(l10n, kind, 'familyName')),
                 ),
-                TextField(controller: me, decoration: InputDecoration(labelText: l10n.get('familyYourName'))),
+                TextField(controller: me, decoration: InputDecoration(labelText: circleWord(l10n, kind, 'familyYourName'))),
                 const SizedBox(height: 10),
                 Text(l10n.get('familyAvatar'), style: ctx.text.titleSmall),
                 const SizedBox(height: 4),
@@ -169,10 +184,15 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
                             return;
                           }
                           setState(() => busy = true);
-                          final n = ref.read(familyProvider.notifier);
+                          final n = ref.read(circleOf(kind).notifier);
                           final err = join
                               ? await n.join(first.text, me.text.trim(), avatar)
                               : await n.create(first.text.trim(), me.text.trim(), avatar);
+                          // a code is the circle's own: a friends' code opens the friends, whichever page it was typed on
+                          if (join && err == null) {
+                            ref.read(familyProvider.notifier).load();
+                            ref.read(friendsProvider.notifier).load();
+                          }
                           if (!ctx.mounted) return;
                           if (err == null) {
                             Navigator.pop(ctx);
@@ -180,7 +200,7 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
                           } else {
                             setState(() {
                               busy = false;
-                              error = l10n.get(err.contains('not found') ? 'familyBadCode' : 'familyOffline');
+                              error = err.contains('not found') ? circleWord(l10n, kind, 'familyBadCode') : l10n.get('familyOffline');
                             });
                           }
                         },
@@ -198,8 +218,9 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, {required bool jo
 }
 
 class _FamilyBody extends ConsumerWidget {
+  final String kind;
   final FamilyState state;
-  const _FamilyBody({required this.state});
+  const _FamilyBody({required this.kind, required this.state});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -216,11 +237,11 @@ class _FamilyBody extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: InkText('🏡 ${fam.name}', style: context.text.titleLarge?.copyWith(color: p.ink))),
+            Expanded(child: InkText('${kind == 'friends' ? '🤝' : '🏡'} ${fam.name}', style: context.text.titleLarge?.copyWith(color: p.ink))),
             TapScale(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: fam.code));
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.fmt('familyCodeCopied', {'code': fam.code}))));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(circleWord(l10n, kind, 'familyCodeCopied').replaceAll('{code}', fam.code))));
               },
               child: SketchBorder(
                 color: familyColor,
@@ -238,7 +259,7 @@ class _FamilyBody extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(others.isEmpty ? l10n.get('familyInviteHint') : l10n.get('familyTapToCheer'),
+        Text(others.isEmpty ? circleWord(l10n, kind, 'familyInviteHint') : l10n.get('familyTapToCheer'),
             style: context.text.labelMedium?.copyWith(color: p.muted)),
         const SizedBox(height: 12),
         Wrap(
@@ -247,9 +268,11 @@ class _FamilyBody extends ConsumerWidget {
           alignment: WrapAlignment.center,
           children: [
             for (var i = 0; i < ordered.length; i++)
-              _MemberTile(member: ordered[i], day: state.today[ordered[i].userId], isMe: ordered[i].userId == me, index: i),
+              _MemberTile(kind: kind, member: ordered[i], day: state.today[ordered[i].userId], isMe: ordered[i].userId == me, index: i),
           ],
         ),
+        const SizedBox(height: 18),
+        KhatmaTogether(kind: kind, state: state),
         if (state.inbox.isNotEmpty) ...[
           const SizedBox(height: 16),
           Row(children: [
@@ -284,17 +307,17 @@ class _FamilyBody extends ConsumerWidget {
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
-                  title: Text(l10n.get('familyLeave')),
-                  content: Text(l10n.get('familyLeaveAsk')),
+                  title: Text(circleWord(l10n, kind, 'familyLeave')),
+                  content: Text(circleWord(l10n, kind, 'familyLeaveAsk')),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
-                    TextButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('familyLeave'))),
+                    TextButton(onPressed: () => Navigator.pop(c, true), child: Text(circleWord(l10n, kind, 'familyLeave'))),
                   ],
                 ),
               );
-              if (ok == true) await ref.read(familyProvider.notifier).leave();
+              if (ok == true) await ref.read(circleOf(kind).notifier).leave();
             },
-            child: Text(l10n.get('familyLeave'), style: context.text.labelMedium?.copyWith(color: p.muted)),
+            child: Text(circleWord(l10n, kind, 'familyLeave'), style: context.text.labelMedium?.copyWith(color: p.muted)),
           ),
         ),
       ],
@@ -303,11 +326,12 @@ class _FamilyBody extends ConsumerWidget {
 }
 
 class _MemberTile extends ConsumerWidget {
+  final String kind;
   final FamilyMember member;
   final MemberDay? day;
   final bool isMe;
   final int index;
-  const _MemberTile({required this.member, required this.day, required this.isMe, required this.index});
+  const _MemberTile({required this.kind, required this.member, required this.day, required this.isMe, required this.index});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,7 +342,7 @@ class _MemberTile extends ConsumerWidget {
       button: !isMe,
       label: '${member.name} $pct%',
       child: TapScale(
-        onTap: isMe ? null : () => _cheerSheet(context, ref, member),
+        onTap: isMe ? null : () => _cheerSheet(context, ref, kind, member),
         child: SizedBox(
           width: 92,
           child: Column(
@@ -363,7 +387,7 @@ class _MemberTile extends ConsumerWidget {
   }
 }
 
-Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) async {
+Future<void> _cheerSheet(BuildContext context, WidgetRef ref, String kind, FamilyMember to) async {
   final l10n = AppLocalizations.of(context);
   var emoji = cheerEmojis.first;
   var msgKey = cheerMessageKeys.first;
@@ -429,7 +453,7 @@ Future<void> _cheerSheet(BuildContext context, WidgetRef ref, FamilyMember to) a
                   label: Text(l10n.get('cheerSend'), style: ctx.text.titleMedium?.copyWith(color: Colors.white)),
                   onPressed: () async {
                     final msg = custom.text.trim().isNotEmpty ? custom.text.trim() : l10n.get(msgKey);
-                    final err = await ref.read(familyProvider.notifier).cheer(to.userId, emoji, msg);
+                    final err = await ref.read(circleOf(kind).notifier).cheer(to.userId, emoji, msg);
                     if (!ctx.mounted) return;
                     Navigator.pop(ctx);
                     if (!context.mounted) return;

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/room/room_door.dart' show RoomDoorHome;
+import '../data/halaqa.dart';
+import '../widgets/quran/halaqa.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -13,11 +15,11 @@ import '../widgets/room/notebook.dart';
 /// The mushaf, page by page as printed (604 pages), to read from in the app.
 /// It opens where the reader stopped, or on the page of [surah] and [ayah].
 class MushafScreen extends ConsumerStatefulWidget {
-  final int? surah, ayah;
-  const MushafScreen({super.key, this.surah, this.ayah});
+  final int? surah, ayah, page;
+  const MushafScreen({super.key, this.surah, this.ayah, this.page});
 
-  static Future<void> open(BuildContext context, {int? surah, int? ayah}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah)));
+  static Future<void> open(BuildContext context, {int? surah, int? ayah, int? page}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah, page: page)));
 
   /// Where the reader stopped last time.
   static int get lastPage => (Hive.box('settings').get('mushafPage') as int?) ?? 1;
@@ -29,16 +31,22 @@ class MushafScreen extends ConsumerStatefulWidget {
 class _MushafScreenState extends ConsumerState<MushafScreen> {
   PageController? _pages;
   int _page = 1;
+  HalaqaNotifier? _halaqa; // the last one told, so closing can leave it
+
+  void _sit(int page) => (_halaqa = ref.read(halaqaProvider.notifier))!.on(page);
 
   void _start(QuranText q) {
     if (_pages != null) return;
-    _page = widget.surah != null ? q.pageOf(widget.surah!, widget.ayah ?? 1) : MushafScreen.lastPage;
+    _page = (widget.page ?? (widget.surah != null ? q.pageOf(widget.surah!, widget.ayah ?? 1) : MushafScreen.lastPage)).clamp(1, q.pages.length);
     _pages = PageController(initialPage: _page - 1);
+    // sit in the halaqa of this page
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _sit(_page) : null);
   }
 
   void _turned(int i) {
     setState(() => _page = i + 1);
     Hive.box('settings').put('mushafPage', i + 1);
+    _sit(i + 1);
   }
 
   void _index(QuranText q) => showModalBottomSheet<void>(
@@ -65,6 +73,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   @override
   void dispose() {
+    if (_halaqa?.mounted ?? false) _halaqa!.on(0); // closing the mushaf leaves the halaqa
     _pages?.dispose();
     super.dispose();
   }
@@ -77,6 +86,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           error: (e, _) => Scaffold(appBar: AppBar(), body: Center(child: Text(l10n.get('mushafFailed')))),
           data: (q) {
             _start(q);
+            ref.listen(halaqaProvider.notifier, (_, n) => n.on(_page));
             final first = q.pages[_page - 1].first;
             final p = context.palette;
             return Scaffold(
@@ -119,6 +129,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                   // the way back to the room, as on every page of the notebook
                   // on the right, for the thumb, beside the page's own tab rather than over it
                   const Positioned(right: 104, top: 0, child: RoomDoorHome()),
+                  // who reads this page with you, on the other side
+                  Positioned(left: 14, top: 6, child: HalaqaBadge(page: _page)),
                 ]),
               ),
             );
