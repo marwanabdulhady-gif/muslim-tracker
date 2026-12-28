@@ -167,9 +167,10 @@ object FloatingAsks {
     }
 
     /** "In 5 minutes": it comes back then. */
-    fun soon(context: Context, ask: Ask) {
+    /** Asked again in [minutes], never after the prayer's own time. */
+    fun soon(context: Context, ask: Ask, minutes: Int = 5) {
         later(context, ask)
-        put(context, "soon", ask.id, System.currentTimeMillis() + 5 * 60_000)
+        put(context, "soon", ask.id, minOf(System.currentTimeMillis() + minutes * 60_000L, ask.until - 10 * 60_000L).coerceAtLeast(System.currentTimeMillis() + 60_000L))
     }
 
     /** Whether the user has said "later" to it. */

@@ -15,7 +15,7 @@ enum _Thing {
   quran(Color(0xFF3E7C5A), _drawQuran),
   water(Color(0xFF3D8FC4), _drawGlass),
   talk(Color(0xFFD9698A), _drawTalk),
-  calm(Color(0xFF4F9C95), _drawJug),
+  calm(Color(0xFF4F9C95), _drawCushion), // sit down and breathe
   tasbih(Color(0xFF2F8F6B), _drawFingers),
   lantern(Color(0xFFE0A93B), _drawLantern),
   lanternHalf(Color(0xFFC9A96B), _drawLanternHalf),
@@ -208,34 +208,6 @@ void _drawTalk(Canvas canvas) {
 }
 
 /// A jug of water for wudu.
-void _drawJug(Canvas canvas) {
-  canvas.drawArc(const Rect.fromLTRB(56, 28, 90, 74), -1.5, 3.1, false, strokeP(_ink, 7));
-  canvas.drawPath(
-      Path()
-        ..moveTo(34, 62)
-        ..quadraticBezierTo(12, 58, 12, 26),
-      strokeP(_ink, 13));
-  canvas.drawPath(
-      Path()
-        ..moveTo(34, 62)
-        ..quadraticBezierTo(12, 58, 12, 26),
-      strokeP(_gold, 6));
-  _shape(
-    canvas,
-    Path()
-      ..moveTo(40, 14)
-      ..lineTo(62, 14)
-      ..quadraticBezierTo(60, 34, 74, 52)
-      ..quadraticBezierTo(82, 84, 68, 92)
-      ..lineTo(34, 92)
-      ..quadraticBezierTo(20, 84, 28, 52)
-      ..quadraticBezierTo(42, 34, 40, 14)
-      ..close(),
-    _gold,
-  );
-  canvas.drawLine(const Offset(29, 58), const Offset(73, 58), strokeP(_cream, 5));
-}
-
 /// A hand: tasbih is counted on the fingers.
 void _drawFingers(Canvas canvas) {
   const skin = Color(0xFFE9BE93);

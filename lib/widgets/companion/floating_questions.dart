@@ -9,6 +9,7 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../data/encouragements.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/floating_asks.dart';
 import '../../logic/floating_talk.dart';
 import '../../logic/make_up.dart';
@@ -27,7 +28,7 @@ import 'floating_paper.dart';
 import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 10; // the coach at work on a chair with a laptop, and the tea glass in hand
+const _artVersion = 11; // the words beside the coach before its note, and a cushion to calm down
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -109,6 +110,12 @@ Future<bool> updateFloatingAsks(WidgetRef ref) async {
     },
     'not_yet': (FloatingSlip(l10n.get('askLater')), button),
     'soon': (FloatingSlip(l10n.get('askSoon', her: her)), button),
+    'soon_long': (FloatingSlip(l10n.get('askSoonLong', her: her)), button),
+    // The few words beside the coach before its note opens: «الضهر أذّن».
+    for (final k in askKeys) ...{
+      'tag_$k': (FloatingSlip(fardPrayers.contains(k) ? l10n.fmt('tagPrayer', {'p': askName(l10n, k)}) : askName(l10n, k), about: _tagAbout(k)), button),
+      if (fardPrayers.contains(k)) 'tag_${k}_called': (FloatingSlip(l10n.fmt('tagCalled', {'p': askName(l10n, k)}), about: 'prayer'), button),
+    },
     if (!her)
       for (final (name, word) in const [('late', 'lateYes'), ('late_quran', 'lateYesQuran')]) ...{
         'yes_$name': (FloatingTick(l10n.get(word)), FloatingTick.size),
@@ -156,7 +163,7 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
     'now_water': (FloatingSlip(l10n.get('nowWater'), about: 'water', large: true), FloatingSlip.mostLarge),
     'now_azkar': (FloatingSlip(l10n.get('nowAzkar'), about: 'azkar', large: true), FloatingSlip.mostLarge),
     'now_talk': (FloatingSlip(l10n.get('nowTalk'), about: 'talk', large: true), FloatingSlip.mostLarge),
-    'quick_calm': (FloatingQuick('calm', l10n.get('quickCalm')), FloatingQuick.size),
+    'quick_calm': (FloatingQuick('calm', l10n.get('quickCalm', her: her)), FloatingQuick.size),
     'quick_tasbih': (FloatingQuick('tasbih', l10n.get('quickTasbih')), FloatingQuick.size),
     'more': (FloatingSlip(l10n.get('floatDay')), button),
     'leave_me': (FloatingSlip(l10n.get('floatQuiet', her: her)), button),
@@ -197,6 +204,8 @@ String _yes(String about) => switch (about) {
 
 /// Doing it with the coach, in the app.
 String _together(String about) => switch (about) { 'azkar' => 'askTogether', 'quran' => 'tgQuran', _ => 'tgPrayer' };
+
+String? _tagAbout(String key) => fardPrayers.contains(key) ? 'prayer' : key.startsWith('azkar') ? 'azkar' : key == 'quran' ? 'quran' : null;
 
 String askName(AppLocalizations l10n, String key) =>
     l10n.get(switch (key) { 'azkar_morning' => 'morningAzkar', 'azkar_evening' => 'eveningAzkar', _ => key });

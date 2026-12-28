@@ -119,7 +119,7 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'go_night': l10n.get('nightGo'),
         'margin': l10n.get('lateMargin', her: her),
         'bed': l10n.get('floatSleep'),
-        'quick_calm': l10n.get('quickCalm'),
+        'quick_calm': l10n.get('quickCalm', her: her),
         'quick_tasbih': l10n.get('quickTasbih'),
         'now_water': l10n.get('nowWater'),
         'now_azkar': l10n.get('nowAzkar'),

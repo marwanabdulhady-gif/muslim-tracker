@@ -312,6 +312,7 @@ class FloatingCoachService : Service() {
     private var badge = false // only the card in its hand is there, above the keyboard
     private var gliding: ValueAnimator? = null
 
+    private var tag: View? = null // a few words beside the coach, before any note
     private var question: Swipe? = null // the open note
     private var said: LinearLayout? = null // what is written on it
     private val flying = mutableSetOf<View>() // paper between it and the coach
@@ -477,16 +478,22 @@ class FloatingCoachService : Service() {
         }
         if (keysTop > 0) return // asks when the keyboard goes
         val now = (if (force) FloatingAsks.open(this).firstOrNull() else FloatingAsks.due(this)) ?: return
-        if (!force && FloatingAsks.wordless(this)) {
-            // Nothing written where others may see: it steps out with its card, and waits for a tap.
+        if (!force && !full) {
+            // First only a few words beside it, «الضهر أذّن»; the note opens on a tap. With no
+            // words wanted over other apps, only its card.
             comeOut()
             showSign()
-            orb?.actor?.play("come", 2)
+            if (!FloatingAsks.wordless(this)) showTag(now)
+            orb?.actor?.play(if (FloatingMoment.isFresh(now)) "rug" else "come", 2)
             FloatingAsks.asked(this, now)
             FloatingAsks.removeNotice(this)
-            rested()
+            // Back half behind the edge after a while, its card still in hand.
+            main.removeCallbacks(tuck)
+            main.postDelayed(tuck, slow(90_000))
+            liveIn(LIFE)
             return
         }
+        dropTag()
         if (full) {
             // Only a prayer whose time is nearly over looks in on a video.
             if (FloatingMoment.isUrgent(this, now)) return peek()
@@ -515,6 +522,43 @@ class FloatingCoachService : Service() {
         hushIn(if (called) 30_000 else 60_000)
     }
 
+    /** A few words beside the coach; a tap on them, or on it, opens the note. */
+    private fun showTag(ask: Ask) {
+        dropTag()
+        val name = if (FloatingMoment.isFresh(ask)) "tag_${ask.key}_called" else "tag_${ask.key}"
+        val picture = FloatingCoach.picture(this, name) ?: FloatingCoach.picture(this, "tag_${ask.key}") ?: return
+        val high = dp(40)
+        val wide = high * picture.width / picture.height
+        val view = ImageView(this).apply {
+            setImageBitmap(picture)
+            contentDescription = ask.words.firstOrNull() ?: ""
+            setOnClickListener { onTap() }
+        }
+        val at = WindowManager.LayoutParams(
+            wide, high, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = if (atLeft) orbWide else resources.displayMetrics.widthPixels - orbWide - wide
+            y = home() + dp(16)
+        }
+        if (!add(view, at)) return
+        tag = view
+        view.alpha = 0f
+        view.translationX = dp(if (atLeft) -12 else 12).toFloat()
+        view.animate().alpha(1f).translationX(0f).setDuration(260).start()
+        // It goes by itself; the card in the coach's hand stays.
+        main.postDelayed({ if (tag === view) dropTag() }, slow(90_000))
+    }
+
+    private fun dropTag() {
+        val view = tag ?: return
+        tag = null
+        view.animate().alpha(0f).setDuration(160).withEndAction { try { windows.removeView(view) } catch (_: Exception) {} }.start()
+    }
+
     /** Opens [note] out of the coach: it hangs from it, or stands on its head near the bottom of the screen. */
     private fun showNote(note: LinearLayout): Boolean {
         val orbY = home()
@@ -529,7 +573,10 @@ class FloatingCoachService : Service() {
         val holder = Swipe(this, box) { flung ->
             if (flung) closeQuestion() else hushIn(20_000)
         }.apply {
-            addView(box, FrameLayout.LayoutParams(pageWidth + 2 * air, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+            // Beside the coach, on its side of the screen, not across it.
+            addView(box, FrameLayout.LayoutParams(pageWidth + 2 * air, FrameLayout.LayoutParams.WRAP_CONTENT, if (atLeft) Gravity.LEFT else Gravity.RIGHT).apply {
+                if (atLeft) leftMargin = dp(20) else rightMargin = dp(20)
+            })
         }
         val at = WindowManager.LayoutParams(
             // As wide as the screen, to be swept off it.
@@ -561,7 +608,7 @@ class FloatingCoachService : Service() {
             override fun onPreDraw(): Boolean {
                 box.viewTreeObserver.removeOnPreDrawListener(this)
                 if (!FloatingPaper.can(this@FloatingCoachService) || !fly(note, true) { box.alpha = 1f }) {
-                    unfold(box, if (atLeft) dp(50).toFloat() else pageWidth - dp(26).toFloat(), if (below) 0f else note.height.toFloat())
+                    unfold(box, if (atLeft) dp(30).toFloat() else pageWidth - dp(6).toFloat(), if (below) 0f else note.height.toFloat())
                 }
                 return true
             }
@@ -773,11 +820,16 @@ class FloatingCoachService : Service() {
                     }
                 }
                 val prayer = ask.about == "prayer"
-                addButton(FloatingCoach.picture(context, if (prayer) "soon" else "not_yet"), ask.later) {
-                    if (prayer) FloatingAsks.soon(context, ask) else FloatingAsks.later(context, ask)
+                fun later(minutes: Int) {
+                    if (prayer) FloatingAsks.soon(context, ask, minutes) else FloatingAsks.later(context, ask)
                     coach?.play("thumb")
                     // Something good to hear on the way, unless it was just there.
                     reply(into, listOfNotNull("later_$tone", if (verse == null) FloatingAsks.nextVerse(context, ask, minOf(tone, 2)) else null), if (verse == null) 12_000 else 3500)
+                }
+                addButton(FloatingCoach.picture(context, if (prayer) "soon" else "not_yet"), ask.later) { later(5) }
+                // In a meeting five minutes is short: half an hour, while the prayer's time has well over that left.
+                if (prayer && ask.until - System.currentTimeMillis() > 50 * 60_000L) {
+                    FloatingCoach.picture(context, "soon_long")?.let { picture -> addButton(picture, FloatingCoach.word(context, "soon_long")) { later(30) } }
                 }
             },
             wide(),
@@ -965,6 +1017,7 @@ class FloatingCoachService : Service() {
 
     /** A tap: what waits is asked now, with its answers; with nothing waiting, three things for now. */
     private fun onTap() {
+        dropTag()
         if (FloatingAsks.isQuiet(this)) return offerQuiet()
         if (question == null && FloatingAsks.open(this).isNotEmpty()) {
             askNow(force = true)
@@ -1090,7 +1143,7 @@ class FloatingCoachService : Service() {
         else -> ""
     }
 
-    private val pageWidth get() = minOf(dp(330), resources.displayMetrics.widthPixels - dp(32))
+    private val pageWidth get() = minOf(dp(270), resources.displayMetrics.widthPixels - dp(32))
 
     private fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -1657,6 +1710,8 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(live)
         gliding?.cancel()
         orb?.let { windows.removeView(it) }
+        tag?.let { windows.removeView(it) }
+        tag = null
         door?.let { windows.removeView(it) }
         probe?.let { windows.removeView(it) }
         door = null
@@ -1720,6 +1775,7 @@ class FloatingCoachService : Service() {
                     if (!moving && !badge && (abs(dx) > slop || abs(dy) > slop)) {
                         moving = true
                         main.removeCallbacks(hold)
+                        dropTag()
                         closeQuestion()
                         main.removeCallbacks(tuck)
                         main.removeCallbacks(live)
