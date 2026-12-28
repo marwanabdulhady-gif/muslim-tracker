@@ -31,6 +31,7 @@ import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/backup_gate.dart';
+import '../widgets/settings/vault_export_card.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
@@ -77,7 +78,7 @@ class SettingsScreen extends ConsumerWidget {
       WorshipToolsCard() => 'prayer',
       FunRemindersCard() => 'habits',
       CompanionSettingsCard() || AiSettingsCard() || ApiSettingsCard() || LocalModelsSettingsCard() || CoachVoiceCard() => 'coach',
-      BackupCard() => 'account',
+      BackupCard() || VaultExportCard() => 'account',
       _ => null,
     };
   }
@@ -365,6 +366,8 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: 26),
         BackupCard(uid: user.id, index: 8),
       ],
+      const SizedBox(height: 26),
+      const VaultExportCard(index: 9),
       const SizedBox(height: 26),
       SectionCard(
         index: 3,

@@ -139,7 +139,7 @@ class _CoachAvatarState extends ConsumerState<CoachAvatar> {
 }
 
 /// How the coach feels about a week's average.
-CoachMood moodForScore(int percent) => percent >= 70 ? CoachMood.cheer : (percent >= 40 ? CoachMood.happy : CoachMood.care);
+CoachMood moodForScore(int percent) => percent >= 60 ? CoachMood.cheer : (percent >= 40 ? CoachMood.happy : CoachMood.care);
 
 /// How the coach feels answering a ready question.
 CoachMood moodForPreset(String id, CoachData d, CoachReply r) => switch (id) {

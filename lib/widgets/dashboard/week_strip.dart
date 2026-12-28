@@ -114,7 +114,7 @@ class _Day extends StatelessWidget {
                 progress: progress,
                 size: 38,
                 stroke: selected ? 2.6 : 2,
-                color: p.pen,
+                color: dayColor(progress, p.pen),
                 track: p.border.withValues(alpha: 0.5),
                 seed: date.day,
                 child: Text(

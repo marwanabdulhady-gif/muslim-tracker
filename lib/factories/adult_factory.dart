@@ -23,6 +23,7 @@ import '../screens/adhkar_screen.dart';
 import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/room/page_parts.dart';
+import '../screens/focus_screen.dart';
 import '../widgets/quran/together_buttons.dart';
 import '../logic/day_score.dart';
 import '../logic/dialect_profile.dart';
@@ -597,15 +598,20 @@ class AdultFactory implements SectionFactory {
                   ],
                 ),
                 if (data.mainTask.trim().isNotEmpty && !data.mainTaskCompleted)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    // fifty minutes on it, then ten away from the screen
+                    TextButton.icon(
+                      onPressed: () => FocusScreen.open(context, data.mainTask),
+                      icon: const InkText('⏳'),
+                      label: Text(l10n.get('focusOpen'), style: context.text.titleSmall?.copyWith(color: const Color(0xFF7A6A3A), fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton.icon(
                       onPressed: () async => moved(await notifier.moveMainTaskToTomorrow()),
                       icon: const InkText('↪'),
                       label: Text(l10n.get('moveToTomorrow'),
                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF7A6A3A))),
                     ),
-                  ),
+                  ]),
               ],
             ),
           ),

@@ -37,6 +37,7 @@ dependencies:
   # The user's own AI key, encrypted on the phone: no permission.
   flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
+  archive: ^4.0.0
 
 dev_dependencies:
   flutter_test:
