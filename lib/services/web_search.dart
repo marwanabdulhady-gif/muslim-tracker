@@ -51,7 +51,7 @@ class WebSearch {
         'explaintext': '1',
         'exlimit': '3',
       }),
-      headers: const {'User-Agent': 'Korrasti/1.0 (Android journal app)'},
+      headers: const {'User-Agent': 'Wanas/1.0 (Android journal app)'},
     ).timeout(_wait);
     // busy: wait as long as it asks, once, if that is short
     final wait = int.tryParse(res.headers['retry-after'] ?? '');

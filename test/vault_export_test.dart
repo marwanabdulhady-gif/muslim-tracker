@@ -14,11 +14,11 @@ void main() {
 
   test('a note a day and a habit, linked, with dates up front', () {
     final v = buildVault(days: days, role: UserRole.adultMale, habits: habits, journal: journal, choice: const VaultChoice(), ar: true);
-    expect(v.keys, containsAll(['كراستي/أيامي/2026-12-27.md', 'كراستي/أيامي/2026-12-28.md', 'كراستي/عاداتي/المشي.md', 'كراستي/البداية.md']));
-    final day = v['كراستي/أيامي/2026-12-27.md']!;
+    expect(v.keys, containsAll(['ونس/أيامي/2026-12-27.md', 'ونس/أيامي/2026-12-28.md', 'ونس/عاداتي/المشي.md', 'ونس/البداية.md']));
+    final day = v['ونس/أيامي/2026-12-27.md']!;
     expect(day, startsWith('---\ndate: 2026-12-27\n'));
     expect(day, contains('[[عاداتي/المشي|المشي]]'));
-    expect(v['كراستي/عاداتي/المشي.md'], contains('[[أيامي/2026-12-28|2026-12-28]]'));
+    expect(v['ونس/عاداتي/المشي.md'], contains('[[أيامي/2026-12-28|2026-12-28]]'));
   });
 
   test('what is written for oneself stays out until it is turned on', () {

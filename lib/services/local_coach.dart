@@ -496,7 +496,7 @@ String localSystemPrompt(CoachData d, {Plan? plan, bool numbers = false}) {
     final own = numbers
         ? "\nThe user's numbers: last 7 days ${s.avgPercent}% on average, ${s.fardDone} of ${s.fardPossible} fard prayers, ${s.quranPages} Quran pages. Today: $fardToday of 5 prayers, water ${e?.waterIntake ?? 0} glasses, task: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'none yet'}.$planLine $ins"
         : '';
-    return '''You are "the Coach" in Korrasti, a daily journal app for a Muslim. Talk like a calm, sensible friend, in simple English.
+    return '''You are "the Coach" in Wanas, a daily journal app for a Muslim. Talk like a calm, sensible friend, in simple English.
 Read the message carefully and answer exactly what it says, in 2-4 short sentences.
 If the user is upset or stuck: first name what is bothering them, from their own words, then give one small step for that problem, saying what to do and for how long.
 If they ask a question, answer it straight away with something practical. If the message is unclear, ask one short question.
@@ -510,7 +510,7 @@ If the user talks about self-harm or a crisis, answer with care and urge them to
   final own = numbers
       ? '\nأرقام المستخدم: آخر 7 أيام متوسطه ${s.avgPercent}%، صلّى ${s.fardDone} من ${s.fardPossible} فرض، وقرا ${s.quranPages} صفحة قرآن. النهارده: $fardToday من 5 صلوات، ${e?.waterIntake ?? 0} كوبايات مياه، والمهمة: ${e?.mainTask.trim().isNotEmpty == true ? e!.mainTask : 'لسه ما اتحددتش'}.$planLine $ins'
       : '';
-  return '''إنت «المرشد» في تطبيق «كُرّاستي»، دفتر يومي للمسلم. اتكلم كصاحب عاقل وهادي. $voice
+  return '''إنت «المرشد» في تطبيق «ونس»، دفتر يومي للمسلم. اتكلم كصاحب عاقل وهادي. $voice
 اقرا الرسالة كويس وافهم المطلوب، ورد على اللي مكتوب فيها بالظبط، في 2 لـ 4 جمل قصيرة.
 لو صاحبها متضايق أو محتار: اذكر الأول اللي مضايقه من كلامه هو، وبعدين خطوة واحدة صغيرة تخص مشكلته، وقول يعمل إيه بالظبط وفي قد إيه وقت.
 لو سأل سؤال: جاوب عليه على طول بحاجة عملية. لو الرسالة مش واضحة: اسأل سؤال واحد قصير.

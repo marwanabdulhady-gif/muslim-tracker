@@ -28,7 +28,7 @@ Map<String, String> buildVault({
   required bool ar,
   Map<String, String> hiddenNames = const {},
 }) {
-  final daysDir = ar ? 'أيامي' : 'Days', habitsDir = ar ? 'عاداتي' : 'Habits', root = ar ? 'كراستي' : 'Kurasati';
+  final daysDir = ar ? 'أيامي' : 'Days', habitsDir = ar ? 'عاداتي' : 'Habits', root = ar ? 'ونس' : 'Wanas';
   String safe(String s) => s.replaceAll(RegExp(r'[\\/:*?"<>|#\[\]^]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final byHabit = <String, List<String>>{};
   final files = <String, String>{};
@@ -54,7 +54,7 @@ Map<String, String> buildVault({
       ..writeln('prayers: ${fard.length}')
       ..writeln('quran_pages: ${e.quranPages}')
       ..writeln('water: ${e.waterIntake}')
-      ..writeln('tags: [${ar ? 'كراستي' : 'kurasati'}, ${ar ? 'يوم' : 'day'}]')
+      ..writeln('tags: [${ar ? 'ونس' : 'wanas'}, ${ar ? 'يوم' : 'day'}]')
       ..writeln('---')
       ..writeln()
       ..writeln('# $day')
@@ -122,7 +122,7 @@ Map<String, String> buildVault({
       ..writeln('days_done: ${h.value.length}')
       ..writeln('first: ${h.value.first}')
       ..writeln('last: ${h.value.last}')
-      ..writeln('tags: [${ar ? 'كراستي' : 'kurasati'}, ${ar ? 'عادة' : 'habit'}]')
+      ..writeln('tags: [${ar ? 'ونس' : 'wanas'}, ${ar ? 'عادة' : 'habit'}]')
       ..writeln('---')
       ..writeln()
       ..writeln('# ${h.key}')
@@ -136,10 +136,10 @@ Map<String, String> buildVault({
   final index = StringBuffer()
     ..writeln('---')
     ..writeln('type: index')
-    ..writeln('tags: [${ar ? 'كراستي' : 'kurasati'}]')
+    ..writeln('tags: [${ar ? 'ونس' : 'wanas'}]')
     ..writeln('---')
     ..writeln()
-    ..writeln('# ${ar ? 'كراستي' : 'Kurasati'}')
+    ..writeln('# ${ar ? 'ونس' : 'Wanas'}')
     ..writeln()
     ..writeln('## ${ar ? 'الأيام' : 'Days'}');
   for (final (:day, e: _) in dated.reversed) {
