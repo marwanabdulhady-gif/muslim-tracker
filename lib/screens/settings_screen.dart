@@ -51,6 +51,9 @@ import '../widgets/voice/speech_widgets.dart';
 
 /// The journal's back page: a short index of six parts, each opening a page
 /// of its own, so none of them crowds the others.
+/// Which phone test build this is (the build's number), empty otherwise.
+const testBuild = String.fromEnvironment('TEST_BUILD');
+
 class SettingsScreen extends ConsumerWidget {
   /// The part this page shows; the index when null.
   final String? group;
@@ -420,6 +423,11 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (testBuild.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Center(child: Text(l10n.fmt('testBuild', {'n': testBuild}), style: context.text.labelSmall?.copyWith(color: p.muted))),
+        ),
     ];
 
     final group = this.group;

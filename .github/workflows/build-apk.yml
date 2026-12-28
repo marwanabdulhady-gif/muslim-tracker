@@ -178,7 +178,7 @@ jobs:
     # without the SMS permission. A pre-release, so "latest" doesn't change.
     # For the phone alone: half the size without the emulator's half.
     - name: Build the test APK for phones
-      run: flutter build apk --release --dart-define=BANK_SMS=false --target-platform android-arm64 --android-project-arg=armOnly=true
+      run: flutter build apk --release --dart-define=BANK_SMS=false --dart-define=TEST_BUILD=${{ github.run_number }} --target-platform android-arm64 --android-project-arg=armOnly=true
 
     # Play Protect blocks APKs installed from a browser or chat app when they
     # ask for any of these. A plugin can add one too, so check the built APK.
