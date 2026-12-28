@@ -208,7 +208,7 @@ void main() {
       expect(find.byType(CoachBubble), findsNothing);
 
       expect(find.bySemanticsLabel('Coach'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Insights'));
+      await tester.tap(find.bySemanticsLabel('My stats'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CoachOrb), findsOneWidget);
       c.read(steps.notifier).state = [water];

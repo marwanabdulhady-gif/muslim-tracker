@@ -23,6 +23,7 @@ import '../screens/adhkar_screen.dart';
 import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/room/page_parts.dart';
+import '../widgets/room/day_page.dart' show DayLanterns;
 import '../screens/focus_screen.dart';
 import '../widgets/quran/together_buttons.dart';
 import '../logic/day_score.dart';
@@ -501,7 +502,10 @@ class AdultFactory implements SectionFactory {
       progress: fardProgress(data),
       subtitle: '${fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length} / 5 ${l10n.get('fard')}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PrayerTimeline(color: c),
+        // the five as the same lanterns as the day's page; the rest folded under them
+        const DayLanterns(big: true),
+        const SizedBox(height: 10),
+        PrayerDetailsFold(color: c),
         if (female) const RestDoor(),
         const SizedBox(height: 18),
         const MakeUpDoor(),

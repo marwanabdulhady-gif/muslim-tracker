@@ -16,7 +16,7 @@ import '../ui/motion.dart';
 extension NotebookInk on BuildContext {
   Color get myInk => isDark ? const Color(0xFFC9D6F5) : const Color(0xFF2A3350);
   Color get coachInk => isDark ? const Color(0xFF8FD0BA) : const Color(0xFF2C7360);
-  Color get pencil => isDark ? const Color(0xFFA9A193) : const Color(0xFF857866);
+  Color get pencil => isDark ? const Color(0xFFA9A193) : const Color(0xFF6F6353); // 5:1 on the paper
 }
 
 /// A paper tab standing out of the notebook's top edge.

@@ -233,6 +233,9 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     };
   }
 
+  /// Writes [text] as tomorrow's main thing (from closing the day at night).
+  Future<void Function()> planTomorrow(String text) => text.trim().isEmpty ? Future.value(() {}) : _sendToTomorrow(main: text.trim());
+
   /// Moves a to-do to tomorrow (and removes it here). What comes back undoes it.
   Future<void Function()> moveTodoToTomorrow(String key) async {
     final back = await _sendToTomorrow(todos: [key]);

@@ -24,6 +24,7 @@ import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../illustrations/animated_emoji.dart';
 import '../illustrations/flipbook.dart';
+import '../room/notebook.dart' show InkWord;
 
 /// Static info for each prayer row.
 class PrayerSpec {
@@ -122,6 +123,36 @@ void logPending(BuildContext context, WidgetRef ref) {
         onPressed: () => previous.forEach(notifier.updatePrayer),
       ),
     ));
+}
+
+/// The whole table (the duha, the witr, prayed on time and each sunnah),
+/// folded under the lanterns until it is asked for.
+class PrayerDetailsFold extends StatefulWidget {
+  final Color color;
+  const PrayerDetailsFold({super.key, required this.color});
+
+  @override
+  State<PrayerDetailsFold> createState() => _PrayerDetailsFoldState();
+}
+
+class _PrayerDetailsFoldState extends State<PrayerDetailsFold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: InkWord(l10n.get(_open ? 'prayerLess' : 'prayerMore'), small: true, on: _open, patch: widget.color.withValues(alpha: 0.5), onTap: () => setState(() => _open = !_open)),
+      ),
+      AnimatedSize(
+        duration: AppMotion.medium,
+        alignment: Alignment.topCenter,
+        child: _open ? Padding(padding: const EdgeInsets.only(top: 8), child: PrayerTimeline(color: widget.color)) : const SizedBox(width: double.infinity),
+      ),
+    ]);
+  }
 }
 
 /// The sticky note at the top of the page. It knows the real prayer times:

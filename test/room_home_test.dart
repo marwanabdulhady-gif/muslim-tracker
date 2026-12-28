@@ -280,6 +280,7 @@ void main() {
       await to(tester, '^My day\$');
       expect(find.byType(WindowSeat), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^Cards$')), findsNothing, reason: 'the looks wait behind one sign');
+      await to(tester, '^More\$'); // the page's look, printing and settings wait behind one word
       await to(tester, '^How the page looks\$');
       await wait(tester);
       await to(tester, '^Cards\$');
@@ -315,7 +316,7 @@ void main() {
       await wait(tester);
       expect(c.read(periodProvider), Period.day);
       expect(find.byType(MonthView), findsNothing);
-      await to(tester, '^Insights\$');
+      await to(tester, '^My stats\$');
       expect(find.text('Settings'), findsWidgets);
       await to(tester, '^Today\$');
       expect(find.byType(WindowSeat), findsOneWidget);

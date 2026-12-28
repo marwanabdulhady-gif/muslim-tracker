@@ -25,9 +25,11 @@ import '../ai/ai_widgets.dart' show CoachAvatar, CoachScreen;
 import '../ai/quick_actions.dart';
 import '../dashboard/hero_header.dart' show formatGregorian, formatHijri;
 import '../dashboard/overview.dart' show ZoomRoute;
-import '../dashboard/prayer_widgets.dart' show setFard;
+import '../dashboard/prayer_widgets.dart' show setFard, adultPrayers, fmtTime;
+import '../../models/daily_entry.dart' show PrayerDetails;
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
+import '../journal/paper.dart' show PaperBackground;
 import '../periods/period_views.dart';
 import '../periods/print_sheet.dart' show showPrintSheet;
 import '../ui/motion.dart';
@@ -36,6 +38,7 @@ import 'notebook.dart';
 import 'view_switch.dart' show showDayLooks;
 import 'page_marks.dart';
 import 'day_verse.dart';
+import 'day_doors.dart';
 import '../companion/photos.dart' show addDayPhoto;
 import '../../services/photos/photo_store.dart' show photosSupportedProvider;
 import '../../screens/ideas_screen.dart' show IdeaDoor;
@@ -180,6 +183,8 @@ class _DayPageState extends ConsumerState<DayPage> {
       Expanded(
         child: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.only(bottom: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PageTop(onInsights: widget.onInsights, onSettings: widget.onSettings),
+          const WelcomeBack(),
+          if (NightClose.due(currentTime(ref), ref.watch(currentDateProvider))) const NightClose(),
           if (around.resting) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('rukhsahTitle'), onTap: widget.onRest, patch: const Color(0xFFD98A86), on: true)) else const DayLanterns(),
           if (water) const DayGlasses(),
           const DayVerseCard(),
@@ -209,6 +214,7 @@ class _DayPageState extends ConsumerState<DayPage> {
                     style: TextStyle(fontFamily: l10n.isRtl ? 'Aref Ruqaa' : 'Caveat', fontFamilyFallback: const ['Aref Ruqaa', 'Caveat'], fontSize: 24, color: context.myInk, height: 1.36),
                     decoration: InputDecoration(
                       hintText: _listening && ref.watch(voiceProvider.select((s) => s.hearing)) ? l10n.get('companionHearing') : l10n.get('talkWrite', her: her),
+                      hintMaxLines: 1,
                       hintStyle: TextStyle(fontFamily: l10n.isRtl ? 'Aref Ruqaa' : 'Caveat', fontSize: 23, color: context.pencil.withValues(alpha: 0.85), height: 1.36),
                       filled: false,
                       isDense: true,
@@ -270,6 +276,7 @@ class PageTop extends ConsumerWidget {
             FittedBox(fit: BoxFit.scaleDown, child: Text(formatHijri(day, lang), style: context.text.labelLarge?.copyWith(color: context.pencil, height: 1.3))),
           ]),
         ),
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
         Builder(
           builder: (context) => _Tap(
             label: l10n.get('coachTitle'),
@@ -281,10 +288,10 @@ class PageTop extends ConsumerWidget {
             child: const ClipOval(child: CoachAvatar(size: 38)),
           ),
         ),
-        _Tap(label: l10n.get('dayLooksTitle'), onTap: () => showDayLooks(context), child: Doodle(Icons.auto_stories_outlined, size: 25, color: context.myInk)),
-        _Tap(label: l10n.get('print'), onTap: () => showPrintSheet(context, ref), child: Doodle(Icons.print_outlined, size: 25, color: context.myInk)),
-        _Tap(label: l10n.get('insights'), onTap: onInsights, child: EmojiGlyph('📊', size: 27, color: context.myInk)),
-        _Tap(label: l10n.get('settings'), onTap: onSettings, child: EmojiGlyph('⚙️', size: 27, color: context.myInk)),
+        // two words in place of four small pictures: what each does is written on it
+        InkWord(l10n.get('myInsights'), small: true, patch: const Color(0xFF6BAA8A), onTap: onInsights),
+        InkWord(l10n.get('moreMenu'), small: true, patch: const Color(0xFF9A8FCB), onTap: () => _more(context, ref)),
+        ]))),
       ]),
       if (feast != null && today && period == Period.day)
         Text(feast, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.labelLarge?.copyWith(color: context.pencil, height: 1.35)),
@@ -314,50 +321,171 @@ class PageTop extends ConsumerWidget {
       // the day has one look: the notebook (the room is under it)
     ]);
   }
+  /// The page's look, printing and the settings, each with its name.
+  void _more(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheet) {
+        Widget row(IconData icon, String label, VoidCallback onTap) => Semantics(
+              button: true,
+              excludeSemantics: true,
+              label: label,
+              child: TapScale(
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  onTap();
+                },
+                child: SizedBox(
+                  height: 56,
+                  child: Row(children: [
+                    const SizedBox(width: 22),
+                    Doodle(icon, size: 26, color: sheet.myInk),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(label, style: sheet.text.titleMedium?.copyWith(color: sheet.myInk))),
+                  ]),
+                ),
+              ),
+            );
+        return ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          child: PaperBackground(
+            margin: false,
+            spacing: 30,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14, bottom: 12),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  row(Icons.auto_stories_outlined, l10n.get('dayLooksTitle'), () => showDayLooks(context)),
+                  row(Icons.print_outlined, l10n.get('print'), () => showPrintSheet(context, ref)),
+                  row(Icons.settings_outlined, l10n.get('settings'), onSettings),
+                ]),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// The day's five prayers as lanterns; a tap lights one, or puts it out again.
+/// Each has its time under its name. [big] is the prayer page's own: larger
+/// lanterns, the sunnah of each as small rings under it, and a star once it
+/// was prayed on time.
 class DayLanterns extends ConsumerWidget {
-  const DayLanterns({super.key});
+  final bool big;
+  const DayLanterns({super.key, this.big = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context), status = ref.watch(dailyEntryProvider).prayerStatus, s = ref.watch(scheduleProvider), now = currentTime(ref);
+    final lang = ref.watch(localeProvider).languageCode, p = context.palette;
     final current = s.currentFard(now), still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    return Row(children: [
+    final today = isSameDay(ref.watch(currentDateProvider), now);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final k in fardPrayers)
         Expanded(
           child: Builder(builder: (context) {
-            final lit = status[k]?.fard == true, come = !now.isBefore(s.timeOf(k)!);
-            return Semantics(
-              button: come,
-              checked: lit,
-              label: l10n.get(k),
-              excludeSemantics: true,
-              child: TapScale(
-                onTap: come
-                    ? () {
-                        HapticFeedback.lightImpact();
-                        setFard(context, ref, k, !lit);
-                      }
-                    : null,
-                child: Column(children: [
-                  TweenAnimationBuilder(
-                    tween: Tween(end: lit ? 1.0 : 0.0),
-                    duration: still ? Duration.zero : const Duration(milliseconds: 700),
-                    builder: (context, v, _) => PageMark.lantern(v, due: k == current),
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(l10n.get(k), style: context.text.labelMedium?.copyWith(color: k == current || lit ? context.myInk : context.pencil, fontWeight: k == current ? FontWeight.w800 : FontWeight.w500, height: 1.25)),
-                  ),
-                ]),
-              ),
+            final st = status[k] ?? PrayerDetails(), lit = st.fard, come = !today || !now.isBefore(s.timeOf(k)!);
+            final spec = adultPrayers.firstWhere((x) => x.key == k), time = s.timeOf(k);
+            final due = today && k == current;
+            final lantern = TweenAnimationBuilder(
+              tween: Tween(end: lit ? 1.0 : 0.0),
+              duration: still ? Duration.zero : const Duration(milliseconds: 700),
+              builder: (context, v, _) => PageMark.lantern(v, due: due),
             );
+            final name = Text(l10n.get(k), style: (big ? context.text.titleMedium : context.text.labelMedium)?.copyWith(color: due || lit ? context.myInk : context.pencil, fontWeight: due ? FontWeight.w800 : FontWeight.w600, height: 1.2));
+            final at = time == null ? null : Text(fmtTime(time, lang), style: context.text.labelSmall?.copyWith(color: due ? context.myInk : context.pencil, height: 1.15));
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              Semantics(
+                button: come,
+                checked: lit,
+                label: l10n.get(k),
+                value: time == null ? null : fmtTime(time, lang),
+                excludeSemantics: true,
+                child: TapScale(
+                  onTap: come
+                      ? () {
+                          HapticFeedback.lightImpact();
+                          setFard(context, ref, k, !lit);
+                        }
+                      : null,
+                  // at least 48 to the finger, however small the lantern looks
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                        big ? Transform.scale(scale: 1.35, child: Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: lantern)) : lantern,
+                        if (big && lit && st.onTime) PositionedDirectional(top: -2, end: -4, child: Icon(Icons.star_rounded, size: 18, color: p.highlighter)),
+                      ]),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: FittedBox(fit: BoxFit.scaleDown, child: name)),
+                      if (at != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: FittedBox(fit: BoxFit.scaleDown, child: at)),
+                    ]),
+                  ),
+                ),
+              ),
+              if (big)
+                FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (spec.before != null)
+                    _SunnahRing(
+                      on: st.sunnahBefore,
+                      label: '${l10n.get('sunnahBefore')} ${l10n.get(k)}',
+                      onTap: () => ref.read(dailyEntryProvider.notifier).updatePrayer(k, st.copyWith(sunnahBefore: !st.sunnahBefore)),
+                    ),
+                  if (spec.after != null)
+                    _SunnahRing(
+                      on: st.sunnahAfter,
+                      label: '${l10n.get('sunnahAfter')} ${l10n.get(k)}',
+                      onTap: () => ref.read(dailyEntryProvider.notifier).updatePrayer(k, st.copyWith(sunnahAfter: !st.sunnahAfter)),
+                    ),
+                  if (spec.before == null && spec.after == null) const SizedBox(height: 40),
+                ])),
+            ]);
           }),
         ),
     ]);
   }
+}
+
+/// A sunnah prayer under its lantern: a small ring, filled once prayed.
+class _SunnahRing extends StatelessWidget {
+  final bool on;
+  final String label;
+  final VoidCallback onTap;
+  const _SunnahRing({required this.on, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        checked: on,
+        label: label,
+        excludeSemantics: true,
+        child: TapScale(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: SizedBox(
+            width: 30,
+            height: 40,
+            child: Center(
+              child: AnimatedContainer(
+                duration: AppMotion.medium,
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? const Color(0xFFE9A93C) : null,
+                  border: Border.all(color: on ? const Color(0xFF9A6A1E) : context.pencil, width: 1.6),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Eight glasses; the next empty one is filled by a tap, the last full one

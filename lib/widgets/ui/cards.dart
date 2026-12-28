@@ -135,11 +135,15 @@ class TitlePill extends StatelessWidget {
             painter: SwashPainter(check.withValues(alpha: context.isDark ? 0.34 : 0.26), seed: title.length + 7, rtl: Directionality.of(context) == TextDirection.rtl),
             child: Padding(
               padding: EdgeInsetsDirectional.fromSTEB(14, 4, progress == null ? 14 : 32, 6),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.2),
+              // large writing makes the title smaller, not cut
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.2),
+                ),
               ),
             ),
           ),
@@ -173,7 +177,10 @@ class TitlePill extends StatelessWidget {
                             boxColor: Colors.transparent,
                             size: 26,
                           )
-                        : Text(
+                        // an empty ring says it has not started; a "0%" reads as a mark against you
+                        : (progress ?? 0) <= 0
+                            ? const SizedBox(key: ValueKey(2))
+                            : Text(
                             '${((progress ?? 0) * 100).round()}%',
                             key: const ValueKey(0),
                             style: context.text.labelSmall?.copyWith(color: check, fontWeight: FontWeight.w800),

@@ -108,6 +108,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   RoomNook? _at;
   String? _page; // the section that's open in the corner
   bool _wide = false; // the whole section, rather than its short page
+  bool _lifted = false; // the notebook slid up over the room, by scrolling its page
   bool _writing = false;
   Deed? _with; // being done together now
   String? _fard; // the prayer it is
@@ -306,6 +307,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
     final look = _look, zoom = _zoom, feet = _feet, wasAway = _place == _Place.window;
     setState(() {
+      _lifted = false;
       _place = place;
       _at = at;
       _page = page;
@@ -373,7 +375,24 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_place == _Place.corner && _with == null) setState(() => _wide = true);
   }
 
+  /// Scrolling the page down slides the notebook up over the room; pulling
+  /// it down again at the top of the page brings the room back.
+  bool _scrolled(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || _place == _Place.around || !mounted) return false;
+    final dragging = switch (n) { ScrollUpdateNotification(:final dragDetails) => dragDetails != null, OverscrollNotification(:final dragDetails) => dragDetails != null, _ => false };
+    if (!dragging) return false;
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      if (!_lifted && d > 1 && n.metrics.pixels > 8) setState(() => _lifted = true);
+      if (_lifted && d < 0 && n.metrics.pixels <= 0) setState(() => _lifted = false);
+    } else if (n is OverscrollNotification && n.overscroll < -1 && _lifted) {
+      setState(() => _lifted = false);
+    }
+    return false;
+  }
+
   void _lower() {
+    if (_lifted) return setState(() => _lifted = false);
     if (_writing) return FocusScope.of(context).unfocus();
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide) return setState(() => _wide = false);
@@ -528,6 +547,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 ? math.max(base, size.height - top - 110)
                 : switch (_place) {
                     _Place.around => 58.0 + below,
+                    // slid up by the page's own scroll: the door and the tabs stay at the top
+                    _ when _lifted => math.max(base, size.height - top - RoomDoor.size.height + 6),
                     _ when long || (_wide && _with == null) => size.height * 0.88 - top * 0.5,
                     _ => base,
                   };
@@ -582,7 +603,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     child: AnimatedOpacity(
                       opacity: _place == _Place.around ? 0 : 1,
                       duration: AppMotion.medium,
-                      child: ExcludeSemantics(excluding: _place == _Place.around, child: page),
+                      child: ExcludeSemantics(excluding: _place == _Place.around, child: NotificationListener<ScrollNotification>(onNotification: _scrolled, child: page)),
                     ),
                   ),
                 ),
