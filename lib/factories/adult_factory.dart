@@ -15,7 +15,6 @@ import '../data/docs/moments.dart';
 import '../widgets/room/journal_page.dart';
 import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
-import '../logic/voice_audio.dart' show clock;
 import '../providers/voice_provider.dart';
 import '../services/voice/voice_device.dart';
 import '../widgets/companion/companion_card.dart';
@@ -23,6 +22,8 @@ import '../data/adhkar.dart';
 import '../screens/adhkar_screen.dart';
 import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/room/page_parts.dart';
+import '../widgets/quran/together_buttons.dart';
 import '../logic/day_score.dart';
 import '../logic/dialect_profile.dart';
 import '../models/daily_entry.dart';
@@ -50,7 +51,6 @@ import '../widgets/illustrations/scenes.dart';
 import '../logic/hifz.dart';
 import '../widgets/dashboard/hifz_card.dart';
 import '../widgets/dashboard/ease_card.dart';
-import '../widgets/illustrations/hifz_icons.dart' show booksPainter;
 import '../widgets/illustrations/light_icons.dart' show blanketPainter;
 import '../screens/make_up_screen.dart' show MakeUpDoor;
 import '../widgets/dashboard/worship_extras.dart';
@@ -116,7 +116,7 @@ class AdultFactory implements SectionFactory {
 
     final small = ref.watch(myHabitsProvider);
     final smallDone = small.where((h) => data.roleSpecificTasks[h.id] == true).length;
-    final hifz = ref.watch(hifzProvider), hifzDue = ref.watch(hifzDueProvider);
+    final hifzDue = ref.watch(hifzDueProvider);
     final us = ref.watch(usProvider), usDay = us.day(day);
 
     return [
@@ -128,17 +128,11 @@ class AdultFactory implements SectionFactory {
           painter: mushafPainter,
           progress: quranDone / 3,
           summary: '${data.quranRead ? '✓ ' : ''}${l10n.get('quranWord')} · ${data.quranPages} ${l10n.get('pages')} · ${l10n.get('azkarShort')} $azkarDone/2',
-          build: (c) => _quran(c, ref, data, 0),
-        ),
-      if (on(Habit.quran))
-        SectionDef(
-          id: 'hifz',
-          title: l10n.get('hzTitle'),
-          color: hifzColor,
-          painter: booksPainter,
-          progress: hifz.isEmpty || rests ? null : hifz.doneOn(ref.watch(timeProvider)),
-          summary: hifz.isEmpty ? l10n.get('hzShort', her: ref.watch(speaksToHerProvider)) : (hifzDue ? l10n.get('hzDoorDue') : l10n.get('hzShelf')),
-          build: (c) => const HifzCard(index: 1),
+          // the day's portion and the adhkar, and the hifz beside them
+          build: (c) => PageParts(page: 'quran', color: CategoryColors.quran, parts: [
+            PagePart('quran', l10n.get('partQuran'), (c) => _quran(c, ref, data, 0)),
+            PagePart('hifz', l10n.get(hifzDue ? 'partHifzDue' : 'partHifz'), (c) => const HifzCard(index: 1)),
+          ]),
         ),
       SectionDef(
         id: 'prayer',
@@ -303,61 +297,40 @@ class AdultFactory implements SectionFactory {
       ),
       SectionDef(
         id: 'family',
-        title: l10n.get('familyTitle'),
+        title: l10n.get('peopleTitle'),
         color: familyColor,
-        emoji: fam.unseen > 0 ? '💌' : '👨‍👩‍👧‍👦',
-        summary: fam.family == null
-            ? l10n.get('familyAddShort')
-            : '${fam.family!.name} · ${fam.members.length} 👤${fam.unseen > 0 ? ' · 💌 ${fam.unseen}' : ''}',
-        build: (c) => const FamilyCard(index: 2),
-      ),
-      SectionDef(
-        id: 'friends',
-        title: l10n.get('friendsTitle'),
-        color: familyColor,
-        emoji: friends.unseen > 0 ? '💌' : '🤝',
-        summary: friends.family == null
-            ? l10n.get('friendsAddShort')
-            : '${friends.family!.name} · ${friends.members.length} 👤${friends.unseen > 0 ? ' · 💌 ${friends.unseen}' : ''}',
-        build: (c) => const FamilyCard(index: 2, kind: 'friends'),
+        emoji: fam.unseen + friends.unseen > 0 ? '💌' : '👨‍👩‍👧‍👦',
+        summary: fam.family == null && friends.family == null
+            ? l10n.get('peopleAddShort')
+            : [
+                if (fam.family != null) '${fam.family!.name} · ${fam.members.length} 👤',
+                if (friends.family != null) '${friends.family!.name} · ${friends.members.length} 👤',
+                if (fam.unseen + friends.unseen > 0) '💌 ${fam.unseen + friends.unseen}',
+              ].join(' · '),
+        // the family and the friends: the same quiet circle, one at a time
+        build: (c) => PageParts(page: 'family', color: familyColor, parts: [
+          PagePart('family', l10n.get('familyTitle') + (fam.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2)),
+          PagePart('friends', l10n.get('friendsTitle') + (friends.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2, kind: 'friends')),
+        ]),
       ),
       SectionDef(
         id: 'journal',
         title: l10n.get('journalTitle'),
         color: CategoryColors.streak,
         emoji: '📔',
+        progress: data.reflection.trim().isEmpty ? null : 1,
         // what is written there isn't shown outside it
         summary: l10n.get((ref.watch(journalProvider)[dayKey(ref.watch(currentDateProvider))]?.pieces ?? const []).isEmpty ? 'journalSum' : 'journalSumDone'),
-        build: (c) => SectionCard(index: 2, title: l10n.get('journalTitle'), emoji: '📔', color: CategoryColors.streak, child: const SizedBox(height: 540, child: JournalPage())),
+        // one place to keep the day: in words, a moment, a voice, and its review
+        build: (c) => PageParts(page: 'journal', color: CategoryColors.streak, parts: [
+          PagePart('journal', l10n.get('partJournal'),
+              (c) => SectionCard(index: 2, title: l10n.get('journalTitle'), emoji: '📔', color: CategoryColors.streak, child: const SizedBox(height: 540, child: JournalPage()))),
+          PagePart('moments', moments.isEmpty ? l10n.get('partMoments') : '${l10n.get('partMoments')} ${moments.length}', (c) => const MomentsCard(index: 3)),
+          if (VoiceDevice.supported)
+            PagePart('voice', recordings.isEmpty ? l10n.get('partVoice') : '${l10n.get('partVoice')} ${recordings.length}', (c) => const VoiceNotesCard(index: 3)),
+          PagePart('reflection', l10n.get('partReflection') + (data.reflection.trim().isEmpty ? '' : ' ✓'), (c) => const ReflectionCard(index: 2)),
+        ]),
       ),
-      SectionDef(
-        id: 'reflection',
-        title: l10n.get('reflection'),
-        color: pen,
-        emoji: '🖋️',
-        progress: data.reflection.trim().isEmpty ? 0 : 1,
-        summary: data.reflection.trim().isEmpty ? l10n.get('reflectionHint') : data.reflection.trim(),
-        build: (c) => const ReflectionCard(index: 2),
-      ),
-      SectionDef(
-        id: 'moments',
-        title: l10n.get('momentsTitle'),
-        color: CategoryColors.streak,
-        emoji: '📷',
-        summary: moments.isEmpty ? l10n.get('momentsHint') : l10n.fmt('momentsCount', {'n': moments.length}),
-        build: (c) => const MomentsCard(index: 3),
-      ),
-      if (VoiceDevice.supported)
-        SectionDef(
-          id: 'voice',
-          title: l10n.get('voiceTitle'),
-          color: pen,
-          emoji: '🎙️',
-          summary: recordings.isEmpty
-              ? l10n.get('voiceHint')
-              : l10n.fmt('voiceCount', {'n': recordings.length, 't': clock(recordings.fold(Duration.zero, (a, n) => a + n.length))}),
-          build: (c) => const VoiceNotesCard(index: 3),
-        ),
     ];
   }
 
@@ -438,6 +411,8 @@ class AdultFactory implements SectionFactory {
             onTap: () => notifier.updateQuranRead(!data.quranRead),
           ),
           KhatmaBlock(color: c),
+          const SizedBox(height: 10),
+          QuranTogether(color: c),
           const SizedBox(height: 14),
           Row(
             children: [

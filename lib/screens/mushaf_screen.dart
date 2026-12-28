@@ -16,10 +16,11 @@ import '../widgets/room/notebook.dart';
 /// It opens where the reader stopped, or on the page of [surah] and [ayah].
 class MushafScreen extends ConsumerStatefulWidget {
   final int? surah, ayah, page;
-  const MushafScreen({super.key, this.surah, this.ayah, this.page});
+  final bool halaqa; // opened to read with the world: the halaqa opens with it
+  const MushafScreen({super.key, this.surah, this.ayah, this.page, this.halaqa = false});
 
-  static Future<void> open(BuildContext context, {int? surah, int? ayah, int? page}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah, page: page)));
+  static Future<void> open(BuildContext context, {int? surah, int? ayah, int? page, bool halaqa = false}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah, page: page, halaqa: halaqa)));
 
   /// Where the reader stopped last time.
   static int get lastPage => (Hive.box('settings').get('mushafPage') as int?) ?? 1;
@@ -40,7 +41,12 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     _page = (widget.page ?? (widget.surah != null ? q.pageOf(widget.surah!, widget.ayah ?? 1) : MushafScreen.lastPage)).clamp(1, q.pages.length);
     _pages = PageController(initialPage: _page - 1);
     // sit in the halaqa of this page
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _sit(_page) : null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _sit(_page);
+      // once the halaqa has been heard from, show it
+      if (widget.halaqa) Future.delayed(const Duration(milliseconds: 2600), () => mounted && ref.read(halaqaProvider) != null ? showHalaqa(context) : null);
+    });
   }
 
   void _turned(int i) {

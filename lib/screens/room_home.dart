@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/page_lines.dart';
+import '../logic/merged_pages.dart';
 import '../logic/companion.dart' show pleased;
 import '../data/together_lines.dart';
 import '../factories/section_factory.dart';
@@ -174,7 +175,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (!mounted || page == null) return;
     ref.read(roomPageProvider.notifier).state = null;
     final place = switch (page) { 'book' => _Place.window, 'room' => _Place.around, _ => null };
-    if (place == null && !_sections().any((s) => s.id == page)) return;
+    if (place == null && !_sections().any((s) => s.id == pageHome(page))) return;
     _opening?.cancel();
     _cover.value = 1;
     if (place != null) return place == _place ? null : _move(place);
@@ -228,7 +229,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   /// Goes to what a suggestion is about.
   void _follow(NextStep step) {
     final page = pageOfStep(step);
-    if (page != null && _sections().any((s) => s.id == page)) return _go(RoomNook.of(page), page);
+    if (page != null && _sections().any((s) => s.id == pageHome(page))) return _go(RoomNook.of(page), page);
     if ((step.lead ?? step.action) case final action?) runStep(context, ref, step, instead: action);
   }
 
@@ -338,6 +339,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   void _sit() => _place == _Place.window ? null : _move(_Place.window);
 
   void _go(RoomNook to, [String? page]) {
+    // a page merged into another opens there, on its own part
+    if (page != null) page = openPart(ref, page);
     if (to != _at) return _move(_Place.corner, at: to, page: page);
     _closeJournal();
     if (page != null) setState(() => _page = page);

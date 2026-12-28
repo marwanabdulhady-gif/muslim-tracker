@@ -225,12 +225,13 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('memorising is on the bookshelf, whole behind one tap', (tester) async {
+    testWidgets('memorising is a part of the Quran page, whole behind one tap', (tester) async {
       await open(tester);
       final l10n = AppLocalizations(const Locale('en'));
       await to(tester, '^My worship\$');
-      await to(tester, '^${RegExp.escape(l10n.get('hzTitle'))}\$');
-      expect(tester.widget<NookCard>(find.byType(NookCard)).open.id, 'hifz');
+      await to(tester, '^${RegExp.escape(l10n.get('quranZone'))}\$');
+      await to(tester, '^${RegExp.escape(l10n.get('partHifz'))}\$');
+      expect(tester.widget<NookCard>(find.byType(NookCard)).open.id, 'quran');
       expect(find.text(l10n.get('hzStart')), findsOneWidget, reason: 'the side tab opens it whole');
       await close(tester);
     });

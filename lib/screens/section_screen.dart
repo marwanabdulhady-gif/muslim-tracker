@@ -1,3 +1,4 @@
+import '../logic/merged_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,6 +68,12 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? openPart(ref, widget.initialId) : null);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
@@ -74,7 +81,7 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     if (defs.isEmpty) return const SizedBox();
 
-    _current ??= widget.initialId;
+    _current ??= pageHome(widget.initialId); // a merged page opens on its part
     var index = defs.indexWhere((d) => d.id == _current);
     if (index < 0) index = 0;
     _pages ??= PageController(initialPage: index);
