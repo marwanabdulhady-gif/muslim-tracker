@@ -205,11 +205,18 @@ class LibraryCard extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${item.done} / ${item.total} $unit · ${(item.progress * 100).round()}%',
-                    style: context.text.labelLarge?.copyWith(color: p.muted),
+                  // on one line: it shrinks a little rather than wrap
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '${item.done} / ${item.total} $unit · ${(item.progress * 100).round()}%',
+                      maxLines: 1,
+                      style: context.text.labelLarge?.copyWith(color: p.muted),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text('${l10n.get('today')}:', style: context.text.titleSmall),
                 const SizedBox(width: 6),
                 NumberStepper(

@@ -58,6 +58,32 @@ Future<({String title, String picture})?> youtubePlaylistCard(String url) async 
   }
 }
 
+/// Where a book's cover was found, to say so before it is used.
+enum CoverSource { openLibrary, googleBooks }
+
+/// A book's cover: from Open Library first, then Google Books, both free and
+/// with no key. Google Books knows far more Arabic books.
+Future<({String url, CoverSource from})?> findBookCover(String title, String author) async {
+  if (await openLibraryCover(title, author) case final u?) return (url: u, from: CoverSource.openLibrary);
+  if (await googleBooksCover(title, author) case final u?) return (url: u, from: CoverSource.googleBooks);
+  return null;
+}
+
+/// A book's cover from Google Books, by title and author, with no key.
+Future<String?> googleBooksCover(String title, String author) async {
+  try {
+    final q = 'intitle:$title${author.trim().isEmpty ? '' : ' inauthor:$author'}';
+    final r = await http.get(Uri.https('www.googleapis.com', '/books/v1/volumes', {'q': q, 'maxResults': '5', 'fields': 'items/volumeInfo/imageLinks'})).timeout(const Duration(seconds: 8));
+    if (r.statusCode != 200) return null;
+    for (final it in ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['items'] as List? ?? const [])) {
+      final links = ((it as Map)['volumeInfo'] as Map?)?['imageLinks'] as Map?;
+      final pic = '${links?['thumbnail'] ?? links?['smallThumbnail'] ?? ''}'.replaceFirst('http://', 'https://');
+      if (pic.startsWith('https://')) return pic;
+    }
+  } catch (_) {}
+  return null;
+}
+
 /// A book's cover from Open Library, free and with no key: by its ISBN if it
 /// was typed, otherwise the first match for the title and author.
 Future<String?> openLibraryCover(String title, String author) async {
@@ -116,13 +142,17 @@ class _DrawnCover extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: landscape ? 8 : 5, vertical: landscape ? 4 : 8),
         child: Center(
           child: MediaQuery.withNoTextScaling(
-            child: Text(
-              item.title,
-              maxLines: landscape ? 2 : 4,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontFamily: 'Aref Ruqaa', fontFamilyFallback: ['Caveat'], fontWeight: FontWeight.w700, fontSize: 12, height: 1.25, color: Color(0xFFFFFBF0), shadows: [Shadow(color: Color(0x55000000), blurRadius: 2)]),
-            ),
+            child: LayoutBuilder(builder: (context, box) {
+              // as large as lets every word fit whole on its line
+              const base = TextStyle(fontFamily: 'Aref Ruqaa', fontFamilyFallback: ['Caveat'], fontWeight: FontWeight.w700, height: 1.25, color: Color(0xFFFFFBF0), shadows: [Shadow(color: Color(0x55000000), blurRadius: 2)]);
+              final words = item.title.split(RegExp(r'\s+'));
+              var size = 12.0;
+              while (size > 7 &&
+                  words.any((w) => (TextPainter(text: TextSpan(text: w, style: base.copyWith(fontSize: size)), textDirection: TextDirection.rtl)..layout()).width > box.maxWidth)) {
+                size -= 0.5;
+              }
+              return Text(item.title, maxLines: landscape ? 2 : 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: base.copyWith(fontSize: size));
+            }),
           ),
         ),
       ),
@@ -202,7 +232,6 @@ class LibObject extends StatelessWidget {
       LibType.playlist || LibType.series => [
           Positioned.fill(child: CustomPaint(painter: const _ScreenPainter(back: 2))),
           face(Rect.fromLTWH(w * 0.04, h * 0.2, w * 0.76, h * 0.52), landscape: true),
-          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _PlayPainter(Offset(w * 0.42, h * 0.46), h * 0.1)))),
           Positioned(
             right: 0,
             top: 0,

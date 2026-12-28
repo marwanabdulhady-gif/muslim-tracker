@@ -33,7 +33,7 @@ class _CoverSheet extends ConsumerStatefulWidget {
 }
 
 class _CoverSheetState extends ConsumerState<_CoverSheet> {
-  String? _found; // a book cover found, waiting for a yes
+  ({String url, CoverSource from})? _found; // a book cover found, waiting for a yes
   bool _looking = false, _none = false;
 
   LibItem get _now => ref.watch(libraryProvider).where((e) => e.id == widget.item.id).firstOrNull ?? widget.item;
@@ -54,7 +54,7 @@ class _CoverSheetState extends ConsumerState<_CoverSheet> {
 
   Future<void> _find() async {
     setState(() => _looking = true);
-    final url = await openLibraryCover(_now.title, _now.author);
+    final url = await findBookCover(_now.title, _now.author);
     if (mounted) {
       setState(() {
         _looking = false;
@@ -80,12 +80,12 @@ class _CoverSheetState extends ConsumerState<_CoverSheet> {
           const SizedBox(height: 10),
           Center(child: LibObject(item, height: 110)),
           const SizedBox(height: 10),
-          if (_found case final url?) ...[
-            Text(l10n.get('libCoverFound'), textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: p.ink)),
+          if (_found case final found?) ...[
+            Text(l10n.get(found.from == CoverSource.openLibrary ? 'libCoverFound' : 'libCoverFoundGoogle'), textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: p.ink)),
             const SizedBox(height: 6),
-            Center(child: SizedBox(height: 120, child: Image.network(url, fit: BoxFit.contain, errorBuilder: (context, error, stack) => const SizedBox()))),
+            Center(child: SizedBox(height: 120, child: Image.network(found.url, fit: BoxFit.contain, errorBuilder: (context, error, stack) => const SizedBox()))),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              FilledButton(onPressed: () => _set(url), child: Text(l10n.get('libCoverUse'))),
+              FilledButton(onPressed: () => _set(found.url), child: Text(l10n.get('libCoverUse'))),
               const SizedBox(width: 8),
               TextButton(onPressed: () => setState(() => _found = null), child: Text(l10n.get('cancel'))),
             ]),
