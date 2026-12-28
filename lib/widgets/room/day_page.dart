@@ -382,7 +382,7 @@ class DayLanterns extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context), status = ref.watch(dailyEntryProvider).prayerStatus, s = ref.watch(scheduleProvider), now = currentTime(ref);
-    final lang = ref.watch(localeProvider).languageCode, p = context.palette;
+    final lang = ref.watch(localeProvider).languageCode;
     final current = s.currentFard(now), still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final today = isSameDay(ref.watch(currentDateProvider), now);
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -392,13 +392,15 @@ class DayLanterns extends ConsumerWidget {
             final st = status[k] ?? PrayerDetails(), lit = st.fard, come = !today || !now.isBefore(s.timeOf(k)!);
             final spec = adultPrayers.firstWhere((x) => x.key == k), time = s.timeOf(k);
             final due = today && k == current;
+            // its time went by with nothing written: said softly, never in red
+            final missed = !lit && !due && come && (!today || s.stateOf(k, now) == PrayerState.passed);
             final lantern = TweenAnimationBuilder(
               tween: Tween(end: lit ? 1.0 : 0.0),
               duration: still ? Duration.zero : const Duration(milliseconds: 700),
               builder: (context, v, _) => PageMark.lantern(v, due: due),
             );
             final name = Text(l10n.get(k), style: (big ? context.text.titleMedium : context.text.labelMedium)?.copyWith(color: due || lit ? context.myInk : context.pencil, fontWeight: due ? FontWeight.w800 : FontWeight.w600, height: 1.2));
-            final at = time == null ? null : Text(fmtTime(time, lang), style: context.text.labelSmall?.copyWith(color: due ? context.myInk : context.pencil, height: 1.15));
+            final at = time == null ? null : Text(fmtTime(time, lang), style: context.text.labelSmall?.copyWith(color: due ? context.myInk : (missed ? const Color(0xFFB0605A) : context.pencil), height: 1.15));
             return Column(mainAxisSize: MainAxisSize.min, children: [
               Semantics(
                 button: come,
@@ -419,7 +421,7 @@ class DayLanterns extends ConsumerWidget {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
                         big ? Transform.scale(scale: 1.35, child: Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: lantern)) : lantern,
-                        if (big && lit && st.onTime) PositionedDirectional(top: -2, end: -4, child: Icon(Icons.star_rounded, size: 18, color: p.highlighter)),
+                        if (big && lit && st.onTime) PositionedDirectional(top: -2, end: -4, child: const Icon(Icons.star_rounded, size: 20, color: Color(0xFFE0A526))),
                       ]),
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: FittedBox(fit: BoxFit.scaleDown, child: name)),
                       if (at != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: FittedBox(fit: BoxFit.scaleDown, child: at)),

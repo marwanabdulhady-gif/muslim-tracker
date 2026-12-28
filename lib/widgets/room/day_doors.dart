@@ -143,7 +143,7 @@ class _WelcomeBackState extends ConsumerState<WelcomeBack> {
               setState(() => _gone = true);
               MushafScreen.open(context);
             }),
-            InkWord(l10n.get('backGo', her: her), small: true, on: true, patch: ink.withValues(alpha: 0.5), onTap: () => setState(() => _gone = true)),
+            InkWord(l10n.get('backPray', her: her), small: true, on: true, patch: ink.withValues(alpha: 0.5), onTap: () => setState(() => _gone = true)),
           ]),
         ]),
       ),

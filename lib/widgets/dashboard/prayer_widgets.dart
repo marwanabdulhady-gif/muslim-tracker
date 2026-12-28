@@ -136,7 +136,7 @@ class PrayerDetailsFold extends StatefulWidget {
 }
 
 class _PrayerDetailsFoldState extends State<PrayerDetailsFold> {
-  bool _open = false;
+  bool _open = false, _all = false;
 
   @override
   Widget build(BuildContext context) {
@@ -144,12 +144,23 @@ class _PrayerDetailsFoldState extends State<PrayerDetailsFold> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: InkWord(l10n.get(_open ? 'prayerLess' : 'prayerMore'), small: true, on: _open, patch: widget.color.withValues(alpha: 0.5), onTap: () => setState(() => _open = !_open)),
+        child: InkWord(l10n.get(_open ? 'prayerLess' : 'prayerMore'), small: true, on: _open, patch: widget.color.withValues(alpha: 0.5), onTap: () => setState(() {
+          _open = !_open;
+          _all = false;
+        })),
       ),
       AnimatedSize(
         duration: AppMotion.medium,
         alignment: Alignment.topCenter,
-        child: _open ? Padding(padding: const EdgeInsets.only(top: 8), child: PrayerTimeline(color: widget.color)) : const SizedBox(width: double.infinity),
+        child: !_open
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  PrayerTimeline(color: widget.color, only: _all ? null : const {'duha', 'witr'}),
+                  if (!_all) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('prayerAll'), small: true, patch: widget.color.withValues(alpha: 0.4), onTap: () => setState(() => _all = true))),
+                ]),
+              ),
       ),
     ]);
   }
@@ -327,7 +338,8 @@ class _AllDone extends StatelessWidget {
 /// sunnah before / fard / sunnah after with the rak'ah count written above.
 class PrayerTimeline extends ConsumerWidget {
   final Color color;
-  const PrayerTimeline({super.key, required this.color});
+  final Set<String>? only; // just these rows
+  const PrayerTimeline({super.key, required this.color, this.only});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -352,6 +364,7 @@ class PrayerTimeline extends ConsumerWidget {
           ),
         ),
         for (var i = 0; i < adultPrayers.length; i++)
+          if (only == null || only!.contains(adultPrayers[i].key))
           _PrayerRow(
             spec: adultPrayers[i],
             status: data.prayerStatus[adultPrayers[i].key] ?? PrayerDetails(),

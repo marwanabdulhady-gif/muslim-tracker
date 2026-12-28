@@ -134,7 +134,7 @@ class TitlePill extends StatelessWidget {
           child: CustomPaint(
             painter: SwashPainter(check.withValues(alpha: context.isDark ? 0.34 : 0.26), seed: title.length + 7, rtl: Directionality.of(context) == TextDirection.rtl),
             child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(14, 4, progress == null ? 14 : 32, 6),
+              padding: EdgeInsetsDirectional.fromSTEB(14, 4, progress == null || (progress! <= 0 && !done) ? 14 : 32, 6),
               // large writing makes the title smaller, not cut
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -148,7 +148,8 @@ class TitlePill extends StatelessWidget {
             ),
           ),
         ),
-        if (progress != null)
+        // no ring until there is something in it: an empty one reads as not loaded
+        if (progress != null && (progress! > 0 || done))
           Transform.translate(
             offset: Offset(Directionality.of(context) == TextDirection.rtl ? 22 : -22, 0),
             child: Container(

@@ -548,7 +548,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 : switch (_place) {
                     _Place.around => 58.0 + below,
                     // slid up by the page's own scroll: the door and the tabs stay at the top
-                    _ when _lifted => math.max(base, size.height - top - RoomDoor.size.height + 6),
+                    _ when _lifted => math.max(base, size.height - top - RoomDoor.size.height - 2),
                     _ when long || (_wide && _with == null) => size.height * 0.88 - top * 0.5,
                     _ => base,
                   };
@@ -575,7 +575,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             duration: _still ? Duration.zero : Duration(milliseconds: _place == _Place.around ? 1150 : 620),
             curve: _place == _Place.around ? const Interval(0.5, 1, curve: Curves.easeOutCubic) : Curves.easeOutCubic,
             builder: (context, up, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
-              _scenes(context, size, size.height - up, top, around, room, nooks, sections, next),
+              // slid up by scrolling, the notebook covers the room, which stays where it was
+              _scenes(context, size, size.height - (_lifted || (_place != _Place.around && !long && !_wide) ? math.min(up, math.max(base, 0.0)) : up), top, around, room, nooks, sections, next),
               Positioned(
                 left: 0,
                 right: 0,
@@ -613,7 +614,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 // on the right in either language, where most thumbs are
                 Positioned(
                   right: 16,
-                  top: size.height - up - RoomDoor.size.height + 10,
+                  top: size.height - up - RoomDoor.size.height + 2, // over the tabs, never on them
                   child: AnimatedOpacity(
                     opacity: _place == _Place.around ? 0 : 1,
                     duration: AppMotion.medium,
