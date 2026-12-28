@@ -21,6 +21,9 @@ void registerAppLicences() {
     yield LicenseEntryWithLineBreaks(['espeak-ng (Egyptian Arabic fork)'], await rootBundle.loadString('assets/licenses/GPL-3.0.txt'));
     yield LicenseEntryWithLineBreaks(['espeak-ng: how ونس builds it'], await rootBundle.loadString('assets/licenses/espeak-ng-build.txt'));
     yield LicenseEntryWithLineBreaks(['tiny-voca Egyptian voice', 'Cohere Transcribe Arabic'], await rootBundle.loadString('assets/licenses/Apache-2.0.txt'));
+    yield LicenseEntryWithLineBreaks(['ONNX Runtime'], await rootBundle.loadString('assets/licenses/ONNX-Runtime-MIT.txt'));
+    yield LicenseEntryWithLineBreaks(['Chaquopy'], await rootBundle.loadString('assets/licenses/Chaquopy-MIT.txt'));
+    yield LicenseEntryWithLineBreaks(['Python 3.12'], await rootBundle.loadString('assets/licenses/Python-3.12.txt'));
     for (final f in _fonts) {
       yield LicenseEntryWithLineBreaks(['$f font'], await rootBundle.loadString('assets/fonts/SIL-OFL-$f.txt'));
     }
@@ -63,6 +66,7 @@ class LicencesCard extends StatelessWidget {
         credit('licSpeech'),
         credit('licFonts'),
         credit('licCovers'),
+        credit('licRuntime'),
         Text(l10n.get('licRest'), style: small),
         const SizedBox(height: 4),
         link('licAll', () => showLicensePage(context: context, applicationName: 'ونس')),

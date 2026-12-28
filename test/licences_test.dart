@@ -17,4 +17,10 @@ void main() {
   test('the GPL text is the GPL 3', () {
     expect(File('assets/licenses/GPL-3.0.txt').readAsStringSync(), contains('GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007'));
   });
+
+  test('the runtime licences are there', () {
+    expect(File('assets/licenses/ONNX-Runtime-MIT.txt').readAsStringSync(), contains('Microsoft Corporation'));
+    expect(File('assets/licenses/Chaquopy-MIT.txt').readAsStringSync(), contains('Chaquo Ltd'));
+    expect(File('assets/licenses/Python-3.12.txt').readAsStringSync(), contains('PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2'));
+  });
 }
