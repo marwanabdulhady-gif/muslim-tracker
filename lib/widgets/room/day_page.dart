@@ -392,7 +392,7 @@ class DayLanterns extends ConsumerWidget {
             final st = status[k] ?? PrayerDetails(), lit = st.fard, come = !today || !now.isBefore(s.timeOf(k)!);
             final spec = adultPrayers.firstWhere((x) => x.key == k), time = s.timeOf(k);
             final due = today && k == current;
-            // its time went by with nothing written: said softly, never in red
+            // its time went by with nothing written: a dotted line under its time, never red
             final missed = !lit && !due && come && (!today || s.stateOf(k, now) == PrayerState.passed);
             final lantern = TweenAnimationBuilder(
               tween: Tween(end: lit ? 1.0 : 0.0),
@@ -400,7 +400,7 @@ class DayLanterns extends ConsumerWidget {
               builder: (context, v, _) => PageMark.lantern(v, due: due),
             );
             final name = Text(l10n.get(k), style: (big ? context.text.titleMedium : context.text.labelMedium)?.copyWith(color: due || lit ? context.myInk : context.pencil, fontWeight: due ? FontWeight.w800 : FontWeight.w600, height: 1.2));
-            final at = time == null ? null : Text(fmtTime(time, lang), style: context.text.labelSmall?.copyWith(color: due ? context.myInk : (missed ? const Color(0xFFB0605A) : context.pencil), height: 1.15));
+            final at = time == null ? null : Text(fmtTime(time, lang), style: context.text.labelSmall?.copyWith(color: due ? context.myInk : context.pencil, height: 1.15, decoration: missed ? TextDecoration.underline : null, decorationStyle: TextDecorationStyle.dotted, decorationColor: context.pencil));
             return Column(mainAxisSize: MainAxisSize.min, children: [
               Semantics(
                 button: come,

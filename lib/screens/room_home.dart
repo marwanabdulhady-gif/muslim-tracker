@@ -575,6 +575,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             duration: _still ? Duration.zero : Duration(milliseconds: _place == _Place.around ? 1150 : 620),
             curve: _place == _Place.around ? const Interval(0.5, 1, curve: Curves.easeOutCubic) : Curves.easeOutCubic,
             builder: (context, up, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
+              // under the room, by the side tabs, the floor goes on down to the bottom
+              if (_place == _Place.corner) Positioned(left: 0, right: 0, top: size.height - base - 2, bottom: 0, child: const ColoredBox(color: Color(0xFFE8C79A))),
               // slid up by scrolling, the notebook covers the room, which stays where it was
               _scenes(context, size, size.height - (_lifted || (_place != _Place.around && !long && !_wide) ? math.min(up, math.max(base, 0.0)) : up), top, around, room, nooks, sections, next),
               Positioned(
