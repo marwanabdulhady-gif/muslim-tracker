@@ -39,7 +39,8 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) => switch (id) {
       'prayer' => resting ? CoachMood.tea : CoachMood.dua,
       'quran' || 'hifz' => resting ? CoachMood.care : CoachMood.read,
-      'tasks' || 'reflection' || 'journal' => CoachMood.write,
+      'tasks' => CoachMood.laptop,
+      'reflection' || 'journal' => CoachMood.write,
       'household' => CoachMood.sweep,
       'parents' => CoachMood.call,
       'knowledge' => CoachMood.read,

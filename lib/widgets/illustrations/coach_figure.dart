@@ -880,6 +880,43 @@ void _shoe(Canvas canvas, Offset at, double side, Color c, Color leg) {
   canvas.drawPath(_curve([at.dx - 3.6, at.dy - 3.6, at.dx + side * 0.8, at.dy - 1.6, at.dx + 3.8, at.dy - 3.6]), _pen(_line(c), 0.5));
 }
 
+/// Sitting on a chair: its back behind, the robe over the knees, the feet down
+/// on the floor, and the seat under it all.
+void _onChair(Canvas canvas, _Style s, bool ownChair) {
+  const wood = Color(0xFFB07A4A);
+  if (ownChair) {
+    final back = RRect.fromRectAndCorners(const Rect.fromLTRB(17, 34, 83, 112), topLeft: const Radius.circular(14), topRight: const Radius.circular(14));
+    _shape(canvas, Path()..addRRect(back), wood, shade: 1.2, line: 0.7);
+    for (final x in const [27.0, 73.0]) {
+      _shape(canvas, Path()..addRect(Rect.fromLTRB(x - 2.2, 118, x + 2.2, 148)), _shade(wood), shade: 0.6, line: 0.6);
+    }
+  }
+  final c = s.cut == _Cut.waistcoat ? _shade(s.cloth) : s.cloth;
+  for (final side in const [-1.0, 1.0]) {
+    _shoe(canvas, Offset(50 + side * 10, 147), side, _leather, s.skin);
+    final shin = Path()
+      ..moveTo(50 + side * 2, 116)
+      ..lineTo(50 + side * 22, 116)
+      ..quadraticBezierTo(50 + side * 20, 128, 50 + side * 16.5, 139)
+      ..quadraticBezierTo(50 + side * 10, 141, 50 + side * 3.5, 139)
+      ..close();
+    _shape(canvas, shin, c, shade: side > 0 ? 1.6 : 1.1);
+  }
+  if (ownChair) {
+    final seat = RRect.fromRectAndRadius(const Rect.fromLTRB(20, 111, 80, 119), const Radius.circular(3));
+    _shape(canvas, Path()..addRRect(seat), wood, shade: 0.9, line: 0.7);
+  }
+  // the knees, the robe pulled over them
+  final lap = Path()
+    ..moveTo(26, 106)
+    ..quadraticBezierTo(24, 117, 30, 119)
+    ..lineTo(70, 119)
+    ..quadraticBezierTo(76, 117, 74, 106)
+    ..close();
+  _shape(canvas, lap, c, shade: 1.3);
+  _fold(canvas, c, const Offset(50, 108), const Offset(50, 118.4), 0.9);
+}
+
 /// Legs crossed on the floor, under the robe.
 void _lap(Canvas canvas, _Style s) {
   final c = s.cut == _Cut.waistcoat ? _shade(s.cloth) : s.cloth;
@@ -900,7 +937,7 @@ void _lap(Canvas canvas, _Style s) {
 
 /// Draws the coach in [p]: from the waist up, or [full], standing or sitting on
 /// the floor at 95.
-void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, bool full = false}) {
+void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, bool full = false, bool ownChair = true}) {
   final s = _Style(look, her);
   if (full && p.side != null) return _paintSide(canvas, p, p.side!, s);
   final up = p.breath * 0.7;
@@ -912,7 +949,7 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
   final stands = full && !p.sits;
   if (full) {
     final off = (1 - p.hop * 0.05).clamp(0.5, 1.0);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(50, 95), width: (p.sits ? 54 : 34) * off, height: 5 * off), _fill(const Color(0xFF3A2E3C).withValues(alpha: 0.16)));
+    canvas.drawOval(Rect.fromCenter(center: Offset(50, p.chair ? 113 : 95), width: (p.sits ? 54 : 34) * off, height: 5 * off), _fill(const Color(0xFF3A2E3C).withValues(alpha: 0.16)));
     canvas.translate(50, 95 - p.hop * 0.59);
     canvas.scale(0.59);
     canvas.rotate(p.lean);
@@ -924,6 +961,8 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
     canvas.scale(s.tall);
     canvas.translate(-50, -104);
   }
+
+  if (full && p.chair) _onChair(canvas, s, ownChair);
 
   final trousers = s.cut == _Cut.waistcoat;
   final hem = trousers ? 126.0 : (her ? 144.5 : 141.5);
@@ -988,7 +1027,7 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
     ..close();
   _shape(canvas, body, s.cloth, shade: 2);
   _garment(canvas, s, body, up, stands ? hem + 3 : 106);
-  if (full && p.sits) _lap(canvas, s);
+  if (full && p.sits && !p.chair) _lap(canvas, s);
 
   _Arm arm(bool right) {
     final from = Offset(50 + (right ? sx : -sx), sy);
@@ -1025,7 +1064,9 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
 
   if (p.held.behind) paintHeld(canvas, p);
   front(!p.rightOver, first);
-  if (!p.held.behind) paintHeld(canvas, p);
+  final last = p.held == Held.laptop; // the lid stands in front of both hands
+  if (!p.held.behind && !last) paintHeld(canvas, p);
   front(p.rightOver, second);
+  if (last) paintHeld(canvas, p);
   canvas.restore();
 }

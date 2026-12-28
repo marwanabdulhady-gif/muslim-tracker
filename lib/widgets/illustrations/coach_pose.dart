@@ -54,7 +54,10 @@ enum Held {
   lapDesk(behind: true),
 
   /// A small weight in each hand.
-  dumbbells;
+  dumbbells,
+
+  /// A laptop on the knees, its lid towards whoever looks.
+  laptop;
 
   final bool behind; // the hands close over it
   const Held({this.behind = false});
@@ -78,6 +81,7 @@ class CoachPose {
 
   // Only seen when the whole coach is drawn.
   bool sits = false; // cross-legged on the floor
+  bool chair = false; // on a chair, the feet down on the floor
   Offset leftFoot = Offset.zero, rightFoot = Offset.zero; // moved from where they stand; up is negative
   SideStance? side; // seen from the side, on its rug, instead of all of the above
   double slope = 0; // the floor falls to the right by this, as in the room, where there's a rug already
@@ -384,6 +388,27 @@ CoachPose poseWrite(double t) {
     ..turn = 0.25 - along * 0.5
     ..tilt = 0.05 + p.tilt * 0.6
     ..nod = 1.9 + p.nod * 0.4;
+}
+
+/// Working on a laptop on its knees: typing, a look at the screen, a pause.
+CoachPose poseLaptop(double t) {
+  final p = _alive(t);
+  final pause = _hold(t, 0.62, 0.68, 0.8, 0.86);
+  final tap = (1 - pause) * math.sin(t * 2 * math.pi * 12).abs();
+  return p
+    ..sits = true
+    ..chair = true
+    ..held = Held.laptop
+    ..act = t
+    ..right = Offset(58 + tap * 1.2, 86.5 - tap * 0.8)
+    ..rightElbow = const Offset(74, 84)
+    ..rightHand = math.pi + 0.2
+    ..left = Offset(42 - tap * 1.0, 86.5 - (1 - tap) * 0.6)
+    ..leftElbow = const Offset(26, 84)
+    ..leftHand = -0.2
+    ..turn = p.turn * 0.3
+    ..tilt = 0.03 + pause * 0.04
+    ..nod = 1.3 - pause * 0.9 + p.nod * 0.3;
 }
 
 /// At the door: lifts the key to show it.
@@ -1177,7 +1202,7 @@ void paintHeld(Canvas canvas, CoachPose p) {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.rotate(-p.act * 0.55);
-      if (water) canvas.scale(1.55); // clear water is easily missed
+      canvas.scale(water ? 1.55 : 1.3); // clear water is easily missed, and so is a small glass
       final glass = Path()
         ..moveTo(-3.2, -6)
         ..quadraticBezierTo(-2, -1, -2.8, 4.8)
@@ -1600,6 +1625,20 @@ void paintHeld(Canvas canvas, CoachPose p) {
       }
       canvas.drawLine(tip, tip + const Offset(9, -10), _pen(const Color(0xFF3A2A22), 1.5));
       canvas.drawLine(tip, tip + const Offset(1.4, -1.6), _pen(const Color(0xFFD9A441), 1.2));
+    case Held.laptop:
+      // the lid stands up from the knees; seen from the other side, with a sticker
+      const lid = Color(0xFF9AA6B1), edge = Color(0xFF4A5866);
+      final back = Path()
+        ..moveTo(34, 87.5)
+        ..lineTo(66, 87.5)
+        ..lineTo(64.5, 69)
+        ..quadraticBezierTo(50, 67.5, 35.5, 69)
+        ..close();
+      canvas.drawPath(back, _fill(lid));
+      canvas.drawPath(back, _pen(edge, 0.7));
+      canvas.drawCircle(const Offset(50, 77.5), 2.6, _fill(const Color(0xFFF2C14E)));
+      canvas.drawRect(const Rect.fromLTRB(31.5, 87.2, 68.5, 89.4), _fill(const Color(0xFF7D8A96)));
+      canvas.drawRect(const Rect.fromLTRB(31.5, 87.2, 68.5, 89.4), _pen(edge, 0.6));
     case Held.dumbbells:
       for (final (hand, turn) in [(p.right, p.rightHand), (p.left, p.leftHand)]) {
         final at = hand + Offset.fromDirection(turn, 4.5);

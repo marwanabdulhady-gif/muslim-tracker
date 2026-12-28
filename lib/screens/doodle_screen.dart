@@ -147,7 +147,12 @@ class _DoodleScreenState extends ConsumerState<DoodleScreen> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: (MediaQuery.sizeOf(context).height * 0.62).clamp(280, 560)),
                   child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(44, 12, 20, 16), children: [
-                    Text(l10n.get('boardTitle'), textAlign: TextAlign.center, style: context.text.displaySmall?.copyWith(color: context.palette.ink, fontSize: 32)),
+                    // the page's name, and the way back to the room beside it, clear of the sheet
+                    Row(textDirection: TextDirection.ltr, children: [
+                      if (!widget.kid) const SizedBox(width: 64),
+                      Expanded(child: Text(l10n.get('boardTitle'), textAlign: TextAlign.center, style: context.text.displaySmall?.copyWith(color: context.palette.ink, fontSize: 32))),
+                      if (!widget.kid) const RoomDoorHome(), // on the right, for the thumb
+                    ]),
                     const SizedBox(height: 10),
                     if (_sheet.photo case final name?) PhotoSheet(name) else DoodleBoard(key: ValueKey(_sheet.id), pen: _pen, simple: widget.kid),
                     ListenableBuilder(
@@ -182,8 +187,6 @@ class _DoodleScreenState extends ConsumerState<DoodleScreen> {
                   ]),
                 ),
               ),
-              // the way back to the room, as on every page of the notebook
-              if (!widget.kid) const Positioned(right: 12, top: 4, child: RoomDoorHome()),
               ]),
             ),
           ),

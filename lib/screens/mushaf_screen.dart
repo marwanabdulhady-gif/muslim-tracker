@@ -117,7 +117,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                   ),
                 ),
                   // the way back to the room, as on every page of the notebook
-                  const Positioned(right: 16, top: 0, child: RoomDoorHome()),
+                  // on the right, for the thumb, beside the page's own tab rather than over it
+                  const Positioned(right: 104, top: 0, child: RoomDoorHome()),
                 ]),
               ),
             );

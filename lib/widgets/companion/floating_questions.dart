@@ -26,7 +26,7 @@ import 'floating_paper.dart';
 import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 9; // the coach's props: a low table, a pillow, a tray and weights
+const _artVersion = 10; // the coach at work on a chair with a laptop, and the tea glass in hand
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];

@@ -51,7 +51,7 @@ enum FloatingAct {
   /// After it.
   tasbih(poseTasbih, 0, 1, _paintSeatMat),
   sport(_poseLift),
-  write(_poseWriteAtTable),
+  write(poseLaptop), // at work: on a chair, the laptop on its knees
 
   /// Light days: it sits on a cushion and is in no hurry.
   rest(poseBreathe, 0, 1, _paintCushion),
@@ -95,7 +95,6 @@ void _rugAt(Canvas canvas, double y, double half, double deep) {
 }
 
 /// Writing on a low table, not on its knees.
-CoachPose _poseWriteAtTable(double t) => poseWrite(t)..held = Held.lapDesk;
 
 /// Its sport: a small weight lifted in each hand.
 CoachPose _poseLift(double t) => poseStrong(t)
@@ -111,20 +110,34 @@ void _paintPillow(Canvas canvas) {
   canvas.drawLine(const Offset(65, 91), const Offset(77, 91), strokeP(const Color(0x663F5E7A), 0.7));
 }
 
-/// A small tray beside it, with the teapot.
+/// A small tray beside it, with the teapot and a second glass.
 void _paintTray(Canvas canvas) {
-  final tray = RRect.fromRectAndRadius(const Rect.fromLTRB(61, 96, 80, 101), const Radius.circular(2.2));
+  const ink = Color(0xFF4A5866);
+  final tray = RRect.fromRectAndRadius(const Rect.fromLTRB(58, 92.5, 77, 97.5), const Radius.circular(2.2));
   canvas.drawRRect(tray, Paint()..color = const Color(0xFFD9A441));
   canvas.drawRRect(tray, strokeP(const Color(0xFF7A5418), 0.8));
+  // the pot: round body, lid knob, a short curved spout
   final pot = Path()
-    ..moveTo(66, 96.5)
-    ..quadraticBezierTo(65, 89.5, 70.5, 89)
-    ..quadraticBezierTo(76, 89.5, 75, 96.5)
+    ..moveTo(60.5, 93)
+    ..quadraticBezierTo(59.5, 86, 65, 85.5)
+    ..quadraticBezierTo(70.5, 86, 69.5, 93)
     ..close();
   canvas.drawPath(pot, Paint()..color = const Color(0xFFE0E6EC));
-  canvas.drawPath(pot, strokeP(const Color(0xFF4A5866), 0.8));
-  canvas.drawLine(const Offset(75, 92.5), const Offset(78.5, 90.4), strokeP(const Color(0xFF4A5866), 1.1));
-  canvas.drawCircle(const Offset(70.5, 88.4), 1.1, Paint()..color = const Color(0xFF4A5866));
+  canvas.drawPath(pot, strokeP(ink, 0.8));
+  canvas.drawCircle(const Offset(65, 84.9), 1.1, Paint()..color = ink);
+  final spout = Path()
+    ..moveTo(69.2, 90)
+    ..quadraticBezierTo(71.5, 89.5, 72.2, 87.1);
+  canvas.drawPath(spout, strokeP(ink, 1.2));
+  // a glass of tea waiting on the tray
+  final glass = Path()
+    ..moveTo(72.5, 88)
+    ..lineTo(76, 88)
+    ..lineTo(75.4, 92.9)
+    ..lineTo(73.1, 92.9)
+    ..close();
+  canvas.drawPath(glass, Paint()..color = const Color(0xFFC9682F));
+  canvas.drawPath(glass, strokeP(const Color(0xFF6A5548), 0.6));
 }
 
 void _paintMat(Canvas canvas) => _rugAt(canvas, 96, 28.5, 6);
@@ -189,6 +202,7 @@ Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, i
     return image;
   }
 
+  final chair = pose(0).chair;
   final people = await paint((canvas) {
     for (final (i, t) in times.indexed) {
       canvas
@@ -197,8 +211,9 @@ Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, i
         ..clipRect(Rect.fromLTWH(-w / 2, -h.toDouble(), w.toDouble(), h - 3.0 * ratio))
         // Seen from the side it needs more room, and its rug ends inside the frame.
         ..clipRect(pose == posePray ? Rect.fromLTRB(-w / 2 + 5 * ratio, -h.toDouble(), w / 2 - 5 * ratio, h.toDouble()) : Rect.largest)
-        ..scale(h / (pose == posePray ? 126 : 105))
-        ..translate(pose == posePray ? -44 : -50, -102.5);
+        // Seen from the side, or on a chair with its feet down, it needs more room.
+        ..scale(h / (pose == posePray ? 126 : chair ? 122 : 105))
+        ..translate(pose == posePray ? -44 : -50, chair ? -116.5 : -102.5);
       if (pose == _poseHeld) canvas.clipRect(const Rect.fromLTRB(-50, -50, 150, 89.5)); // no ground, so no shadow on it
       under?.call(canvas);
       paintCoach(canvas, pose(t), look, her: her, full: true);

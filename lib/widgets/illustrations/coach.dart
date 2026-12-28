@@ -52,6 +52,9 @@ enum CoachMood {
   /// Busy writing in a notebook.
   write(poseWrite),
 
+  /// At work on a laptop, on a chair.
+  laptop(poseLaptop),
+
   /// Opening up again: showing a key.
   key(poseKey),
 
