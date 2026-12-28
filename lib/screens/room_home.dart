@@ -494,7 +494,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final page = _content(context, l10n, here, open, around, long, below);
         // the corner's pages, as dividers under the open one
         final side = <PageTab>[
-          if (_place == _Place.corner && open != null && _with == null && here.length > 1 && !_narrow(context))
+          if (_place == _Place.corner && open != null && _with == null && here.length > 1)
             for (final s in here)
               PageTab(s.id, s.title, Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!),
         ];
@@ -540,9 +540,6 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     );
   }
 
-  /// A phone too narrow to spare the page's edge for dividers.
-  bool _narrow(BuildContext context) => MediaQuery.sizeOf(context).width < 360;
-
   /// What the notebook is open on.
   Widget _content(BuildContext context, AppLocalizations l10n, List<SectionDef> here, SectionDef? open, Ambience around, bool long, double below) {
     final Widget page;
@@ -552,7 +549,6 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       page = NookCard(
         key: ValueKey(_at),
         rail: false,
-        chips: _narrow(context),
         sections: here,
         open: open,
         whole: _wide,

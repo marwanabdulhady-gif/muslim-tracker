@@ -364,10 +364,10 @@ class _PrayerRow extends ConsumerWidget {
         color: isNow ? p.highlighter.withValues(alpha: 0.35) : null,
         border: Border(bottom: BorderSide(color: p.ruled)),
       ),
-      child: Row(
+      // a narrow page keeps the boxes and lets the picture go
+      child: LayoutBuilder(builder: (context, box) => Row(
         children: [
-          EmojiGlyph(spec.doodle, size: 22),
-          const SizedBox(width: 8),
+          if (box.maxWidth >= 300) ...[EmojiGlyph(spec.doodle, size: 22), const SizedBox(width: 8)],
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
@@ -397,7 +397,7 @@ class _PrayerRow extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            width: 36,
+            width: box.maxWidth >= 300 ? 36 : 30,
             child: spec.isFard
                 ? OnTimeStar(
                     on: status.onTime && status.fard,
@@ -428,7 +428,7 @@ class _PrayerRow extends ConsumerWidget {
             onTap: () => notifier.updatePrayer(spec.key, status.copyWith(sunnahAfter: !status.sunnahAfter)),
           ),
         ],
-      ),
+      )),
     );
   }
 }
