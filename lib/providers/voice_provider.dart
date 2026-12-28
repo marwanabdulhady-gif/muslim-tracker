@@ -8,6 +8,7 @@ import '../data/docs/synced_doc.dart' show dayKey;
 import '../logic/voice_audio.dart';
 import '../models/user_role.dart';
 import '../services/paper_sounds.dart';
+import '../services/voice/coach_voice_model.dart';
 import '../services/voice/speech_model.dart';
 import '../services/voice/voice_device.dart';
 import '../services/voice/voice_files.dart';
@@ -309,6 +310,7 @@ class VoiceNotifier extends StateNotifier<VoiceState> with WidgetsBindingObserve
       lang,
       woman: lang == 'ar' ? _ref.read(coachWomanProvider) : null, // the coach's own voices are Egyptian
       toWoman: _ref.read(userRoleProvider) == UserRole.adultFemale,
+      model: _ref.read(coachVoiceProvider.notifier).path, // without it, the phone's voice
     );
     if (mounted && how != VoiceStart.ok) state = state.copy(speaking: false);
     return how;

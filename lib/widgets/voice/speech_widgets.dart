@@ -5,6 +5,7 @@ import '../ui/crayon.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/voice_audio.dart';
 import '../../providers/voice_provider.dart';
+import '../../services/voice/coach_voice_model.dart';
 import '../../services/voice/speech_model.dart';
 import '../../services/voice/voice_device.dart';
 import '../../theme/app_palette.dart';
@@ -175,16 +176,85 @@ class CoachVoiceCard extends ConsumerWidget {
             checked: woman == w,
             onTap: () {
               ref.read(coachWomanProvider.notifier).set(w);
+              // until the voice is downloaded, the phone's own voice says it
               voice.speak(l10n.get('coachVoiceTry'), 'ar');
             },
           ),
         const SizedBox(height: 6),
-        Text(l10n.get('coachVoiceWait'), style: context.text.bodySmall?.copyWith(color: p.muted)),
+        const CoachVoiceFileRow(),
         const SizedBox(height: 10),
         PaperButton(label: l10n.get('speechTitle'), onTap: () => showSpeechModel(context)),
         const SizedBox(height: 10),
         Text(l10n.get('coachVoiceCredit'), style: context.text.labelSmall?.copyWith(color: p.muted)),
       ]),
     );
+  }
+}
+
+/// The coach's own voice, downloaded once when wanted: its size, Wi-Fi first,
+/// how far along, stop, and delete. Until then the phone's own voice speaks.
+class CoachVoiceFileRow extends ConsumerWidget {
+  const CoachVoiceFileRow({super.key});
+
+  Future<void> _get(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final n = ref.read(coachVoiceProvider.notifier);
+    if (!await n.unmetered()) {
+      if (!context.mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          content: Text(l10n.fmt('voiceFileData', {'size': _size(l10n, CoachVoiceFile.mb)})),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('voiceFileLater'))),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('voiceFileAnyway'))),
+          ],
+        ),
+      );
+      if (go != true) return;
+    }
+    await n.download();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final s = ref.watch(coachVoiceProvider);
+    final n = ref.read(coachVoiceProvider.notifier);
+    final small = context.text.bodySmall?.copyWith(color: p.muted, height: 1.45);
+    final body = context.text.bodyMedium?.copyWith(color: p.ink, height: 1.45);
+    switch (s.stage) {
+      case VoiceFileStage.checking:
+        return const SizedBox.shrink();
+      case VoiceFileStage.cannot:
+        return Text(l10n.get('voiceFileCannot'), style: small);
+      case VoiceFileStage.ready:
+        return Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          InkText(l10n.get('speechReady'), style: body),
+          PaperButton(label: l10n.get('voiceDeleteYes'), color: p.margin, onTap: n.remove),
+          Text(l10n.get('coachVoiceWait'), style: small),
+        ]);
+      case VoiceFileStage.downloading:
+        final mb = s.bytes == null ? null : (s.bytes! / 1e6).round();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(l10n.fmt('speechDownloading', {'p': ((s.fraction ?? 0) * 100).floor()}) + (mb == null ? '' : ' · ${_size(l10n, mb)}'), style: body),
+          const SizedBox(height: 6),
+          CrayonBar(value: s.fraction, color: p.pen),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: Text(l10n.get('voiceFileGoesOn'), style: small)),
+            PaperButton(label: l10n.get('cancel'), onTap: n.cancelDownload),
+          ]),
+        ]);
+      case VoiceFileStage.absent:
+      case VoiceFileStage.error:
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l10n.fmt('voiceFilePitch', {'size': _size(l10n, CoachVoiceFile.mb)}), style: body),
+          if (s.stage == VoiceFileStage.error) Text(l10n.get('voiceFileError'), style: body?.copyWith(color: p.margin)),
+          const SizedBox(height: 8),
+          PaperButton(label: l10n.get('speechGet'), filled: true, onTap: () => _get(context, ref)),
+        ]);
+    }
   }
 }

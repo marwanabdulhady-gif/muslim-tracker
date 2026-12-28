@@ -416,7 +416,7 @@ class _Device extends VoiceDevice {
   @override
   Future<void> stopPlaying() async => calls.add('stopPlaying');
   @override
-  Future<VoiceStart> speak(String text, String lang, {bool? woman, bool toWoman = false}) async {
+  Future<VoiceStart> speak(String text, String lang, {bool? woman, bool toWoman = false, String? model}) async {
     calls.add('speak $text');
     if (woman != null) calls.add('as a ${woman ? 'woman' : 'man'} to a ${toWoman ? 'woman' : 'man'}');
     return VoiceStart.ok;

@@ -76,10 +76,18 @@ class Voice(private val activity: Activity, messenger: BinaryMessenger) {
                     stopPlaying()
                     result.success(null)
                 }
-                "speak" -> speak(
-                    call.argument<String>("text")!!, call.argument<String>("lang")!!,
-                    call.argument<Boolean>("woman"), call.argument<Boolean>("toWoman") == true, result,
-                )
+                "speak" -> {
+                    coach.setModel(call.argument<String>("model"))
+                    speak(
+                        call.argument<String>("text")!!, call.argument<String>("lang")!!,
+                        call.argument<Boolean>("woman"), call.argument<Boolean>("toWoman") == true, result,
+                    )
+                }
+                "canSpeakOwn" -> result.success(coach.program().canExecute())
+                "unmetered" -> {
+                    val net = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                    result.success(net.activeNetwork != null && !net.isActiveNetworkMetered)
+                }
                 "stopSpeaking" -> {
                     tts?.stop()
                     coach.stop()

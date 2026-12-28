@@ -60,8 +60,15 @@ class VoiceDevice {
 
   /// Reads [text] aloud: in the coach's own Egyptian voices if [woman] says
   /// which, to a man or [toWoman]; otherwise in the phone's voice.
-  Future<VoiceStart> speak(String text, String lang, {bool? woman, bool toWoman = false}) async =>
-      _start(await _call('speak', {'text': text, 'lang': lang, 'woman': woman, 'toWoman': toWoman}));
+  /// [model] is the downloaded voice file; without it the phone's voice speaks.
+  Future<VoiceStart> speak(String text, String lang, {bool? woman, bool toWoman = false, String? model}) async =>
+      _start(await _call('speak', {'text': text, 'lang': lang, 'woman': woman, 'toWoman': toWoman, 'model': model}));
+
+  /// Whether this phone can run the coach's own voices (not old 32-bit ones).
+  Future<bool> canSpeakOwn() async => await _call<bool>('canSpeakOwn') ?? false;
+
+  /// Whether the phone is on Wi-Fi, or another network that isn't counted.
+  Future<bool> unmetered() async => await _call<bool>('unmetered') ?? false;
   Future<void> stopSpeaking() => _call('stopSpeaking');
 
   /// Keeps the screen on while [why] is going on.

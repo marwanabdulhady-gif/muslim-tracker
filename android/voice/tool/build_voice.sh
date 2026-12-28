@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Fetches and prepares the coach's Egyptian voices for the app:
 #   build/coach-voice/src      the makers' code and the espeak-ng fork's source
-#   build/coach-voice/assets   what goes in the APK, as assets/voice.zip
+#   build/coach-voice/assets   what goes in the APK, as assets/voice.zip (without
+#                              voice.onnx: the app downloads it once, if wanted,
+#                              from the makers' page at this same revision)
 #   build/coach-voice/python   the makers' Python, untouched
 # The files are checked against fixed sums; the build stops if one is different.
 #
@@ -25,7 +27,6 @@ for try in 1 2 3 4 5; do
   GIT_LFS_SKIP_SMUDGE=1 git -C repo fetch -q --depth 1 "$repo" "$rev" && break || sleep $((try * 10))
 done
 GIT_LFS_SKIP_SMUDGE=1 git -C repo -c advice.detachedHead=false checkout -q "$rev"
-get tiny-voca-neural-egyptian-fp32.onnx f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64
 get espeak-ng-arz.tar.gz d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f
 
 # The reading program, built here once to make its Egyptian dictionary.
@@ -41,7 +42,6 @@ mkdir -p $pack/espeak-ng-data/lang/sem $pack/english assets
   cp lang/sem/arz "$out/$pack/espeak-ng-data/lang/sem/")
 XDG_CACHE_HOME=$out/cache python3 "$here/build_lexicon.py" repo/code src/espeak-ng $pack/lexicon.db
 cp repo/phonemizer/{align,homographs,lexicon}.json repo/phonemizer/lexicon.tsv repo/phonemizer/LICENSE.* $pack/english/
-mv tiny-voca-neural-egyptian-fp32.onnx $pack/voice.onnx
 (cd $pack && zip -q -r -9 -X ../assets/voice.zip .)
 
 mkdir -p python/tiny_voca
@@ -52,4 +52,4 @@ cp repo/LICENSE python/arz_frontend/
 
 rm -rf repo cache $pack espeak-ng-arz.tar.gz src/espeak-ng/build
 echo "$stamp" > stamp
-du -sh assets/voice.zip
+du -sh assets/voice.zip  # the part that stays in the APK

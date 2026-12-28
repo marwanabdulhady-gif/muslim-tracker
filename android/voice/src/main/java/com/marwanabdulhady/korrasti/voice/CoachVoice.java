@@ -28,7 +28,8 @@ import java.util.zip.ZipInputStream;
 /**
  * The coach's own Egyptian voices, a woman and a man, made on the phone with
  * no internet. korrasti_voice.py turns the words into phonemes with espeak-ng,
- * voice.onnx turns the phonemes into sound.
+ * voice.onnx turns the phonemes into sound. voice.onnx is not in the app: it is
+ * downloaded once, when wanted, and its path given with {@link #setModel}.
  */
 public final class CoachVoice {
     public interface Listener {
@@ -44,19 +45,28 @@ public final class CoachVoice {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private volatile int turn; // goes up with every new thing to say, and to stop
     private OrtSession session;
+    private String sessionOf; // the model the session was made from
+    private volatile String model;
     private PyObject reader;
 
     public CoachVoice(Context context) {
         this.context = context.getApplicationContext();
     }
 
-    private File program() {
+    /** The reading program; it runs on 64-bit phones only. */
+    public File program() {
         return new File(context.getApplicationInfo().nativeLibraryDir, "libkorrasti_reader.so");
     }
 
-    /** Whether this phone can run it at all (not on old 32-bit ones). */
+    /** Where the downloaded voice.onnx is; null when it isn't on the phone. */
+    public void setModel(String path) {
+        model = path;
+    }
+
+    /** Whether this phone can run it (not old 32-bit ones) and the voice is downloaded. */
     public boolean available() {
-        return program().canExecute();
+        String m = model;
+        return program().canExecute() && m != null && new File(m).isFile();
     }
 
     /** Says {@code text} in a man's or a woman's voice, to a man or a woman. */
@@ -146,16 +156,25 @@ public final class CoachVoice {
     }
 
     private void load() throws Exception {
-        if (session != null) return;
-        File data = unpacked();
-        if (!Python.isStarted()) Python.start(new AndroidPlatform(context));
-        PyObject module = Python.getInstance().getModule("korrasti_voice");
-        module.callAttr("setup", data.getPath(), program().getPath());
-        reader = module;
+        String m = model;
+        if (m == null || !new File(m).isFile()) throw new IOException("the voice isn't downloaded");
+        if (session != null && m.equals(sessionOf)) return;
+        if (reader == null) {
+            File data = unpacked();
+            if (!Python.isStarted()) Python.start(new AndroidPlatform(context));
+            PyObject module = Python.getInstance().getModule("korrasti_voice");
+            module.callAttr("setup", data.getPath(), program().getPath());
+            reader = module;
+        }
+        if (session != null) {
+            session.close();
+            session = null;
+        }
         try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
             options.setIntraOpNumThreads(2);
             options.addConfigEntry("session.intra_op.allow_spinning", "0");
-            session = OrtEnvironment.getEnvironment().createSession(new File(data, "voice.onnx").getPath(), options);
+            session = OrtEnvironment.getEnvironment().createSession(m, options);
+            sessionOf = m;
         }
     }
 

@@ -16,7 +16,8 @@ android {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // The phone test build leaves out the emulator's half, Python included.
+            abiFilters += if (project.hasProperty("armOnly")) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
         }
         externalNativeBuild {
             cmake {
