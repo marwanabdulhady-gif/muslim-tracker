@@ -114,7 +114,11 @@ const refuse = (status: number, message: string) =>
   });
 
 export async function handle(req: Request): Promise<Response> {
-  const secret = new URL(req.url).pathname.match(/\/mcp\/([0-9a-f]{64})\/?$/)?.[1];
+  // The secret comes in the address, or, for assistants that ask for an API
+  // key beside the address, as that key.
+  const header = (req.headers.get("x-api-key") ?? req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  const secret = new URL(req.url).pathname.match(/\/mcp\/([0-9a-f]{64})\/?$/)?.[1] ??
+    (/^[0-9a-f]{64}$/.test(header) ? header : undefined);
   // 404, not 401: a 401 makes assistants look for a sign-in page there isn't.
   if (!secret) return refuse(404, "Not found");
   if (Number(req.headers.get("content-length") ?? 0) > 65_536) return refuse(413, "Request too large");
