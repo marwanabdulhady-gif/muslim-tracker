@@ -18,6 +18,7 @@ import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/sky/page_air.dart';
+import '../widgets/settings/assistant_grants.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_button.dart';
@@ -146,6 +147,7 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
                 const SizedBox(height: 6),
                 Text(l10n.get('aiLinkIntro', her: her), textAlign: TextAlign.center, style: small),
                 const SizedBox(height: 22),
+                const AssistantGrantsSection(),
                 if (_url == null) ..._form(l10n, her, small) else ..._ready(l10n, her, small),
                 const SizedBox(height: 30),
                 ...links.when(

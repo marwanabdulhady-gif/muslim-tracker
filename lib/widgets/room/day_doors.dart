@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../screens/mushaf_screen.dart';
+import '../../services/assistant_hub.dart';
 import '../../theme/app_palette.dart';
 import '../journal/sketch.dart';
 import 'notebook.dart';
@@ -145,6 +146,111 @@ class _WelcomeBackState extends ConsumerState<WelcomeBack> {
             }),
             InkWord(l10n.get('backPray', her: her), small: true, on: true, patch: ink.withValues(alpha: 0.5), onTap: () => setState(() => _gone = true)),
           ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// What an assistant sent for this day: what records by itself is shown
+/// with a way back; prayers, Quran, focus and notes wait for a tap.
+class InboxCard extends ConsumerStatefulWidget {
+  const InboxCard({super.key});
+
+  @override
+  ConsumerState<InboxCard> createState() => _InboxCardState();
+}
+
+class _InboxCardState extends ConsumerState<InboxCard> {
+  final _undo = <String, void Function()>{}; // applied here, by id
+  final _shown = <String, InboxItem>{};
+  final _handled = <String>{};
+
+  String _line(AppLocalizations l10n, InboxItem it, bool her) {
+    final t = (it.item['text'] as String? ?? '').trim();
+    int n(String k) => (it.item[k] as num?)?.toInt() ?? 0;
+    return switch (it.kind) {
+      'prayer' => l10n.fmt(it.item['on_time'] == true ? 'inboxPrayerOnTime' : 'inboxPrayer', {'p': l10n.get(it.item['prayer'] as String? ?? '')}, her: her),
+      'quran_pages' => l10n.fmt('inboxQuran', {'n': n('pages')}, her: her),
+      'task_done' => l10n.fmt('inboxTaskDone', {'t': t}, her: her),
+      'task_add' => l10n.fmt('inboxTaskAdd', {'t': t}),
+      'focus' => l10n.fmt('inboxFocus', {'n': n('minutes'), 't': t}),
+      'sport' => l10n.fmt('inboxSport', {'n': n('minutes'), 't': (it.item['activity'] as String? ?? '').trim()}),
+      'water' => l10n.fmt('inboxWater', {'n': n('glasses')}),
+      _ => t,
+    };
+  }
+
+  void _take(InboxItem it, String status) {
+    if (status == 'applied') _undo[it.id] = applyInboxItem(ref, it);
+    _handled.add(it.id);
+    _shown[it.id] = it.withStatus(status);
+    ref.read(assistantHubProvider).mark(it.id, status).catchError((_) {});
+    HapticFeedback.selectionClick();
+    setState(() {});
+  }
+
+  void _back(InboxItem it) {
+    _undo.remove(it.id)?.call();
+    _shown[it.id] = it.withStatus('undone');
+    ref.read(assistantHubProvider).mark(it.id, 'undone').catchError((_) {});
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context), her = ref.watch(speaksToHerProvider), day = dayKey(ref.watch(currentDateProvider));
+    final waiting = ref.watch(assistantInboxProvider).valueOrNull ?? const <InboxItem>[];
+    for (final it in waiting) {
+      if (it.day != day || _handled.contains(it.id)) continue;
+      _shown[it.id] = it;
+      // what records by itself is recorded now, after this frame
+      if (!it.waitsForTap) {
+        _handled.add(it.id);
+        WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _take(it, 'applied') : null);
+      }
+    }
+    final items = [for (final it in _shown.values) if (it.day == day && it.status != 'declined') it];
+    if (items.isEmpty) return const SizedBox();
+    final sources = {for (final it in items) it.source}.join(l10n.isRtl ? '، ' : ', ');
+    const ink = Color(0xFF3F6E9A);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SketchBorder(
+        color: ink,
+        seed: 97,
+        fill: ink.withValues(alpha: 0.05),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(l10n.fmt('inboxFrom', {'s': sources}), style: context.text.headlineSmall?.copyWith(color: context.myInk, height: 1.3)),
+          for (final it in items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    _line(l10n, it, her),
+                    style: context.text.bodyLarge?.copyWith(
+                      color: it.status == 'undone' ? context.pencil : context.myInk,
+                      decoration: it.status == 'undone' ? TextDecoration.lineThrough : null,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                if (it.status == 'waiting') ...[
+                  InkWord(l10n.get('inboxTake', her: her), small: true, on: true, patch: const Color(0xFF6BAA8A), onTap: () => _take(it, 'applied')),
+                  InkWord(l10n.get('inboxNo'), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.4), onTap: () => _take(it, 'declined')),
+                ] else if (it.status == 'applied' && _undo.containsKey(it.id))
+                  InkWord(l10n.get('inboxBack', her: her), small: true, color: context.pencil, patch: context.pencil.withValues(alpha: 0.4), onTap: () => _back(it))
+                else if (it.status == 'applied')
+                  Text('✓', style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E6E50))),
+              ]),
+            ),
+          if (items.every((it) => it.status != 'waiting'))
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InkWord(l10n.get('inboxOk'), small: true, patch: ink.withValues(alpha: 0.4), onTap: () => setState(() => _shown.removeWhere((_, it) => it.day == day))),
+            ),
         ]),
       ),
     );

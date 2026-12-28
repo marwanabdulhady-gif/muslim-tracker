@@ -1,0 +1,131 @@
+<!doctype html>
+<!-- Where a person connects an AI assistant to Wanas: Supabase's OAuth 2.1
+     server sends them here with ?authorization_id=. They sign in, tick what the
+     assistant may read and whether it may send, and approve. Nothing is ticked
+     for them. Host it at the Site URL + the Authorization Path set in
+     Authentication > OAuth Server (see docs/ai-assistant-mcp.md). -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ونس</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Marhey:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#FBF6EA; --ink:#22324A; --pencil:#6F6353; --line:#CADAE6; --green:#2E6E50; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:'Marhey',system-ui,sans-serif; font-size:17px;
+         background-image:repeating-linear-gradient(transparent 0 33px, var(--line) 33px 34px); min-height:100vh; }
+  main { max-width:440px; margin:0 auto; padding:28px 20px 40px; }
+  h1 { font-family:'Aref Ruqaa',serif; font-size:32px; margin:0 0 6px; }
+  p { color:var(--pencil); line-height:1.7; margin:6px 0 14px; }
+  .card { background:#FFFDF7; border:2px solid #B9B2A2; border-radius:18px; padding:16px 16px 10px; margin:14px 0; }
+  label.row { display:flex; align-items:center; gap:12px; min-height:48px; border-bottom:1px solid var(--line); cursor:pointer; }
+  label.row:last-child { border-bottom:0; }
+  input[type=checkbox] { width:22px; height:22px; accent-color:var(--green); }
+  input[type=email], input[type=password] { width:100%; min-height:48px; font:inherit; padding:8px 12px; border:2px solid #B9B2A2; border-radius:12px; background:#fff; margin:6px 0 10px; }
+  button { font:inherit; font-weight:600; min-height:48px; padding:8px 22px; border-radius:24px; border:2px solid var(--ink); background:#E1EEE4; color:var(--ink); cursor:pointer; }
+  button.quiet { background:transparent; border-color:#B9B2A2; color:var(--pencil); }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  small { color:var(--pencil); display:block; line-height:1.6; }
+  .err { color:#8A3B32; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">ونس</h1>
+  <p id="lead">بتحمّل…</p>
+
+  <form id="signin" class="card" hidden>
+    <p data-t="signin">ادخل بحساب ونس بتاعك.</p>
+    <input id="email" type="email" autocomplete="username" required data-ph="email" placeholder="الإيميل">
+    <input id="password" type="password" autocomplete="current-password" required data-ph="password" placeholder="كلمة السر">
+    <button type="submit" data-t="enter">ادخل</button>
+  </form>
+
+  <section id="ask" hidden>
+    <div class="card">
+      <p data-t="read">يقدر يقرا:</p>
+      <label class="row"><input type="checkbox" name="part" value="worship"><span data-t="worship">عباداتي: الصلاة والأذكار والقرآن</span></label>
+      <label class="row"><input type="checkbox" name="part" value="tasks"><span data-t="tasks">مهامي واللي بتعلّمه</span></label>
+      <label class="row"><input type="checkbox" name="part" value="body"><span data-t="body">جسمي: الماية والرياضة</span></label>
+      <label class="row"><input type="checkbox" name="part" value="money"><span data-t="money">مصاريفي: المجموع بس، من غير ملاحظات</span></label>
+    </div>
+    <div class="card">
+      <label class="row"><input type="checkbox" id="send"><span data-t="send">يبعتلي اللي عملته، يستناني في ونس</span></label>
+      <small data-t="sendNote">اللي يبعته بيستنى في التطبيق وتقدر ترجّعه. الصلاة والقرآن بيستنوا دوستك.</small>
+    </div>
+    <small data-t="never">اليوميات والمحاسبة وأبواب «خفّف عنك» وصفحات الأطفال مبتطلعش أبدًا.</small>
+    <div class="actions">
+      <button id="approve" type="button" data-t="approve">اسمحله</button>
+      <button id="deny" type="button" class="quiet" data-t="deny">لا</button>
+    </div>
+  </section>
+  <p id="error" class="err" hidden></p>
+</main>
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+  const supabase = createClient('https://bakhswdvsuxbuivhtkmh.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJha2hzd2R2c3V4YnVpdmh0a21oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDg0NzMsImV4cCI6MjExMTM4NDQ3M30.-zM6nzzEwcmxGFDruK-2VF1HJaMGnQ5tpYN1lcGbOew');
+  const en = !(navigator.language || '').startsWith('ar');
+  const T = {
+    signin: 'Sign in with your Wanas account.', email: 'Email', password: 'Password', enter: 'Sign in',
+    read: 'It may read:', worship: 'My worship: prayers, azkar and Quran', tasks: 'My tasks and what I am learning',
+    body: 'My body: water and sport', money: 'My spending: totals only, no notes',
+    send: 'Send me what I did, to wait in Wanas', sendNote: 'What it sends waits in the app, and you can take it back. Prayers and Quran wait for your tap.',
+    never: 'Journal, reflection, the calm-down doors and children\'s pages never leave.', approve: 'Allow', deny: 'No',
+  };
+  if (en) {
+    document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.dataset.t]; });
+    document.querySelectorAll('[data-ph]').forEach((e) => { e.placeholder = T[e.dataset.ph]; });
+  }
+  const $ = (id) => document.getElementById(id);
+  const fail = (m) => { $('error').textContent = m; $('error').hidden = false; };
+  const id = new URLSearchParams(location.search).get('authorization_id');
+  let details = null;
+
+  async function start() {
+    if (!id) { $('lead').textContent = en ? 'This page opens from your AI assistant.' : 'الصفحة دي بتتفتح من المساعد بتاعك.'; return; }
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { $('lead').textContent = en ? 'An assistant wants to connect to Wanas.' : 'فيه مساعد عايز يتوصل بونس.'; $('signin').hidden = false; return; }
+    const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(id);
+    if (error) return fail(en ? 'This request has expired. Try connecting again from the assistant.' : 'الطلب ده خلص. جرّب توصّله تاني من المساعد.');
+    if (!data.authorization_id && data.redirect_url) { location.replace(data.redirect_url); return; }
+    details = data;
+    const name = data.client?.client_name || data.client?.name || (en ? 'An assistant' : 'مساعد');
+    $('title').textContent = name;
+    $('lead').textContent = en ? `${name} wants to connect to your Wanas. Tick only what you want it to have.` : `${name} عايز يتوصل بونس بتاعك. علّم بس على اللي عايزه ياخده.`;
+    $('signin').hidden = true; $('ask').hidden = false;
+  }
+
+  $('signin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.auth.signInWithPassword({ email: $('email').value, password: $('password').value });
+    if (error) return fail(en ? 'The email or password is not right.' : 'الإيميل أو كلمة السر مش مظبوطين.');
+    $('error').hidden = true; start();
+  });
+
+  $('approve').addEventListener('click', async () => {
+    const parts = [...document.querySelectorAll('input[name=part]:checked')].map((x) => x.value);
+    const send = $('send').checked;
+    if (!parts.length) return fail(en ? 'Tick at least one part.' : 'علّم على حاجة واحدة على الأقل.');
+    const client = details.client?.client_id || details.client_id;
+    const name = details.client?.client_name || details.client?.name || 'Assistant';
+    const g = await supabase.rpc('grant_assistant', { p_client: client, p_name: name, p_parts: parts, p_send: send });
+    if (g.error) return fail(en ? 'It could not be saved. Try again.' : 'ماتحفظش. جرّب تاني.');
+    const { data, error } = await supabase.auth.oauth.approveAuthorization(id);
+    if (error) return fail(en ? 'It could not be allowed. Try again.' : 'ماتسمحش. جرّب تاني.');
+    location.replace(data.redirect_url);
+  });
+
+  $('deny').addEventListener('click', async () => {
+    const { data } = await supabase.auth.oauth.denyAuthorization(id);
+    if (data?.redirect_url) location.replace(data.redirect_url);
+  });
+
+  start();
+</script>
+</body>
+</html>
