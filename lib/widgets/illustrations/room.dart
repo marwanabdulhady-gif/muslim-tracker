@@ -75,7 +75,10 @@ class RoomPainter extends CustomPainter {
 
   /// The user's own things; without them it's anybody's room.
   final RoomOwn? own;
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own});
+
+  /// The coach has the computer on its knees, so the desk is left without it.
+  final bool laptopOut;
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -346,15 +349,17 @@ class RoomPainter extends CustomPainter {
     }
     _box(c, 0.65, 0.1, 2.3, 4.25, 1.75, 2.55, _wood);
     const z = 2.55;
-    // the computer, with the day's work on its screen
-    c
-      ..drawPath(_flat(2.55, 0.75, 3.95, 1.45, z), fillP(const Color(0xFFB9C2C8)))
-      ..drawPath(_alongX(0.7, 2.5, z, 4.0, z + 1.35), fillP(const Color(0xFF4A5866)))
-      ..drawPath(_alongX(0.7, 2.62, z + 0.14, 3.88, z + 1.23), fillP(const Color(0xFFD8ECE4)));
-    for (var i = 0; i < 3; i++) {
-      final on = work * 3 > i + 0.01;
-      c.drawLine(roomAt(2.78, 0.7, z + 1.0 - i * 0.32), roomAt(3.5 - (i % 2) * 0.2, 0.7, z + 1.0 - i * 0.32), strokeP(on ? _green : const Color(0xFFA9B9BC), 2));
-      if (on) c.drawCircle(roomAt(3.7, 0.7, z + 1.0 - i * 0.32), 1.5, fillP(_gold));
+    // the computer, with the day's work on its screen, unless the coach has it on its knees
+    if (!laptopOut) {
+      c
+        ..drawPath(_flat(2.55, 0.75, 3.95, 1.45, z), fillP(const Color(0xFFB9C2C8)))
+        ..drawPath(_alongX(0.7, 2.5, z, 4.0, z + 1.35), fillP(const Color(0xFF4A5866)))
+        ..drawPath(_alongX(0.7, 2.62, z + 0.14, 3.88, z + 1.23), fillP(const Color(0xFFD8ECE4)));
+      for (var i = 0; i < 3; i++) {
+        final on = work * 3 > i + 0.01;
+        c.drawLine(roomAt(2.78, 0.7, z + 1.0 - i * 0.32), roomAt(3.5 - (i % 2) * 0.2, 0.7, z + 1.0 - i * 0.32), strokeP(on ? _green : const Color(0xFFA9B9BC), 2));
+        if (on) c.drawCircle(roomAt(3.7, 0.7, z + 1.0 - i * 0.32), 1.5, fillP(_gold));
+      }
     }
     // pencils and a lamp
     for (final (i, col) in const [_red, _gold, _blue].indexed) {
@@ -912,7 +917,7 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut;
 }
 
 final roomCat = roomAt(9.0, 4.4);

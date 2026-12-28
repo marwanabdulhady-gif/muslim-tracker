@@ -338,6 +338,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             reading: data.quranRead ? 1 : 0,
                             garden: ref.watch(gardenGlimpseProvider),
                             own: ref.watch(roomOwnProvider),
+                            laptopOut: mood == CoachMood.laptop,
                           ),
                         ),
                       ),

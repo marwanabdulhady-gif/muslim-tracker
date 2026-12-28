@@ -774,6 +774,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                   work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
                   reading: data.quranRead ? 1 : 0,
                   own: own,
+                  laptopOut: mood == CoachMood.laptop,
                 ),
               ),
             ),
