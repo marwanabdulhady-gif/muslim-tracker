@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/room/room_door.dart' show RoomDoorHome;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -83,8 +84,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
               backgroundColor: const Color(0xFFC9A57A),
               body: SafeArea(
                 bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Padding(
+                  padding: const EdgeInsets.only(top: 60),
                   child: OpenNotebook(
                     tabs: [PageTab('mushaf', l10n.isRtl ? 'المصحف' : 'Mushaf', const Color(0xFFA9CDB6))],
                     open: 'mushaf',
@@ -114,6 +116,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     ]),
                   ),
                 ),
+                  // the way back to the room, as on every page of the notebook
+                  const Positioned(right: 16, top: 0, child: RoomDoorHome()),
+                ]),
               ),
             );
           },

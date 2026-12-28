@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../l10n/app_localizations.dart';
+import '../../providers/companion_provider.dart';
+import '../../screens/room_home.dart' show roomPageProvider;
 
 import '../../theme/app_palette.dart';
 import '../illustrations/base.dart';
@@ -45,6 +50,27 @@ class RoomDoor extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+/// The door's plaque: whose room it is, or just the room.
+String roomDoorName(AppLocalizations l10n, WidgetRef ref) {
+  final name = ref.watch(companionPrefsProvider).name.trim();
+  return name.isEmpty ? l10n.get('roomDoor') : l10n.fmt('roomDoorOf', {'name': name});
+}
+
+/// The same door on a page of its own, like the mushaf or the drawings: it
+/// closes the page and goes all the way back to the room.
+class RoomDoorHome extends ConsumerWidget {
+  const RoomDoorHome({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => RoomDoor(
+        label: roomDoorName(AppLocalizations.of(context), ref),
+        onTap: () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          ref.read(roomPageProvider.notifier).state = 'room';
+        },
       );
 }
 

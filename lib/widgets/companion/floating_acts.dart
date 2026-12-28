@@ -40,8 +40,8 @@ enum FloatingAct {
 
   /// What it does by itself, by the hour.
   stretch(poseStretch, 0.03, 0.95),
-  tea(poseTea, 0.1, 0.95),
-  sleepy(poseSleepy),
+  tea(poseTea, 0.1, 0.95, _paintTray),
+  sleepy(poseSleepy, 0, 1, _paintPillow),
 
   /// The prayer has been called, and its time goes by.
   rug(poseRug),
@@ -50,8 +50,8 @@ enum FloatingAct {
 
   /// After it.
   tasbih(poseTasbih, 0, 1, _paintSeatMat),
-  sport(poseRun),
-  write(poseWrite),
+  sport(_poseLift),
+  write(_poseWriteAtTable),
 
   /// Light days: it sits on a cushion and is in no hurry.
   rest(poseBreathe, 0, 1, _paintCushion),
@@ -92,6 +92,39 @@ void _rugAt(Canvas canvas, double y, double half, double deep) {
         ..lineTo(50 - half + 4.6, y + deep * 0.6 - 1.6)
         ..close(),
       strokeP(const Color(0xFFE0A93B), 1.1));
+}
+
+/// Writing on a low table, not on its knees.
+CoachPose _poseWriteAtTable(double t) => poseWrite(t)..held = Held.lapDesk;
+
+/// Its sport: a small weight lifted in each hand.
+CoachPose _poseLift(double t) => poseStrong(t)
+  ..held = Held.dumbbells
+  ..rightShape = Hand.grip
+  ..leftShape = Hand.grip;
+
+/// A soft pillow by its side, for nodding off.
+void _paintPillow(Canvas canvas) {
+  final soft = RRect.fromRectAndRadius(const Rect.fromLTRB(62, 84, 80, 98), const Radius.circular(5));
+  canvas.drawRRect(soft, Paint()..color = const Color(0xFFBFD6EA));
+  canvas.drawRRect(soft, strokeP(const Color(0xFF3F5E7A), 0.9));
+  canvas.drawLine(const Offset(65, 91), const Offset(77, 91), strokeP(const Color(0x663F5E7A), 0.7));
+}
+
+/// A small tray beside it, with the teapot.
+void _paintTray(Canvas canvas) {
+  final tray = RRect.fromRectAndRadius(const Rect.fromLTRB(61, 96, 80, 101), const Radius.circular(2.2));
+  canvas.drawRRect(tray, Paint()..color = const Color(0xFFD9A441));
+  canvas.drawRRect(tray, strokeP(const Color(0xFF7A5418), 0.8));
+  final pot = Path()
+    ..moveTo(66, 96.5)
+    ..quadraticBezierTo(65, 89.5, 70.5, 89)
+    ..quadraticBezierTo(76, 89.5, 75, 96.5)
+    ..close();
+  canvas.drawPath(pot, Paint()..color = const Color(0xFFE0E6EC));
+  canvas.drawPath(pot, strokeP(const Color(0xFF4A5866), 0.8));
+  canvas.drawLine(const Offset(75, 92.5), const Offset(78.5, 90.4), strokeP(const Color(0xFF4A5866), 1.1));
+  canvas.drawCircle(const Offset(70.5, 88.4), 1.1, Paint()..color = const Color(0xFF4A5866));
 }
 
 void _paintMat(Canvas canvas) => _rugAt(canvas, 96, 28.5, 6);

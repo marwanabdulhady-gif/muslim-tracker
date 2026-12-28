@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/room/room_door.dart' show RoomDoorHome;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
@@ -141,7 +142,8 @@ class _DoodleScreenState extends ConsumerState<DoodleScreen> {
         body: Airy(
           child: PaperBackground(
             child: SafeArea(
-              child: Center(
+              child: Stack(children: [
+              Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: (MediaQuery.sizeOf(context).height * 0.62).clamp(280, 560)),
                   child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(44, 12, 20, 16), children: [
@@ -180,6 +182,9 @@ class _DoodleScreenState extends ConsumerState<DoodleScreen> {
                   ]),
                 ),
               ),
+              // the way back to the room, as on every page of the notebook
+              if (!widget.kid) const Positioned(right: 12, top: 4, child: RoomDoorHome()),
+              ]),
             ),
           ),
         ),

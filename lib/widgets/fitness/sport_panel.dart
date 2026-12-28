@@ -260,6 +260,7 @@ class SportCare extends ConsumerStatefulWidget {
 
 class _SportCareState extends ConsumerState<SportCare> {
   int? _open;
+  bool _allSigns = false; // the rest of when to stop, past the one that can't wait
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +288,13 @@ class _SportCareState extends ConsumerState<SportCare> {
       const SizedBox(height: 8),
       Text(say(const Say('إمتى نوقّف', 'When to stop')), style: context.text.titleMedium?.copyWith(color: context.myInk)),
       const SizedBox(height: 4),
-      lines(const [...stopSigns, askDoctor]),
+      // The sign that can't wait is always on the page; the rest a tap away.
+      lines([stopSigns.first, if (_allSigns) ...[...stopSigns.skip(1), askDoctor]]),
+      if (!_allSigns)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: InkWord(say(const Say('باقي إمتى نوقّف', 'The rest of when to stop')), small: true, color: context.pencil, onTap: () => setState(() => _allSigns = true)),
+        ),
     ]);
   }
 }

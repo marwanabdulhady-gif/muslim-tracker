@@ -48,7 +48,13 @@ enum Held {
   jug,
   book(behind: true),
   notebook(behind: true),
-  key(behind: true);
+  key(behind: true),
+
+  /// The notebook on a low wooden table in front of it.
+  lapDesk(behind: true),
+
+  /// A small weight in each hand.
+  dumbbells;
 
   final bool behind; // the hands close over it
   const Held({this.behind = false});
@@ -1565,7 +1571,17 @@ void paintHeld(Canvas canvas, CoachPose p) {
           canvas.drawPath(Path()..moveTo(m.dx + s * 2.4, y)..quadraticBezierTo(m.dx + s * 7, y - 2.6, m.dx + s * 13.4, y - 1), _pen(const Color(0xFFB9AE97), 0.45));
         }
       }
-    case Held.notebook:
+    case Held.notebook || Held.lapDesk:
+      if (p.held == Held.lapDesk) {
+        // a low table, its top just under the page, its short legs on the ground
+        const wood = Color(0xFFB57A45), dark = Color(0xFF6B4A36);
+        for (final x in const [30.0, 68.0]) {
+          canvas.drawRect(Rect.fromLTWH(x, 98, 3.2, 5.5), _fill(Color.lerp(wood, dark, 0.35)!));
+        }
+        final top = RRect.fromRectAndRadius(const Rect.fromLTRB(25, 95.4, 76, 99.4), const Radius.circular(1.6));
+        canvas.drawRRect(top, _fill(wood));
+        canvas.drawRRect(top, _pen(dark, 0.6));
+      }
       final page = Path()
         ..moveTo(35, 82)
         ..lineTo(66, 82)
@@ -1584,6 +1600,20 @@ void paintHeld(Canvas canvas, CoachPose p) {
       }
       canvas.drawLine(tip, tip + const Offset(9, -10), _pen(const Color(0xFF3A2A22), 1.5));
       canvas.drawLine(tip, tip + const Offset(1.4, -1.6), _pen(const Color(0xFFD9A441), 1.2));
+    case Held.dumbbells:
+      for (final (hand, turn) in [(p.right, p.rightHand), (p.left, p.leftHand)]) {
+        final at = hand + Offset.fromDirection(turn, 4.5);
+        canvas.save();
+        canvas.translate(at.dx, at.dy);
+        canvas.rotate(turn + math.pi / 2);
+        canvas.drawLine(const Offset(-5.5, 0), const Offset(5.5, 0), _pen(const Color(0xFF5B5F66), 1.6));
+        for (final x in const [-5.6, 5.6]) {
+          final disc = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 0), width: 3.2, height: 7), const Radius.circular(1.2));
+          canvas.drawRRect(disc, _fill(const Color(0xFF3F6E9E)));
+          canvas.drawRRect(disc, _pen(const Color(0xFF233A55), 0.5));
+        }
+        canvas.restore();
+      }
     case Held.key:
       final at = p.right + Offset.fromDirection(p.rightHand, 6);
       const brass = Color(0xFFD9A441), ink = Color(0xFF6E4A17);

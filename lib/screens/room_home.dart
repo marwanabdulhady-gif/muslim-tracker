@@ -360,8 +360,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_with != null) return _leave();
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
-    if (_place != _Place.window) return _sit();
-    setPeriod(ref, Period.day);
+    if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
+    // the room is home: back from any page goes there
+    if (_place != _Place.around) return _move(_Place.around);
   }
 
   void _raise() {
@@ -461,12 +462,6 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     RoomNook.middle: Color(0xFFE8C39A),
   };
 
-  /// The door's plaque: whose room it is, or just the room.
-  String _doorName(AppLocalizations l10n) {
-    final name = ref.watch(companionPrefsProvider).name.trim();
-    return name.isEmpty ? l10n.get('roomDoor') : l10n.fmt('roomDoorOf', {'name': name});
-  }
-
   /// A tab moved along its row: the ones put away keep their places after it.
   void _moveTabs(String group, List<String> ids) {
     final layout = ref.read(tabLayoutProvider), hidden = layout.hidden[group] ?? const <String>{};
@@ -518,7 +513,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final journal = _place == _Place.corner && _with == null && open?.id == 'journal', journaling = journal && ref.watch(journalWritingProvider) != null;
     final large = MediaQuery.textScalerOf(context).scale(1);
     return PopScope(
-      canPop: _place == _Place.window && !long,
+      canPop: _place == _Place.around,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
       child: QuietPlace(on: _place == _Place.corner && const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(_with?.page ?? open?.id), child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
@@ -600,7 +595,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     duration: AppMotion.medium,
                     child: IgnorePointer(
                       ignoring: _place == _Place.around,
-                      child: RoomDoor(label: _doorName(l10n), onTap: () => _move(_Place.around)),
+                      child: RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around)),
                     ),
                   ),
                 ),

@@ -268,13 +268,15 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('back goes from a corner to the window, and from the list to the notebook', (tester) async {
+    testWidgets('back goes from a corner or the day to the room, and from the list to the notebook', (tester) async {
       await open(tester);
       await to(tester, '^My worship\$');
       expect(find.byType(WindowSeat), findsNothing);
       await tester.binding.handlePopRoute();
       await wait(tester);
       expect(find.byType(NookCard), findsNothing);
+      expect(find.byType(WindowSeat), findsNothing, reason: 'the room is home');
+      await to(tester, '^My day\$');
       expect(find.byType(WindowSeat), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^Cards$')), findsNothing, reason: 'the looks wait behind one sign');
       await to(tester, '^How the page looks\$');
