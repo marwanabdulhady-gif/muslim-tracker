@@ -33,6 +33,7 @@ import '../periods/print_sheet.dart' show showPrintSheet;
 import '../ui/motion.dart';
 import '../voice/speech_widgets.dart';
 import 'notebook.dart';
+import 'view_switch.dart' show showDayLooks;
 import 'page_marks.dart';
 import 'day_verse.dart';
 import '../companion/photos.dart' show addDayPhoto;
@@ -280,6 +281,7 @@ class PageTop extends ConsumerWidget {
             child: const ClipOval(child: CoachAvatar(size: 38)),
           ),
         ),
+        _Tap(label: l10n.get('dayLooksTitle'), onTap: () => showDayLooks(context), child: Doodle(Icons.auto_stories_outlined, size: 25, color: context.myInk)),
         _Tap(label: l10n.get('print'), onTap: () => showPrintSheet(context, ref), child: Doodle(Icons.print_outlined, size: 25, color: context.myInk)),
         _Tap(label: l10n.get('insights'), onTap: onInsights, child: EmojiGlyph('📊', size: 27, color: context.myInk)),
         _Tap(label: l10n.get('settings'), onTap: onSettings, child: EmojiGlyph('⚙️', size: 27, color: context.myInk)),

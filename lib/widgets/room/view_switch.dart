@@ -13,6 +13,7 @@ import '../../theme/app_palette.dart';
 import '../journal/doodle_icons.dart';
 import '../ui/crayon.dart';
 import '../ui/motion.dart';
+import '../journal/paper.dart';
 import 'notebook.dart';
 
 /// The ways to look at the day.
@@ -35,7 +36,10 @@ enum DayLook {
 /// own, without the notebook.
 class DayLooks extends ConsumerWidget {
   final DayLook? now;
-  const DayLooks({super.key, required this.now});
+
+  /// After a look is chosen, as when they are shown on a slip of their own.
+  final VoidCallback? onPicked;
+  const DayLooks({super.key, required this.now, this.onPicked});
 
   static void go(WidgetRef ref, DayLook to) {
     HapticFeedback.selectionClick();
@@ -63,7 +67,10 @@ class DayLooks extends ConsumerWidget {
             label: l10n.get(look.label),
             excludeSemantics: true,
             child: TapScale(
-              onTap: look == now ? null : () => go(ref, look),
+              onTap: look == now ? null : () {
+                onPicked?.call();
+                go(ref, look);
+              },
               child: CustomPaint(
                 painter: look == now ? SwashPainter(look.patch.withValues(alpha: 0.42), seed: look.index + 3, rtl: rtl) : null,
                 child: ConstrainedBox(
@@ -86,3 +93,34 @@ class DayLooks extends ConsumerWidget {
     ]);
   }
 }
+
+/// The ways to look at the day on a slip of paper, from the one small sign
+/// on the day's page; the page itself stays quiet.
+Future<void> showDayLooks(BuildContext context, {DayLook now = DayLook.book}) => showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheet) {
+        final l10n = AppLocalizations.of(sheet), p = sheet.palette;
+        return ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          child: PaperBackground(
+            margin: false,
+            spacing: 30,
+            child: SafeArea(
+              top: false,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(child: Container(margin: const EdgeInsets.only(top: 10), width: 44, height: 4, decoration: BoxDecoration(color: p.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(2)))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 14, 22, 10),
+                  child: Text(l10n.get('dayLooksTitle'), style: sheet.text.headlineSmall?.copyWith(color: p.ink)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 22),
+                  child: DayLooks(now: now, onPicked: () => Navigator.of(sheet).pop()),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
