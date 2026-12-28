@@ -8,10 +8,11 @@ class HandFlag extends StatelessWidget {
   final String country; // ISO code, like EG
   final double size; // the cloth's width
   final double wave; // 0 to 1, how the cloth moves
-  const HandFlag(this.country, {super.key, this.size = 16, this.wave = 0});
+  final double? tall; // the pole's height; the cloth flies at its top
+  const HandFlag(this.country, {super.key, this.size = 16, this.wave = 0, this.tall});
 
   @override
-  Widget build(BuildContext context) => SizedBox(width: size + 3, height: size * 1.45, child: CustomPaint(painter: _FlagPainter(country.toUpperCase(), wave)));
+  Widget build(BuildContext context) => SizedBox(width: size + 3, height: tall ?? size * 1.45, child: CustomPaint(painter: _FlagPainter(country.toUpperCase(), wave)));
 }
 
 typedef _Bands = ({bool across, List<Color> colours});

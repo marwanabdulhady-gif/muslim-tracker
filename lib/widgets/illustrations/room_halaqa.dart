@@ -109,3 +109,47 @@ class HalaqaRugPainter extends CustomPainter {
   bool shouldRepaint(HalaqaRugPainter old) => old.lights != lights || old.glow != glow || old.look != look || old.taken.length != taken.length || !_same(old.taken, taken) || !_same(old.lit, lit);
   static bool _same(List<bool> a, List<bool> b) => a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
 }
+
+/// The halaqa as a small picture, for a button or a badge: the same rug from
+/// the same corner, with [people] sitting round the mushaf.
+class HalaqaIconPainter extends CustomPainter {
+  final int people;
+  final RoomLook look;
+  const HalaqaIconPainter(this.people, {this.look = RoomLook.korrasti});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final c = CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0);
+    final mid = Offset(size.width / 2, size.height * 0.62);
+    Rect o(double f) => Rect.fromCenter(center: mid, width: s * 0.96 * f, height: s * 0.5 * f);
+    final colours = roomColors(look);
+    c
+      ..drawOval(o(1), fillP(look == RoomLook.korrasti ? _clay : colours.seat))
+      ..drawOval(o(0.82), fillP(_cream))
+      ..drawOval(o(0.74), fillP(colours.rug));
+    // the open book on its stand
+    final b = mid - Offset(0, s * 0.03);
+    c.drawPath(_poly([b + Offset(-s * 0.13, -s * 0.02), b + Offset(0, s * 0.03), b + Offset(s * 0.13, -s * 0.02), b + Offset(s * 0.13, -s * 0.1), b + Offset(0, -s * 0.05), b + Offset(-s * 0.13, -s * 0.1)]), fillP(_cream));
+    final n = people.clamp(0, 6);
+    if (n == 0) return;
+    const clothes = [Color(0xFF4F8472), Color(0xFFB8564B), Color(0xFF6F93B0), Color(0xFFE2AC48), Color(0xFF8A5B38), Color(0xFF9C6FA8)];
+    final seats = [
+      for (var i = 0; i < n; i++)
+        () {
+          final a = math.pi / 2 + i * 2 * math.pi / n + 0.35;
+          return mid + Offset(math.cos(a) * s * 0.34, math.sin(a) * s * 0.17);
+        }(),
+    ]..sort((x, y) => x.dy.compareTo(y.dy));
+    for (final (i, at) in seats.indexed) {
+      final u = s * 0.055;
+      c
+        ..drawOval(Rect.fromCenter(center: at, width: u * 3, height: u * 1.3), fillP(_shade(_gold, 0.1)))
+        ..drawPath(Path()..addRRect(RRect.fromRectAndCorners(Rect.fromCenter(center: at - Offset(0, u * 1.1), width: u * 2.2, height: u * 2.2), topLeft: Radius.circular(u), topRight: Radius.circular(u))), fillP(clothes[i % clothes.length]))
+        ..drawCircle(at - Offset(0, u * 2.75), u * 0.75, fillP(const Color(0xFFE2B48C)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(HalaqaIconPainter old) => old.people != people || old.look != look;
+}

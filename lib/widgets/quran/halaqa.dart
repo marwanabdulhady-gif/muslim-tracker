@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_palette.dart';
 import '../illustrations/base.dart' show fillP, strokeP;
 import 'halaqa_room.dart';
+import '../illustrations/room.dart' show HalaqaIconPainter;
 import '../../logic/prayer_schedule.dart' show timeProvider;
 
 const _seats = 12;
@@ -108,7 +109,7 @@ class HalaqaBadge extends ConsumerWidget {
         child: Opacity(
           opacity: 0.55,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const SizedBox.square(dimension: 40, child: CustomPaint(painter: HalaqaPainter(0))),
+            const SizedBox.square(dimension: 40, child: CustomPaint(painter: HalaqaIconPainter(0))),
             const SizedBox(width: 6),
             Text(l10n.get('halaqaJoin'), style: context.text.labelLarge?.copyWith(color: const Color(0xFF3B2A22))),
           ]),
@@ -122,7 +123,7 @@ class HalaqaBadge extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => showHalaqa(context),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox.square(dimension: 52, child: CustomPaint(painter: HalaqaPainter(count.here, elsewhere: count.everywhere))),
+          SizedBox.square(dimension: 52, child: CustomPaint(painter: HalaqaIconPainter(count.here + 1))),
           const SizedBox(width: 6),
           Text(count.here == 0 ? l10n.get('halaqaShort0') : l10n.fmt('halaqaShort', {'n': arabicOr(l10n, count.here)}),
               style: context.text.labelLarge?.copyWith(color: const Color(0xFF3B2A22))),

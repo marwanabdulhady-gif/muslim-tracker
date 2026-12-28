@@ -63,6 +63,7 @@ class HalaqaRoomScene extends ConsumerWidget {
     final dots = MediaQuery.devicePixelRatioOf(context);
     final k = width / view.width;
     final n = places;
+    final night = hour >= 20 || hour < 5;
     final seats = order(n);
     final taken = List.filled(n, false), lit = List.filled(n, false);
     final at = <int, HalaqaPerson>{};
@@ -92,6 +93,8 @@ class HalaqaRoomScene extends ConsumerWidget {
                   Positioned.fill(child: RoomStill(scale: (k * dots).clamp(1.0, 5.0), painter: RoomPainter(around: around, hour: hour, minute: 30, reading: 1, halaqa: true))),
                   Positioned.fill(child: CustomPaint(painter: RoomLifePainter(around: around, lanterns: List.filled(5, true), frame: 12, sheep: false))),
                   Positioned.fill(child: CustomPaint(painter: HalaqaRugPainter(look: around.look, taken: taken, lit: lit, lights: lights, glow: breathe))),
+                  // the small hours: the room goes blue round the circle
+                  if (night) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NightPainter(breathe)))),
                   for (final i in drawOrder)
                     if (at[i] case final who?)
                       () {
@@ -117,9 +120,8 @@ class HalaqaRoomScene extends ConsumerWidget {
                           child: CoachWhole(style: who.style, look: who.look, mood: CoachMood.read, size: size, sits: true, room: true),
                         );
                       }(),
-                  // the small hours: the room goes blue, and the lantern over the
-                  // rug keeps the circle warm
-                  if (hour >= 20 || hour < 5) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NightPainter(breathe)))),
+                  // and the lantern over the rug keeps those sitting there warm
+                  if (night) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _LanternPainter(breathe)))),
                 ]),
               ),
             ),
@@ -154,10 +156,11 @@ class HalaqaRoomScene extends ConsumerWidget {
           // the flag each one chose, planted by their cushion
           for (var i = 0; i < n; i++)
             if (at[i] case final who? when who.country != null && (who.walking ?? 1) >= 1)
+              // on a pole by their shoulder, the cloth well above the floor
               Positioned(
-                left: screen(halaqaSeat(i, n)).dx + 15 * k,
-                top: screen(halaqaSeat(i, n)).dy - 20 * k,
-                child: IgnorePointer(child: HandFlag(who.country!, size: 11 * k, wave: breathe + i / n)),
+                left: screen(halaqaSeat(i, n)).dx + 16 * k,
+                top: screen(halaqaSeat(i, n)).dy - 40 * k,
+                child: IgnorePointer(child: HandFlag(who.country!, size: 10 * k, wave: breathe + i / n, tall: 44 * k)),
               ),
           // a quiet word on each free cushion
           for (var i = 0; i < n; i++)
@@ -225,7 +228,8 @@ class _HalaqaWorldSceneState extends ConsumerState<HalaqaWorldScene> with Ticker
   Widget build(BuildContext context) {
     final others = widget.here;
     final alone = others == 0;
-    final places = alone ? 1 : (others + 1).clamp(8, 12);
+    var places = alone ? 1 : (others + 1).clamp(7, 11);
+    if (places.isEven) places++; // so nobody sits right in front of another
     final me = coachFigure(ref);
     return AnimatedBuilder(
       animation: Listenable.merge([_breath, _arrive]),
@@ -258,14 +262,31 @@ class _NightPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()
       ..blendMode = BlendMode.multiply
-      ..color = const Color(0xFF8E92C4));
-    final mid = roomAt(halaqaMid.x, halaqaMid.y) - const Offset(0, 14);
-    final g = 0.9 + 0.1 * math.sin(breathe * 2 * math.pi);
-    canvas.drawCircle(mid, 120, Paint()
-      ..blendMode = BlendMode.screen
-      ..shader = RadialGradient(colors: [const Color(0xFFFFC65A).withValues(alpha: 0.55 * g), const Color(0x00FFC65A)]).createShader(Rect.fromCircle(center: mid, radius: 120)));
+      ..color = const Color(0xFF7F84BC));
   }
 
   @override
-  bool shouldRepaint(_NightPainter old) => old.breathe != breathe;
+  bool shouldRepaint(_NightPainter old) => false;
+}
+
+/// Warm lantern light over the circle, so those sitting there read in it.
+class _LanternPainter extends CustomPainter {
+  final double breathe;
+  const _LanternPainter(this.breathe);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mid = roomAt(halaqaMid.x, halaqaMid.y) - const Offset(0, 18);
+    final g = 0.9 + 0.1 * math.sin(breathe * 2 * math.pi);
+    final r = Rect.fromCenter(center: mid, width: 250, height: 170);
+    canvas.drawOval(r, Paint()
+      ..blendMode = BlendMode.softLight
+      ..shader = RadialGradient(colors: [const Color(0xFFFFD27A).withValues(alpha: 0.9 * g), const Color(0x00FFD27A)]).createShader(r));
+    canvas.drawOval(r, Paint()
+      ..blendMode = BlendMode.screen
+      ..shader = RadialGradient(colors: [const Color(0xFFFFB85A).withValues(alpha: 0.22 * g), const Color(0x00FFB85A)]).createShader(r));
+  }
+
+  @override
+  bool shouldRepaint(_LanternPainter old) => old.breathe != breathe;
 }

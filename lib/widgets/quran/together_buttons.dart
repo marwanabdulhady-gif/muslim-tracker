@@ -12,7 +12,7 @@ import '../journal/doodle_icons.dart' show EmojiGlyph;
 import '../journal/sketch.dart';
 import '../room/page_parts.dart';
 import '../ui/motion.dart';
-import 'halaqa.dart';
+import '../illustrations/room.dart' show HalaqaIconPainter;
 
 /// Two ways to read with others, under the day's portion: a khatma with the
 /// ones you love, and the halaqa of those reading the same page anywhere.
@@ -40,7 +40,7 @@ class QuranTogether extends ConsumerWidget {
       Expanded(
         child: _Way(
           color: color,
-          art: const SizedBox.square(dimension: 34, child: CustomPaint(painter: HalaqaPainter(5))),
+          art: const SizedBox(width: 40, height: 34, child: CustomPaint(painter: HalaqaIconPainter(5))),
           title: l10n.get('togetherWorld'),
           line: l10n.get('togetherWorldLine'),
           onTap: () {

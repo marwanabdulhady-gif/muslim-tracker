@@ -25,7 +25,9 @@ class KhatmaCircle extends StatelessWidget {
     final p = context.palette;
     final me = state.myId;
     final people = [...state.members.where((m) => m.userId == me), ...state.members.where((m) => m.userId != me)];
-    final n = (people.length + 1).clamp(6, 10);
+    // an odd number of places, so nobody sits right in front of another
+    var n = (people.length + 1).clamp(5, 11);
+    if (n.isEven) n++;
     String num(int v) => l10n.isRtl ? arabicDigits(v) : '$v';
     final small = context.text.labelSmall?.copyWith(height: 1.1, fontSize: 10.5);
     final sitting = [
