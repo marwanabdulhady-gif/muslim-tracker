@@ -33,6 +33,7 @@ import '../widgets/ui/paper_motion.dart';
 import '../widgets/backup_gate.dart';
 import '../widgets/settings/vault_export_card.dart';
 import '../widgets/quran/flag_picker.dart';
+import '../widgets/settings/licences_card.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
@@ -82,7 +83,7 @@ class SettingsScreen extends ConsumerWidget {
       WorshipToolsCard() || HalaqaFlagCard() => 'prayer',
       FunRemindersCard() => 'habits',
       CompanionSettingsCard() || AiSettingsCard() || ApiSettingsCard() || LocalModelsSettingsCard() || CoachVoiceCard() => 'coach',
-      BackupCard() || VaultExportCard() => 'account',
+      BackupCard() || VaultExportCard() || LicencesCard() => 'account',
       _ => null,
     };
   }
@@ -425,6 +426,8 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      const SizedBox(height: 26),
+      const LicencesCard(index: 12),
       if (testBuild.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 18),

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models/daily_entry.dart';
+import 'widgets/settings/licences_card.dart';
 import 'models/user_role.dart';
 import 'models/gamification_stats.dart';
 import 'providers/app_providers.dart';
@@ -23,6 +24,7 @@ import 'package:muslim_leader/widgets/money/money_widgets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerAppLicences();
   
   await Supabase.initialize(
     url: SupabaseConfig.url,

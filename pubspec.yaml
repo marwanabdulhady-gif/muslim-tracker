@@ -54,6 +54,13 @@ flutter:
   assets:
     # The Quran's text from Tanzil (tanzil.net), copied verbatim, with the 604 pages of the Madani mushaf.
     - assets/quran/
+    - assets/licenses/
+    - assets/fonts/SIL-OFL-Amiri.txt
+    - assets/fonts/SIL-OFL-ArefRuqaa.txt
+    - assets/fonts/SIL-OFL-Caveat.txt
+    - assets/fonts/SIL-OFL-Kalam.txt
+    - assets/fonts/SIL-OFL-Marhey.txt
+    - assets/fonts/SIL-OFL-PatrickHand.txt
   # Bundled handwriting fonts (SIL OFL, subset to Latin+Arabic+punctuation).
   # Replaces google_fonts runtime downloads: offline first paint, no font-swap flash.
   fonts:
