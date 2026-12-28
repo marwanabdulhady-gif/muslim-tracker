@@ -75,7 +75,7 @@ void main() {
     await _open(t, links);
 
     // Nothing is ticked for the user, and nothing is made without a tick.
-    await t.tap(find.text('اعمل اللينك'));
+    await t.tap(find.text('اربط بـ Claude'));
     await _settle(t);
     expect(links.links, isEmpty);
     expect(find.text('علّم على جزء واحد على الأقل'), findsOneWidget);
@@ -85,12 +85,14 @@ void main() {
     await _settle(t);
     await t.tap(find.text('المصاريف')); // changed their mind
     await _settle(t);
-    await t.tap(find.text('اعمل اللينك'));
+    await t.tap(find.text('اربط بـ Claude'));
     await _settle(t);
     expect(links.links.single.label, 'Claude');
     expect(links.links.single.parts, {AssistantPart.worship});
+    expect(copied, assistantUrl('ab' * 32), reason: 'one press makes the link and copies it');
 
-    await t.tap(find.text('انسخ اللينك'));
+    copied = null;
+    await t.tap(find.text('اللينك كامل'));
     await _settle(t);
     expect(copied, assistantUrl('ab' * 32));
 
@@ -99,17 +101,17 @@ void main() {
     await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('اقفله')));
     await _settle(t);
     expect(links.links, isEmpty);
-    expect(find.text('انسخ اللينك'), findsNothing, reason: 'the closed link must not stay on the page');
+    expect(find.text('اللينك كامل'), findsNothing, reason: 'the closed link must not stay on the page');
   });
 
   testWidgets('says so when the link could not be made', (t) async {
     final links = _Links()..offline = true;
     await _open(t, links);
     await t.tap(find.text('المهام'));
-    await t.tap(find.text('اعمل اللينك'));
+    await t.tap(find.text('اربط بـ Claude'));
     await _settle(t);
     expect(find.textContaining('ماظبطتش'), findsOneWidget);
-    expect(find.text('انسخ اللينك'), findsNothing);
+    expect(find.text('اللينك كامل'), findsNothing);
   });
 
   test('the app, the database and the server agree on the parts', () {

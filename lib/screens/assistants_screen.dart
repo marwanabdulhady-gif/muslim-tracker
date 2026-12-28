@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config/supabase_config.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/companion_provider.dart';
@@ -10,10 +13,13 @@ import '../theme/app_palette.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/companion/coach_moment.dart';
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/decor.dart';
+import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/sky/page_air.dart';
 import '../widgets/ui/cards.dart';
+import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_button.dart';
 
 enum _Which { claude, chatgpt, other }
@@ -44,6 +50,18 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
         _Which.other => l10n.get('aiLinkOther'),
       };
 
+  /// Where an assistant adds a connector, opened right after the link is made.
+  static String? _page(_Which w) => switch (w) {
+        _Which.claude => 'https://claude.ai/settings/connectors',
+        _Which.chatgpt => 'https://chatgpt.com/#settings/Connectors',
+        _Which.other => null,
+      };
+
+  Future<void> _copyText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) _say(AppLocalizations.of(context).get('aiLinkCopied'));
+  }
+
   void _say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _create() async {
@@ -56,6 +74,14 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
       if (!mounted) return;
       setState(() => _url = url);
       ref.invalidate(openAssistantLinksProvider);
+      // One tap does it all: the link is copied and the assistant's page opens,
+      // so all that's left there is to paste.
+      await Clipboard.setData(ClipboardData(text: url));
+      if (_page(_which) case final page?) {
+        // The link is made whatever happens here: a browser that won't open
+        // leaves the copy and the button to open it again.
+        launchUrl(Uri.parse(page), mode: LaunchMode.externalApplication).catchError((_) => false);
+      }
     } catch (e) {
       // Not the error itself: it could carry the address.
       debugPrint('Making an assistant link failed: ${e.runtimeType}');
@@ -66,10 +92,6 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _url!));
-    if (mounted) _say(AppLocalizations.of(context).get('aiLinkCopied'));
-  }
 
   Future<void> _close(AssistantLink link) async {
     final l10n = AppLocalizations.of(context);
@@ -175,32 +197,62 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
       const SizedBox(height: 8),
       Text(l10n.get('aiLinkNever', her: her), style: small),
       const SizedBox(height: 16),
-      InkButton(label: l10n.get('aiLinkMake', her: her), loading: _busy, onPressed: _create),
+      InkButton(label: _which == _Which.other ? l10n.get('aiLinkMake', her: her) : l10n.fmt('aiLinkGo', {'who': _name(_which, l10n)}, her: her), loading: _busy, onPressed: _create),
     ];
   }
 
   List<Widget> _ready(AppLocalizations l10n, bool her, TextStyle? small) {
     final p = context.palette;
+    final url = _url!;
+    final address = '${SupabaseConfig.url}/functions/v1/mcp';
+    final key = url.substring(url.lastIndexOf('/') + 1);
+    Widget copy(String label, String value, int seed) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: TapScale(
+            onTap: () => _copyText(value),
+            child: SketchBorder(
+              color: p.pen,
+              seed: seed,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: context.text.labelMedium?.copyWith(color: p.muted)),
+                    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: context.text.bodySmall?.copyWith(color: p.ink)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Doodle(Icons.copy_rounded, size: 22, color: p.pen),
+              ]),
+            ),
+          ),
+        );
     return [
-      Text(l10n.get('aiLinkReady'), style: context.text.titleMedium),
-      const SizedBox(height: 8),
-      SketchBorder(
-        color: p.pen,
-        seed: 31,
-        padding: const EdgeInsets.all(12),
-        child: Text(
-          _url!,
-          textDirection: TextDirection.ltr,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: context.text.bodySmall,
-        ),
+      StickyNote(
+        color: const Color(0xFFCFE3CF),
+        angle: -0.01,
+        edge: NoteEdge.torn,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(l10n.get(_which == _Which.other ? 'aiLinkReady' : 'aiLinkCopiedNote'), style: const TextStyle(fontFamily: 'Aref Ruqaa', fontSize: 20, color: Color(0xFF2E2614))),
+          const SizedBox(height: 4),
+          Text(l10n.get('aiLinkSteps_${_which.name}', her: her), style: const TextStyle(fontSize: 15, height: 1.6, color: Color(0xFF3B3320))),
+        ]),
       ),
-      const SizedBox(height: 12),
-      InkButton(label: l10n.get('aiLinkCopy', her: her), onPressed: _copy),
-      const SizedBox(height: 14),
-      Text(l10n.get('aiLinkSteps_${_which.name}', her: her), style: context.text.bodyLarge?.copyWith(height: 1.7)),
       const SizedBox(height: 10),
+      copy(l10n.get('aiLinkWhole'), url, 31),
+      if (_which == _Which.other) ...[
+        copy(l10n.get('aiLinkAddress'), address, 32),
+        copy(l10n.get('aiLinkKeyOnly'), key, 33),
+      ],
+      if (_page(_which) case final page?)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => launchUrl(Uri.parse(page), mode: LaunchMode.externalApplication),
+            child: Text(l10n.fmt('aiLinkOpenAgain', {'who': _name(_which, l10n)})),
+          ),
+        ),
+      const SizedBox(height: 8),
       Text(l10n.get('aiLinkKey', her: her), style: small),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -228,7 +280,7 @@ class _AssistantsScreenState extends ConsumerState<AssistantsScreen> {
             Text(
               [
                 [for (final part in link.parts) l10n.get('aiLink_${part.name}')].join(l10n.isRtl ? '، ' : ', '),
-                used == null ? l10n.get('aiLinkUnused') : l10n.fmt('aiLinkUsed', {'day': day.formatMediumDate(used)}),
+                used == null ? l10n.get('aiLinkWaiting') : '${l10n.get('aiLinkLinked')} · ${l10n.fmt('aiLinkUsed', {'day': day.formatMediumDate(used)})}',
                 l10n.fmt('aiLinkUntil', {'day': day.formatMediumDate(link.expiresAt)}),
               ].join('\n'),
               style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.5),

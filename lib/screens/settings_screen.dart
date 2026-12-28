@@ -48,9 +48,39 @@ import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
 import '../widgets/voice/speech_widgets.dart';
 
-/// The journal's back page: who's writing, language, paper color, account.
+/// The journal's back page: a short index of six parts, each opening a page
+/// of its own, so none of them crowds the others.
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+  /// The part this page shows; the index when null.
+  final String? group;
+  const SettingsScreen({super.key, this.group});
+
+  static const groups = ['me', 'prayer', 'habits', 'look', 'coach', 'account'];
+  static const _emoji = {'me': '✍️', 'prayer': '🕌', 'habits': '✅', 'look': '🎨', 'coach': '💬', 'account': '👤'};
+
+  /// Which part a card of the long page belongs to.
+  static String? _groupOf(Widget w, AppLocalizations l10n) {
+    if (w is SectionCard) {
+      for (final (key, g) in const [
+        ('profileType', 'me'), ('language', 'me'), ('coachDialect', 'me'), ('textSizeTitle', 'me'),
+        ('myCity', 'prayer'), ('reminders', 'prayer'), ('rukhsahTitle', 'prayer'),
+        ('myHabits', 'habits'), ('woopTitle', 'habits'),
+        ('appearance', 'look'), ('roomLook', 'look'), ('seasonTitle', 'look'), ('paperSounds', 'look'),
+        ('aiLinkTitle', 'coach'),
+        ('account', 'account'),
+      ]) {
+        if (w.title == l10n.get(key)) return g;
+      }
+      return null;
+    }
+    return switch (w) {
+      WorshipToolsCard() => 'prayer',
+      FunRemindersCard() => 'habits',
+      CompanionSettingsCard() || AiSettingsCard() || ApiSettingsCard() || LocalModelsSettingsCard() || CoachVoiceCard() => 'coach',
+      BackupCard() => 'account',
+      _ => null,
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -387,20 +417,64 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
-      const SizedBox(height: 30),
-      Center(
-        child: InkStamp(center: '☾', ring: l10n.get('appTitle'), color: p.accent, size: 96, angle: 0.12),
-      ),
     ];
 
+    final group = this.group;
+    if (group != null) {
+      final mine = [for (final w in sections) if (w is! SizedBox && _groupOf(w, l10n) == group) w];
+      return Scaffold(
+        backgroundColor: p.paper,
+        body: SingleChildScrollView(
+          child: PaperBackground(
+            spacing: 30,
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page, 8, AppSpace.page, 6),
+                    child: Row(children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        icon: Doodle(Icons.arrow_back_rounded, color: p.ink),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(child: Text(l10n.get('setG_$group'), style: context.text.headlineSmall?.copyWith(color: p.ink))),
+                    ]),
+                  ),
+                  for (var i = 0; i < mine.length; i++) ...[if (i > 0) const SizedBox(height: 26), PaperIn(index: i, child: mine[i])],
+                  const SizedBox(height: 120),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // The index: six lines, as in the table of contents of a notebook.
     return SingleChildScrollView(
       child: PaperBackground(
         spacing: 30,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < sections.length; i++)
-              i == 0 || sections[i] is SizedBox ? sections[i] : PaperIn(index: i ~/ 2, child: sections[i]),
+            sections.first,
+            const SizedBox(height: 8),
+            for (final (i, g) in groups.indexed)
+              PaperIn(
+                index: i,
+                child: _IndexLine(
+                  number: i + 1,
+                  emoji: _emoji[g]!,
+                  title: l10n.get('setG_$g'),
+                  what: l10n.get('setG_${g}Sub'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(group: g))),
+                ),
+              ),
+            const SizedBox(height: 30),
+            Center(child: InkStamp(center: '☾', ring: l10n.get('appTitle'), color: p.accent, size: 96, angle: 0.12)),
             const SizedBox(height: 120),
           ],
         ),
@@ -635,3 +709,39 @@ class _TextSizeSettingsBody extends ConsumerWidget {
   }
 }
 
+
+/// One line of the settings' index: its number, what it holds, and a way in.
+class _IndexLine extends StatelessWidget {
+  final int number;
+  final String emoji, title, what;
+  final VoidCallback onTap;
+  const _IndexLine({required this.number, required this.emoji, required this.title, required this.what, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: title,
+      child: TapScale(
+        onTap: onTap,
+        scale: 0.98,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 8, 10, AppSpace.page, 10),
+          child: Row(children: [
+            SizedBox(width: 26, child: Text('$number', style: context.text.titleMedium?.copyWith(color: p.muted))),
+            EmojiGlyph(emoji, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.2)),
+                Text(what, style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.35)),
+              ]),
+            ),
+            Doodle(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 26, color: p.muted),
+          ]),
+        ),
+      ),
+    );
+  }
+}

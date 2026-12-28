@@ -34,7 +34,6 @@ import '../ui/motion.dart';
 import '../voice/speech_widgets.dart';
 import 'notebook.dart';
 import 'page_marks.dart';
-import 'view_switch.dart';
 import 'day_verse.dart';
 import '../companion/photos.dart' show addDayPhoto;
 import '../../services/photos/photo_store.dart' show photosSupportedProvider;
@@ -310,7 +309,7 @@ class PageTop extends ConsumerWidget {
             InkWord(l10n.get('deskToday', her: her), small: true, patch: const Color(0xFFD98A86), onTap: () => openDay(ref, DateTime.now())),
         ]),
       ),
-      if (period == Period.day) const Padding(padding: EdgeInsets.only(top: 2, bottom: 6), child: DayLooks(now: DayLook.book)),
+      // the day has one look: the notebook (the room is under it)
     ]);
   }
 }

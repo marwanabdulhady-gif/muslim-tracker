@@ -40,7 +40,9 @@ import '../widgets/illustrations/room.dart';
 import '../widgets/illustrations/sheep_pet.dart';
 import '../widgets/journal/decor.dart' show OnPage;
 import '../widgets/periods/period_views.dart';
+import '../logic/tab_layout.dart';
 import '../widgets/room/day_page.dart';
+import '../widgets/room/tabs_sheet.dart';
 import '../widgets/room/journal_page.dart';
 import '../widgets/room/nook_card.dart';
 import '../widgets/room/notebook.dart';
@@ -447,6 +449,29 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     RoomNook.middle: Color(0xFFE8C39A),
   };
 
+  /// A tab moved along its row: the ones put away keep their places after it.
+  void _moveTabs(String group, List<String> ids) {
+    final layout = ref.read(tabLayoutProvider), hidden = layout.hidden[group] ?? const <String>{};
+    ref.read(tabLayoutProvider.notifier).save(group, [...ids, for (final id in layout.order[group] ?? const <String>[]) if (!ids.contains(id)) id], hidden);
+  }
+
+  /// A tab let go on the page: put away, with a moment to take it back.
+  void _hideTab(String group, String id, List<PageTab> all) {
+    final notes = ref.read(tabLayoutProvider.notifier), layout = ref.read(tabLayoutProvider);
+    final order = layout.order[group] ?? [for (final t in all) t.id], hidden = {...?layout.hidden[group]};
+    // the last one in its row stays
+    if (all.where((t) => !hidden.contains(t.id) && t.id != id).isEmpty) return;
+    notes.save(group, order, {...hidden, id});
+    final l10n = AppLocalizations.of(context), label = all.firstWhere((t) => t.id == id).label;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l10n.fmt('tabsHidden', {'tab': label})),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(label: l10n.get('tabsUndo'), onPressed: () => notes.save(group, order, hidden)),
+      ));
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(dailyEntryProvider, _recorded);
@@ -464,7 +489,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     // in the corner's own order, so it opens on its first page
     final here = [for (final s in sections) if (_at != null && RoomNook.of(s.id) == _at) s]
       ..sort((a, b) => _at!.pages.indexOf(a.id).compareTo(_at!.pages.indexOf(b.id)));
-    final open = here.where((s) => s.id == _page).firstOrNull ?? here.firstOrNull;
+    // the corner's pages as the user arranged them, without the ones put away
+    final layout = ref.watch(tabLayoutProvider);
+    final sideGroup = 'side_${_at?.name}';
+    final shownHere = [for (final id in layout.arrange(sideGroup, [for (final s in here) s.id])) here.firstWhere((s) => s.id == id)];
+    final open = shownHere.where((s) => s.id == _page).firstOrNull ?? shownHere.firstOrNull;
     final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
     final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
     final long = _place == _Place.window && period != Period.day;
@@ -487,17 +516,21 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     _ => base,
                   };
         final room = _room(context, data, sections, around, open?.id);
-        final tabs = [
+        final allTabs = [
           PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
           for (final n in [for (final o in const [RoomNook.rug, RoomNook.mat, RoomNook.seat, RoomNook.counter, RoomNook.desk, RoomNook.shelves, RoomNook.middle]) if (nooks.contains(o)) o]) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
         ];
-        final page = _content(context, l10n, here, open, around, long, below);
+        // in the user's order, without the ones put away; the day stays first
+        final shownTabs = layout.arrange('top', [for (final t in allTabs) t.id], fixed: const {'day'});
+        final tabs = [for (final id in shownTabs) allTabs.firstWhere((t) => t.id == id)];
+        final page = _content(context, l10n, shownHere, open, around, long, below);
         // the corner's pages, as dividers under the open one
-        final side = <PageTab>[
+        final allSide = <PageTab>[
           if (_place == _Place.corner && open != null && _with == null && here.length > 1)
             for (final s in here)
               PageTab(s.id, s.title, Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!),
         ];
+        final side = [for (final id in layout.arrange(sideGroup, [for (final t in allSide) t.id])) allSide.firstWhere((t) => t.id == id)];
         return ClipRect(
           child: TweenAnimationBuilder(
             tween: Tween(end: high),
@@ -519,6 +552,13 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     side: side,
                     sideOpen: open?.id,
                     onSide: (id) => setState(() => _page = id),
+                    fixed: const {'day'},
+                    onArrangeTabs: () => arrangeTabs(context, group: 'top', tabs: allTabs, fixed: const {'day'}),
+                    onArrangeSide: allSide.isEmpty ? null : () => arrangeTabs(context, group: sideGroup, tabs: allSide),
+                    onMoveTabs: (ids) => _moveTabs('top', ids),
+                    onMoveSide: (ids) => _moveTabs(sideGroup, ids),
+                    onHideTab: (id) => _hideTab('top', id, allTabs),
+                    onHideSide: (id) => _hideTab(sideGroup, id, allSide),
                     onUp: _raise,
                     onDown: _lower,
                     wide: _place == _Place.corner && _wide && !journal || long,

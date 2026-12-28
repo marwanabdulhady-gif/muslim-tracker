@@ -253,13 +253,7 @@ void main() {
       await wait(tester);
       expect(find.byType(NookCard), findsNothing);
       expect(find.byType(WindowSeat), findsOneWidget);
-      await to(tester, '^Cards\$');
-      await wait(tester);
-      expect(find.byType(DashboardScreen), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await wait(tester);
-      expect(find.byType(RoomHome), findsOneWidget);
-      expect(find.byType(DashboardScreen), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^Cards$')), findsNothing, reason: 'the day has one look');
       await close(tester);
     });
 
