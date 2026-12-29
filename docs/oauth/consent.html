@@ -30,6 +30,12 @@
   .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
   small { color:var(--pencil); display:block; line-height:1.6; }
   .err { color:#8A3B32; }
+  .where { border:2px dashed #B9B2A2; border-radius:14px; padding:10px 14px; margin:4px 0 6px; background:#FFFDF7; }
+  .where b { color:var(--ink); font-family:system-ui,sans-serif; font-size:16px; unicode-bidi:isolate; direction:ltr; }
+  .where small { margin-top:4px; }
+  .where.known small { color:var(--green); }
+  .where.unknown { border-color:#C98F84; background:#FBEFEA; }
+  .where.unknown small { color:#8A3B32; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -37,6 +43,10 @@
 <main>
   <h1 id="title">ونس</h1>
   <p id="lead">بتحمّل…</p>
+  <div id="where" class="where" hidden>
+    <span id="whereLabel">بيرجّعك على:</span> <b id="whereHost"></b>
+    <small id="whereNote"></small>
+  </div>
 
   <form id="signin" class="card" hidden>
     <p data-t="signin">ادخل بحساب ونس بتاعك.</p>
@@ -84,6 +94,32 @@
   const $ = (id) => document.getElementById(id);
   const fail = (m) => { $('error').textContent = m; $('error').hidden = false; };
   const id = new URLSearchParams(location.search).get('authorization_id');
+
+  // Where the assistant really sends you back. The name an app gives itself can
+  // be anything; this address can't be faked. Only these exact sites (or their
+  // own subdomains) count as known, so claude.ai.example.com is not Claude.
+  const KNOWN = { 'claude.ai': 'Claude', 'claude.com': 'Claude', 'chatgpt.com': 'ChatGPT', 'openai.com': 'ChatGPT' };
+  function siteOf(uri) {
+    let u; try { u = new URL(uri); } catch { return { host: '', kind: 'unknown' }; }
+    const host = u.hostname.toLowerCase();
+    if (['localhost', '127.0.0.1', '[::1]', '::1'].includes(host)) return { host, kind: 'local' };
+    if (u.protocol !== 'https:') return { host, kind: 'unknown' };
+    for (const k of Object.keys(KNOWN)) if (host === k || host.endsWith('.' + k)) return { host, kind: 'known', name: KNOWN[k] };
+    return { host, kind: 'unknown' };
+  }
+  function showWhere(uri) {
+    const s = siteOf(uri);
+    $('whereHost').textContent = s.host || (en ? 'an address that could not be read' : 'عنوان مش واضح');
+    $('whereLabel').textContent = en ? 'It sends you back to:' : 'بيرجّعك على:';
+    $('whereNote').textContent = s.kind === 'known'
+      ? (en ? `This is ${s.name}'s own site.` : `ده موقع ${s.name} نفسه.`)
+      : s.kind === 'local'
+      ? (en ? 'A program on this device.' : 'برنامج على جهازك ده.')
+      : (en ? 'Wanas does not know this site. Allow it only if you just started connecting from this assistant yourself.'
+            : 'ونس مايعرفش الموقع ده. اسمحله بس لو انت اللي لسه بادئ التوصيل من المساعد ده.');
+    $('where').className = 'where ' + s.kind;
+    $('where').hidden = false;
+  }
   let details = null;
 
   async function start() {
@@ -97,6 +133,7 @@
     const name = data.client?.client_name || data.client?.name || (en ? 'An assistant' : 'مساعد');
     $('title').textContent = name;
     $('lead').textContent = en ? `${name} wants to connect to your Wanas. Tick only what you want it to have.` : `${name} عايز يتوصل بونس بتاعك. علّم بس على اللي عايزه ياخده.`;
+    showWhere(data.redirect_uri || data.client?.redirect_uris?.[0] || '');
     $('signin').hidden = true; $('ask').hidden = false;
   }
 
@@ -111,7 +148,7 @@
     const parts = [...document.querySelectorAll('input[name=part]:checked')].map((x) => x.value);
     const send = $('send').checked;
     if (!parts.length) return fail(en ? 'Tick at least one part.' : 'علّم على حاجة واحدة على الأقل.');
-    const client = details.client?.client_id || details.client_id;
+    const client = details.client?.id || details.client?.client_id || details.client_id;
     const name = details.client?.client_name || details.client?.name || 'Assistant';
     const g = await supabase.rpc('grant_assistant', { p_client: client, p_name: name, p_parts: parts, p_send: send });
     if (g.error) return fail(en ? 'It could not be saved. Try again.' : 'ماتحفظش. جرّب تاني.');
