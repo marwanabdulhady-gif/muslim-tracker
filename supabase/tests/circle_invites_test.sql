@@ -42,10 +42,10 @@ select pg_temp.check(pg_temp.fails('select * from public.circle_code_tries') lik
 
 -- b asks with the invite: not in yet, only asking (dashes and spaces don't matter)
 select pg_temp.be('00000000-0000-4000-8000-0000000000b2');
-select pg_temp.check((public.ask_to_join_circle(lower(replace((select v from t where k = 'inv'), '-', ' ')), 'أم سلمان', '🧕'))->>'status' = 'asked', 'invite asks to join');
+select pg_temp.check((public.ask_to_join_circle(lower(replace((select v from t where k = 'inv'), '-', ' ')), 'أم أحمد', '🧕'))->>'status' = 'asked', 'invite asks to join');
 select pg_temp.check(not exists (select 1 from public.family_members where user_id = '00000000-0000-4000-8000-0000000000b2'), 'asking does not join');
 select pg_temp.check((select count(*) from public.circle_requests) = 1, 'asker sees own request');
-select pg_temp.check((public.ask_to_join_circle((select v from t where k = 'inv'), 'أم سلمان'))->>'status' = 'asked', 'asker can ask again with the same invite');
+select pg_temp.check((public.ask_to_join_circle((select v from t where k = 'inv'), 'أم أحمد'))->>'status' = 'asked', 'asker can ask again with the same invite');
 
 -- the same invite is spent for anyone else
 select pg_temp.be('00000000-0000-4000-8000-0000000000c3');
@@ -83,7 +83,7 @@ select pg_temp.check((select count(*) from public.family_members) = 1, 'keeper c
 
 -- an invite older than a day is dead
 set local role postgres;
-update public.circle_invites set expires_at = now() - interval '1 minute';
+update public.circle_invites set expires_at = now() - interval '1 minute' where made_by in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b2');
 select pg_temp.be('00000000-0000-4000-8000-0000000000d4');
 select pg_temp.check((public.ask_to_join_circle((select v from t where k = 'inv2'), 'د'))->>'status' = 'not_found', 'an expired invite reads as not found');
 
