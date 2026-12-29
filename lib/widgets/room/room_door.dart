@@ -14,6 +14,10 @@ import '../ui/motion.dart';
 /// the notebook's tabs, on the right where the thumb is, its name on a plaque.
 class RoomDoor extends StatelessWidget {
   static const size = Size(64, 80);
+
+  /// The gap kept between the door and the notebook's tabs, so the open tab,
+  /// lifted on the row's curve, never reaches the door.
+  static const clear = 12.0;
   final String label;
   final VoidCallback onTap;
   const RoomDoor({super.key, required this.label, required this.onTap});

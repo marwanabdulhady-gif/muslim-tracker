@@ -563,7 +563,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 : switch (_place) {
                     _Place.around => 58.0 + below,
                     // slid up by the page's own scroll: the door and the tabs stay at the top
-                    _ when _lifted => math.max(base, size.height - top - RoomDoor.size.height - 2),
+                    _ when _lifted => math.max(base, size.height - top - RoomDoor.size.height - RoomDoor.clear - 2),
                     _ when long || (_wide && _with == null) => size.height * 0.88 - top * 0.5,
                     _ => base,
                   };
@@ -631,7 +631,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 // on the right in either language, where most thumbs are
                 Positioned(
                   right: 16,
-                  top: size.height - up - RoomDoor.size.height + 2, // over the tabs, never on them
+                  top: size.height - up - RoomDoor.size.height - RoomDoor.clear, // over the tabs, never on them: the open one stands taller, and the row curves up on the right
                   child: AnimatedOpacity(
                     opacity: _place == _Place.around ? 0 : 1,
                     duration: AppMotion.medium,
