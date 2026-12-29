@@ -223,14 +223,29 @@ class _OpenNotebookState extends State<OpenNotebook> {
     );
   }
 
+  /// Sharing the width, every tab gets the size the longest label fits at,
+  /// written bold as if open, so none is smaller than its neighbours.
+  double? _shared(BuildContext context, List<PageTab> tabs, double width) {
+    if (tabs.isEmpty || width <= 0) return null;
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2), base = _Tab.style(context, open: true);
+    final room = width / tabs.length - 4 - 8 - 1; // each tab's margin and padding
+    var fit = 1.0;
+    for (final t in tabs) {
+      final tp = TextPainter(text: TextSpan(text: t.next ? '${t.label} •' : t.label, style: base), textDirection: Directionality.of(context), textScaler: scaler, maxLines: 1)..layout();
+      if (tp.width > room) fit = math.min(fit, room / tp.width);
+      tp.dispose();
+    }
+    return (base.fontSize ?? 14) * fit;
+  }
+
   Widget _book(BuildContext context, bool rtl, bool dark) {
     final tabs = _row(false), tight = tabs.length > 5;
-    Widget tab(PageTab t) => KeyedSubtree(
+    Widget tab(PageTab t, [double? size]) => KeyedSubtree(
           key: ValueKey('top_${t.id}'),
           child: _holdable(
             false,
             t,
-            _Tab(t, open: t.id == widget.open, tight: tight, onTap: () => widget.onTab(t.id)),
+            _Tab(t, open: t.id == widget.open, tight: tight, size: size, onTap: () => widget.onTab(t.id)),
             SizedBox(height: OpenNotebook.tabsHigh - 4, child: _Tab(t, open: true, onTap: () {})),
           ),
         );
@@ -245,7 +260,10 @@ class _OpenNotebookState extends State<OpenNotebook> {
           child: tight
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) Expanded(key: ValueKey('slot_${t.id}'), child: tab(t))]),
+                  child: LayoutBuilder(builder: (context, box) {
+                    final size = _shared(context, tabs, box.maxWidth);
+                    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) Expanded(key: ValueKey('slot_${t.id}'), child: tab(t, size))]);
+                  }),
                 )
               : SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -486,7 +504,13 @@ class _Tab extends StatefulWidget {
   final bool open;
   final VoidCallback onTap;
   final bool tight; // sharing the width with many others
-  const _Tab(this.tab, {required this.open, required this.onTap, this.tight = false});
+  final double? size; // the one text size the whole row shares
+  const _Tab(this.tab, {required this.open, required this.onTap, this.tight = false, this.size});
+
+  /// How the label is written: the same in every tab, open or not, so the row
+  /// reads as one. Short lines, so no letter's tail goes under the page.
+  static TextStyle style(BuildContext context, {required bool open, double? size}) =>
+      context.text.labelLarge!.copyWith(color: const Color(0xFF2A3350), fontWeight: open ? FontWeight.w800 : FontWeight.w500, height: 1.15, fontSize: size);
 
   @override
   State<_Tab> createState() => _TabState();
@@ -519,18 +543,19 @@ class _TabState extends State<_Tab> {
           child: AnimatedPadding(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutBack,
-            padding: EdgeInsets.only(top: open ? 0 : 9, left: 2, right: 2),
+            // a closed tab stands a little lower, its label still clear of the page's curved edge
+            padding: EdgeInsets.only(top: open ? 0 : 4, left: 2, right: 2),
             child: CustomPaint(
               painter: TabPaper(tab.color, open),
               child: Container(
                 constraints: BoxConstraints(minWidth: widget.tight ? 0 : 52),
-                padding: widget.tight ? const EdgeInsets.fromLTRB(4, 4, 4, 0) : const EdgeInsets.fromLTRB(11, 4, 11, 0),
+                padding: widget.tight ? const EdgeInsets.fromLTRB(4, 3, 4, 0) : const EdgeInsets.fromLTRB(11, 3, 11, 0),
                 alignment: Alignment.topCenter,
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.2,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(tab.next ? '${tab.label} •' : tab.label, maxLines: 1, style: context.text.labelLarge?.copyWith(color: const Color(0xFF2A3350), fontWeight: open ? FontWeight.w800 : FontWeight.w500, height: 1.3)),
+                    child: Text(tab.next ? '${tab.label} •' : tab.label, maxLines: 1, style: _Tab.style(context, open: open, size: widget.size)),
                   ),
                 ),
               ),
