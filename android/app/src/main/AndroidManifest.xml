@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -7,6 +8,12 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Expense tracker: read bank messages on the phone, only if the user turns it on -->
     <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- Digital wellbeing: today's aggregate screen time, only after the user
+         grants usage access in system Settings. Special app access, not a
+         runtime permission. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions"/>
     <!-- Approximate location is enough for prayer times -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application

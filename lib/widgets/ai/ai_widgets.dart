@@ -19,9 +19,11 @@ import '../../logic/insights.dart';
 import '../../logic/offline_coach.dart';
 import '../../providers/woop_provider.dart';
 import '../../logic/period_summary.dart';
+import '../../logic/screen_time.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/screen_time_provider.dart';
 import '../../screens/section_screen.dart';
 import '../../services/ai_coach.dart';
 import '../../services/local_coach.dart';
@@ -126,7 +128,11 @@ CoachMood moodForToday(WidgetRef ref) {
 List<Insight> currentInsights(WidgetRef ref) {
   final role = ref.watch(userRoleProvider);
   final prefs = ref.watch(remindersProvider);
+  final screenPrefs = ref.watch(screenTimePrefsProvider);
+  final screenSnap = screenPrefs.enabled ? ref.watch(usageStatsProvider) : null;
+  final arabic = ref.watch(localeProvider).languageCode == 'ar';
   ref.watch(dailyEntryProvider);
+  String screenText(Duration d) => formatScreenDuration(d, arabic: arabic);
   return findInsights(
     history: HistoryRepo.forRole(role),
     now: DateTime.now(),
@@ -134,6 +140,11 @@ List<Insight> currentInsights(WidgetRef ref) {
     relatives: ref.watch(relativesProvider),
     waterRemindersOn: prefs.water,
     prayerRemindersOn: prefs.prayers,
+    screenTime: screenSnap,
+    screenTimeLimitMinutes: screenPrefs.limitMinutes,
+    screenTimeText: screenSnap == null ? null : screenText(screenSnap.total),
+    screenLimitText: screenText(Duration(minutes: screenPrefs.limitMinutes)),
+    screenTopText: screenSnap?.topApp == null ? null : screenText(screenSnap!.topApp!.foreground),
   );
 }
 
@@ -147,6 +158,8 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     insights: currentInsights(ref),
+    screenTime: ref.read(screenTimePrefsProvider).enabled ? ref.read(usageStatsProvider) : null,
+    screenTimeLimitMinutes: ref.read(screenTimePrefsProvider).limitMinutes,
   );
 }
 
@@ -162,6 +175,8 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    screenTime: ref.read(screenTimePrefsProvider).enabled ? ref.read(usageStatsProvider) : null,
+    screenTimeLimitMinutes: ref.read(screenTimePrefsProvider).limitMinutes,
     dialect: DialectProfile.fromCity(city),
   );
 }
@@ -209,6 +224,9 @@ Future<String?> applyCoachAction(BuildContext context, WidgetRef ref, CoachActio
         ref.read(relativesProvider.notifier).togglePlan(today, a.value);
       }
       return l10n.get('aiDoneRelative');
+    case 'open_usage_settings':
+      await ref.read(usageStatsProvider.notifier).openSettings();
+      return null;
     case 'open_section':
       if (context.mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => SectionScreen(initialId: a.value)));
@@ -251,6 +269,14 @@ class InsightsCard extends ConsumerStatefulWidget {
 
 class _InsightsCardState extends ConsumerState<InsightsCard> {
   String get _key => 'insDismissed_${dayKey(DateTime.now())}';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(usageStatsProvider.notifier).refresh());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -477,8 +503,49 @@ class WeeklyReviewCard extends ConsumerWidget {
 
 /// The coach, as a small paper note taped to the page: same paper, tape,
 /// handwriting and pencil outline as the rest of the journal.
-class CoachButton extends ConsumerWidget {
+class CoachButton extends ConsumerStatefulWidget {
   const CoachButton({super.key});
+
+  @override
+  ConsumerState<CoachButton> createState() => _CoachButtonState();
+}
+
+class _CoachButtonState extends ConsumerState<CoachButton> with SingleTickerProviderStateMixin {
+  /// Entrance only. The old button chained a flutter_animate effect in
+  /// build() that repeated forever (`repeat(reverse: true)`), repainting the
+  /// whole curled note every frame and restarting on provider rebuilds —
+  /// the floating glitch. One owned controller, played once, stays put.
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+  late final Animation<double> _fadeIn = CurvedAnimation(
+    parent: _entrance,
+    curve: const Interval(0, 0.7, curve: Curves.easeOut),
+  );
+  late final Animation<Offset> _slideUp = Tween<Offset>(
+    begin: const Offset(0, 0.35),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _entrance, curve: Curves.easeOutBack));
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
 
   /// Long-press opens quick actions (Roamies-style nudge surface):
   /// chat, log mode, +1 water, open salawat — one thumb, no menu dive.
@@ -572,9 +639,13 @@ class CoachButton extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
+    return FadeTransition(
+      opacity: _fadeIn,
+      child: SlideTransition(
+        position: _slideUp,
+        child: Semantics(
       button: true,
       label: '${l10n.get('coachTitle')} — اضغط مطولاً للخيارات السريعة',
       child: Tooltip(
@@ -616,13 +687,9 @@ class CoachButton extends ConsumerWidget {
           ),
         ),
       ),
-    )
-        .animate()
-        .fadeIn(delay: 500.ms, duration: 300.ms)
-        .slideY(begin: 0.4, curve: Curves.easeOutBack)
-        .then(delay: 1.seconds)
-        .animate(onPlay: (c) => c.repeat(reverse: true))
-        .moveY(begin: 0, end: -3, duration: 1600.ms, curve: Curves.easeInOut);
+        ),
+      ),
+    );
   }
 }
 
@@ -790,6 +857,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   void initState() {
     super.initState();
     _logMode = widget.initialLogMode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(usageStatsProvider.notifier).refresh());
+    });
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());

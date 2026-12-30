@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -81,12 +82,29 @@ class _TapScaleState extends State<TapScale> {
 
 /// Confetti-style burst drawn over the whole screen for a moment.
 class Celebration {
+  /// One burst at a time: rapid taps replace (never stack) the confetti,
+  /// so a busy page cannot pile up full-screen painters.
+  static OverlayEntry? _active;
+
   static void burst(BuildContext context, {List<Color>? colors, int count = 70}) {
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
     HapticFeedback.mediumImpact();
+
+    final previous = _active;
+    if (previous != null && previous.mounted) previous.remove();
+    _active = null;
+
     late OverlayEntry entry;
+    var removed = false;
+    void removeOnce() {
+      if (removed) return;
+      removed = true;
+      if (identical(_active, entry)) _active = null;
+      if (entry.mounted) entry.remove();
+    }
+
     entry = OverlayEntry(
       builder: (_) => _Burst(
         colors: colors ??
@@ -98,9 +116,10 @@ class Celebration {
               Color(0xFFFBBF24),
             ],
         count: count,
-        onDone: () => entry.remove(),
+        onDone: removeOnce,
       ),
     );
+    _active = entry;
     overlay.insert(entry);
   }
 }
@@ -121,6 +140,22 @@ class _BurstState extends State<_Burst> with SingleTickerProviderStateMixin {
     duration: const Duration(milliseconds: 1800),
   );
   late final List<_Particle> _particles;
+  Timer? _fallback;
+  bool _finished = false;
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _finish();
+  }
+
+  /// Exactly-once teardown. The fallback timer covers the cases where the
+  /// ticker is muted (route change, backgrounded frame) and the controller's
+  /// future would otherwise never complete — the old `whenComplete` hang.
+  void _finish() {
+    if (_finished) return;
+    _finished = true;
+    _fallback?.cancel();
+    widget.onDone();
+  }
 
   @override
   void initState() {
@@ -138,11 +173,15 @@ class _BurstState extends State<_Burst> with SingleTickerProviderStateMixin {
         isCircle: rnd.nextBool(),
       );
     });
-    _c.forward().whenComplete(widget.onDone);
+    _c.addStatusListener(_onStatus);
+    _fallback = Timer(const Duration(milliseconds: 2200), _finish);
+    _c.forward();
   }
 
   @override
   void dispose() {
+    _fallback?.cancel();
+    _c.removeStatusListener(_onStatus);
     _c.dispose();
     super.dispose();
   }

@@ -26,6 +26,7 @@ import '../widgets/backup_gate.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/settings/fun_reminders.dart';
+import '../widgets/settings/screen_time_card.dart';
 import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
 import '../widgets/ai/ai_widgets.dart';
@@ -139,7 +140,10 @@ class SettingsScreen extends ConsumerWidget {
       const SizedBox(height: 26),
       const AiSettingsCard(),
       const LocalModelsSettingsCard(),
-      const FunRemindersCard(index: 7),      const SizedBox(height: 26),
+      const FunRemindersCard(index: 7),
+      const SizedBox(height: 26),
+      const ScreenTimeCard(),
+      const SizedBox(height: 26),
       SectionCard(
         index: 1,
         title: l10n.get('language'),

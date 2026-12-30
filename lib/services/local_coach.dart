@@ -500,6 +500,7 @@ List<CoachAction> localActionsFor(String question, AppLocalizations l10n) {
     if (has(['مهم', 'شغل', 'مذاكر', 'تركيز', 'task', 'work', 'study', 'focus'])) CoachAction('open_section', l10n.get('ocSetTask'), 'tasks'),
     if (has(['أهل', 'اهل', 'قراي', 'أمي', 'امي', 'أبويا', 'ابويا', 'family'])) CoachAction('open_section', l10n.get('ocOpenFamily'), 'parents'),
     if (has(['مضايق', 'زعلان', 'حزين', 'تعبان', 'مخنوق', 'sad', 'down', 'tired'])) CoachAction('open_section', l10n.get('moodTracker'), 'mood'),
+    if (has(['موبايل', 'موبايلي', 'تليفون', 'شاشة', 'سكرين', 'استخدام', 'screen', 'phone', 'usage'])) CoachAction('open_usage_settings', l10n.get('screenTimeAllow'), ''),
   ].take(2).toList();
 }
 

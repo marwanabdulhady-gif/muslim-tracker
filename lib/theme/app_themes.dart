@@ -323,6 +323,7 @@ class AppThemes {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
         backgroundColor: p.ink,
         // Bigger line so the undo word is easy to hit and read.
         contentTextStyle: textTheme.bodyLarge?.copyWith(color: p.paper),
