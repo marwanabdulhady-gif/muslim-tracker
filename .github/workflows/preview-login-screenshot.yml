@@ -5,6 +5,7 @@ name: Preview login screenshot
 
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
