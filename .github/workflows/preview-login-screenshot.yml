@@ -80,22 +80,19 @@ jobs:
           } else {
             await sleep(12000);
             await shot('screen1-initial.png');
-            await tap(207, 480, 6000);
-            await shot('screen2-open.png');
-            await tap(290, 250, 8000);
-            await shot('screen3-day.png');
-            await tap(95, 862, 5000);
-            await shot('screen4-settings.png');
+            await tap(45, 405, 7000);
+            await shot('screen2-settings-top.png');
             try {
-              for (let i = 0; i < 6; i++) {
-                await page.mouse.wheel({ deltaY: 700 });
-                await sleep(700);
+              for (let i = 1; i <= 15; i++) {
+                await page.mouse.wheel({ deltaY: 650 });
+                await sleep(550);
+                if (i % 3 === 0) await shot(`screen3-settings-scroll${i}.png`);
               }
             } catch (e) {
               console.log('wheel failed', e.message);
             }
             await sleep(1500);
-            await shot('screen5-settings-scrolled.png');
+            await shot('screen4-settings-bottom.png');
           }
           await browser.close();
           console.log('done');
