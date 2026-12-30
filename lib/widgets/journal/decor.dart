@@ -166,8 +166,11 @@ class WanasStamp extends StatelessWidget {
                     Text(
                       'ونس',
                       textAlign: TextAlign.center,
+                      // Ruqaa draws ونس short, so size it off the stamp
+                      // itself rather than the text theme.
                       style: context.text.displaySmall?.copyWith(
                         color: color,
+                        fontSize: size * 0.42,
                         height: 1.15,
                         shadows: [
                           Shadow(offset: const Offset(1.5, 2), color: Colors.black.withValues(alpha: 0.38)),
@@ -178,7 +181,7 @@ class WanasStamp extends StatelessWidget {
                     Text(
                       '☾',
                       textAlign: TextAlign.center,
-                      style: context.text.titleMedium?.copyWith(color: color.withValues(alpha: 0.85), height: 1),
+                      style: context.text.titleMedium?.copyWith(color: color.withValues(alpha: 0.85), fontSize: size * 0.22, height: 1),
                     ),
                   ],
                 ),

@@ -66,7 +66,9 @@ class JournalCover extends StatelessWidget {
                         Text(
                           title,
                           textAlign: TextAlign.center,
-                          style: context.text.displaySmall?.copyWith(color: const Color(0xFFF6E7C8)),
+                          // «ونس» sits short in Ruqaa next to the taller
+                          // words it replaces, so give it a little more.
+                          style: context.text.displaySmall?.copyWith(color: const Color(0xFFF6E7C8), fontSize: 42, height: 1.15),
                         ).animate().fadeIn(delay: 200.ms),
                         Text(
                           subtitle,
