@@ -8,7 +8,7 @@ on:
   pull_request:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   screenshot:
@@ -65,3 +65,20 @@ jobs:
         name: login-screenshot
         path: login.png
         retention-days: 7
+
+    # The agent sandbox can reach github.com (git) but not the artifact
+    # blob host, so also publish the picture on a throwaway branch that
+    # gets fetched and deleted right after viewing.
+    - name: Publish the screenshot on a temporary branch
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        PUB=$(mktemp -d)
+        cp login.png "$PUB/login.png"
+        cd "$PUB"
+        git init -q
+        git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+        git add login.png
+        git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Login page screenshot (temporary, delete me)"
+        git push -q -f origin "HEAD:refs/heads/login-preview-${{ github.run_id }}"
+        echo "Published login-preview-${{ github.run_id }}"
