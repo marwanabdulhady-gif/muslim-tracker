@@ -1,0 +1,41 @@
+name: Temp wellbeing test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: arena/c40ed9e8-muslim-tracker
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - run: flutter pub run build_runner build --delete-conflicting-outputs
+      - name: Run wellbeing tests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          OUT=$(flutter test test/coach_glitches_and_wellbeing_test.dart -r expanded 2>&1)
+          CODE=$?
+          echo "$OUT" | tail -n 300
+          if [ "$CODE" -ne 0 ]; then
+            {
+              echo "### Temp wellbeing test failed (exit $CODE)"
+              echo '```'
+              echo "$OUT" | tail -n 260
+              echo '```'
+            } > /tmp/wellbeing-test.md
+            gh pr comment 45 --repo "$GITHUB_REPOSITORY" --body-file /tmp/wellbeing-test.md || true
+          fi
+          exit $CODE
