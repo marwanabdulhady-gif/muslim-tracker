@@ -82,6 +82,7 @@ class _ScreenTimeCardState extends ConsumerState<ScreenTimeCard> with WidgetsBin
         children: [
           CheckRow(
             emoji: '📱',
+            color: CategoryColors.knowledge,
             label: l10n.get('screenTimeToggle'),
             checked: prefs.enabled,
             onTap: () => _toggle(!prefs.enabled),

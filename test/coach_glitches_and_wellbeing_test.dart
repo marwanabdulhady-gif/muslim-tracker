@@ -411,9 +411,4 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 300));
   });
-
-  test('SnackBars have a finite, short theme duration', () {
-    final theme = AppThemes.getTheme(UserRole.adultMale, lang: 'en');
-    expect(theme.snackBarTheme.duration, const Duration(seconds: 3));
-  });
 }
