@@ -6,10 +6,10 @@ import '../journal/sketch.dart';
 /// The "sign in with Google" button used on the sign-in and sign-up
 /// pages.
 ///
-/// It belongs to the notebook, not to a browser toolbar: the same
-/// hand-sketched outline as [InkButton], filled with page paper instead
-/// of stark white, with Google's multicoloured «G» held in a small
-/// pen-drawn circle like a sticker on the page.
+/// It is made like the ونس patch sewn on the blanket in the logo above
+/// it: a card-paper patch with the app's sketched outline, a dashed
+/// stitch line just inside the edge, and Google's multicoloured «G»
+/// beside the label instead of a browser-style white bar.
 class GoogleSignInButton extends StatelessWidget {
   final String label;
   final bool loading;
@@ -34,23 +34,28 @@ class GoogleSignInButton extends StatelessWidget {
           color: p.ink,
           width: 2,
           seed: 88,
-          fill: p.paper,
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Center(
-            child: loading
-                ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: p.ink),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _GoogleBadge(fill: p.card, ink: p.ink),
-                      const SizedBox(width: 10),
-                      Text(label, style: context.text.headlineSmall?.copyWith(color: p.ink, height: 1.1)),
-                    ],
-                  ),
+          fill: p.card,
+          child: CustomPaint(
+            painter: _StitchPainter(p.margin),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Center(
+                child: loading
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: p.ink),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const GoogleGLogo(size: 22),
+                          const SizedBox(width: 10),
+                          Text(label, style: context.text.headlineSmall?.copyWith(color: p.ink, height: 1.1)),
+                        ],
+                      ),
+              ),
+            ),
           ),
         ),
       ),
@@ -58,41 +63,29 @@ class GoogleSignInButton extends StatelessWidget {
   }
 }
 
-/// Google's «G» inside a small pen-drawn circle, so the mark sits on the
-/// page like the app's other doodles instead of floating as a web asset.
-class _GoogleBadge extends StatelessWidget {
-  final Color fill;
-  final Color ink;
+/// The dashed stitching just inside a sewn patch, in the margin red.
+class _StitchPainter extends CustomPainter {
+  final Color color;
 
-  const _GoogleBadge({required this.fill, required this.ink});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: 32,
-      child: CustomPaint(
-        painter: _GoogleBadgePainter(fill, ink),
-        child: const Center(child: GoogleGLogo(size: 18)),
-      ),
-    );
-  }
-}
-
-class _GoogleBadgePainter extends CustomPainter {
-  final Color fill;
-  final Color ink;
-
-  const _GoogleBadgePainter(this.fill, this.ink);
+  const _StitchPainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final circle = Sketch.circle(size.center(Offset.zero), size.width / 2 - 2, 7);
-    canvas.drawPath(circle, Paint()..color = fill);
-    canvas.drawPath(circle, Sketch.pen(ink, width: 1.6));
+    final rect = Rect.fromLTWH(5, 5, size.width - 10, size.height - 10);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(18)));
+    final pen = Sketch.pen(color, width: 1.6);
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        final end = d + 6 < metric.length ? d + 6 : metric.length;
+        canvas.drawPath(metric.extractPath(d, end), pen);
+        d += 11;
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _GoogleBadgePainter oldDelegate) => oldDelegate.fill != fill || oldDelegate.ink != ink;
+  bool shouldRepaint(covariant _StitchPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// «or» between the email form and the Google button: a faded line, the

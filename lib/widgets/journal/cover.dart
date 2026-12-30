@@ -61,7 +61,7 @@ class JournalCover extends StatelessWidget {
                           // family sits straight on the leather.
                           child: Image.asset(
                             'assets/logo/wanas-blanket.png',
-                            width: 250,
+                            width: 275,
                           )
                               .animate()
                               .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
