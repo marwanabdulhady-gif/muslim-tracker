@@ -1,0 +1,38 @@
+chrome=google-chrome at /usr/bin/google-chrome
+CONSOLE debug Injecting <script> tag. Using callback.
+CONSOLE log Got object store box in database daily_entries.
+CONSOLE log Got object store box in database settings.
+CONSOLE log Got object store box in database user_docs.
+CONSOLE log Got object store box in database gamification_stats.
+CONSOLE warn [.WebGL-0x93c01131600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x93c01131600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x93c01131600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x93c01131600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+canvas not found, shooting anyway
+shot login.png
+done
+CONSOLE debug Injecting <script> tag. Using callback.
+CONSOLE log Got object store box in database daily_entries.
+CONSOLE log Got object store box in database settings.
+CONSOLE log Got object store box in database user_docs.
+CONSOLE log Got object store box in database gamification_stats.
+CONSOLE warn [.WebGL-0x261400397400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x261400397400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x261400397400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x261400397400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+canvas not found, shooting anyway
+shot screen1-settings-top.png
+shot screen2-settings-scroll3.png
+shot screen2-settings-scroll6.png
+shot screen2-settings-scroll9.png
+shot screen2-settings-scroll12.png
+shot screen2-settings-scroll15.png
+shot screen2-settings-scroll18.png
+shot screen3-settings-bottom.png
+tap 345,862
+shot screen4-day.png
+tap 252,540
+shot screen5-room.png
+tap 30,862
+shot screen6-coach.png
+done
