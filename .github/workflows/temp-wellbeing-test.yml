@@ -2,6 +2,11 @@ name: Temp wellbeing test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [arena/c40ed9e8-muslim-tracker]
+    paths:
+      - '.github/workflows/temp-wellbeing-test.yml'
+      - 'test/coach_glitches_and_wellbeing_test.dart'
 
 permissions:
   contents: read
