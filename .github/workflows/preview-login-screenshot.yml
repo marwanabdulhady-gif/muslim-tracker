@@ -46,42 +46,42 @@ jobs:
         # Runner-only demo data so the page looks like a used app,
         # not a fresh install (the CI browser has no account).
         cat > /tmp/seed_snippet.dart <<'DART'
-  // SCREENSHOT SEED (runner only, never in the real app)
-  {
-    final now = DateTime.now();
-    final statsBox = Hive.box<GamificationStats>('gamification_stats');
-    if (statsBox.get('user_stats') == null) {
-      statsBox.put('user_stats', GamificationStats(totalXP: 2450, currentStreak: 12, longestStreak: 21, lastActiveDate: now));
-    }
-    final entries = Hive.box<DailyEntry>('daily_entries');
-    if (entries.isEmpty) {
-      for (var d = 13; d >= 0; d--) {
-        final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: d));
-        final key = '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-        final e = DailyEntry(
-          id: key,
-          quranRead: true, quranPages: 8, quranSurah: 'الكهف', quranJuz: 15,
-          azkar: {'morning': true, 'evening': d != 0},
-          knowledgeTask: 'قراءة في كتاب', knowledgeCompleted: true,
-          fitnessDuration: 30, fitnessActivity: 'مشي',
-          mainTask: 'المهمة الأساسية', mainTaskCompleted: true,
-          waterIntake: 6, salawatCount: 100,
-          reflection: 'الحمد لله على يوم هادي.',
-        );
-        for (final en in e.prayerStatus.entries) {
-          final skip = d == 0 && (en.key == 'maghrib' || en.key == 'isha' || en.key == 'qiyam' || en.key == 'witr');
-          if (!skip) {
-            en.value.fard = true;
-            en.value.onTime = true;
-            en.value.sunnahBefore = true;
-            en.value.sunnahAfter = true;
+          // SCREENSHOT SEED (runner only, never in the real app)
+          {
+            final now = DateTime.now();
+            final statsBox = Hive.box<GamificationStats>('gamification_stats');
+            if (statsBox.get('user_stats') == null) {
+              statsBox.put('user_stats', GamificationStats(totalXP: 2450, currentStreak: 12, longestStreak: 21, lastActiveDate: now));
+            }
+            final entries = Hive.box<DailyEntry>('daily_entries');
+            if (entries.isEmpty) {
+              for (var d = 13; d >= 0; d--) {
+                final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: d));
+                final key = '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+                final e = DailyEntry(
+                  id: key,
+                  quranRead: true, quranPages: 8, quranSurah: 'الكهف', quranJuz: 15,
+                  azkar: {'morning': true, 'evening': d != 0},
+                  knowledgeTask: 'قراءة في كتاب', knowledgeCompleted: true,
+                  fitnessDuration: 30, fitnessActivity: 'مشي',
+                  mainTask: 'المهمة الأساسية', mainTaskCompleted: true,
+                  waterIntake: 6, salawatCount: 100,
+                  reflection: 'الحمد لله على يوم هادي.',
+                );
+                for (final en in e.prayerStatus.entries) {
+                  final skip = d == 0 && (en.key == 'maghrib' || en.key == 'isha' || en.key == 'qiyam' || en.key == 'witr');
+                  if (!skip) {
+                    en.value.fard = true;
+                    en.value.onTime = true;
+                    en.value.sunnahBefore = true;
+                    en.value.sunnahAfter = true;
+                  }
+                }
+                entries.put(key, e);
+              }
+            }
           }
-        }
-        entries.put(key, e);
-      }
-    }
-  }
-DART
+        DART
         python3 - <<'PYEOF'
         from pathlib import Path
         p = Path('lib/main.dart')
