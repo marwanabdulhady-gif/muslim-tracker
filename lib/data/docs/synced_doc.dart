@@ -130,3 +130,6 @@ final authUserIdProvider = StreamProvider<String>((ref) async* {
   if (client == null) return;
   yield* client.auth.onAuthStateChange.map((s) => s.session?.user.id ?? 'guest');
 });
+
+/// [items] with [item] back at [at], or at the end if the list got shorter.
+List<T> putAt<T>(Iterable<T> items, int at, T item) => items.toList()..insert(at.clamp(0, items.length), item);

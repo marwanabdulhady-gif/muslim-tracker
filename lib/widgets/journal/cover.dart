@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../theme/app_palette.dart';
 import '../ui/islamic_pattern.dart';
+import '../ui/motion.dart';
 import 'decor.dart';
 import 'paper.dart';
 import 'sketch.dart';
@@ -155,8 +156,9 @@ class InkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return GestureDetector(
+    return TapScale(
       onTap: loading ? null : onPressed,
+      scale: 0.97,
       child: SketchBorder(
         color: p.ink,
         width: 2,

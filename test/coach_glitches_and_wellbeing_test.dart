@@ -315,12 +315,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   });
 
-  testWidgets('CoachButton settles and does not keep bobbing forever', (tester) async {
-    await tester.pumpWidget(host(const CoachButton()));
+  testWidgets('Coach avatar stays put and does not keep bobbing forever', (tester) async {
+    await tester.pumpWidget(host(const CoachAvatar(size: 48)));
     await tester.pump(const Duration(seconds: 1));
 
-    final settled = tester.getCenter(find.byType(CoachButton));
-    expect(find.text('Coach'), findsOneWidget);
+    final settled = tester.getCenter(find.byType(CoachAvatar));
+    expect(find.byType(CoachAvatar), findsOneWidget);
 
     for (final step in const [
       Duration(milliseconds: 800),
@@ -329,7 +329,7 @@ void main() {
       Duration(milliseconds: 800),
     ]) {
       await tester.pump(step);
-      expect(tester.getCenter(find.byType(CoachButton)), settled);
+      expect(tester.getCenter(find.byType(CoachAvatar)), settled);
     }
     expect(tester.takeException(), isNull);
 

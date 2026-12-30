@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import 'account_deletion.dart';
+import 'photos/photo_store_stub.dart' if (dart.library.io) 'photos/photo_store_io.dart';
+import 'voice/voice_files_stub.dart' if (dart.library.io) 'voice/voice_files_io.dart';
 
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -78,5 +80,7 @@ class AuthService {
     }
     // Last, so nothing still open writes the old data back.
     await wipePhoneData(user.id);
+    await createVoiceFiles().wipe(user.id);
+    await createPhotoStore().wipe(user.id);
   }
 }

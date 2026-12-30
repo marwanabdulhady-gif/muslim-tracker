@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:adhan/adhan.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/cities.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import 'prayer_settings.dart';
 
 enum PrayerState { upcoming, current, passed }
 
@@ -12,10 +16,18 @@ class PrayerSchedule {
   final DateTime day;
   final DateTime fajr, sunrise, dhuhr, asr, maghrib, isha, nextFajr;
 
+  /// When the day is winding down: two hours after Isha, and not past eleven.
+  DateTime get bedtime {
+    final late = isha.add(const Duration(hours: 2)), eleven = DateTime(day.year, day.month, day.day, 23);
+    return late.isBefore(eleven) ? late : (isha.isAfter(eleven) ? isha : eleven);
+  }
+
   PrayerSchedule._(this.day, this.fajr, this.sunrise, this.dhuhr, this.asr, this.maghrib, this.isha, this.nextFajr);
 
-  factory PrayerSchedule.of(City city, DateTime day) {
-    final params = city.method.getParameters()..madhab = Madhab.shafi;
+  /// By the user's saved [rules], so every page, reminder and the widget agree.
+  factory PrayerSchedule.of(City city, DateTime day, {PrayerRules? rules}) {
+    final r = rules ?? PrayerRules.saved();
+    final params = (r.method.method ?? city.method).getParameters()..madhab = r.school.madhab;
     final coords = Coordinates(city.lat, city.lng);
     final d = DateTime(day.year, day.month, day.day);
     final t = PrayerTimes(coords, DateComponents.from(d), params);
@@ -74,19 +86,49 @@ class PrayerSchedule {
   }
 }
 
-/// Ticks every 30 seconds so countdowns and "missed" states stay fresh.
-final nowProvider = StreamProvider<DateTime>((ref) async* {
-  yield DateTime.now();
-  yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
+/// The obligatory prayers of [s] still to come in after [now], without the ones
+/// already in the journal ([logged]: travellers join two).
+List<(String, DateTime)> prayersComingIn(PrayerSchedule s, DateTime now, Set<String> logged) => [
+      for (final k in const ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'])
+        if (!logged.contains(k) && s.timeOf(k)!.isAfter(now)) (k, s.timeOf(k)!),
+    ];
+
+/// Ticks every 30 seconds so countdowns and "missed" states stay fresh. It
+/// stops while the app isn't on the screen, where the floating coach would
+/// otherwise keep it going all day, and has the time right on coming back.
+final nowProvider = StreamProvider<DateTime>((ref) {
+  final out = StreamController<DateTime>();
+  Timer? tick;
+  void go() {
+    out.add(DateTime.now());
+    tick ??= Timer.periodic(const Duration(seconds: 30), (_) => out.add(DateTime.now()));
+  }
+
+  void stop() {
+    tick?.cancel();
+    tick = null;
+  }
+
+  final life = AppLifecycleListener(onHide: stop, onShow: go);
+  ref.onDispose(() {
+    life.dispose();
+    stop();
+    out.close();
+  });
+  go();
+  return out.stream;
 });
 
-DateTime currentTime(WidgetRef ref) => ref.watch(nowProvider).value ?? DateTime.now();
+/// The hour the app goes by, there from the first frame.
+final timeProvider = Provider<DateTime>((ref) => ref.watch(nowProvider).value ?? DateTime.now());
+
+DateTime currentTime(WidgetRef ref) => ref.watch(timeProvider);
 
 /// Schedule for the day currently open in the journal.
 final scheduleProvider = Provider<PrayerSchedule>((ref) {
   final city = ref.watch(cityProvider);
   final day = ref.watch(currentDateProvider);
-  return PrayerSchedule.of(city, day);
+  return PrayerSchedule.of(city, day, rules: ref.watch(prayerRulesProvider));
 });
 
 bool isSameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;

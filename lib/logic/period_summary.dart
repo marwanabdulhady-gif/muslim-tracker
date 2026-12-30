@@ -92,6 +92,7 @@ List<HabitRow> habitRows(UserRole role, {Set<String>? habits}) {
   }
 
   bool on(String h) => habits == null || habits.contains(h);
+  final mine = [...?habits?.where(isHabitKey)];
   return [
     HabitRow('prayers', '🕌', prayers),
     if (on('quran')) HabitRow('quran', '📖', (e) => _b(e.quranRead)),
@@ -106,6 +107,7 @@ List<HabitRow> habitRows(UserRole role, {Set<String>? habits}) {
     if (on('knowledge')) HabitRow('row_knowledge', '📚', (e) => _b(e.knowledgeCompleted)),
     if (on('fitness')) HabitRow('fitness', '🏃', (e) => (e.fitnessDuration / 30).clamp(0.0, 1.0)),
     if (on('water')) HabitRow('water', '💧', water),
+    if (mine.isNotEmpty) HabitRow('myPack', '🌱', (e) => mine.where((h) => e.roleSpecificTasks[h] == true).length / mine.length),
   ];
 }
 
@@ -146,7 +148,6 @@ class PeriodSummary {
 
   int get fardDone => scores.values.fold(0, (a, s) => a + s.fardDone);
   int get fardPossible => elapsedDays * 5;
-  int get hasanat => scores.values.fold(0, (a, s) => a + s.hasanat);
   int get quranPages => entries.values.fold(0, (a, e) => a + e.quranPages);
   int get quranDays => entries.values.where((e) => e.quranRead).length;
   int get azkarDone => entries.values.fold(0, (a, e) => a + (e.azkar['morning'] == true ? 1 : 0) + (e.azkar['evening'] == true ? 1 : 0));
@@ -173,19 +174,8 @@ class PeriodSummary {
     return top <= 0 ? null : best;
   }
 
-  /// Longest run of consecutive days with every fard prayer logged.
-  int get fullPrayerStreak {
-    var run = 0, best = 0;
-    for (final d in days) {
-      if ((scores[d]?.fardDone ?? 0) == 5) {
-        run++;
-        if (run > best) best = run;
-      } else {
-        run = 0;
-      }
-    }
-    return best;
-  }
+  /// Days with every fard prayer logged, in a row or not.
+  int get fullPrayerDays => scores.values.where((s) => s.fardDone == 5).length;
 
   double progressOn(DateTime d) => scores[d]?.progress ?? 0;
 

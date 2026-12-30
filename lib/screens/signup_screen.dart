@@ -7,6 +7,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/auth/google_sign_in_button.dart';
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/ink_text.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -44,7 +45,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('✅'),
+            title: const InkText('✅'),
             content: Text(l10n.get('accountCreated')),
             actions: [
               TextButton(
@@ -110,7 +111,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
+              decoration: InputDecoration(label: InkText('✉ ${l10n.get('email')}')),
               validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterEmail') : null,
             ),
             const SizedBox(height: 8),
@@ -118,7 +119,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               controller: _passwordController,
               obscureText: true,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '🔒 ${l10n.get('password')}'),
+              decoration: InputDecoration(label: InkText('🔒 ${l10n.get('password')}')),
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.get('enterPassword');
                 if (v.length < 6) return l10n.get('passwordShort');
@@ -130,7 +131,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               controller: _confirmPasswordController,
               obscureText: true,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '🔒 ${l10n.get('confirmPassword')}'),
+              decoration: InputDecoration(label: InkText('🔒 ${l10n.get('confirmPassword')}')),
               validator: (v) => v != _passwordController.text ? l10n.get('passwordsDontMatch') : null,
             ),
             const SizedBox(height: 24),

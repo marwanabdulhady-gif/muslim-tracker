@@ -1,17 +1,18 @@
 package com.marwanabdulhady.korrasti
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.os.Process
 import android.provider.Settings
-import android.view.WindowManager
 import java.util.Calendar
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -24,6 +25,8 @@ class MainActivity : FlutterActivity() {
     private val channel = "muslim_leader/sms"
     private val requestCode = 4207
     private var pending: MethodChannel.Result? = null
+    private var sounds: PaperSounds? = null
+    private var voice: Voice? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -48,6 +51,16 @@ class MainActivity : FlutterActivity() {
                     }.start()
                 }
                 else -> result.notImplemented()
+            }
+        }
+        sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The drawings rest sooner while the phone is saving its battery.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/power").setMethodCallHandler { call, result ->
+            if (call.method == "saving") {
+                result.success((getSystemService(POWER_SERVICE) as PowerManager).isPowerSaveMode)
+            } else {
+                result.notImplemented()
             }
         }
         // Keeps the screen on while a model for the offline coach downloads.
@@ -96,6 +109,14 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        sounds?.release()
+        sounds = null
+        voice?.release()
+        voice = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun startOfToday(now: Long): Long {
@@ -207,6 +228,8 @@ class MainActivity : FlutterActivity() {
         if (code == requestCode) {
             pending?.success(results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
             pending = null
+        } else if (code == Voice.PERMISSION_CODE) {
+            voice?.onPermission(results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
         }
     }
 }

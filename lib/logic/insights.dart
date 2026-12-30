@@ -83,7 +83,7 @@ List<Insight> findInsights({
   String? worst;
   var worstMissed = 0;
   for (final k in fardPrayers) {
-    final missed = logged.where((e) => e.prayerStatus[k]?.fard != true).length;
+    final missed = logged.where((e) => e.prayerStatus[k]?.fard != true && !HistoryRepo.rested(e)).length;
     if (missed > worstMissed) {
       worstMissed = missed;
       worst = k;
@@ -94,23 +94,15 @@ List<Insight> findInsights({
         action: prayerRemindersOn ? null : const CoachAction('enable_reminder', 'insActRemindMe', 'prayers'), priority: 5));
   }
 
-  // 2. full prayer streak to celebrate
-  var streak = 0;
-  for (final d in last7) {
-    final e = entries[d];
-    if (e != null && fardPrayers.every((k) => e.prayerStatus[k]?.fard == true)) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-  if (streak >= 3) out.add(Insight('streak', '🔥', 'insPrayerStreak', {'n': streak}, priority: 4));
+  // 2. days with all five to celebrate, in a row or not
+  final whole = last7.where((d) => fardPrayers.every((k) => entries[d]?.prayerStatus[k]?.fard == true)).length;
+  if (whole >= 3) out.add(Insight('streak', '🕌', 'insPrayerStreak', {'n': whole}, priority: 4));
 
   // 3. Quran left for a few days
   var noQuran = 0;
   for (final d in last7) {
     final e = entries[d];
-    if (e != null && !e.quranRead) {
+    if (e != null && !e.quranRead && !HistoryRepo.rested(e)) {
       noQuran++;
     } else {
       break;
