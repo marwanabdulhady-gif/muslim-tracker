@@ -132,6 +132,65 @@ class InkStamp extends StatelessWidget {
   }
 }
 
+/// The ونس wordmark, stamped into the cover like the app's other ink
+/// stamps: the same double pen-drawn ring, with the word carved in —
+/// a dark groove peeking on one side and a pale edge on the other, so
+/// it reads as engraved in the leather rather than printed on it.
+class WanasStamp extends StatelessWidget {
+  final Color color;
+  final double size;
+  final double angle;
+
+  const WanasStamp({
+    super.key,
+    required this.color,
+    this.size = 112,
+    this.angle = -0.1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: angle,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _StampPainter(color, '', context.text.labelSmall!),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(size * 0.18),
+              child: FittedBox(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'ونس',
+                      textAlign: TextAlign.center,
+                      style: context.text.displaySmall?.copyWith(
+                        color: color,
+                        height: 1.15,
+                        shadows: [
+                          Shadow(offset: const Offset(1.5, 2), color: Colors.black.withValues(alpha: 0.38)),
+                          Shadow(offset: const Offset(-1.2, -1.4), color: const Color(0xFFF6E7C8).withValues(alpha: 0.35)),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '☾',
+                      textAlign: TextAlign.center,
+                      style: context.text.titleMedium?.copyWith(color: color.withValues(alpha: 0.85), height: 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _StampPainter extends CustomPainter {
   final Color color;
   final String ring;

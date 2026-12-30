@@ -57,7 +57,7 @@ class JournalCover extends StatelessWidget {
                       children: [
                         if (leading != null) Align(alignment: AlignmentDirectional.centerStart, child: leading!),
                         Center(
-                          child: InkStamp(center: '☾', ring: title, color: p.accent, size: 112, angle: -0.1)
+                          child: WanasStamp(color: p.accent, size: 112, angle: -0.1)
                               .animate()
                               .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
                               .fadeIn(),
