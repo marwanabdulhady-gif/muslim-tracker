@@ -7,8 +7,7 @@ import 'paper.dart';
 import 'sketch.dart';
 
 /// The notebook cover used by sign-in / sign-up: a leather-like cover with
-/// stitching, the ونس illustration taped on like a photo, and a paper
-/// page with the form.
+/// stitching, the ونس illustration on it, and a paper page with the form.
 class JournalCover extends StatelessWidget {
   final String subtitle;
   final Widget form;
@@ -57,35 +56,12 @@ class JournalCover extends StatelessWidget {
                       children: [
                         if (leading != null) Align(alignment: AlignmentDirectional.centerStart, child: leading!),
                         Center(
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Transform.rotate(
-                                angle: -0.015,
-                                child: SketchBorder(
-                                  color: p.ink,
-                                  width: 2,
-                                  seed: 91,
-                                  fill: p.paper,
-                                  child: Image.asset(
-                                    'assets/logo/wanas-blanket.png',
-                                    width: 220,
-                                    height: 220,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                              ),
-                              PositionedDirectional(
-                                top: -10,
-                                start: 24,
-                                child: WashiTape(color: p.tapes[0], angle: -0.12),
-                              ),
-                              PositionedDirectional(
-                                top: -10,
-                                end: 24,
-                                child: WashiTape(color: p.tapes[1], angle: 0.1, pattern: 1),
-                              ),
-                            ],
+                          // The illustration's own background is removed and
+                          // its blanket is coloured like this cover, so the
+                          // family sits straight on the leather.
+                          child: Image.asset(
+                            'assets/logo/wanas-blanket.png',
+                            width: 250,
                           )
                               .animate()
                               .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
