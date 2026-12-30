@@ -1,0 +1,221 @@
+# TEMPORARY (deleted after the screenshots): builds the web version,
+# shoots the Arabic login page, then a demo-data build that lands in
+# the coach's room, and walks a few taps (room, day page, settings).
+name: Preview screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: 'stable'
+        cache: true
+
+    - name: Get dependencies
+      run: flutter pub get
+
+    - name: Run code generation
+      run: flutter pub run build_runner build --delete-conflicting-outputs
+
+    # The owner uses the Arabic UI; a fresh web profile starts in English.
+    - name: First run in Arabic
+      run: |
+        sed -i "s/const Locale('en')/const Locale('ar')/; s/defaultValue: 'en'/defaultValue: 'ar'/" lib/providers/app_providers.dart
+        grep -n "Locale('ar')" lib/providers/app_providers.dart | head -3
+
+    - name: Screenshot script
+      run: |
+        mkdir -p /tmp/shot && cd /tmp/shot
+        npm init -y >/dev/null 2>&1
+        npm install puppeteer-core >/dev/null 2>&1
+        cat > shot.js <<'JS'
+        const puppeteer = require('puppeteer-core');
+        const shotsDir = process.env.SHOTS_DIR;
+        (async () => {
+          const browser = await puppeteer.launch({
+            executablePath: process.env.CHROME_BIN,
+            headless: true,
+            args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                   '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          });
+          const page = await browser.newPage();
+          page.on('console', (m) => console.log('CONSOLE', m.type(), m.text()));
+          page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+          await page.setViewport({ width: 414, height: 896, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+          await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+          try {
+            await page.waitForFunction(() => {
+              const scene = document.querySelector('flt-scene');
+              const canvas = scene && scene.shadowRoot ? scene.shadowRoot.querySelector('canvas') : document.querySelector('canvas');
+              return !!canvas;
+            }, { timeout: 30000 });
+            console.log('canvas found');
+          } catch (e) {
+            console.log('canvas not found, shooting anyway');
+          }
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const shot = async (name) => {
+            await page.screenshot({ path: `${shotsDir}/${name}` });
+            console.log('shot', name);
+          };
+          const tap = async (x, y, waitMs) => {
+            console.log(`tap ${x},${y}`);
+            await page.mouse.click(x, y);
+            await sleep(waitMs);
+          };
+          if (process.env.SHOT_MODE === 'login') {
+            await sleep(10000);
+            await shot('login.png');
+          } else {
+            await sleep(12000);
+            await shot('screen1-settings-top.png');
+            try {
+              for (let i = 1; i <= 18; i++) {
+                await page.mouse.wheel({ deltaY: 650 });
+                await sleep(550);
+                if (i % 3 === 0) await shot(`screen2-settings-scroll${i}.png`);
+              }
+            } catch (e) {
+              console.log('wheel failed', e.message);
+            }
+            await sleep(1500);
+            await shot('screen3-settings-bottom.png');
+            await tap(345, 862, 6000);
+            await shot('screen4-day.png');
+            await tap(252, 540, 7000);
+            await shot('screen5-room.png');
+            await tap(30, 862, 7000);
+            await shot('screen6-coach.png');
+          }
+          await browser.close();
+          console.log('done');
+        })().catch((e) => { console.error('SHOT FAILED', e); process.exit(1); });
+        JS
+        echo "shot.js ready"
+
+    - name: Build web (login build)
+      run: flutter build web --release
+
+    - name: Shoot the login page
+      run: |
+        mkdir -p "$PWD/shots"
+        (cd build/web && python3 -m http.server 8765 >/tmp/http.log 2>&1 & echo $! > /tmp/http.pid)
+        for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+        CHROME=""
+        for bin in google-chrome google-chrome-stable chromium chromium-browser; do
+          if command -v "$bin" >/dev/null 2>&1; then CHROME="$bin"; break; fi
+        done
+        echo "Chrome: $CHROME"
+        echo "chrome=$CHROME at $(command -v "$CHROME")" > screenshot-diag.log
+        set -o pipefail
+        CHROME_BIN="$(command -v "$CHROME")" SHOTS_DIR="$PWD/shots" SHOT_MODE=login node /tmp/shot/shot.js 2>&1 | tee -a screenshot-diag.log
+        ls -lh shots/
+        kill "$(cat /tmp/http.pid)" || true
+
+    # Runner-only: land straight in the room (no account in the CI
+    # browser) with a couple of weeks of demo entries, so the pages
+    # look like a used app rather than a fresh install.
+    - name: Demo data and room first
+      run: |
+        sed -i "s/get('onboarded', defaultValue: false)/get('onboarded', defaultValue: true)/" lib/providers/preferences_provider.dart
+        sed -i "s/return const LoginScreen();/return const HomeShell();/" lib/screens/auth_wrapper.dart
+        grep -n "onboarded" lib/providers/preferences_provider.dart | head -2
+        grep -n "HomeShell" lib/screens/auth_wrapper.dart | head -3
+        sed -i "s/int _index = 0;/int _index = 2;/" lib/screens/home_shell.dart
+        grep -n "_index = " lib/screens/home_shell.dart | head -2
+        cat > /tmp/seed_snippet.dart <<'DART'
+          // SCREENSHOT SEED (runner only, never in the real app)
+          {
+            final now = DateTime.now();
+            final statsBox = Hive.box<GamificationStats>('gamification_stats');
+            if (statsBox.get('user_stats') == null) {
+              statsBox.put('user_stats', GamificationStats(totalXP: 2450, currentStreak: 12, longestStreak: 21, lastActiveDate: now));
+            }
+            Hive.box('settings').put('newsSeen', 1);
+            final entries = Hive.box<DailyEntry>('daily_entries');
+            if (entries.isEmpty) {
+              for (var d = 13; d >= 0; d--) {
+                final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: d));
+                final key = '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+                final e = DailyEntry(
+                  id: key,
+                  quranRead: true, quranPages: 8, quranSurah: 'الكهف', quranJuz: 15,
+                  azkar: {'morning': true, 'evening': d != 0},
+                  knowledgeTask: 'قراءة في كتاب', knowledgeCompleted: true,
+                  fitnessDuration: 30, fitnessActivity: 'مشي',
+                  mainTask: 'المهمة الأساسية', mainTaskCompleted: true,
+                  waterIntake: 6, salawatCount: 100,
+                  reflection: 'الحمد لله على يوم هادي.',
+                );
+                for (final en in e.prayerStatus.entries) {
+                  final skip = d == 0 && (en.key == 'maghrib' || en.key == 'isha' || en.key == 'qiyam' || en.key == 'witr');
+                  if (!skip) {
+                    en.value.fard = true;
+                    en.value.onTime = true;
+                    en.value.sunnahBefore = true;
+                    en.value.sunnahAfter = true;
+                  }
+                }
+                entries.put(key, e);
+              }
+            }
+          }
+        DART
+        python3 - <<'PYEOF'
+        from pathlib import Path
+        p = Path('lib/main.dart')
+        s = p.read_text()
+        seed = Path('/tmp/seed_snippet.dart').read_text()
+        marker = "await Hive.openBox<GamificationStats>('gamification_stats');"
+        assert marker in s, 'seed marker not found'
+        p.write_text(s.replace(marker, marker + '\n' + seed, 1))
+        print('demo seed inserted')
+        PYEOF
+        grep -n "SCREENSHOT SEED" lib/main.dart
+
+    - name: Build web (room build)
+      run: flutter build web --release
+
+    - name: Shoot the room, day page and settings
+      run: |
+        (cd build/web && python3 -m http.server 8765 >/tmp/http.log 2>&1 & echo $! > /tmp/http.pid)
+        for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+        set -o pipefail
+        CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)" SHOTS_DIR="$PWD/shots" SHOT_MODE=full node /tmp/shot/shot.js 2>&1 | tee -a screenshot-diag.log
+        ls -lh shots/
+        kill "$(cat /tmp/http.pid)" || true
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: screenshots
+        path: shots/*.png
+        retention-days: 7
+
+    # The agent sandbox can reach github.com (git) but not the artifact
+    # blob host, so also publish the pictures on a throwaway branch.
+    - name: Publish the screenshots on a temporary branch
+      if: always()
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        PUB=$(mktemp -d)
+        cp shots/*.png "$PUB/" 2>/dev/null || true
+        [ -f screenshot-diag.log ] && cp screenshot-diag.log "$PUB/screenshot-diag.log" || true
+        cd "$PUB"
+        git init -q
+        git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+        git add .
+        git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots (temporary, delete me)"
+        git push -q -f origin "HEAD:refs/heads/login-preview-${{ github.run_id }}"
+        echo "Published login-preview-${{ github.run_id }}"
