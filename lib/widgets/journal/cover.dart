@@ -7,14 +7,14 @@ import 'paper.dart';
 import 'sketch.dart';
 
 /// The notebook cover used by sign-in / sign-up: a leather-like cover with
-/// stitching, an embossed title stamp, and a paper page with the form.
+/// stitching, the ونس illustration taped on like a photo, and a paper
+/// page with the form.
 class JournalCover extends StatelessWidget {
-  final String title;
   final String subtitle;
   final Widget form;
   final Widget? leading;
 
-  const JournalCover({super.key, required this.title, required this.subtitle, required this.form, this.leading});
+  const JournalCover({super.key, required this.subtitle, required this.form, this.leading});
 
   @override
   Widget build(BuildContext context) {
@@ -57,19 +57,41 @@ class JournalCover extends StatelessWidget {
                       children: [
                         if (leading != null) Align(alignment: AlignmentDirectional.centerStart, child: leading!),
                         Center(
-                          child: WanasStamp(color: p.accent, size: 112, angle: -0.1)
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Transform.rotate(
+                                angle: -0.015,
+                                child: SketchBorder(
+                                  color: p.ink,
+                                  width: 2,
+                                  seed: 91,
+                                  fill: p.paper,
+                                  child: Image.asset(
+                                    'assets/logo/wanas-blanket.png',
+                                    width: 220,
+                                    height: 220,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                              PositionedDirectional(
+                                top: -10,
+                                start: 24,
+                                child: WashiTape(color: p.tapes[0], angle: -0.12),
+                              ),
+                              PositionedDirectional(
+                                top: -10,
+                                end: 24,
+                                child: WashiTape(color: p.tapes[1], angle: 0.1, pattern: 1),
+                              ),
+                            ],
+                          )
                               .animate()
                               .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
                               .fadeIn(),
                         ),
-                        const SizedBox(height: 18),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          // «ونس» sits short in Ruqaa next to the taller
-                          // words it replaces, so give it a little more.
-                          style: context.text.displaySmall?.copyWith(color: const Color(0xFFF6E7C8), fontSize: 42, height: 1.15),
-                        ).animate().fadeIn(delay: 200.ms),
+                        const SizedBox(height: 14),
                         Text(
                           subtitle,
                           textAlign: TextAlign.center,

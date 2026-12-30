@@ -93,7 +93,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return JournalCover(
-      title: 'ونس',
       subtitle: l10n.get('signUpSub'),
       leading: IconButton(
         icon: const BackButtonIcon(),

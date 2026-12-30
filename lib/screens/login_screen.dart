@@ -82,7 +82,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return JournalCover(
-      title: 'ونس',
       subtitle: l10n.get('signInSub'),
       form: Form(
         key: _formKey,

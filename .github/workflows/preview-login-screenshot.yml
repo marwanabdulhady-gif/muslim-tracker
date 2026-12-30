@@ -1,0 +1,123 @@
+# TEMPORARY (run by hand, deleted after the screenshot): builds the web
+# version, opens the login page in headless Chrome at phone size, and
+# uploads the picture so it can be shown to the owner before any APK.
+name: Preview login screenshot
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: 'stable'
+        cache: true
+
+    - name: Get dependencies
+      run: flutter pub get
+
+    - name: Run code generation
+      run: flutter pub run build_runner build --delete-conflicting-outputs
+
+    # Analyze/test run in the PR's Build Android APK workflow on this
+    # same commit; the screenshot job only needs the web build.
+    # The screenshot should show the Arabic login page, which is what the
+    # owner uses; a fresh web profile would otherwise start in English.
+    # Runner-only tweak: points the first-run default locale at Arabic.
+    - name: First run in Arabic
+      run: |
+        sed -i "s/const Locale('en')/const Locale('ar')/; s/defaultValue: 'en'/defaultValue: 'ar'/" lib/providers/app_providers.dart
+        grep -n "Locale('ar')" lib/providers/app_providers.dart | head -3
+
+    - name: Build web
+      run: flutter build web --release
+
+    - name: Screenshot the login page
+      run: |
+        (cd build/web && python3 -m http.server 8765 >/tmp/http.log 2>&1 & echo $! > /tmp/http.pid)
+        for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+        CHROME=""
+        for bin in google-chrome google-chrome-stable chromium chromium-browser; do
+          if command -v "$bin" >/dev/null 2>&1; then CHROME="$bin"; break; fi
+        done
+        echo "Chrome: $CHROME"
+        # Plain --screenshot fires before Flutter's canvas has painted
+        # (blank page), so drive Chrome properly: wait for the canvas,
+        # give the entrance animations time to finish, then shoot.
+        mkdir -p /tmp/shot && cd /tmp/shot
+        npm init -y >/dev/null 2>&1
+        npm install puppeteer-core >/dev/null 2>&1
+        cat > shot.js <<'JS'
+        const puppeteer = require('puppeteer-core');
+        (async () => {
+          const browser = await puppeteer.launch({
+            executablePath: process.env.CHROME_BIN,
+            headless: true,
+            args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                   '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          });
+          const page = await browser.newPage();
+          page.on('console', (m) => console.log('CONSOLE', m.type(), m.text()));
+          page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+          await page.setViewport({ width: 414, height: 896, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+          // Not networkidle2: Supabase keeps sockets open, so that never
+          // settles. The canvas lives in the flt-scene shadow root.
+          await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+          try {
+            await page.waitForFunction(() => {
+              const scene = document.querySelector('flt-scene');
+              const canvas = scene && scene.shadowRoot ? scene.shadowRoot.querySelector('canvas') : document.querySelector('canvas');
+              return !!canvas;
+            }, { timeout: 30000 });
+            console.log('canvas found');
+          } catch (e) {
+            console.log('canvas not found, shooting anyway');
+          }
+          await new Promise((r) => setTimeout(r, 10000));
+          await page.screenshot({ path: process.env.SHOT_PATH });
+          await browser.close();
+          console.log('screenshot done');
+        })().catch((e) => { console.error('SHOT FAILED', e); process.exit(1); });
+        JS
+        cd "$GITHUB_WORKSPACE"
+        echo "chrome=$CHROME at $(command -v "$CHROME")" > screenshot-diag.log
+        # tee'd so the publish step below can ship the log even on failure
+        # (the sandbox cannot read Actions logs directly).
+        set -o pipefail
+        CHROME_BIN="$(command -v "$CHROME")" SHOT_PATH="$PWD/login.png" node /tmp/shot/shot.js 2>&1 | tee -a screenshot-diag.log
+        ls -lh login.png
+        kill "$(cat /tmp/http.pid)" || true
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: login-screenshot
+        path: login.png
+        retention-days: 7
+
+    # The agent sandbox can reach github.com (git) but not the artifact
+    # blob host, so also publish the picture on a throwaway branch that
+    # gets fetched and deleted right after viewing.
+    - name: Publish the screenshot on a temporary branch
+      if: always()
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        PUB=$(mktemp -d)
+        [ -f login.png ] && cp login.png "$PUB/login.png" || true
+        [ -f screenshot-diag.log ] && cp screenshot-diag.log "$PUB/screenshot-diag.log" || true
+        cd "$PUB"
+        git init -q
+        git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+        git add .
+        git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Login page screenshot (temporary, delete me)"
+        git push -q -f origin "HEAD:refs/heads/login-preview-${{ github.run_id }}"
+        echo "Published login-preview-${{ github.run_id }}"
