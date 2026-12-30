@@ -53,10 +53,35 @@ jobs:
           if command -v "$bin" >/dev/null 2>&1; then CHROME="$bin"; break; fi
         done
         echo "Chrome: $CHROME"
-        "$CHROME" --headless --no-sandbox --disable-gpu --hide-scrollbars \
-          --window-size=414,896 --force-device-scale-factor=2 \
-          --virtual-time-budget=30000 \
-          --screenshot="$PWD/login.png" http://127.0.0.1:8765/
+        # Plain --screenshot fires before Flutter's canvas has painted
+        # (blank page), so drive Chrome properly: wait for the canvas,
+        # give the entrance animations time to finish, then shoot.
+        mkdir -p /tmp/shot && cd /tmp/shot
+        npm init -y >/dev/null 2>&1
+        npm install puppeteer-core >/dev/null 2>&1
+        cat > shot.js <<'JS'
+        const puppeteer = require('puppeteer-core');
+        (async () => {
+          const browser = await puppeteer.launch({
+            executablePath: process.env.CHROME_BIN,
+            headless: true,
+            args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                   '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          });
+          const page = await browser.newPage();
+          page.on('console', (m) => console.log('CONSOLE', m.type(), m.text()));
+          page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+          await page.setViewport({ width: 414, height: 896, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+          await page.goto('http://127.0.0.1:8765/', { waitUntil: 'networkidle2', timeout: 120000 });
+          await page.waitForSelector('canvas', { timeout: 60000 });
+          await new Promise((r) => setTimeout(r, 8000));
+          await page.screenshot({ path: process.env.SHOT_PATH });
+          await browser.close();
+          console.log('screenshot done');
+        })().catch((e) => { console.error('SHOT FAILED', e); process.exit(1); });
+        JS
+        cd "$GITHUB_WORKSPACE"
+        CHROME_BIN="$(command -v "$CHROME")" SHOT_PATH="$PWD/login.png" node /tmp/shot/shot.js
         ls -lh login.png
         kill "$(cat /tmp/http.pid)" || true
 
