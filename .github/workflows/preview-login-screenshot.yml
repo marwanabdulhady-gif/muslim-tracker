@@ -80,23 +80,36 @@ jobs:
           } else {
             await sleep(12000);
             await shot('screen1-settings-top.png');
+            await page.mouse.move(207, 450);
             try {
-              for (let i = 1; i <= 18; i++) {
+              for (let i = 1; i <= 30; i++) {
                 await page.mouse.wheel({ deltaY: 650 });
-                await sleep(550);
+                await sleep(450);
                 if (i % 3 === 0) await shot(`screen2-settings-scroll${i}.png`);
               }
             } catch (e) {
               console.log('wheel failed', e.message);
             }
-            await sleep(1500);
-            await shot('screen3-settings-bottom.png');
-            await tap(345, 862, 6000);
-            await shot('screen4-day.png');
+            const drag = async () => {
+              await page.mouse.move(207, 760);
+              await page.mouse.down();
+              for (let k = 1; k <= 12; k++) {
+                await page.mouse.move(207, 760 - k * 45);
+                await sleep(90);
+              }
+              await page.mouse.up();
+              await sleep(900);
+            };
+            await drag();
+            await shot('screen3-after-drag1.png');
+            await drag();
+            await shot('screen4-after-drag2.png');
+            await tap(345, 858, 6000);
+            await shot('screen5-day.png');
             await tap(252, 540, 7000);
-            await shot('screen5-room.png');
+            await shot('screen6-room.png');
             await tap(30, 862, 7000);
-            await shot('screen6-coach.png');
+            await shot('screen7-coach.png');
           }
           await browser.close();
           console.log('done');
