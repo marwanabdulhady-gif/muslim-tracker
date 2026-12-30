@@ -25,7 +25,9 @@ import '../../models/user_role.dart';
 import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../logic/screen_time.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/screen_time_provider.dart';
 import '../../providers/theme_mode_provider.dart';
 import '../../providers/voice_provider.dart';
 import '../../screens/section_screen.dart';
@@ -182,7 +184,11 @@ CoachMood moodForStep(String id, CoachTone tone) => switch (tone) {
 List<Insight> currentInsights(WidgetRef ref) {
   final role = ref.watch(userRoleProvider);
   final prefs = ref.watch(remindersProvider);
+  final screenPrefs = ref.watch(screenTimePrefsProvider);
+  final screenSnap = screenPrefs.enabled ? ref.watch(usageStatsProvider) : null;
+  final arabic = ref.watch(localeProvider).languageCode == 'ar';
   ref.watch(dailyEntryProvider);
+  String screenText(Duration d) => formatScreenDuration(d, arabic: arabic);
   return findInsights(
     history: HistoryRepo.forRole(role),
     now: DateTime.now(),
@@ -190,6 +196,11 @@ List<Insight> currentInsights(WidgetRef ref) {
     relatives: ref.watch(relativesProvider),
     waterRemindersOn: prefs.water,
     prayerRemindersOn: prefs.prayers,
+    screenTime: screenSnap,
+    screenTimeLimitMinutes: screenPrefs.limitMinutes,
+    screenTimeText: screenSnap == null ? null : screenText(screenSnap.total),
+    screenLimitText: screenText(Duration(minutes: screenPrefs.limitMinutes)),
+    screenTopText: screenSnap?.topApp == null ? null : screenText(screenSnap!.topApp!.foreground),
   );
 }
 
@@ -203,6 +214,8 @@ Map<String, dynamic> currentCoachContext(WidgetRef ref) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     insights: currentInsights(ref),
+    screenTime: ref.read(screenTimePrefsProvider).enabled ? ref.read(usageStatsProvider) : null,
+    screenTimeLimitMinutes: ref.read(screenTimePrefsProvider).limitMinutes,
   );
 }
 
@@ -217,6 +230,8 @@ CoachData currentCoachData(WidgetRef ref, AppLocalizations l10n) {
     habits: role == UserRole.child ? null : ref.read(habitsProvider),
     heart: ref.read(heartProvider),
     relatives: ref.read(relativesProvider),
+    screenTime: ref.read(screenTimePrefsProvider).enabled ? ref.read(usageStatsProvider) : null,
+    screenTimeLimitMinutes: ref.read(screenTimePrefsProvider).limitMinutes,
     dialect: DialectProfile.of(ref.read(coachDialectProvider)),
   );
 }
@@ -506,6 +521,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     _voice; // needed in dispose, when ref no longer works
     _toLog = widget.log;
     _logMode = widget.initialLogMode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(usageStatsProvider.notifier).refresh());
+    });
     if (localModelsSupported) {
       _local = ref.read(localCoachProvider.notifier);
       WidgetsBinding.instance.addPostFrameCallback((_) => _local?.open());

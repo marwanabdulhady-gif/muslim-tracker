@@ -1,0 +1,44 @@
+# TEMPORARY diagnostic (deleted after use): runs build_runner and posts
+# the tail to PR #45 as a comment, because Actions job logs are not
+# reachable from the agent sandbox.
+name: Temp codegen diag
+
+on:
+  push:
+    branches: [arena/c40ed9e8-muslim-tracker]
+    paths: [".github/workflows/temp-codegen-diag.yml"]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: 'stable'
+        cache: true
+
+    - name: Get dependencies
+      run: flutter pub get
+
+    - name: Run code generation
+      id: codegen
+      continue-on-error: true
+      run: |
+        flutter pub run build_runner build --delete-conflicting-outputs > codegen.log 2>&1
+        echo "BUILD_RUNNER_EXIT=$?" >> codegen.log
+        tail -50 codegen.log
+
+    - name: Post result to PR 45
+      if: always()
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        { echo "### Temp codegen diag (outcome ${{ steps.codegen.outcome }})"; echo '```'; tail -80 codegen.log 2>/dev/null || echo "(no log)"; echo '```'; } > comment.md
+        gh api repos/${{ github.repository }}/issues/45/comments -F body=@comment.md
