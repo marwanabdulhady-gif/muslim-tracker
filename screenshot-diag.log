@@ -1,0 +1,12 @@
+chrome=google-chrome at /usr/bin/google-chrome
+CONSOLE debug Injecting <script> tag. Using callback.
+CONSOLE log Got object store box in database daily_entries.
+CONSOLE log Got object store box in database settings.
+CONSOLE log Got object store box in database user_docs.
+CONSOLE log Got object store box in database gamification_stats.
+CONSOLE warn [.WebGL-0x192c01da1a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x192c01da1a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x192c01da1a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+CONSOLE warn [.WebGL-0x192c01da1a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+canvas not found, shooting anyway
+screenshot done
