@@ -28,11 +28,8 @@ jobs:
     - name: Run code generation
       run: flutter pub run build_runner build --delete-conflicting-outputs
 
-    - name: Analyze and test (same gate as a release)
-      run: |
-        flutter analyze --no-fatal-infos
-        flutter test
-
+    # Analyze/test run in the PR's Build Android APK workflow on this
+    # same commit; the screenshot job only needs the web build.
     # The screenshot should show the Arabic login page, which is what the
     # owner uses; a fresh web profile would otherwise start in English.
     # Runner-only tweak: points the first-run default locale at Arabic.
@@ -72,16 +69,31 @@ jobs:
           page.on('console', (m) => console.log('CONSOLE', m.type(), m.text()));
           page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
           await page.setViewport({ width: 414, height: 896, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-          await page.goto('http://127.0.0.1:8765/', { waitUntil: 'networkidle2', timeout: 120000 });
-          await page.waitForSelector('canvas', { timeout: 60000 });
-          await new Promise((r) => setTimeout(r, 8000));
+          // Not networkidle2: Supabase keeps sockets open, so that never
+          // settles. The canvas lives in the flt-scene shadow root.
+          await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+          try {
+            await page.waitForFunction(() => {
+              const scene = document.querySelector('flt-scene');
+              const canvas = scene && scene.shadowRoot ? scene.shadowRoot.querySelector('canvas') : document.querySelector('canvas');
+              return !!canvas;
+            }, { timeout: 30000 });
+            console.log('canvas found');
+          } catch (e) {
+            console.log('canvas not found, shooting anyway');
+          }
+          await new Promise((r) => setTimeout(r, 10000));
           await page.screenshot({ path: process.env.SHOT_PATH });
           await browser.close();
           console.log('screenshot done');
         })().catch((e) => { console.error('SHOT FAILED', e); process.exit(1); });
         JS
         cd "$GITHUB_WORKSPACE"
-        CHROME_BIN="$(command -v "$CHROME")" SHOT_PATH="$PWD/login.png" node /tmp/shot/shot.js
+        echo "chrome=$CHROME at $(command -v "$CHROME")" > screenshot-diag.log
+        # tee'd so the publish step below can ship the log even on failure
+        # (the sandbox cannot read Actions logs directly).
+        set -o pipefail
+        CHROME_BIN="$(command -v "$CHROME")" SHOT_PATH="$PWD/login.png" node /tmp/shot/shot.js 2>&1 | tee -a screenshot-diag.log
         ls -lh login.png
         kill "$(cat /tmp/http.pid)" || true
 
@@ -95,15 +107,17 @@ jobs:
     # blob host, so also publish the picture on a throwaway branch that
     # gets fetched and deleted right after viewing.
     - name: Publish the screenshot on a temporary branch
+      if: always()
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         PUB=$(mktemp -d)
-        cp login.png "$PUB/login.png"
+        [ -f login.png ] && cp login.png "$PUB/login.png" || true
+        [ -f screenshot-diag.log ] && cp screenshot-diag.log "$PUB/screenshot-diag.log" || true
         cd "$PUB"
         git init -q
         git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-        git add login.png
+        git add .
         git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Login page screenshot (temporary, delete me)"
         git push -q -f origin "HEAD:refs/heads/login-preview-${{ github.run_id }}"
         echo "Published login-preview-${{ github.run_id }}"
