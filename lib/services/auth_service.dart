@@ -1,6 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'account_deletion.dart';
+
+/// Android hands the completed OAuth sign-in back to this app link.
+///
+/// This exact URL must be listed in Supabase Auth's Redirect URLs as well as
+/// being handled by AndroidManifest.xml.
+const googleSignInRedirectUrl = 'com.marwanabdulhady.korrasti://login-callback/';
 
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -25,6 +32,21 @@ class AuthService {
     return await _client.auth.signInWithPassword(
       email: email,
       password: password,
+    );
+  }
+
+  /// Starts Supabase's Google OAuth flow in the browser.
+  ///
+  /// Supabase Flutter receives the Android app link after the browser has
+  /// finished. The auth-state stream then moves [AuthWrapper] into the app.
+  /// Other platforms use the redirect configured by Supabase for that platform.
+  Future<bool> signInWithGoogle() {
+    final redirectTo = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? googleSignInRedirectUrl
+        : null;
+    return _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: redirectTo,
     );
   }
 

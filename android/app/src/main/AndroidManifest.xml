@@ -39,6 +39,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Supabase returns here after Google has completed OAuth in the browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="com.marwanabdulhady.korrasti"
+                    android:host="login-callback"/>
+            </intent-filter>
         </activity>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">
