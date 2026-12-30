@@ -103,7 +103,11 @@ void main() {
           if (usageFactory != null)
             usageStatsProvider.overrideWith((ref) => usageFactory(ref))
           else if (screenTime != null)
-            usageStatsProvider.overrideWith((ref) => _FakeUsageNotifier(ref, screenTime)),
+            usageStatsProvider.overrideWith((ref) {
+              final notifier = _FakeUsageNotifier(ref, screenTime);
+              notifier.state = screenTime;
+              return notifier;
+            }),
         ],
         child: MaterialApp(
           theme: AppThemes.getTheme(role, lang: 'en'),
@@ -262,6 +266,9 @@ void main() {
   });
 
   testWidgets('Screen time card shows today total, warning, top apps and limit', (tester) async {
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(host(
       const SingleChildScrollView(child: ScreenTimeCard()),
       screenTime: _readySnapshot(),
@@ -280,17 +287,19 @@ void main() {
   });
 
   testWidgets('Screen time card denied state opens Android usage settings', (tester) async {
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
     late _FakeUsageNotifier fake;
+    final denied = ScreenTimeSnapshot(
+      status: ScreenTimeStatus.denied,
+      checkedAt: DateTime(2026, 12, 30, 10, 30),
+    );
     await tester.pumpWidget(host(
       const SingleChildScrollView(child: ScreenTimeCard()),
       usageFactory: (ref) {
-        fake = _FakeUsageNotifier(
-          ref,
-          ScreenTimeSnapshot(
-            status: ScreenTimeStatus.denied,
-            checkedAt: DateTime(2026, 12, 30, 10, 30),
-          ),
-        );
+        fake = _FakeUsageNotifier(ref, denied);
+        fake.state = denied;
         return fake;
       },
     ));
@@ -359,6 +368,7 @@ void main() {
 
   testWidgets('nudge bubble auto-dismisses without a tap', (tester) async {
     await tester.pumpWidget(overlayHost());
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('show_first'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('First title'), findsOneWidget);
@@ -370,6 +380,7 @@ void main() {
 
   testWidgets('only one nudge bubble is on screen at a time', (tester) async {
     await tester.pumpWidget(overlayHost());
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('show_first'));
     await tester.pump(const Duration(milliseconds: 150));
     await tester.tap(find.text('show_second'));
@@ -385,6 +396,7 @@ void main() {
 
   testWidgets('tapping a nudge bubble twice dismisses once without throwing', (tester) async {
     await tester.pumpWidget(overlayHost());
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('show_first'));
     await tester.pump(const Duration(milliseconds: 600));
 
@@ -401,6 +413,7 @@ void main() {
 
   testWidgets('repeated celebrations replace each other and always finish', (tester) async {
     await tester.pumpWidget(overlayHost());
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('burst'));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('burst'));
