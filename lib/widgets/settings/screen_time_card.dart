@@ -116,17 +116,14 @@ class _ScreenTimeCardState extends ConsumerState<ScreenTimeCard> with WidgetsBin
               ),
             ),
           ] else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(fmt(snap.total), style: context.text.displaySmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-                const SizedBox(width: 10),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    '${l10n.get('screenTimeToday')} · ${l10n.fmt('screenTimeLimit', {'t': fmt(limit)})}',
-                    style: context.text.titleMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w700),
-                  ),
+                const SizedBox(height: 2),
+                Text(
+                  '${l10n.get('screenTimeToday')} · ${l10n.fmt('screenTimeLimit', {'t': fmt(limit)})}',
+                  style: context.text.titleMedium?.copyWith(color: p.muted, fontWeight: FontWeight.w700),
                 ),
               ],
             ),

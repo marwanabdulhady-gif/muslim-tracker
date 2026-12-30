@@ -403,7 +403,7 @@ void main() {
     await tester.tap(find.text('First title'));
     await tester.pump(const Duration(milliseconds: 100));
     if (find.text('First title').evaluate().isNotEmpty) {
-      await tester.tap(find.text('First title'));
+      await tester.tap(find.text('First title'), warnIfMissed: false);
     }
     await tester.pump(const Duration(seconds: 1));
 
