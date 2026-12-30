@@ -139,6 +139,7 @@ jobs:
             if (statsBox.get('user_stats') == null) {
               statsBox.put('user_stats', GamificationStats(totalXP: 2450, currentStreak: 12, longestStreak: 21, lastActiveDate: now));
             }
+            Hive.box('settings').put('newsSeen', 1);
             final entries = Hive.box<DailyEntry>('daily_entries');
             if (entries.isEmpty) {
               for (var d = 13; d >= 0; d--) {
