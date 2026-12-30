@@ -1009,10 +1009,3 @@ class AiSettingsCard extends ConsumerWidget {
     );
   }
 }
-t: 1.4)),
-          ],
-        ),
-      ),
-    );
-  }
-}
