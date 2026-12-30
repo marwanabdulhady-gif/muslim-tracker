@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import '../../theme/app_palette.dart';
 import '../journal/sketch.dart';
 
-/// The white "sign in with Google" button used on the sign-in and sign-up
-/// pages. Drawn with the same sketched border as [InkButton] so it sits
-/// comfortably on the journal page, but kept white with Google's
-/// multicoloured «G» so it reads as Google at a glance.
+/// The "sign in with Google" button used on the sign-in and sign-up
+/// pages.
+///
+/// It belongs to the notebook, not to a browser toolbar: the same
+/// hand-sketched outline as [InkButton], filled with page paper instead
+/// of stark white, with Google's multicoloured «G» held in a small
+/// pen-drawn circle like a sticker on the page.
 class GoogleSignInButton extends StatelessWidget {
   final String label;
   final bool loading;
@@ -30,9 +33,9 @@ class GoogleSignInButton extends StatelessWidget {
         child: SketchBorder(
           color: p.ink,
           width: 2,
-          seed: 87,
-          fill: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          seed: 88,
+          fill: p.paper,
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Center(
             child: loading
                 ? SizedBox(
@@ -43,9 +46,9 @@ class GoogleSignInButton extends StatelessWidget {
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const GoogleGLogo(size: 22),
+                      _GoogleBadge(fill: p.card, ink: p.ink),
                       const SizedBox(width: 10),
-                      Text(label, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF1F1F1F), height: 1.1)),
+                      Text(label, style: context.text.headlineSmall?.copyWith(color: p.ink, height: 1.1)),
                     ],
                   ),
           ),
@@ -53,6 +56,43 @@ class GoogleSignInButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Google's «G» inside a small pen-drawn circle, so the mark sits on the
+/// page like the app's other doodles instead of floating as a web asset.
+class _GoogleBadge extends StatelessWidget {
+  final Color fill;
+  final Color ink;
+
+  const _GoogleBadge({required this.fill, required this.ink});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: 32,
+      child: CustomPaint(
+        painter: _GoogleBadgePainter(fill, ink),
+        child: const Center(child: GoogleGLogo(size: 18)),
+      ),
+    );
+  }
+}
+
+class _GoogleBadgePainter extends CustomPainter {
+  final Color fill;
+  final Color ink;
+
+  const _GoogleBadgePainter(this.fill, this.ink);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final circle = Sketch.circle(size.center(Offset.zero), size.width / 2 - 2, 7);
+    canvas.drawPath(circle, Paint()..color = fill);
+    canvas.drawPath(circle, Sketch.pen(ink, width: 1.6));
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleBadgePainter oldDelegate) => oldDelegate.fill != fill || oldDelegate.ink != ink;
 }
 
 /// «or» between the email form and the Google button: a faded line, the
