@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/supabase_config.dart';
 import 'account_deletion.dart';
 
 class AuthService {
@@ -25,6 +27,24 @@ class AuthService {
     return await _client.auth.signInWithPassword(
       email: email,
       password: password,
+    );
+  }
+
+  /// Opens Google's sign-in in the browser and comes back to the app.
+  ///
+  /// The Google provider is switched on in the Supabase dashboard
+  /// (Authentication → Providers → Google) with the web client; this only
+  /// needs the app's deep link back, which is in the dashboard's redirect
+  /// allow list and in the Android manifest. On the web the browser
+  /// returns to this origin instead.
+  ///
+  /// Returns whether the browser was opened. On success the session
+  /// arrives through [authStateChanges] once the browser returns.
+  Future<bool> signInWithGoogle() async {
+    return _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? Uri.base.origin : SupabaseConfig.authRedirectUrl,
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
 

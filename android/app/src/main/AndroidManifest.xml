@@ -39,6 +39,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Google sign-in returns here from the browser; the scheme and
+                 host must match SupabaseConfig.authRedirectUrl and the
+                 redirect allow list in the Supabase dashboard. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="com.marwanabdulhady.korrasti" android:host="login-callback"/>
+            </intent-filter>
         </activity>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">
