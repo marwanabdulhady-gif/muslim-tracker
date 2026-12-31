@@ -16,10 +16,16 @@
     7) حضور معرّفات الحلقات في `05` وفي الموسوعة الجامعة
     8) بنية جداول Markdown
     9) سلامة المراجع الداخلية بين الملفات
-   10) **فحص التقاطس: ISBN لا يُنسب إلى كتابين مختلفين**
-   11) **فحص التقاطس: رقم المقطع لا يتكرّر بعنوانين مختلفين**
-   12) **مطابقة رقم الصفحات بين السجل الآلي وملفات 01/02/03**
-   13) عدم وجود ادعاء مرفوض بلا وسم حذف · ووجود سبب لكل ⚪
+    10) **فحص التقاطس: ISBN لا يُنسب إلى كتابين مختلفين**
+    11) **فحص التقاطس: رقم المقطع لا يتكرّر بعنوانين مختلفين**
+    12) **مطابقة رقم الصفحات بين السجل الآلي وملفات 01/02/03**
+    13) عدم وجود ادعاء مرفوض بلا وسم حذف · ووجود سبب لكل ⚪
+    14) **بنية ملف الجرد الشامل** (`11`): أعمدة · حكم · Sprint · حالة · سند · ترقيم متصل
+    15) **اتساق أرقام الجرد** مع صفوفه الفعلية
+    16) **القائمة السوداء على نصوص التطبيق** (ar + en) — مع استثناء الصيغة المعتمدة
+    17) **R14**: كل ذكر لـ«66 يومًا» يحمل صيغة الوسيط كاملة
+    18) **R16**: كل نصّ من الحلقة 2 يحمل وسم «من حلقة هندسية»
+    19) **قواعد UX الملزمة** غير مخروضة في نصوص التطبيق
 
 خروج الرمز: 0 إذا لم يكن هناك إخفاق · 1 غير ذلك.
 """
@@ -50,6 +56,7 @@ MD_FILES = [
     '08-موجة-البحث-العميق-تقرير-التوثيق.md',
     '09-موجة-البحث-العميق-الثانية-تقرير-التوثيق.md',
     '10-موجة-البحث-العميق-الثالثة-تقرير-التوثيق.md',
+    '11-جرد-أفكار-UX-الشامل.md',
     'Kurasati Master 45 Episodes All Sources Compendium.md',
     'Kurasati Master Ux Books Research Spec.md',
 ]
@@ -132,6 +139,24 @@ def strip_code(line: str) -> str:
     line = re.sub(r'\[[^\]]*\]\([^)]*\)', '', line)
     line = re.sub(r'\b\d\d-[^\s|]+\.md\b', '', line)
     return line
+
+
+def norm_app(t: str) -> str:
+    """تطبيع قوي لنصوص التطبيق العربية/الإنجليزية.
+
+    يزيل التشكيل، ويوحّد الأرقام الهندية، ويوحّد الهمزات والتاء المربوطة
+    والياء، ويُسقط الألف النهائي — حتى تُطابَق «66 يومًا» على «66 يوم».
+    """
+    t = unicodedata.normalize('NFKC', t)
+    t = re.sub(r'[ً-ْٰـ]', '', t)
+    for a, b in zip('٠١٢٣٤٥٦٧٨٩', '0123456789'):
+        t = t.replace(a, b)
+    t = t.replace('ة', 'ه').replace('ى', 'ي')
+    t = t.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    t = t.replace('ٱ', 'ا')
+    t = re.sub(r'[^0-9A-Za-z؀-ۿ\s]', ' ', t)
+    words = [w.rstrip('ا') for w in t.split()]
+    return ' ' + ' '.join(words).lower() + ' '
 
 
 def main() -> int:
@@ -220,11 +245,38 @@ def main() -> int:
     R.expect(not glue, 'صفر التصاق عربي–لاتيني', 'التصاقات: %s' % glue[:6])
 
     # ── 7) جدول التصحيحات ──
+    # صفّ جدول التصحيحات معرَّف **بسياق جدوله**: ترويسة الجدول هي
+    # «الادعاء في الملفات السابقة»؛ أو صفٌّ رباعيّ بلا ترويسة (APPENDIX).
+    # ⇒ جداول `00` الأخرى (فهرس الملفات · فحوص الأداة) لها ترويسة مختلفة
+    #    فلا تُحسب، ولو حملت أرقامًا في العمود الأول.
     idx = read(paths['00-الفهرس-والمنهجية.md'])
-    nums = [int(x) for x in re.findall(r'^\|\s*(\d+)\s*\|', idx, re.M)]
+    led_lines = idx.split('\n')
+    nums: list[int] = []
+    cur_hdr: str | None = None
+    for i, line in enumerate(led_lines):
+        if not line.strip():
+            continue
+        if not line.lstrip().startswith('|'):
+            cur_hdr = None                       # خارج أي جدول
+            continue
+        nxt = led_lines[i + 1].strip() if i + 1 < len(led_lines) else ''
+        if nxt.startswith('|') and set(nxt.replace('|', '').replace(' ', '')) <= set('-:'):
+            cells = [c.strip() for c in line.strip('|').split('|')]
+            cur_hdr = cells
+            continue
+        m = re.match(r'^\|\s*(\d+)\s*\|', line)
+        if not m:
+            continue
+        if cur_hdr is not None:
+            if any(c.strip() == 'الادعاء في الملفات السابقة' for c in cur_hdr):
+                nums.append(int(m.group(1)))
+            continue
+        if len(line.strip().strip('|').split('|')) >= 4:
+            nums.append(int(m.group(1)))         # صفّ ملحق بلا ترويسة
     R.expect(nums == list(range(1, LEDGER_LAST + 1)),
              'جدول التصحيحات متصل 1..%d (%d صفًّا)' % (LEDGER_LAST, len(nums)),
-             'جدول التصحيحات غير متصل (آخر رقم %d)' % (max(nums) if nums else 0))
+             'جدول التصحيحات غير متصل (عدد الصفوف %d · الأرقام %s)'
+             % (len(nums), (nums[:6] + ['…'] + nums[-4:]) if nums else []))
 
     # ── 8) حضور الحلقات ──
     for f in ('05-الحلقات-45-حلقة-بحلقة.md', 'Kurasati Master 45 Episodes All Sources Compendium.md'):
@@ -400,6 +452,177 @@ def main() -> int:
             bare.append((f, i, line.strip()[:90]))
     R.expect(not unmarked, 'صفر ادعاء مرفوض بلا وسم حذف', 'ادعاءات بلا وسم: %s' % unmarked[:6])
     R.expect(not bare, 'صفر ⚪ بلا سبب مكتوب', '⚪ بلا سبب: %s' % bare[:6])
+
+    # ── 15) بنية ملف الجرد الشامل ──
+    inv_f = '11-جرد-أفكار-UX-الشامل.md'
+    inv = read(paths[inv_f])
+    inv_rows: list[tuple[str, list[str]]] = []
+    for line in inv.split('\n'):
+        m = re.match(r'^\|\s*(\d+\.\d+)\s*\|(.*)$', line)
+        if m:
+            inv_rows.append((m.group(1), [c.strip() for c in line.strip('|').split('|')]))
+    idea_rows = [(n, c) for n, c in inv_rows if len(c) >= 8]
+    R.expect(len(idea_rows) >= 250,
+             'ملف الجرد يحوي %d صفّ فكرة' % len(idea_rows),
+             'ملف الجرد قصير (%d صفًّا)' % len(idea_rows))
+
+    bad_cols = [(n, len(c)) for n, c in idea_rows if len(c) != 8]
+    R.expect(not bad_cols, 'كل صفوف الجرد بثمانية أعمدة',
+             'صفوف الجرد بأعمدة ناقصة: %s' % bad_cols[:6])
+
+    ok_verdict = {'✅', '🟡', '❌'}
+    ok_sprint = {'S1', 'S2', 'S3', 'S4', '⇄'}
+    bad_verdict = [(n, c[4]) for n, c in idea_rows if c[4] not in ok_verdict]
+    # بند مرفوض (❌) لا أولوية تنفيذ له ⇒ «—» مقبولة له فقط
+    bad_sprint = [(n, c[6]) for n, c in idea_rows
+                  if c[6] not in ok_sprint and not (c[6] == '—' and c[4] == '❌')]
+    bad_state = [(n, c[7]) for n, c in idea_rows
+                 if not any(c[7].replace('*', '').startswith(p) for p in
+                            ('منجزة', 'جزئية', 'مقترحة', 'مطبَّقة'))]
+    R.expect(not bad_verdict, 'كل صفوف الجرد تحمل حكمًا في {✅,🟡,❌}',
+             'أحكام غير معروفة: %s' % bad_verdict[:6])
+    R.expect(not bad_sprint, 'كل صفوف الجرد تحمل Sprint في {S1,S2,S3,S4,⇄}',
+             'Sprint غير معروف: %s' % bad_sprint[:6])
+    R.expect(not bad_state, 'كل صفوف الجرد تحمل حالة تنفيذ معروفة',
+             'حالات غير معروفة: %s' % bad_state[:6])
+
+    no_src = [(n, c[1][:40]) for n, c in idea_rows if len(c[3]) < 3]
+    R.expect(not no_src, 'كل صفّ في الجرد له سند (لا أفكار بلا مصدر)',
+             'صفوف بلا سند: %s' % no_src[:6])
+
+    # ترقيم متصل داخل كل قسم
+    sec_seen: dict[str, list[int]] = defaultdict(list)
+    for n, _ in idea_rows:
+        sec_seen[n.split('.')[0]].append(int(n.split('.')[1]))
+    gaps = {s: sorted(v) for s, v in sec_seen.items() if sorted(v) != list(range(1, len(v) + 1))}
+    R.expect(not gaps, 'ترقيم الجرد متصل داخل كل قسم (%d قسمًا)' % len(sec_seen),
+             'ترقيم غير متصل: %s' % gaps)
+
+    # ── 16) اتساق أرقام الجرد مع صفوفه الفعلية ──
+    m_tot = re.search(r'\*{0,2}إجمالي بنود الجرد\*{0,2}\s*\|\s*\**(\d+)\**', inv)
+    m_tbl = re.search(r'\*{0,2}[—–-] أفكار في الجداول \(§§2[–-]13\)\*{0,2}\s*\|\s*\**(\d+)\**', inv)
+    m_blk = re.search(r'\*{0,2}[—–-] بنود القائمة السوداء الموسّعة \(§14\)\*{0,2}\s*\|\s*\**(\d+)\**', inv)
+    m_sum = re.search(r'\|\s*\**المجموع\**\s*\|\s*\**(\d+)\**\s*\|', inv)
+    real_black = len(inv_rows) - len(idea_rows)
+    nums_ok = (m_tot and m_tbl and m_blk and m_sum
+               and int(m_tot.group(1)) == len(inv_rows)
+               and int(m_tbl.group(1)) == len(idea_rows)
+               and int(m_blk.group(1)) == real_black
+               and int(m_sum.group(1)) == len(idea_rows))
+    R.expect(nums_ok,
+             'أرقام الجرد متّسقة مع صفوفه (%d صفًّا + %d بند قائمة سوداء)'
+             % (len(idea_rows), real_black),
+             'أرقام الجرد غير متّسقة: %s' % {
+                 'إجمالي': m_tot.group(1) if m_tot else None,
+                 'جداول': m_tbl.group(1) if m_tbl else None,
+                 'قائمة': m_blk.group(1) if m_blk else None,
+                 'مجموع': m_sum.group(1) if m_sum else None,
+                 'الفعلي': (len(inv_rows), len(idea_rows), real_black)})
+
+    # ── 17) القائمة السوداء على نصوص التطبيق (ar + en) ──
+    l10n_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))),
+                             'lib', 'l10n', 'app_localizations.dart')
+    if not os.path.exists(l10n_path):
+        R.warn('ملف نصوص التطبيق غير موجود — تُخطّى فحوص الواجهة')
+    else:
+        app = read(l10n_path)
+        l10n: dict[str, dict[str, str]] = {}
+        for lang in ('ar', 'en'):
+            blk = re.search(r"'%s':\s*\{(.*?)\n\s{4}\}" % lang, app, re.S)
+            vals: dict[str, str] = {}
+            if blk:
+                for km, vm in re.findall(
+                        r"'([A-Za-z0-9_]+)':\s*((?:'(?:[^'\\]|\\.)*'\s*)+)", blk.group(1)):
+                    parts = re.findall(r"'((?:[^'\\]|\\.)*)'", vm)
+                    vals[km] = ''.join(parts)
+            l10n[lang] = vals
+
+        # استثناءات مشروعة: نمط محظور يُسمح به إذا اكتملت صيغته المعتمدة
+        BANNED_ALLOWED_IF = {
+            '66 يومًا': {
+                'ar': ['وسيط', '39 من 96', '18', '254'],
+                'en': ['median', '39 of 96', '18', '254'],
+            },
+        }
+
+        def has_all(text: str, tokens: list[str]) -> bool:
+            for tok in tokens:
+                if re.fullmatch(r'\d+', tok):
+                    if not re.search(r'(?<!\d)' + tok + r'(?!\d)', text):
+                        return False
+                elif tok not in text:
+                    return False
+            return True
+
+        app_hits = []
+        for b in reg['banned_strings']:
+            pat = b['pattern']
+            np_ = norm_app(pat).strip()
+            if not np_:
+                continue
+            for lang in ('ar', 'en'):
+                for key, val in l10n.get(lang, {}).items():
+                    nv = norm_app(val)
+                    if not re.search(r'(?<![\w\u0600-\u06FF])' + re.escape(np_) +
+                                     r'(?![\w\u0600-\u06FF])', nv):
+                        continue
+                    allow = BANNED_ALLOWED_IF.get(pat, {}).get(lang)
+                    if allow and has_all(nv, allow):
+                        continue          # الصيغة المعتمدة (وسيط + 39 من 96 + المدى)
+                    app_hits.append((lang, key, pat, val[:70]))
+        R.expect(not app_hits,
+                 'صفر مخالفة للقائمة السوداء في نصوص التطبيق (%d نصًّا عربيًّا)'
+                 % len(l10n.get('ar', {})),
+                 'مخالفات في نصوص التطبيق (%d): %s' % (len(app_hits), app_hits[:5]))
+
+        # ── 18) R14 — صيغة «66 يومًا» في التطبيق ──
+        r14 = []
+        for lang, ctx in (('ar', ['وسيط', '39 من 96', '18', '254']),
+                          ('en', ['median', '39 of 96', '18', '254'])):
+            for key, val in l10n.get(lang, {}).items():
+                nv = norm_app(val)
+                if not re.search(r'(?<!\d)66(?!\d)', nv):
+                    continue
+                if not has_all(nv, ctx):
+                    r14.append((lang, key, val[:90]))
+        R.expect(not r14, 'R14: كل ذكر لـ 66 يومًا يحمل صيغة الوسيط كاملة',
+                 'R14 مخالف: %s' % r14[:4])
+
+        # ── 19) R16 — وسم الحلقة 2 ──
+        r16 = []
+        LOOP2 = ['فإذا فرغت', 'الشيطان يعدك', 'العجز والكسل', 'اشحنفسك',
+                 'explain like i am five', 'obsidian', 'para']
+        for lang in ('ar', 'en'):
+            for key, val in l10n.get(lang, {}).items():
+                nv = norm_app(val)
+                if not any(norm_app(m).strip() in nv for m in LOOP2 if norm_app(m).strip()):
+                    continue
+                if 'حلقة هندسية' not in nv and 'engineering episode' not in nv:
+                    r16.append((lang, key, val[:90]))
+        R.expect(not r16, 'R16: كل نصّ من الحلقة 2 يحمل وسم «من حلقة هندسية»',
+                 'R16 مخالف: %s' % r16[:4])
+
+        # ── 20) قواعد UX الملزمة على نصوص التطبيق ──
+        FORBIDDEN_APP = [
+            ('ar', 'أنت مريض'), ('ar', 'أنت ضحية'), ('ar', 'أنت منافق'),
+            ('ar', 'انكسر عدادك'), ('ar', 'عندك burnout'), ('ar', 'الرحمة تعالج'),
+            ('ar', 'عشرون سنة'), ('ar', 'وثمانين بالمئة'),
+            ('en', 'you are sick'), ('en', 'you are a victim'),
+            ('en', 'you are a hypocrite'), ('en', 'streak lost'),
+            ('en', 'you have burnout'), ('en', 'self-compassion cures'),
+            ('en', '21 days'), ('en', '91 days'),
+        ]
+        rule_hits = []
+        for lang, phrase in FORBIDDEN_APP:
+            np_ = norm_app(phrase).strip()
+            if not np_:
+                continue
+            for key, val in l10n.get(lang, {}).items():
+                if re.search(r'(?<![\w\u0600-\u06FF])' + re.escape(np_) +
+                             r'(?![\w\u0600-\u06FF])', norm_app(val)):
+                    rule_hits.append((lang, key, phrase))
+        R.expect(not rule_hits, 'قواعد UX الملزمة غير مخروضة في نصوص التطبيق',
+                 'خرق لقواعد UX في التطبيق: %s' % rule_hits[:5])
 
     print('=' * 72)
     status = 'ALL GREEN ✅' if not R.failures else '%d إخفاق ❌' % len(R.failures)

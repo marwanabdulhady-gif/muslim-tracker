@@ -102,7 +102,11 @@ class AppLocalizations {
       // Never Miss Twice — soft note after one missed day (no red screen)
       'streakGraceNote': 'One day missed — the streak is still in your hands',
       'streakResumeHint': 'Continue from where you left off',
-      'streak66Note': 'Habits settle in ~66 days — one miss never erases the path',
+      // Never Miss Twice tooltip. R14: 66 days is a MEDIAN (Lally et al. 2010,
+      // n=39/96, range 18-254 days), never a rule — cite it as such.
+      'streak66Note':
+          'Median time to settle a habit: 66 days for 39 of 96 (range 18–254 days) '
+          '— not a rule; one miss never erases the path',
       // Gamification term alternatives (pick one in Settings → Rewards name)
       'termHasanat': 'Hasanat',
       'termAjr': 'Ajr',
@@ -847,7 +851,10 @@ class AppLocalizations {
       // لا تفوّت مرتين — ملاحظة لطيفة بعد يوم فاتت بدون شاشة حمراء
       'streakGraceNote': 'يوم واحد فات — السلسلة لسه في إيديك',
       'streakResumeHint': 'كمّل من حيث وقفت',
-      'streak66Note': 'العادة ترسّخ في ~٦٦ يوم — تفويت يوم ما يمسحش المسار',
+      // لا تفوّت مرتين — تلميح: 66 يومًا وسيط عند 39 من 96 (المدى 18–254 يومًا) لا قاعدة
+      'streak66Note':
+          'وسيط مدّة تكوّن العادة: 66 يومًا عند 39 من 96 (المدى 18–254 يومًا) '
+          '— ليس قاعدة؛ والتفويت مرة لا يمحو الطريق',
       // بدائل اسم المكافأة (تُختار من الإعدادات)
       'termHasanat': 'حسنات',
       'termAjr': 'أجر',
