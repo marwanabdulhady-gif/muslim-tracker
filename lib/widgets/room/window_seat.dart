@@ -479,7 +479,7 @@ class _WindowPainter extends CustomPainter {
     }
     // India: the golden haveli with its chhatri dome and jutting jharokhas
     c.drawPath(Path()..addRect(const Rect.fromLTRB(120, 214, 300, 262)), fillP(gold));
-    for (var x = 120; x < 300; x += 14) {
+    for (var x = 120.0; x < 300; x += 14) {
       c.drawLine(Offset(x, 214), Offset(x, 262), strokeP(shade, 1.0));
     }
     final dome = Path()

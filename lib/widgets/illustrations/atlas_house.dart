@@ -387,7 +387,7 @@ void _india(Canvas canvas, Size size, double t, double done, IlloColors c) {
   }
   _door(canvas, const Offset(50, 84), 12, 19, _wood, arch: true);
   for (var i = 0; i < 5; i++) {
-    canvas.drawCircle(Offset(30 + i * 10, 50), 1.6, fillP(_shade(_gold, 0.45)));
+    canvas.drawCircle(Offset(30.0 + i * 10, 50), 1.6, fillP(_shade(_gold, 0.45)));
   }
 }
 
