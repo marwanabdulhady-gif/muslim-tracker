@@ -59,7 +59,23 @@ jobs:
       run: flutter pub get
 
     - name: Run code generation
-      run: flutter pub run build_runner build --delete-conflicting-outputs
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set +e
+        OUT=$(flutter pub run build_runner build --delete-conflicting-outputs 2>&1)
+        CODE=$?
+        echo "$OUT"
+        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          {
+            echo "### build_runner failed (exit $CODE)"
+            echo '```'
+            echo "$OUT" | tail -n 80
+            echo '```'
+          } > /tmp/gen-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/gen-comment.md || true
+        fi
+        exit $CODE
 
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
