@@ -40,6 +40,10 @@ function system(lang: string, dialect = "egyptian") {
     hijazi: "warm, light Hijazi / Saudi Arabic (لهجة حجازية), like a kind older brother or sister",
     gulf: "warm, light Gulf Arabic (لهجة خليجية), like a kind older brother or sister",
     levantine: "warm, light Levantine Arabic (لهجة شامية), like a kind older brother or sister",
+    algerian: "warm, light Algerian Darija (دارجة جزائرية), like a kind older brother or sister",
+    moroccan: "warm, light Moroccan Darija (دارجة مغربية), like a kind older brother or sister",
+    tunisian: "warm, light Tunisian Arabic (لهجة تونسية), like a kind older brother or sister",
+    libyan: "warm, light Libyan Arabic (لهجة ليبية), like a kind older brother or sister",
     formal: "warm, simplified Modern Standard Arabic (فصحى مبسطة), like a kind older brother or sister",
   };
   const voice = ar ? (voices[dialect] ?? voices.egyptian) : "warm, plain English";

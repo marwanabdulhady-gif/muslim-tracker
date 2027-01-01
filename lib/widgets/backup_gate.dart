@@ -11,9 +11,11 @@ import '../data/docs/heart.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
 import '../l10n/app_localizations.dart';
+import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
+import '../providers/garden_provider.dart' show smallStepsProvider;
 import '../providers/app_providers.dart';
-import '../providers/gamification_provider.dart';
+import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/theme_mode_provider.dart';
 import '../screens/dashboard_screen.dart' show overviewModeProvider;
@@ -25,6 +27,11 @@ import '../theme/app_tokens.dart';
 import 'journal/cover.dart';
 import 'periods/period_views.dart' show periodProvider;
 import 'ui/cards.dart';
+import 'journal/ink_text.dart';
+import 'companion/coach_moment.dart';
+import 'illustrations/coach_scenes.dart';
+import 'illustrations/figures.dart';
+import '../logic/prayer_settings.dart';
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -38,16 +45,19 @@ final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
 void reloadRestored(WidgetRef ref) {
   ref.invalidate(localeProvider);
   ref.invalidate(userRoleProvider);
-  ref.invalidate(themeModeProvider);
+  ref.invalidate(paperLookProvider);
   ref.invalidate(habitsProvider);
+  ref.invalidate(habitPrefsProvider);
   ref.invalidate(cityProvider);
+  ref.invalidate(prayerRulesProvider);
   ref.invalidate(remindersProvider);
   ref.invalidate(onboardedProvider);
   ref.invalidate(khatmaPlanProvider);
+  ref.invalidate(hifzProvider);
+  ref.invalidate(smallStepsProvider);
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);
-  ref.invalidate(gamificationProvider);
   ref.invalidate(libraryProvider);
   ref.invalidate(fitnessProvider);
   ref.invalidate(relativesProvider);
@@ -134,12 +144,11 @@ class _BackupGateState extends ConsumerState<BackupGate> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!failed) CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 20),
-                Text(
-                  l10n.get(failed ? 'backupRestoreFailed' : 'backupRestoring'),
-                  textAlign: TextAlign.center,
-                  style: context.text.titleLarge,
+                CoachMoment(
+                  scene: failed ? CoachScene.hello : CoachScene.desk,
+                  doing: failed ? CoachMood.shrug : null,
+                  title: l10n.get(failed ? 'backupRestoreFailedTitle' : 'backupRestoring'),
+                  line: failed ? l10n.get('backupRestoreFailed') : null,
                 ),
                 if (failed) ...[
                   const SizedBox(height: 24),
@@ -216,7 +225,7 @@ class _BackupCardState extends ConsumerState<BackupCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          InkText(
             status,
             style: context.text.titleMedium?.copyWith(color: _failed ? context.palette.margin : null),
           ),

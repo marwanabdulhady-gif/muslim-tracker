@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/illustrations/habit_icons.dart';
 import '../data/suggested_tasks.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
 import '../widgets/heart/heart_widgets.dart';
+import '../data/adhkar.dart';
+import '../screens/adhkar_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
@@ -22,6 +25,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/figures.dart';
 import '../widgets/illustrations/scenes.dart';
 import 'section_factory.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// The children's journal: a sticker book with big tiles, marker colors,
 /// a mood picker and a treasure chest that fills with stars.
@@ -63,7 +67,7 @@ class ChildFactory implements SectionFactory {
         id: 'quran',
         title: l10n.get('quranZone'),
         color: const Color(0xFF10B981),
-        painter: quranPainter,
+        painter: mushafPainter,
         progress: quranDone / 3,
         summary: '📖 $quranDone / 3',
         build: (c) => _quran(c, ref, data, 2),
@@ -101,7 +105,7 @@ class ChildFactory implements SectionFactory {
         id: 'water',
         title: l10n.get('waterTracker'),
         color: const Color(0xFF0EA5E9),
-        painter: waterDropPainter,
+        painter: glassPainter,
         progress: (data.waterIntake / 8).clamp(0.0, 1.0),
         summary: '💧 ${data.waterIntake} / 8',
         build: (c) => _water(c, ref, data, 1),
@@ -164,7 +168,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('quranZone'),
-      illustration: Illustration(painter: quranPainter, color: c, size: 90, done: done == 3, period: const Duration(seconds: 5)),
+      illustration: Illustration(painter: mushafPainter, color: c, size: 90, done: done == 3, period: const Duration(seconds: 5)),
       color: c,
       progress: done / 3,
       child: Column(
@@ -203,6 +207,22 @@ class ChildFactory implements SectionFactory {
               ),
             ],
           ),
+          Row(children: [
+            Expanded(child: ReadAdhkarButton(AdhkarTime.morning, color: const Color(0xFFF59E0B))),
+            const SizedBox(width: 12),
+            Expanded(child: ReadAdhkarButton(AdhkarTime.evening, color: const Color(0xFF6366F1))),
+          ]),
+          Row(children: [
+            Expanded(
+              child: CheckRow(
+                label: l10n.get('sleepAzkar'),
+                color: const Color(0xFF6366F1),
+                checked: data.azkar['sleep'] ?? false,
+                onTap: () => notifier.updateAzkar('sleep', !(data.azkar['sleep'] ?? false)),
+              ),
+            ),
+            ReadAdhkarButton(AdhkarTime.sleep, color: const Color(0xFF6366F1)),
+          ]),
         ],
       ),
     );
@@ -230,7 +250,7 @@ class ChildFactory implements SectionFactory {
             angle: -0.015,
             child: Row(
               children: [
-                const Text('⭐', style: TextStyle(fontSize: 22)),
+                const InkText('⭐', style: TextStyle(fontSize: 22)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: StatefulTextField(
@@ -246,14 +266,14 @@ class ChildFactory implements SectionFactory {
                   ),
                 ),
                 IconButton(
-                  icon: const Text('💡', style: TextStyle(fontSize: 22)),
+                  icon: const InkText('💡', style: TextStyle(fontSize: 22)),
                   onPressed: () => showModalBottomSheet(
                     context: context,
                     builder: (context) => ListView(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       children: SuggestedTasks.childTasks
                           .map((t) => ListTile(
-                                leading: const Text('⭐'),
+                                leading: const InkText('⭐'),
                                 title: Text(t, style: context.text.titleMedium),
                                 onTap: () {
                                   notifier.updateMainTask(t);
@@ -350,7 +370,7 @@ class ChildFactory implements SectionFactory {
                   scale: CurvedAnimation(parent: a, curve: Curves.elasticOut),
                   child: c,
                 ),
-                child: Text(
+                child: InkText(
                   on ? '⭐' : '☆',
                   key: ValueKey(on),
                   style: TextStyle(fontSize: 28, color: on ? null : p.border),
@@ -377,7 +397,7 @@ class ChildFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('waterTracker'),
-      illustration: Illustration(painter: waterDropPainter, color: const Color(0xFF0EA5E9), size: 64, done: data.waterIntake >= 8, period: const Duration(seconds: 2)),
+      illustration: Illustration(painter: glassPainter, color: const Color(0xFF0EA5E9), size: 64, done: data.waterIntake >= 8, period: const Duration(seconds: 2)),
       color: const Color(0xFF0EA5E9),
       progress: (data.waterIntake / 8).clamp(0.0, 1.0),
       child: Row(
@@ -405,7 +425,7 @@ class ChildFactory implements SectionFactory {
                     curve: Curves.elasticOut,
                     child: Opacity(
                       opacity: filled ? 1 : 0.35,
-                      child: const Text('💧', style: TextStyle(fontSize: 30)),
+                      child: const InkText('💧', style: TextStyle(fontSize: 30)),
                     ),
                   ),
                 );

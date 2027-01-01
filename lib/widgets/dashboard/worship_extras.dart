@@ -18,6 +18,7 @@ import '../ui/cards.dart';
 import '../ui/inputs.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 // =================================================================== Khatma
 
@@ -52,7 +53,7 @@ class KhatmaBlock extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
               child: Row(
                 children: [
-                  const Text('📅', style: TextStyle(fontSize: 22)),
+                  const InkText('📅', style: TextStyle(fontSize: 22)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -82,7 +83,7 @@ class KhatmaBlock extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: InkText(
                     k.finished
                         ? l10n.get('khatmaDone')
                         : l10n.fmt('reachedPage', {'p': k.currentPage, 'j': k.juz}),
@@ -177,7 +178,7 @@ Future<void> showKhatmaSheet(BuildContext context, WidgetRef ref) async {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('📅 ${l10n.get('khatmaPlan')}', style: context.text.headlineSmall),
+                InkText('📅 ${l10n.get('khatmaPlan')}', style: context.text.headlineSmall),
                 const SizedBox(height: 12),
                 Text(l10n.get('finishIn'), style: context.text.titleMedium),
                 const SizedBox(height: 6),
@@ -200,7 +201,7 @@ Future<void> showKhatmaSheet(BuildContext context, WidgetRef ref) async {
                 const SizedBox(height: 14),
                 StickyNote(
                   angle: 0.01,
-                  child: Text(l10n.fmt('perDayHint', {'n': perDay}),
+                  child: InkText(l10n.fmt('perDayHint', {'n': perDay}),
                       style: context.text.titleMedium?.copyWith(color: const Color(0xFF2E2614))),
                 ),
                 const SizedBox(height: 16),
@@ -568,7 +569,7 @@ class FridayCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('🕌 ${l10n.get('fridayTitle')}', style: context.text.headlineSmall?.copyWith(color: ink)),
+            InkText('🕌 ${l10n.get('fridayTitle')}', style: context.text.headlineSmall?.copyWith(color: ink)),
             Text(l10n.get('fridaySub'), style: context.text.labelMedium?.copyWith(color: const Color(0xFF7A4A5E))),
             const SizedBox(height: 6),
             for (final it in items)
@@ -586,7 +587,7 @@ class FridayCard extends ConsumerWidget {
                         seed: it.$1.length,
                       ),
                       const SizedBox(width: 8),
-                      Text(it.$2, style: const TextStyle(fontSize: 18)),
+                      EmojiGlyph(it.$2, size: 22),
                       const SizedBox(width: 6),
                       Expanded(child: Text(l10n.get(it.$1), style: context.text.titleMedium?.copyWith(color: ink))),
                     ],

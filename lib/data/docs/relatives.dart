@@ -31,19 +31,40 @@ class Relative {
   final String name;
   final String relation; // key from [relations]
   final bool passedAway; // only remembered in duaa, never in call reminders
-  const Relative({required this.id, required this.name, required this.relation, this.passedAway = false});
+  final String look; // a CoachLook, or empty for the one that fits the relation
+  final int ink; // their colour; -1 gives them one
+  final bool her; // for relations that don't tell
+  const Relative({required this.id, required this.name, required this.relation, this.passedAway = false, this.look = '', this.ink = -1, this.her = false});
 
   String get emoji => passedAway ? '🤍' : relationEmoji(relation);
 
-  Relative copyWith({String? name, String? relation, bool? passedAway}) =>
-      Relative(id: id, name: name ?? this.name, relation: relation ?? this.relation, passedAway: passedAway ?? this.passedAway);
+  Relative copyWith({String? name, String? relation, bool? passedAway, String? look, int? ink, bool? her}) => Relative(
+        id: id,
+        name: name ?? this.name,
+        relation: relation ?? this.relation,
+        passedAway: passedAway ?? this.passedAway,
+        look: look ?? this.look,
+        ink: ink ?? this.ink,
+        her: her ?? this.her,
+      );
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'relation': relation, 'passedAway': passedAway};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'relation': relation,
+        'passedAway': passedAway,
+        if (look.isNotEmpty) 'look': look,
+        if (ink >= 0) 'ink': ink,
+        if (her) 'her': her,
+      };
   factory Relative.fromJson(Map<String, dynamic> j) => Relative(
         id: j['id'] as String,
         name: j['name'] as String? ?? '',
         relation: j['relation'] as String? ?? 'otherRelative',
         passedAway: j['passedAway'] as bool? ?? false,
+        look: j['look'] as String? ?? '',
+        ink: j['ink'] as int? ?? -1,
+        her: j['her'] as bool? ?? false,
       );
 }
 
@@ -73,6 +94,12 @@ class RelativesDoc {
       if (m.containsKey(id) && m[id] != TieWay.duaa.name && (last == null || day.compareTo(last!) > 0)) last = day;
     });
     return last;
+  }
+
+  /// Reached before, but not for two weeks: they'd love to hear from you.
+  bool misses(String id, String day) {
+    final last = lastContact(id);
+    return last != null && DateTime.parse(day).difference(DateTime.parse(last)).inDays >= 14;
   }
 
   /// Who to nudge about on [day]: someone planned but not reached yet,
@@ -114,18 +141,31 @@ class RelativesNotifier extends SyncedDocNotifier<RelativesDoc> {
   @override
   Map<String, dynamic> encode(RelativesDoc value) => value.toJson();
 
-  void add(String name, String relation, {bool passedAway = false}) {
-    final r = Relative(id: 'r${DateTime.now().microsecondsSinceEpoch}', name: name.trim(), relation: relation, passedAway: passedAway);
+  void add(String name, String relation, {bool passedAway = false, String look = '', int ink = -1, bool her = false}) {
+    final r = Relative(
+        id: 'r${DateTime.now().microsecondsSinceEpoch}', name: name.trim(), relation: relation, passedAway: passedAway, look: look, ink: ink, her: her);
     save(state._with(people: [...state.people, r]));
   }
 
   void update(Relative r) => save(state._with(people: [for (final p in state.people) p.id == r.id ? r : p]));
 
-  void remove(String id) {
+  /// What comes back undoes it, with the days they were planned for.
+  void Function() remove(String id) {
+    final at = state.people.indexWhere((p) => p.id == id);
+    if (at < 0) return () {};
+    final gone = state.people[at];
+    final planned = [for (final e in state.plan.entries) if (e.value.contains(id)) e.key];
     save(state._with(
       people: state.people.where((p) => p.id != id).toList(),
       plan: {for (final e in state.plan.entries) e.key: e.value.where((x) => x != id).toList()},
     ));
+    return () {
+      if (!mounted || state.byId(id) != null) return;
+      save(state._with(
+        people: putAt(state.people, at, gone),
+        plan: {...state.plan, for (final d in planned) d: [...state.planOn(d), id]},
+      ));
+    };
   }
 
   /// Adds/removes someone from today's "who will I reach" list.

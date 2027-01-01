@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/supabase_config.dart';
 import 'account_deletion.dart';
+import 'photos/photo_store_stub.dart' if (dart.library.io) 'photos/photo_store_io.dart';
+import 'voice/voice_files_stub.dart' if (dart.library.io) 'voice/voice_files_io.dart';
 
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -25,6 +29,24 @@ class AuthService {
     return await _client.auth.signInWithPassword(
       email: email,
       password: password,
+    );
+  }
+
+  /// Opens Google's sign-in in the browser and comes back to the app.
+  ///
+  /// The Google provider is switched on in the Supabase dashboard
+  /// (Authentication → Providers → Google) with the web client; this only
+  /// needs the app's deep link back, which is in the dashboard's redirect
+  /// allow list and in the Android manifest. On the web the browser
+  /// returns to this origin instead.
+  ///
+  /// Returns whether the browser was opened. On success the session
+  /// arrives through [authStateChanges] once the browser returns.
+  Future<bool> signInWithGoogle() async {
+    return _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? Uri.base.origin : SupabaseConfig.authRedirectUrl,
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
 
@@ -58,5 +80,7 @@ class AuthService {
     }
     // Last, so nothing still open writes the old data back.
     await wipePhoneData(user.id);
+    await createVoiceFiles().wipe(user.id);
+    await createPhotoStore().wipe(user.id);
   }
 }

@@ -9,6 +9,7 @@ import '../data/docs/synced_doc.dart';
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
 import '../logic/period_summary.dart';
+import '../logic/screen_time.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 
@@ -184,6 +185,8 @@ Map<String, dynamic> buildCoachContext({
   Set<String>? habits,
   HeartDoc heart = const HeartDoc(),
   List<Insight> insights = const [],
+  ScreenTimeSnapshot? screenTime,
+  int screenTimeLimitMinutes = 240,
   int days = 14,
 }) {
   final today = DateUtils.dateOnly(now);
@@ -229,6 +232,14 @@ Map<String, dynamic> buildCoachContext({
       'tasks_done': '${week.tasksDone}/${week.tasksSet}',
     },
     'app_noticed': [for (final i in insights) {'id': i.id, ...i.args.map((k, v) => MapEntry(k, '$v'))}],
+    // Totals only for the cloud coach: which apps he used stays on the phone.
+    if (screenTime != null && screenTime.isReady)
+      'screen_time_today': {
+        'minutes': screenTime.totalMinutes,
+        'limit_minutes': screenTimeLimitMinutes,
+        'over_limit': screenTime.isOverLimit(screenTimeLimitMinutes),
+        'top_app_minutes': screenTime.topApp?.foreground.inMinutes ?? 0,
+      },
   };
 }
 

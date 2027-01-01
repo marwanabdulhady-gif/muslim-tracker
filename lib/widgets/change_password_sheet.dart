@@ -7,6 +7,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import 'ui/motion.dart';
 import 'journal/doodle_icons.dart';
+import 'journal/ink_text.dart';
 
 /// Returns an l10n key for the first problem with the new password, or null.
 String? passwordProblem(String current, String next, String confirm) {
@@ -64,7 +65,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
       Celebration.burst(context, count: 40);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.get('pwChanged'))));
+      messenger.showSnackBar(SnackBar(content: InkText(l10n.get('pwChanged'))));
     } on AuthException catch (e) {
       final m = e.message.toLowerCase();
       setState(() {
@@ -104,7 +105,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('🔑 ${l10n.get('changePassword')}', style: context.text.headlineSmall),
+              InkText('🔑 ${l10n.get('changePassword')}', style: context.text.headlineSmall),
               const SizedBox(height: 8),
               TextField(controller: _current, obscureText: !_show, autofillHints: const [AutofillHints.password], decoration: deco('currentPassword')),
               TextField(controller: _next, obscureText: !_show, autofillHints: const [AutofillHints.newPassword], decoration: deco('newPassword')),

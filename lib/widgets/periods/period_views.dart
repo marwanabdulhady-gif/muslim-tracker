@@ -13,7 +13,6 @@ import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/preferences_provider.dart';
-import '../../providers/reward_term_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
@@ -25,7 +24,8 @@ import '../../data/docs/heart.dart';
 import '../../data/docs/synced_doc.dart';
 import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
-import '../ui/garden_plot.dart';
+import '../journal/ink_text.dart';
+import '../garden/garden_card.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -124,7 +124,7 @@ class PeriodSwitch extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Text(label,
                       style: context.text.titleMedium?.copyWith(
-                        color: const Color(0xFF2B2B2B),
+                        color: p.ink,
                         fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
                       )),
                 ],
@@ -207,7 +207,7 @@ class _PeriodNav extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 4),
+      padding: OnPage.of(context) ? const EdgeInsets.only(top: 6) : const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 18, AppSpace.page, 4),
       child: Row(
         children: [
           arrow(-1, true),
@@ -228,7 +228,7 @@ class _PeriodNav extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text('☾ ${hijriMonthLabel(days, lang)}',
+                InkText('☾ ${hijriMonthLabel(days, lang)}',
                     style: context.text.titleSmall?.copyWith(color: p.pen), textAlign: TextAlign.center),
                 if (!isCurrent)
                   TapScale(
@@ -271,7 +271,7 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             FittedBox(
-              child: Text(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
+              child: InkText(value, style: context.text.headlineSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
             ),
             Text(label,
                 maxLines: 2,
@@ -286,9 +286,14 @@ class _Stat extends StatelessWidget {
 
 const _noteColors = [Color(0xFFFFE98A), Color(0xFFBFE8D6), Color(0xFFFFCFD8), Color(0xFFCFDCFF), Color(0xFFFFD9B0), Color(0xFFE2D4FF)];
 
+/// Clear of the notebook's red line; a page of the open notebook has its own
+/// margins already.
+EdgeInsetsGeometry _margins(BuildContext context, {double start = 20, double top = 0, double bottom = 0}) =>
+    OnPage.of(context) ? EdgeInsetsDirectional.only(start: 12, end: 10, top: top, bottom: bottom) : EdgeInsetsDirectional.fromSTEB(AppSpace.page + start, top, AppSpace.page, bottom);
+
 Widget _stats(BuildContext context, List<(String, String)> items) {
   return Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 14, AppSpace.page, 4),
+    padding: _margins(context, start: 26, top: 14, bottom: 4),
     child: Wrap(
       spacing: 10,
       runSpacing: 14,
@@ -335,8 +340,6 @@ class WeekView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rewardTerm = ref.watch(rewardTermProvider);
-    final habits = ref.watch(habitsProvider);
     return _PeriodData(
       period: Period.week,
       builder: (context, sum, rows, role) {
@@ -353,43 +356,14 @@ class WeekView extends ConsumerWidget {
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
               if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
               if (!kid) ('${sum.tasksDone}/${sum.tasksSet}', l10n.get('tasksDone')),
-              ('${sum.hasanat}', l10n.get(kid ? 'hasanat' : rewardTerm.l10nKey)),
             ]),
             WeeklyReviewCard(weekStart: sum.days.first),
             const SizedBox(height: 18),
             _WeekGrid(sum: sum, rows: rows),
-            // حديقة الأعمال — gentle 28-day garden (Forest-like growth,
-            // empty plots are not failure; see GardenPlot docs).
+            // the same garden as today's page, four weeks of it
             if (!kid) ...[
               const SizedBox(height: 22),
-              Builder(builder: (context) {
-                final pal = context.palette;
-                final today = DateUtils.dateOnly(DateTime.now());
-                final history = HistoryRepo.forRole(role);
-                final progress = <DateTime, double>{};
-                for (var i = 0; i < 28; i++) {
-                  final d = today.subtract(Duration(days: 27 - i));
-                  final e = HistoryRepo.onDay(history, d);
-                  if (e != null) {
-                    progress[d] = DayScore.of(e, role, habits: habits).progress;
-                  }
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(l10n.get('gardenTitle'), style: context.text.titleMedium),
-                    const SizedBox(height: 6),
-                    Center(
-                      child: GardenPlot(
-                        plots: buildGarden(today: today, progressByDay: progress, days: 28),
-                        cell: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(l10n.get('gardenHint'), style: context.text.labelSmall?.copyWith(color: pal.muted)),
-                  ],
-                );
-              }),
+              const GardenCard(),
             ],
             if (!kid) ...[
               const SizedBox(height: 22),
@@ -446,7 +420,7 @@ class _WeekGrid extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: _margins(context, start: 20, top: 0, bottom: 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
         decoration: BoxDecoration(
@@ -528,7 +502,7 @@ class _WeekGrid extends ConsumerWidget {
                 children: [
                   SizedBox(
                     width: 86,
-                    child: Text('🙂 ${l10n.get('moodRow')}',
+                    child: InkText('🙂 ${l10n.get('moodRow')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.labelLarge?.copyWith(color: const Color(0xFFEC4899), fontWeight: FontWeight.w700)),
@@ -663,7 +637,7 @@ class _Titled extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 26, 0, AppSpace.page, 0),
+      padding: _margins(context, start: 26, top: 0, bottom: 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -704,9 +678,9 @@ class MonthView extends StatelessWidget {
               ('${sum.avgPercent}%', l10n.get('avgPeriod')),
               ('${sum.goodDays}', l10n.get('goodDays')),
               ('${sum.fardDone}/${sum.fardPossible}', l10n.get('fardThisWeek')),
-              ('🔥 ${sum.fullPrayerStreak}', l10n.get('prayerStreakMonth')),
+              ('${sum.fullPrayerDays}', l10n.get('fullPrayerDays')),
               if (kid) ('⭐ ${sum.stars}', l10n.get('stars')) else ('${sum.quranPages}', l10n.get('totalPages')),
-              if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')) else ('${sum.hasanat}', l10n.get('hasanat')),
+              if (!kid) ('${sum.fitnessMinutes}', l10n.get('fitnessMinutes')),
             ]),
             const SizedBox(height: 22),
             _Titled(
@@ -789,7 +763,7 @@ class _MonthCalendar extends ConsumerWidget {
                 ),
               ),
               if (best != null && DateUtils.isSameDay(best, d))
-                const PositionedDirectional(top: -4, end: -2, child: Text('⭐', style: TextStyle(fontSize: 13))),
+                const PositionedDirectional(top: -4, end: -2, child: InkText('⭐', style: TextStyle(fontSize: 13))),
             ],
           ),
         ),
@@ -797,7 +771,7 @@ class _MonthCalendar extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 0),
+      padding: _margins(context, start: 20, top: 0, bottom: 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
         decoration: BoxDecoration(
@@ -844,7 +818,7 @@ class _MonthCalendar extends ConsumerWidget {
                 ],
                 const SizedBox(width: 4),
                 Flexible(
-                  child: Text('${l10n.get('legendLess')} → ${l10n.get('legendMore')}  ·  ⭐ ${l10n.get('bestDay')}',
+                  child: InkText('${l10n.get('legendLess')} → ${l10n.get('legendMore')}  ·  ⭐ ${l10n.get('bestDay')}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelSmall?.copyWith(color: p.muted)),
                 ),
               ],
