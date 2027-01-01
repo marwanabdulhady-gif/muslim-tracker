@@ -103,7 +103,25 @@ jobs:
         exit $CODE
 
     - name: Test
-      run: flutter test
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set +e
+        OUT=$(flutter test 2>&1)
+        CODE=$?
+        echo "$OUT"
+        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          {
+            echo "### flutter test failed (exit $CODE)"
+            echo '```'
+            echo "$OUT" | grep -E "\[E\]|Expected:|Actual:|╡|package:" | head -n 120
+            echo '--- last 40 lines ---'
+            echo "$OUT" | tail -n 40
+            echo '```'
+          } > /tmp/test-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/test-comment.md || true
+        fi
+        exit $CODE
 
     # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
     # Official google/osv-scanner-action — install.sh was removed in v2.x, so
