@@ -26,7 +26,7 @@ enum RoomLook {
   kr,
   tr,
   it,
-  in,
+  ind,
   mx;
 
   static const _egypt = {'cairo', 'giza', 'alexandria', 'benha', 'mansoura', 'assiut'};

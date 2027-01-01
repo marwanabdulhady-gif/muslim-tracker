@@ -310,7 +310,7 @@ const atlasCountries = [
     attireEn: 'An Italian linen shirt with olive trousers • an olive-and-cream linen dress',
   ),
   AtlasCountry(
-    id: 'in',
+    id: 'ind',
     person: 13,
     houseTitleAr: '«الهافيلي» الراجستاني — الهند',
     houseTitleEn: 'The Rajasthani haveli — India',

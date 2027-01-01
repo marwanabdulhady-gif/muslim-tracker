@@ -42,12 +42,12 @@ void _roof(Canvas canvas, List<Offset> points, Color c) {
 void _window(Canvas canvas, Offset at, double w, double h, Color cloth, {bool arch = false, Color? pane}) {
   final box = Rect.fromCenter(center: at, width: w, height: h);
   final path = arch
-      ? Path()
+      ? (Path()
         ..moveTo(box.left, box.bottom)
         ..lineTo(box.left, box.top + h / 2)
         ..arcToPoint(Offset(box.right, box.top + h / 2), radius: Radius.circular(w / 2))
         ..lineTo(box.right, box.bottom)
-        ..close()
+        ..close())
       : Path()..addRect(box);
   canvas
     ..drawPath(path, fillP(pane ?? _lit(_teal, 0.55)))
@@ -62,12 +62,12 @@ void _window(Canvas canvas, Offset at, double w, double h, Color cloth, {bool ar
 void _door(Canvas canvas, Offset at, double w, double h, Color c, {bool arch = false, Color? fill}) {
   final box = Rect.fromCenter(center: at + Offset(0, -h / 2), width: w, height: h);
   final path = arch
-      ? Path()
+      ? (Path()
         ..moveTo(box.left, box.bottom)
         ..lineTo(box.left, box.top + w / 2)
         ..arcToPoint(Offset(box.right, box.top + w / 2), radius: Radius.circular(w / 2))
         ..lineTo(box.right, box.bottom)
-        ..close()
+        ..close())
       : Path()..addRect(box);
   canvas
     ..drawPath(path, fillP(fill ?? c))
@@ -90,7 +90,7 @@ IlloPainterFn atlasHouse(String id) => switch (id) {
       'kr' => _korea,
       'tr' => _turkey,
       'it' => _italy,
-      'in' => _india,
+      'ind' => _india,
       'mx' => _mexico,
       _ => _egypt,
     };

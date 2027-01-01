@@ -157,7 +157,7 @@ class _WindowPainter extends CustomPainter {
         RoomLook.tn => Color.lerp(const Color(0xFF2F5E9E), const Color(0xFF22305E), night)!,
         RoomLook.jp => Color.lerp(const Color(0xFF41567E), const Color(0xFF232A52), night)!,
         RoomLook.kr => Color.lerp(const Color(0xFF3E6B64), const Color(0xFF203A44), night)!,
-        RoomLook.it || RoomLook.in => Color.lerp(const Color(0xFF7C9A5C), const Color(0xFF3A3A4E), night)!,
+        RoomLook.it || RoomLook.ind => Color.lerp(const Color(0xFF7C9A5C), const Color(0xFF3A3A4E), night)!,
         RoomLook.mx => Color.lerp(const Color(0xFF34509A), const Color(0xFF232752), night)!,
       };
 
@@ -199,7 +199,7 @@ class _WindowPainter extends CustomPainter {
             RoomLook.ps => _at(const Color(0xFFE3D2A8), const Color(0xFF55427A)),
             RoomLook.jp || RoomLook.kr => _at(const Color(0xFFD9C2C4), const Color(0xFF4A4272)),
             RoomLook.it => _at(const Color(0xFFC4CFB4), const Color(0xFF46436B)),
-            RoomLook.in => _at(const Color(0xFFE8C888), const Color(0xFF5A3E66)),
+            RoomLook.ind => _at(const Color(0xFFE8C888), const Color(0xFF5A3E66)),
             RoomLook.mx => _at(const Color(0xFFC4B4D4), const Color(0xFF463E72)),
           });
     final pen = Paint()
@@ -245,7 +245,7 @@ class _WindowPainter extends CustomPainter {
         _hijaz(c);
       case RoomLook.jp || RoomLook.kr:
         _pagoda(c);
-      case RoomLook.it || RoomLook.in:
+      case RoomLook.it || RoomLook.ind:
         _hillTown(c);
     }
     canvas.restore();
@@ -819,7 +819,7 @@ class _WindowPainter extends CustomPainter {
             RoomLook.tn => _at(const Color(0xFFFFFAF0), const Color(0xFF7C8AB8)),
             RoomLook.jp => _at(const Color(0xFFF8EFD9), const Color(0xFF7C76A8)),
             RoomLook.kr => _at(const Color(0xFFF4E3C0), const Color(0xFF7676A0)),
-            RoomLook.in => _at(const Color(0xFFF2E3B8), const Color(0xFF9A76A0)),
+            RoomLook.ind => _at(const Color(0xFFF2E3B8), const Color(0xFF9A76A0)),
             RoomLook.mx => _at(const Color(0xFFE8C9A8), const Color(0xFF7C6AA0)),
           }));
       for (final k in const [0.3, 0.65]) {
@@ -839,7 +839,7 @@ class _WindowPainter extends CustomPainter {
                   RoomLook.tn => _at(const Color(0xFF5B7FA6), const Color(0xFF3E4880)),
                   RoomLook.jp => _at(const Color(0xFFD9797F), const Color(0xFF4A4288)),
                   RoomLook.kr => _at(const Color(0xFFE8B4A0), const Color(0xFF4E4480)),
-                  RoomLook.in => _at(const Color(0xFFD9A441), const Color(0xFF544A88)),
+                  RoomLook.ind => _at(const Color(0xFFD9A441), const Color(0xFF544A88)),
                   RoomLook.mx => _at(const Color(0xFFC96F4A), const Color(0xFF4E4280)),
                 },
                 _look == RoomLook.korrasti ? 1.6 : 2.6));
