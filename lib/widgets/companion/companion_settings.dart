@@ -6,6 +6,7 @@ import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../screens/atlas_screen.dart';
 import '../../screens/coach_look_screen.dart';
 import '../../screens/news_screen.dart';
 import '../../services/notification_service.dart';
@@ -61,6 +62,7 @@ class CompanionSettingsCard extends ConsumerWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   PaperButton(label: l10n.get('lookTitle', her: her), onTap: () => CoachLookScreen.open(context)),
+                  TextButton(onPressed: () => AtlasScreen.open(context), child: Text(l10n.get('atlasOpen'))),
                   TextButton(onPressed: () => NewsScreen.open(context), child: Text(l10n.get('newsOpen'))),
                 ]),
               ),

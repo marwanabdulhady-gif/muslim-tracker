@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../logic/coach_look.dart';
 import '../providers/companion_provider.dart';
 import '../providers/rukhsah_provider.dart';
+import 'atlas_screen.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../widgets/companion/coach_moment.dart';
@@ -229,6 +230,13 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                         choices(CoachLook.people, look.person, (i) => l10n.get('lookPerson$i', her: her),
                             (i) => look.copyWith(person: i, head: -1, headColor: -1, clothes: -1, skin: -1)),
                       ),
+                      if (other == null)
+                        Center(
+                          child: TextButton(
+                            onPressed: () => AtlasScreen.open(context),
+                            child: Text(l10n.get('atlasOpen'), style: context.text.titleSmall?.copyWith(color: p.pen)),
+                          ),
+                        ),
                       part(
                           l10n.get('lookClothes', her: her),
                           colours(l10n.get('lookClothes', her: her), [own.clothes, ...coachClothes], look.clothes + 1,

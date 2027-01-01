@@ -160,15 +160,25 @@ class CoachLookNotifier extends StateNotifier<CoachLook> {
   CoachLookNotifier([RoomLook room = RoomLook.korrasti]) : super(_load(room));
 
   /// Until the user dresses the coach, it wears what goes with the room.
-  static CoachLook _load(RoomLook room) => switch (Hive.box('settings').get('coachLook')) {
-        final String saved => CoachLook.decode(saved),
-        // a white thobe, and the turban with yellow needlework
-        _ => room.roshan ? const CoachLook(person: 0, head: 1, headColor: 1) : const CoachLook(),
-      };
+  static CoachLook _load(RoomLook room) {
+    final box = Hive.box('settings');
+    // The atlas wardrobe (fifteen countries) keeps its own key; a look saved
+    // before it is read once from the old one, its person put in place.
+    final now = box.get('coachLook2');
+    if (now is String) return CoachLook.decode(now);
+    final old = box.get('coachLook');
+    if (old is String) {
+      final look = CoachLook.decode(CoachLook.migrated(old));
+      box.put('coachLook2', look.encode());
+      return look;
+    }
+    // a white thobe, and the turban with yellow needlework
+    return room.roshan || room == RoomLook.sa ? const CoachLook(person: 1, head: 1, headColor: 1) : const CoachLook();
+  }
 
   void set(CoachLook look) {
     state = look;
-    Hive.box('settings').put('coachLook', look.encode());
+    Hive.box('settings').put('coachLook2', look.encode());
   }
 }
 

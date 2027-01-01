@@ -473,8 +473,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Glasses'));
       await tester.pump();
-      expect(c.read(coachLookProvider), const CoachLook(person: 2, height: -1, glasses: true));
-      expect(CoachLook.decode(Hive.box('settings').get('coachLook') as String), c.read(coachLookProvider));
+      expect(c.read(coachLookProvider), const CoachLook(person: 3, height: -1, glasses: true));
+      expect(CoachLook.decode(Hive.box('settings').get('coachLook2') as String), c.read(coachLookProvider));
       expect(tester.takeException(), isNull);
       await close(tester);
     });
