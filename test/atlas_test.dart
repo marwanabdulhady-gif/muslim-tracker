@@ -10,7 +10,6 @@ import 'package:muslim_leader/data/atlas_data.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/coach_look.dart';
 import 'package:muslim_leader/providers/companion_provider.dart';
-import 'package:muslim_leader/widgets/illustrations/atlas_house.dart';
 import 'package:muslim_leader/widgets/illustrations/base.dart';
 
 void main() {

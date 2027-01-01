@@ -91,7 +91,7 @@ void _paintSide(Canvas canvas, CoachPose p, SideStance stance, _Style s) {
   final back = _join([_capsule(at.hip, chest, 13.4 + wide, 13 + wide), _capsule(chest, shoulder, 13 + wide, 10.6)]);
   if (trousers) {
     _shape(canvas, legs, s.legColor, shade: 1.8);
-    _shape(canvas, back, cut == _Cut.hanbok ? cloth : s.second, shade: 1.8);
+    _shape(canvas, back, s.cut == _Cut.hanbok ? cloth : s.second, shade: 1.8);
   } else {
     final robe = Path.combine(PathOperation.union, legs, back);
     _shape(canvas, robe, cloth, shade: 2);
@@ -116,7 +116,7 @@ void _paintSide(Canvas canvas, CoachPose p, SideStance stance, _Style s) {
     canvas.drawPath(neck, _pen(_line(s.skin), 0.5));
     // the collar closes the robe around it
     final dir = (head - shoulder) / (head - shoulder).distance;
-    _shape(canvas, _capsule(shoulder - dir * 2, shoulder + dir * 8.4, 9.6, 6.6, open: true), cut == _Cut.waistcoat ? s.second : cloth, shade: 0.8, line: 0.45);
+    _shape(canvas, _capsule(shoulder - dir * 2, shoulder + dir * 8.4, 9.6, 6.6, open: true), s.cut == _Cut.waistcoat ? s.second : cloth, shade: 0.8, line: 0.45);
   }
 
   final big = s.headSize * 1.12;

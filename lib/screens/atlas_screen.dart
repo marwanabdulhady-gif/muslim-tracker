@@ -6,7 +6,6 @@ import '../l10n/app_localizations.dart';
 import '../providers/companion_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
-import '../widgets/illustrations/atlas_house.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';

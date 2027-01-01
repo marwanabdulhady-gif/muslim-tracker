@@ -14,7 +14,7 @@ const _ink = Color(0xFF33261E);
 
 /// Warm watercolour washes, one family per continent, so the atlas hangs
 /// together as one sketchbook.
-const _clay = Color(0xFFD9A76C), _sand = Color(0xFFEBD3A8), _lime = Color(0xFFB9C79A);
+const _clay = Color(0xFFD9A76C), _sand = Color(0xFFEBD3A8);
 const _stone = Color(0xFFD9C8AC), _teal = Color(0xFF4E8F7C), _terra = Color(0xFFC96F4A);
 const _blue = Color(0xFF5B7FA6), _white = Color(0xFFFDF8EC), _red = Color(0xFFB8564B);
 const _gold = Color(0xFFD9A441), _wood = Color(0xFF8E633C), _leaf = Color(0xFF7C9A5C);
@@ -124,9 +124,10 @@ void _saudi(Canvas canvas, Size size, double t, double done, IlloColors c) {
     final x = 32.0 + i * 7;
     _roof(canvas, [Offset(x, 16), Offset(x + 3, 20), Offset(x + 6, 16)], _shade(_sand, 0.1));
   }
-  for (var y = 0.0; y < 46; y += 8) {
+  for (var i = 0; i < 6; i++) {
+    final y = i * 8.0;
     for (final side in const [-1.0, 1.0]) {
-      final at = Offset(50 + side * (y.isEven ? 14 : 17), 30 + y);
+      final at = Offset(50 + side * (i.isEven ? 14 : 17), 30 + y);
       canvas.drawPath(Path()..addPolygon([at + const Offset(-2.4, 2.6), at + const Offset(2.4, 2.6), at], true), fillP(_shade(_clay, 0.3)));
     }
   }
