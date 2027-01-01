@@ -1,0 +1,14 @@
+{
+  "name": "korrasti-scene-render",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Prints the 3D book's drawings (houses, people, rooms) into WebP files for assets/three/.",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "puppeteer-core": "^26.3.0"
+  }
+}

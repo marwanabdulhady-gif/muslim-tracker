@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/atlas_data.dart';
+import '../data/three_scene.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/companion_provider.dart';
 import '../services/paper_sounds.dart';
@@ -9,6 +10,7 @@ import '../theme/app_palette.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/three_scene/three_scene_art.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_button.dart';
 
@@ -163,6 +165,8 @@ class _CountryPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final name = l10n.get('roomLook_${country.id}');
+    // The 3D book's country that wears this country's attire and lives in its house.
+    final book = threeSceneCountries[country.person.clamp(0, threeSceneCountries.length - 1)];
 
     Widget plate(String asset, String label) => Semantics(
           label: label,
@@ -216,6 +220,24 @@ class _CountryPage extends ConsumerWidget {
               plate(country.roomAsset, '${country.houseTitle(l10n)} — ${l10n.get('atlasRoom')}'),
               const SizedBox(height: 12),
               plate(country.houseAsset, '${country.houseTitle(l10n)} — ${l10n.get('atlasHouse')}'),
+              const SizedBox(height: 18),
+              // The same house and its people as the 3D book of «بيوت المرشد» paints them.
+              Text(l10n.get('sceneBookTitle'), style: context.text.titleSmall?.copyWith(color: p.pen)),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ThreeScenePicture(book.roomAsset, fit: BoxFit.cover, label: '${threeSceneHouse(book, l10n)} — ${l10n.get('atlasRoom')}'),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: ThreeScenePicture(book.houseAsset, label: threeSceneHouse(book, l10n))),
+                  const SizedBox(width: 10),
+                  Expanded(child: ThreeScenePicture(book.personAsset(her: false), label: threeSceneName(book, l10n))),
+                  const SizedBox(width: 10),
+                  Expanded(child: ThreeScenePicture(book.personAsset(her: true), label: threeSceneName(book, l10n))),
+                ],
+              ),
               line(l10n.get('atlasArch'), country.arch(l10n)),
               line(l10n.get('atlasAttire'), country.attire(l10n)),
               line(l10n.get('atlasBeard'), country.beard(l10n)),

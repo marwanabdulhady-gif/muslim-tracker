@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/three_scene.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/room_look.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
@@ -12,6 +14,7 @@ import '../illustrations/coach.dart';
 import '../illustrations/figures.dart';
 import '../illustrations/room.dart';
 import '../sky/page_scene.dart' show CoachWhole;
+import '../three_scene/three_scene_art.dart';
 import '../ui/crayon.dart';
 import '../ui/motion.dart';
 import 'window_seat.dart';
@@ -74,6 +77,54 @@ class RoomLookPicker extends ConsumerWidget {
           child: TapScale(onTap: () => pick(null), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 46), child: Center(child: name('${l10n.get('roomLookCity')} (${l10n.get('roomLook_${RoomLook.of(ref.watch(cityProvider)).name}')})', chosen == null)))),
         ),
         const SizedBox(height: 8),
+        Semantics(
+          button: true,
+          label: l10n.get('sceneRoomOpen'),
+          child: TapScale(
+            onTap: () {
+              PaperSounds.play(PaperSound.page);
+              final her = ref.read(speaksToHerProvider);
+              final list = threeSceneCountries;
+              // The first card is the journal's own room: the city's, undecided.
+              final at = list.indexWhere((c) => c.room == chosen);
+              final picked = chosen == null ? 0 : (at < 0 ? null : at + 1);
+              final choices = <ThreeSceneChoice>[
+                ThreeSceneChoice(her ? threeSceneGuideHers : threeSceneGuideHis, l10n.get('sceneOwnRoom'), l10n.get('sceneOwnRoomNote')),
+                for (final c in list)
+                  ThreeSceneChoice(c.roomAsset, threeSceneHouse(c, l10n), threeSceneName(c, l10n)),
+              ];
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ThreeSceneGallery(
+                  title: l10n.get('sceneRoomTitle'),
+                  note: l10n.get('sceneRoomNote'),
+                  targetWidth: 240,
+                  // a room picture is 760×548 plus two lines of name under it
+                  aspect: 1.02,
+                  choices: choices,
+                  selected: picked,
+                  onPick: (i) {
+                    pick(i == 0 ? null : list[i - 1].room);
+                    Navigator.of(context).maybePop();
+                  },
+                ),
+              ));
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: context.palette.highlighter,
+                border: Border.all(color: context.palette.pen),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(children: [
+                Icon(Icons.photo_library_outlined, color: context.palette.pen),
+                const SizedBox(width: 10),
+                Expanded(child: Text(l10n.get('sceneRoomOpen'), style: context.text.titleMedium?.copyWith(color: context.palette.ink))),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Wrap(spacing: 14, runSpacing: 12, children: [
           for (final look in RoomLook.values)
             Semantics(
