@@ -60,7 +60,7 @@ class AtlasCountry {
   /// The whole house, cut open on its floors.
   String get houseAsset => 'assets/atlas/${id}_house.jpg';
 
-  RoomLook get look => RoomLook.values.byName(id);
+  RoomLook get look => RoomLook.values.byName(id == 'eg' ? 'egypt' : id);
 
   String houseTitle(AppLocalizations l10n) => l10n.locale.languageCode == 'ar' ? houseTitleAr : houseTitleEn;
   String marks(AppLocalizations l10n) => l10n.locale.languageCode == 'ar' ? marksAr : marksEn;

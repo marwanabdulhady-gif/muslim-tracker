@@ -114,7 +114,7 @@ jobs:
           {
             echo "### flutter test failed (exit $CODE)"
             echo '```'
-            echo "$OUT" | grep -E "\[E\]|Expected:|Actual:|╡|package:" | head -n 120
+            echo "$OUT" | grep -E "❌|\[E\]| -[0-9]+:|Warning: A call to|would not hit test|could not find any matching|ambiguously found|Expected:|Actual:|package:|╡" | head -n 200
             echo '--- last 40 lines ---'
             echo "$OUT" | tail -n 40
             echo '```'

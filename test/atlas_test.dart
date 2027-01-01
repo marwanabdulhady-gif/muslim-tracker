@@ -23,7 +23,7 @@ void main() {
     expect(atlasCountries.map((c) => c.id).toSet().length, 15);
     for (final (i, country) in atlasCountries.indexed) {
       expect(country.person, i);
-      expect(country.look.name, country.id);
+      expect(country.look.name, country.id == 'eg' ? 'egypt' : country.id);
       expect(CoachLook(person: i).encode(), CoachLook.decode(CoachLook(person: i).encode()).encode());
     }
   });
@@ -79,7 +79,7 @@ void main() {
       expect(en.get('lookPerson$i'), isNot('lookPerson$i'), reason: 'en lookPerson$i');
     }
     for (final country in atlasCountries) {
-      expect(ar.get('roomLook_${country.id}'), isNot('roomLook_${country.id}'), reason: country.id);
+      expect(ar.get('roomLook_${country.look.name}'), isNot('roomLook_${country.look.name}'), reason: country.id);
     }
     expect(ar.get('atlasTitle'), isNot('atlasTitle'));
     expect(en.get('atlasTitle'), isNot('atlasTitle'));
