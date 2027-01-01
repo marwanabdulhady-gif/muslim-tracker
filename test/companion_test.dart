@@ -700,8 +700,8 @@ void main() {
     test('falls back to the usual one when what was saved makes no sense', () {
       expect(CoachLook.decode(''), const CoachLook());
       expect(CoachLook.decode('x,1,2'), const CoachLook());
-      expect(CoachLook.decode('9,9,99,-7,9,9,5,-5,9,9,0'),
-          const CoachLook(person: 4, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
+      expect(CoachLook.decode('99,9,99,-7,9,9,5,-5,9,9,0'),
+          const CoachLook(person: 14, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
     });
   });
 }
