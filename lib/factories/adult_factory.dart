@@ -51,6 +51,7 @@ import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/water_glass.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/room.dart' show gamiyaPainter;
 import '../widgets/illustrations/scenes.dart';
 import '../logic/hifz.dart';
 import '../widgets/dashboard/hifz_card.dart';
@@ -69,6 +70,7 @@ import '../data/docs/heart.dart';
 import '../data/family/family.dart';
 import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
+import '../widgets/family/gamiya_page.dart';
 import '../widgets/family/house_jar.dart';
 import '../widgets/family/relatives_widgets.dart';
 import '../data/docs/relatives.dart';
@@ -329,6 +331,14 @@ class AdultFactory implements SectionFactory {
           PagePart('friends', l10n.get('friendsTitle') + (friends.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2, kind: 'friends')),
           PagePart('jar', l10n.get('jarTab'), (c) => const HouseJarPage()),
         ]),
+      ),
+      SectionDef(
+        id: 'gamiya',
+        title: l10n.get('gmTitle'),
+        color: gamiyaColor,
+        painter: gamiyaPainter,
+        summary: l10n.get('gmShort'),
+        build: (c) => const GamiyaPage(),
       ),
       SectionDef(
         id: 'journal',

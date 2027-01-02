@@ -27,6 +27,9 @@ import '../ui/undo.dart';
 const jarColor = Color(0xFFC79A56);
 const _honey = Color(0xFFE9A93C), _green = Color(0xFF6BAA8A);
 
+/// The creases of a paper that was folded small.
+const CustomPainter paperCreases = _Creases();
+
 /// A drawn paper: an idea, unfolded, with its creases.
 class _Creases extends CustomPainter {
   const _Creases();

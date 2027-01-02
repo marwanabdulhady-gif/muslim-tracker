@@ -21,6 +21,7 @@ import 'sheep.dart';
 part 'room_things.dart';
 part 'room_halaqa.dart';
 part 'room_jar.dart';
+part 'room_gamiya.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.

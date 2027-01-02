@@ -18,7 +18,8 @@ class HalaqaRugPainter extends CustomPainter {
   final List<bool> taken, lit; // one for each place
   final int lights; // those reading elsewhere: small lights round the rug
   final double glow; // 0 to 1, how the lights breathe
-  const HalaqaRugPainter({required this.look, required this.taken, this.lit = const [], this.lights = 0, this.glow = 0});
+  final bool stand; // the mushaf on its stand in the middle
+  const HalaqaRugPainter({required this.look, required this.taken, this.lit = const [], this.lights = 0, this.glow = 0, this.stand = true});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -83,6 +84,7 @@ class HalaqaRugPainter extends CustomPainter {
         ..drawOval(_disc(at, 0.72), fillP(on ? tint : _tint(tint, 0.55)))
         ..drawOval(_disc(at, 0.5), strokeP(_cream, 1.1));
     }
+    if (!stand) return canvas.restore();
     // the stand in the middle, and the mushaf open on it
     final s = mid + const Offset(0, 2);
     c

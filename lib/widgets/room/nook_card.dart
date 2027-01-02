@@ -44,7 +44,8 @@ class NookCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context), says = this.says;
+    // the account book opens on its own leaf, with nothing said over it
+    final l10n = AppLocalizations.of(context), says = open.id == 'gamiya' ? null : this.says;
     final deed = ref.watch(deedProvider(open.id));
     final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
     final session = open.id == 'fitness' && ref.watch(sportTodayProvider).due; // that is what's done together

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/docs/gamiya.dart';
 import '../data/page_lines.dart';
 import '../logic/merged_pages.dart';
 import '../logic/companion.dart' show pleased;
@@ -32,6 +33,8 @@ import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/family/gamiya_page.dart';
+import '../widgets/family/gamiya_scene.dart';
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
 import '../widgets/garden/window_route.dart';
@@ -218,6 +221,27 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
     if (!DateUtils.isSameDay(ref.watch(currentDateProvider), ref.watch(timeProvider))) return null;
     if (ref.watch(asksNameProvider)) return (text: l10n.get('companionAskName', her: her), answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
+    // a share of theirs is near: a word here, to nobody else, and once a month
+    if (_shareDue() case final due?) {
+      final g = due.gamiya, on = g.dueOn(due.month, g.mine.firstWhere((s) => !g.hasPaid(due.month, s.id)).id);
+      void heard() {
+        final box = Hive.box('settings');
+        box.put('gamiyaHeard', [gamiyaHeardKey(g, due.month, on), ...(box.get('gamiyaHeard', defaultValue: const []) as List).take(20)]);
+        setState(() {});
+      }
+
+      return (
+        text: l10n.fmt('gmDue_${due.days}', {'g': g.name}),
+        answers: [
+          (l10n.get('gmOk'), heard),
+          (l10n.get('gmHard'), () {
+            heard();
+            ref.read(gamiyaViewProvider.notifier).state = GamiyaView(id: g.id, page: GamiyaPageOf.hard);
+            _go(RoomNook.counter, 'gamiya');
+          }),
+        ]
+      );
+    }
     if (ref.watch(openingProvider)?.of(lang, her: her) case final line?) return (text: line, answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
     final step = ref.watch(nextStepsProvider).firstOrNull;
     if (step == null) {
@@ -248,6 +272,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         (l10n.get(act == null ? 'nsOk' : 'nsLater'), () => ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now())),
       ]
     );
+  }
+
+  ({Gamiya gamiya, int month, int days})? _shareDue() {
+    final said = Hive.box('settings').get('gamiyaHeard', defaultValue: const []) as List;
+    return gamiyaDue(ref.watch(gamiyaProvider), ref.watch(timeProvider), heard: said.contains);
   }
 
   /// Goes to what a suggestion is about.
@@ -877,7 +906,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               top: 0,
               width: size.width,
               height: size.height,
-              child: ClipRect(
+              child: _place == _Place.corner && _page == 'gamiya' ? GamiyaScene(size: size, edge: edge) : ClipRect(
                 child: GestureDetector(
                   onPanUpdate: _place != _Place.around
                       ? null

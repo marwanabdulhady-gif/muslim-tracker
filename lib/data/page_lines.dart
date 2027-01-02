@@ -73,6 +73,9 @@ const pageLines = <String, List<Say>>{
   'jar': [
     Say('فكرة صغيرة من كل واحد، والبيت كله يكسب.', 'A small idea from each, and the whole house gains.'),
   ],
+  'gamiya': [
+    Say('ونس بيكتب بس. الفلوس بينكم إنتوا.', 'Wanas only writes. The money stays between you.'),
+  ],
   'journal': [
     Say('اكتب براحتك{n}، أنا مش ببص.', 'Write freely{n}. I am not looking.', 'اكتبي براحتك{n}، أنا مش ببص.'),
     Say('الصفحة دي بتاعتك لوحدك.', 'This page is only yours.', 'الصفحة دي بتاعتك لوحدك.'),
