@@ -451,7 +451,7 @@ void main() {
 
     testWidgets('a relative is dressed before being added', (tester) async {
       final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
-      await tester.tap(find.textContaining('＋'));
+      await tester.tap(find.textContaining('+ '));
       await settle(tester);
       await tester.enterText(find.byType(TextField), 'Grandma');
       await tester.tap(find.text('Change how they look'));

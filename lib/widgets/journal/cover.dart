@@ -17,9 +17,16 @@ class JournalCover extends StatelessWidget {
 
   const JournalCover({super.key, required this.title, required this.subtitle, required this.form, this.leading});
 
+  /// How much of the art's bottom the page covers.
+  static const _hem = 0.05;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final screen = MediaQuery.sizeOf(context);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // a fifth of the screen at most, smaller while typing, so the form stays up
+    final art = (typing ? screen.height * 0.13 : screen.height * 0.22).clamp(96.0, 230.0);
     return Scaffold(
       backgroundColor: p.heroGradient.first,
       body: Container(
@@ -57,24 +64,26 @@ class JournalCover extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (leading != null) Align(alignment: AlignmentDirectional.centerStart, child: leading!),
-                        Center(
-                          child: InkStamp(center: '☾', ring: title, color: p.accent, size: 112, angle: -0.1)
-                              .animate()
-                              .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
-                              .fadeIn(),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: context.text.displaySmall?.copyWith(color: const Color(0xFFF6E7C8)),
-                        ).animate().fadeIn(delay: 200.ms),
                         Text(
                           subtitle,
                           textAlign: TextAlign.center,
                           style: context.text.titleMedium?.copyWith(color: Colors.white70),
-                        ).animate().fadeIn(delay: 300.ms),
-                        const SizedBox(height: 26),
+                        ).animate().fadeIn(delay: 200.ms),
+                        const SizedBox(height: 10),
+                        // The family from the icon, under the blanket; the page below
+                        // covers the blanket's hem, as if they sit behind it.
+                        Semantics(
+                          image: true,
+                          label: title,
+                          child: SizedBox(
+                            height: art * (1 - _hem),
+                            child: OverflowBox(
+                              alignment: Alignment.topCenter,
+                              maxHeight: art,
+                              child: Image.asset('assets/logo/wanas_family.webp', height: art, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                            ),
+                          ),
+                        ).animate().fadeIn(duration: 500.ms).slideY(begin: 0.08, end: 0, curve: Curves.easeOut),
                         // The page with the form, taped in.
                         Stack(
                           clipBehavior: Clip.none,
@@ -102,13 +111,13 @@ class JournalCover extends StatelessWidget {
                             ),
                             PositionedDirectional(
                               top: -12,
-                              start: 30,
-                              child: WashiTape(color: p.tapes[0], angle: -0.1),
+                              start: -6,
+                              child: WashiTape(color: p.tapes[0], angle: -0.5, width: 64),
                             ),
                             PositionedDirectional(
                               top: -12,
-                              end: 30,
-                              child: WashiTape(color: p.tapes[1], angle: 0.08, pattern: 1),
+                              end: -6,
+                              child: WashiTape(color: p.tapes[1], angle: 0.5, width: 64, pattern: 1),
                             ),
                           ],
                         ).animate().fadeIn(delay: 350.ms, duration: 400.ms).slideY(begin: 0.08, curve: Curves.easeOutCubic),

@@ -147,7 +147,7 @@ class MyHabitsCard extends ConsumerWidget {
           if (only == 'habit:sleep') ...[const SizedBox(height: 12), SleepCycles(color: habits.isEmpty ? habitsColor : habits.first.color)],
           if (only == null) ...[
           const SizedBox(height: 10),
-          Center(child: PaperButton(label: '＋ ${l10n.get('packAdd', her: her)}', color: habitsColor, filled: habits.isEmpty, onTap: () => HabitPackScreen.open(context))),
+          Center(child: PaperButton(label: '+ ${l10n.get('packAdd', her: her)}', color: habitsColor, filled: habits.isEmpty, onTap: () => HabitPackScreen.open(context))),
           const SizedBox(height: 10),
           Center(child: PaperButton(label: l10n.get('swTitle', her: her), color: swapColor, onTap: () => SwapScreen.open(context))),
           if (habits.isNotEmpty) ...[

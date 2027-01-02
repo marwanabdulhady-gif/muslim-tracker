@@ -67,7 +67,7 @@ class RelativesPanel extends ConsumerWidget {
               seed: 61,
               fill: _c.withValues(alpha: 0.08),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Text('＋ ${l10n.get('addRelative')}', style: context.text.labelLarge?.copyWith(color: _c, fontWeight: FontWeight.w800)),
+              child: Text('+ ${l10n.get('addRelative')}', style: context.text.labelLarge?.copyWith(color: _c, fontWeight: FontWeight.w800)),
             ),
           ),
         ]),

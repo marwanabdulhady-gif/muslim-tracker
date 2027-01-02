@@ -50,7 +50,7 @@ class _GentleWordsState extends ConsumerState<GentleWords> {
         Wrap(spacing: 10, runSpacing: 8, alignment: WrapAlignment.center, children: [
           if (today)
             PaperButton(
-              label: added ? '✓ ${l10n.get('gentleAdded')}' : '＋ ${l10n.get('gentleAdd')}',
+              label: added ? '✓ ${l10n.get('gentleAdded')}' : '+ ${l10n.get('gentleAdd')}',
               color: c,
               filled: !added,
               onTap: () {

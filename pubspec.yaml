@@ -56,6 +56,8 @@ flutter:
     # The Quran's text from Tanzil (tanzil.net), copied verbatim, with the 604 pages of the Madani mushaf.
     - assets/quran/
     - assets/licenses/
+    # the family under the blanket from the app's icon, for the sign-in cover
+    - assets/logo/
     - assets/fonts/SIL-OFL-Amiri.txt
     - assets/fonts/SIL-OFL-ArefRuqaa.txt
     - assets/fonts/SIL-OFL-Caveat.txt
