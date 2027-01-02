@@ -195,7 +195,7 @@ class HaraPainter extends CustomPainter {
       ..save()
       ..translate(mosque.dx, mosque.dy)
       ..scale(1.16);
-    WholeHousePainter(night: night, look: RoomLook.reef, at: Offset.zero, s: 1)._mosque(plain, _pen(plain), Offset.zero, see);
+    countryMosque(plain, _pen(plain), Offset.zero, see, night);
     plain.restore();
     _clubs(plain, c, s, see, lit);
     _string(plain, c, see, lit);

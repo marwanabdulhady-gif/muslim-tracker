@@ -153,18 +153,23 @@ void main() {
       }
     }
 
-    Future<void> far(WidgetTester tester) async {
+    /// Out of the room, and the house opened, unless it's only seen from [outside].
+    Future<void> far(WidgetTester tester, {String lang = 'en', bool outside = false}) async {
       await tester.tap(find.byType(SmallHouse));
+      await wait(tester);
+      final door = find.bySemanticsLabel(RegExp('^${AppLocalizations(Locale(lang)).get('houseOpen')}'));
+      if (outside || door.evaluate().isEmpty) return;
+      await tester.tap(door.last);
       await wait(tester);
     }
 
     Future<void> to(WidgetTester tester, String key, {String lang = 'en'}) async {
       if (const {'roomLibrary', 'roomMajlis', 'roomMosque'}.contains(key)) {
-        await far(tester);
+        await far(tester, lang: lang);
         expect(find.byType(WholeHouse), findsOneWidget);
         await tester.tap(find.bySemanticsLabel(RegExp('^${AppLocalizations(Locale(lang)).get(key)}')).last);
         await wait(tester);
-        expect(find.byType(WholeHouse), findsNothing);
+        expect(find.byType(WholeHouse), findsNothing, reason: key);
         return;
       }
       await tester.tap(find.bySemanticsLabel(AppLocalizations(Locale(lang)).get(key)).last);
@@ -222,7 +227,7 @@ void main() {
       expect(find.bySemanticsLabel(l10n.get('roomHouse')), findsOneWidget);
       // a room is a place to touch, and not only its name
       await far(tester);
-      await tester.tapAt(const Offset(290, 420));
+      await tester.tapAt(const Offset(315, 440));
       await wait(tester);
       expect(find.byType(MajlisRoom), findsOneWidget);
       expect(c.read(hallOpenProvider), 'majlis');
@@ -232,6 +237,114 @@ void main() {
       await tester.tap(find.bySemanticsLabel(l10n.get('deskDay')).last);
       await wait(tester);
       expect(find.byType(WholeHouse), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('it is one house: a touch opens it where it stands, and another shuts it', (tester) async {
+      Hive.box('settings').put('roomLook', 'hijaz');
+      final c = await open(tester, family: _family());
+      await far(tester, outside: true);
+      expect(find.text(l10n.get('houseOpen')), findsOneWidget);
+      expect(find.text(l10n.get('roomLibrary')), findsNothing, reason: 'the rooms are behind its walls');
+      expect(find.text(l10n.fmt('majTea', {'name': 'Mum'})), findsOneWidget, reason: 'what waits is said from outside too');
+      expect(c.read(roomLookProvider), RoomLook.hijaz, reason: 'the room inside is as it was');
+      // the house itself is touched
+      await tester.tapAt(const Offset(160, 300));
+      await wait(tester);
+      expect(find.text(l10n.get('roomLibrary')), findsOneWidget);
+      expect(find.text(l10n.get('houseOpen')), findsNothing);
+      // the one board shuts it again, and opens it
+      await word(tester, l10n.get('houseShut'));
+      expect(find.text(l10n.get('roomLibrary')), findsNothing);
+      await word(tester, l10n.get('houseOpen'));
+      expect(find.text(l10n.get('roomLibrary')), findsOneWidget);
+      expect(c.read(hallOpenProvider), 'house');
+      await tester.binding.handlePopRoute();
+      await wait(tester);
+      expect(c.read(hallOpenProvider), 'room');
+      await close(tester);
+    });
+
+    testWidgets('a finger moves the eye: it glides, rests inside the room, and comes back', (tester) async {
+      Offset at(String k) => tester.getCenter(find.text(l10n.get(k)).first);
+      final c = await open(tester);
+      final was = at('deskWindow');
+      await tester.flingFrom(const Offset(200, 560), const Offset(90, 0), 700);
+      await tester.pump();
+      final let = at('deskWindow').dx;
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(at('deskWindow').dx, greaterThan(let), reason: 'it goes on a little by itself');
+      await wait(tester);
+      final rest = at('deskWindow');
+      await wait(tester, 2);
+      expect((at('deskWindow') - rest).distance, lessThan(4), reason: 'and then it is still, but for a breath');
+      expect(rest.dx - was.dx, greaterThan(40));
+      // two touches where there is nothing
+      await tester.tapAt(const Offset(40, 90));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(const Offset(40, 90));
+      await wait(tester);
+      expect((at('deskWindow') - was).distance, lessThan(8));
+      // by an open page it goes back to what the page is about
+      await to(tester, 'deskDay');
+      await to(tester, 'deskNook_rug');
+      expect(c.read(hallOpenProvider), isEmpty);
+      await close(tester);
+    });
+
+    testWidgets('two fingers: nearer, and away out of the room', (tester) async {
+      Future<void> pinch(double from, double to) async {
+        const mid = Offset(190, 420);
+        final a = await tester.startGesture(mid - Offset(from, 0), pointer: 7), b = await tester.startGesture(mid + Offset(from, 0), pointer: 8);
+        for (var i = 1; i <= 8; i++) {
+          final r = from + (to - from) * i / 8;
+          await a.moveTo(mid - Offset(r, 0));
+          await b.moveTo(mid + Offset(r, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await a.up();
+        await b.up();
+        await wait(tester);
+      }
+
+      final c = await open(tester);
+      final wide = tester.getSize(find.byType(FittedBox).first);
+      await pinch(40, 150);
+      expect(c.read(hallOpenProvider), isNot('house'));
+      expect(find.byType(WholeHouse), findsNothing);
+      // from close by, two touches on a thing don't open it: they step back
+      final near = tester.getCenter(find.text(l10n.get('deskWindow')).first);
+      await tester.tapAt(const Offset(200, 480));
+      await tester.pump(const Duration(milliseconds: 90));
+      await tester.tapAt(const Offset(200, 480));
+      await wait(tester);
+      expect(tester.getCenter(find.text(l10n.get('deskWindow')).first), isNot(near));
+      expect(c.read(hallOpenProvider), isNot('house'));
+      expect(find.text(l10n.get('deskWindow')), findsOneWidget, reason: 'still in the room, with no page open');
+      await pinch(150, 50);
+      expect(find.byType(WholeHouse), findsOneWidget, reason: 'pinched away from, the eye steps back to the house: $wide');
+      expect(find.text(l10n.get('roomLibrary')), findsOneWidget, reason: 'open in front, as it was just inside it');
+      await pinch(150, 50);
+      expect(find.text(l10n.get('houseOpen')), findsOneWidget, reason: 'and once more, it shuts');
+      await close(tester);
+    });
+
+    testWidgets('with animations off nothing moves by itself', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await open(tester);
+      Offset at() => tester.getCenter(find.text(l10n.get('deskWindow')).first);
+      final was = at();
+      await wait(tester, 6);
+      expect(at(), was);
+      await tester.flingFrom(const Offset(200, 560), const Offset(60, 0), 700);
+      await tester.pump();
+      final let = at();
+      await wait(tester, 2);
+      expect(at(), let, reason: 'it stays where the finger left it');
+      await far(tester);
+      expect(find.text(l10n.get('roomLibrary')), findsOneWidget);
       await close(tester);
     });
 

@@ -63,7 +63,7 @@ void _frond(Canvas c, Offset o, double dir, double len, Color col) {
 }
 
 /// A palm standing at [foot]; [at] gives each colour the light it's seen in.
-void countryPalm(Canvas c, Offset foot, double high, double k, {double lean = 6, double sway = 0, Color Function(Color)? at}) {
+void countryPalm(Canvas c, Offset foot, double high, double k, {double lean = 6, double sway = 0, bool dates = false, Color Function(Color)? at}) {
   final see = at ?? (Color x) => x, top = foot + Offset(lean + sway, -high);
   Offset q(double t) => Offset(foot.dx + (lean + sway) * t * t, foot.dy - high * t);
   c.drawPath(_poly([for (var i = 0; i <= 8; i++) q(i / 8) + Offset(-(5.2 - i * 0.28) * k, 0), for (var i = 8; i >= 0; i--) q(i / 8) + Offset((5.2 - i * 0.28) * k, 0)]), fillP(see(const Color(0xFFA9764A))));
@@ -73,6 +73,13 @@ void countryPalm(Canvas c, Offset foot, double high, double k, {double lean = 6,
   }
   for (final (a, l, col) in const [(-2.75, 44.0, Color(0xFF4E8357)), (-0.4, 44.0, Color(0xFF4E8357)), (-3.3, 38.0, Color(0xFF6FA05C)), (0.16, 38.0, Color(0xFF6FA05C)), (-2.2, 42.0, Color(0xFF7FB068)), (-0.95, 42.0, Color(0xFF7FB068)), (-1.57, 36.0, Color(0xFF98C077))]) {
     _frond(c, top, a, l * k, see(col));
+  }
+  if (!dates) return;
+  for (final s in const [-1.0, 1.0]) {
+    c.drawPath(_swoop(top, [(top + Offset(s * 8 * k, 2 * k), top + Offset(s * 9 * k, 13 * k))]), strokeP(see(_gold), 1.6));
+    for (var i = 0; i < 5; i++) {
+      c.drawCircle(top + Offset(s * (7.5 + (i % 2) * 3.4) * k, (9 + i * 2.3) * k), 2 * k, fillP(see(const Color(0xFFC26A33))));
+    }
   }
 }
 

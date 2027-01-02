@@ -33,6 +33,7 @@ part 'room_tile.dart';
 part 'room_majlis.dart';
 part 'room_mosque.dart';
 part 'room_house.dart';
+part 'room_outside.dart';
 part 'room_hara.dart';
 part 'room_family.dart';
 
@@ -102,7 +103,10 @@ class RoomPainter extends CustomPainter {
 
   /// One of the tiles is loose: «تحت البلاطة» is there.
   final bool tile;
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false});
+
+  /// The window's glass is left clear, for [RoomWindowView] to be seen through.
+  final bool clear;
+  const RoomPainter({this.clear = false, required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -257,32 +261,15 @@ class RoomPainter extends CustomPainter {
     const x0 = 1.1, x1 = 4.1, z0 = 3.7, z1 = 7.0;
     c.drawPath(_alongX(0, x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25), fillP(roomColors(_look).frame));
     final glass = _alongX(0, x0, z0, x1, z1);
-    plain
-      ..save()
-      ..clipPath(glass)
-      ..drawRect(glass.getBounds(), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light.skyTop, light.skyLow]).createShader(glass.getBounds()));
-    if (light.stars > 0.1) {
-      final many = around.season == SeasonalEvent.lastTenNights || around.season == SeasonalEvent.israMiraj;
-      for (final (x, z) in [(1.5, 6.5), (2.3, 5.8), (3.7, 6.6), (3.4, 5.2), (1.7, 5.1), if (many) ...[(1.3, 5.8), (2.0, 6.7), (2.8, 6.5), (3.2, 5.9), (3.9, 5.9), (2.2, 5.0)]]) {
-        sparkle(plain, roomAt(x, 0, z), 3, const Color(0xFFFFEFC2).withValues(alpha: light.stars));
-      }
+    if (clear) {
+      plain.drawPath(glass, Paint()..blendMode = BlendMode.clear);
+    } else {
+      plain
+        ..save()
+        ..clipPath(glass);
+      _view(c, plain, glass);
+      plain.restore();
     }
-    final u = light.sun ?? light.moon ?? 0.5;
-    final orb = roomAt(x0 + 0.5 + u * 2, 0, 5.2 + math.sin(u * math.pi) * 1.1);
-    plain.drawCircle(orb, 8, Paint()..color = light.sun == null ? const Color(0xFFFFF1CC) : const Color(0xFFFFD562));
-    if (light.sun == null) moonShade(plain, orb, 8, around.feast.day, _mix(light.skyTop, light.skyLow, 0.4));
-    // the city outside
-    final far = _mix(light.skyLow, const Color(0xFF35507A), garden == null ? 0.5 : 0.32), up = garden == null ? 0.0 : 0.75;
-    if (!_reef) for (final (x, z, w) in const [(1.3, 4.6, 0.5), (2.0, 4.3, 0.6), (3.2, 4.5, 0.7), (3.9, 4.9, 0.3)]) {
-      plain.drawPath(_alongX(0, x - w / 2, z0, x + w / 2, z + up), Paint()..color = far);
-    }
-    if (_reef && garden == null) _reefFields(c, plain, x0, x1, z0);
-    if (!_reef) plain
-      ..drawCircle(roomAt(2.6, 0, 4.25 + up), 7, Paint()..color = far)
-      ..drawPath(_alongX(0, 2.95, z0, 3.08, 5.4 + up), Paint()..color = far);
-    if (_reef && garden != null) _reefFields(c, plain, x0, x1, z0);
-    if (garden case final g?) _outside(c, plain, g, glass);
-    plain.restore();
     if (_look != RoomLook.korrasti && !_reef) _carved(c, plain, x0, x1, z0, z1);
     final bar = strokeP(_look == RoomLook.korrasti ? _cream : roomColors(_look).frame, 2.6);
     c
@@ -308,6 +295,33 @@ class RoomPainter extends CustomPainter {
       c.drawLine(roomAt(a, 0, 5), tie, strokeP(_gold, 2.4));
     }
     c.drawLine(roomAt(x0 - 0.8, 0, z1 + 0.55), roomAt(x1 + 0.8, 0, z1 + 0.55), strokeP(_dark, 2.6));
+  }
+
+  /// What the window looks out on.
+  void _view(Canvas c, Canvas plain, Path glass) {
+    const x0 = 1.1, x1 = 4.1, z0 = 3.7;
+    plain.drawRect(glass.getBounds(), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light.skyTop, light.skyLow]).createShader(glass.getBounds()));
+    if (light.stars > 0.1) {
+      final many = around.season == SeasonalEvent.lastTenNights || around.season == SeasonalEvent.israMiraj;
+      for (final (x, z) in [(1.5, 6.5), (2.3, 5.8), (3.7, 6.6), (3.4, 5.2), (1.7, 5.1), if (many) ...[(1.3, 5.8), (2.0, 6.7), (2.8, 6.5), (3.2, 5.9), (3.9, 5.9), (2.2, 5.0)]]) {
+        sparkle(plain, roomAt(x, 0, z), 3, const Color(0xFFFFEFC2).withValues(alpha: light.stars));
+      }
+    }
+    final u = light.sun ?? light.moon ?? 0.5;
+    final orb = roomAt(x0 + 0.5 + u * 2, 0, 5.2 + math.sin(u * math.pi) * 1.1);
+    plain.drawCircle(orb, 8, Paint()..color = light.sun == null ? const Color(0xFFFFF1CC) : const Color(0xFFFFD562));
+    if (light.sun == null) moonShade(plain, orb, 8, around.feast.day, _mix(light.skyTop, light.skyLow, 0.4));
+    // the city outside
+    final far = _mix(light.skyLow, const Color(0xFF35507A), garden == null ? 0.5 : 0.32), up = garden == null ? 0.0 : 0.75;
+    if (!_reef) for (final (x, z, w) in const [(1.3, 4.6, 0.5), (2.0, 4.3, 0.6), (3.2, 4.5, 0.7), (3.9, 4.9, 0.3)]) {
+      plain.drawPath(_alongX(0, x - w / 2, z0, x + w / 2, z + up), Paint()..color = far);
+    }
+    if (_reef && garden == null) _reefFields(c, plain, x0, x1, z0);
+    if (!_reef) plain
+      ..drawCircle(roomAt(2.6, 0, 4.25 + up), 7, Paint()..color = far)
+      ..drawPath(_alongX(0, 2.95, z0, 3.08, 5.4 + up), Paint()..color = far);
+    if (_reef && garden != null) _reefFields(c, plain, x0, x1, z0);
+    if (garden case final g?) _outside(c, plain, g, glass);
   }
 
   /// The garden under the window: a hedge with the trees that stay, the week's
@@ -992,7 +1006,7 @@ class RoomPainter extends CustomPainter {
     plain.drawPath(
         all,
         Paint()
-          ..blendMode = BlendMode.multiply
+          ..blendMode = clear ? BlendMode.modulate : BlendMode.multiply // the same, but nothing is laid on clear glass
           ..color = _mix(Colors.white, const Color(0xFFB4B2D6), light.stars));
     final lamp = roomAt(1.15, 0.8, 2.55) + const Offset(10, -22);
     plain
@@ -1005,7 +1019,38 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile || old.clear != clear;
+}
+
+/// What's outside the room's window, by itself and a little larger than the
+/// glass, so it can be seen to lie further off.
+class RoomWindowView extends CustomPainter {
+  final Ambience around;
+  final GardenGlimpse? garden;
+  const RoomWindowView({required this.around, this.garden});
+
+  static final _glass = _alongX(0, 1.1, 3.7, 4.1, 7.0);
+
+  /// Where it stands behind the room.
+  static final place = _glass.getBounds().inflate(1);
+
+  @override
+  void paint(Canvas plain, Size size) {
+    final c = CrayonCanvas(plain, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0), mid = _glass.getBounds().center;
+    plain
+      ..translate(-place.left, -place.top)
+      ..translate(mid.dx, mid.dy)
+      ..scale(1.16)
+      ..translate(-mid.dx, -mid.dy);
+    RoomPainter(around: around, hour: 0, minute: 0, garden: garden)._view(c, plain, _glass);
+    if (around.light.stars < 0.02) return;
+    plain.drawRect(_glass.getBounds().inflate(20), Paint()
+      ..blendMode = BlendMode.modulate
+      ..color = _mix(Colors.white, const Color(0xFFB4B2D6), around.light.stars));
+  }
+
+  @override
+  bool shouldRepaint(RoomWindowView old) => old.around != around || old.garden != garden;
 }
 
 final roomCat = roomAt(9.0, 4.4);

@@ -75,6 +75,7 @@ import '../widgets/room/nook_card.dart';
 import '../widgets/room/notebook.dart';
 import '../widgets/room/page_marks.dart';
 import '../widgets/room/pop_up.dart';
+import '../widgets/room/calm_eye.dart';
 import '../widgets/room/room_beyond.dart';
 import '../widgets/room/window_seat.dart';
 import '../widgets/sky/coach_stage.dart' show answerTo, worshipIn;
@@ -172,8 +173,35 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   Offset get _feet => Offset.lerp(_from, _to, Curves.easeInOut.transform(_walk.value))!;
   double get _near => Curves.easeInOutCubic.transform(_cam.value);
-  Offset get _look => Offset.lerp(_lookFrom, _lookTo, _near)!;
-  double get _zoom => _zoomFrom + (_zoomTo - _zoomFrom) * _near;
+  Offset get _lookSet => Offset.lerp(_lookFrom, _lookTo, _near)!;
+  double get _zoomSet => _zoomFrom + (_zoomTo - _zoomFrom) * _near;
+
+  /// Where the eye is: where it was sent, and as far as a finger moved it.
+  Offset get _look => _lookSet + _hand.at;
+  double get _zoom => _zoomSet * _hand.zoom;
+  late final _hand = CalmEye(this)..reach = _reach;
+  (Offset, DateTime) _tap = (Offset.zero, DateTime(0));
+  Timer? _once; // a touch from close by, waiting for a second one
+  bool _farOpen = false; // stepped back with two fingers: the country house is still open
+
+  /// How far a finger may move the eye in the room it is in.
+  Rect _reach(double zoom) {
+    final set = _lookSet, more = 1 - 1 / zoom;
+    if (_place != _Place.around) return const Rect.fromLTRB(-26, -18, 26, 18);
+    final all = _sitting ? const Rect.fromLTRB(150, 110, 236, 210) : _lib ? const Rect.fromLTRB(118, 110, 246, 210) : const Rect.fromLTRB(96, 120, 266, 252);
+    final r = Rect.fromLTRB(all.left - 90 * more, all.top - 80 * more, all.right + 90 * more, all.bottom + 50 * more).shift(-set);
+    return Rect.fromLTRB(math.min(0, r.left), math.min(0, r.top), math.max(0, r.right), math.max(0, r.bottom));
+  }
+
+  /// Let go of: it glides on. By an open page it goes back to what it's about.
+  void _letGo(ScaleEndDetails d, double z) {
+    final around = _place == _Place.around;
+    if (around && _hand.away && ref.read(userRoleProvider) != UserRole.child && !_index && _crossed) {
+      _hand.goHome(still: _still);
+      return _seeHouse(open: true);
+    }
+    _hand.free(-d.velocity.pixelsPerSecond / z, home: !around, still: _still);
+  }
 
   void _redraw() {
     if (mounted) setState(() {});
@@ -236,9 +264,10 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _life.dispose();
     _pen.dispose();
     if (_with != null) Flipbook.leave();
-    for (final t in [_opening, _hush, _then, _sound]) {
+    for (final t in [_opening, _hush, _then, _sound, _once]) {
       t?.cancel();
     }
+    _hand.dispose();
     for (final c in [_cover, _turn, _cam, _walk, _fly, _cross, _tile]) {
       c.dispose();
     }
@@ -437,6 +466,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     FocusScope.of(context).unfocus();
     if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
     final look = _look, zoom = _zoom, feet = _feet, wasAway = _place == _Place.window;
+    _hand.reset();
     final next = hall ?? (at == RoomNook.shelves && (page ?? 'knowledge') == 'knowledge' ? _Hall.library : (at == RoomNook.counter && _sitting ? _Hall.majlis : _Hall.room));
     final through = place != _Place.window && next != _in;
     if (at == null) ref.read(libraryPickProvider.notifier).state = null;
@@ -549,6 +579,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_place != _Place.corner || _at != RoomNook.shelves) return _move(_Place.corner, at: RoomNook.shelves, page: 'knowledge');
     HapticFeedback.selectionClick();
     final look = _look, zoom = _zoom, feet = _feet;
+    _hand.reset();
     setState(() {
       _arrive(_at, feet: feet);
       _lookFrom = look;
@@ -678,6 +709,25 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   void _tapped(Offset at, List<SectionDef> sections) {
     if (!_crossed) return;
+    // two touches: the eye goes back to the whole room. From close by, where
+    // there is a thing under every finger, one touch waits to see if it's two
+    final (was, last) = _tap;
+    final now = DateTime.now(), twice = _once != null || now.difference(last).inMilliseconds < 340 && (at - was).distance < 16;
+    _tap = (at, now);
+    _once?.cancel();
+    _once = null;
+    if (!_hand.isHome && twice) return _hand.goHome(still: _still);
+    if (_hand.zoom > 1.05) {
+      _once = Timer(const Duration(milliseconds: 260), () {
+        _once = null;
+        if (mounted) _touch(at, sections);
+      });
+      return;
+    }
+    _touch(at, sections);
+  }
+
+  void _touch(Offset at, List<SectionDef> sections) {
     if (_sitting) {
       if (_place != _Place.around) return;
       final m = ref.read(majlisProvider);
@@ -729,9 +779,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   /// The wall of drawings, close by: the sheet and the crayons.
   Future<void> _draw() async {
     if (await DoodleScreen.open(context) && mounted) {
+      final look = _look, zoom = _zoom;
+      _hand.reset();
       setState(() {
-        _lookFrom = _look;
-        _zoomFrom = _zoom;
+        _lookFrom = look;
+        _zoomFrom = zoom;
         _lookTo = Offset(roomWall.center.dx, 124);
         _zoomTo = _around * 1.2;
       });
@@ -995,6 +1047,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                             HousePlace.majlis: [Positioned.fill(child: MajlisRoom(around: around, dots: MediaQuery.devicePixelRatioOf(context)))],
                           },
                           library: sections.any((s) => s.id == 'knowledge'),
+                          from: _lib ? HousePlace.library : _sitting ? HousePlace.majlis : HousePlace.room,
+                          open: _farOpen,
                           onEnter: _enter,
                         )
                       : const SizedBox.shrink(),
@@ -1055,10 +1109,10 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                                 animation: _cam,
                                 builder: (context, _) => IgnorePointer(ignoring: _far, child: SmallHouse(night: around.light.stars, first: !ref.watch(houseProvider.select((h) => h.walked)), onTap: _seeHouse, fit: _underTheCat(size, up))),
                               )
-                        : RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around, hall: _Hall.room)),
+                        : IgnorePointer(ignoring: _far, child: RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around, hall: _Hall.room))),
                   ),
                 ),
-              if (_sitting && _place == _Place.around && _crossed && opened)
+              if (_sitting && _place == _Place.around && _crossed && opened && !_far)
                 Positioned(left: 16, right: 16, bottom: up + 14, child: AnimatedSwitcher(duration: AppMotion.medium, child: MajlisSlipCard(key: ValueKey(ref.watch(majlisTouchProvider.select((t) => (t.slip, t.to)))), onFamily: () => _go(RoomNook.counter, 'family'), onMosque: () => _toMosque(MosqueCircle.family)))),
               AnimatedBuilder(animation: _fly, builder: (context, _) => _spark(_eye(size, size.height - up, top))),
               TurningCover(open: _cover, name: ref.watch(companionPrefsProvider).name, onTap: _open),
@@ -1080,13 +1134,14 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   /// Steps back from the room until the whole house is in sight.
-  void _seeHouse() {
+  void _seeHouse({bool open = false}) {
     HapticFeedback.selectionClick();
     PaperSounds.play(PaperSound.page);
     ref.read(hallOpenProvider.notifier).state = 'house';
     ref.read(houseProvider.notifier).walk();
     setState(() {
       _far = true;
+      _farOpen = open;
       _says = _now = null;
     });
   }
@@ -1106,6 +1161,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       _then = Timer(const Duration(milliseconds: 600), () => mounted ? setState(() => _far = false) : null);
       return;
     }
+    _hand.reset();
     setState(() {
       _far = false;
       _in = switch (to) { HousePlace.library => _Hall.library, HousePlace.majlis => _Hall.majlis, _ => _Hall.room };
@@ -1189,7 +1245,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   /// down to it (on a short screen the room sits lower); then smaller, so that
   /// the house and its name stand under the basket and cover none of it.
   double _underTheCat(Size size, double up) {
-    final (at, z) = _eye(size, size.height - up, MediaQuery.viewPaddingOf(context).top);
+    final (at, z) = _eye(size, size.height - up, MediaQuery.viewPaddingOf(context).top, moved: false);
     final right = size.width - 16, bottom = size.height - up + 4, left = right - SmallHouse.size.width - 12;
     // the cat's basket, and the loose tile beside it where there is one
     var over = at.dx + (roomCat.dx - 24) * z < right ? at.dy + (roomCat.dy + 12) * z : 0.0;
@@ -1199,9 +1255,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     return ((bottom - over - 2 - SmallHouse.nameOverRoof) / SmallHousePainter.size.height).clamp(0.55, 1.0);
   }
 
-  (Offset, double) _eye(Size size, double edge, double top) {
-    final z = _zoom * size.width / roomSize.width, breathe = _still ? 0.0 : math.sin(page.value * 0.09) * 0.6;
-    return (Offset(size.width / 2, top * 0.6 + edge * 0.52 + breathe) - _look * z, z);
+  (Offset, double) _eye(Size size, double edge, double top, {bool moved = true}) {
+    final z = (moved ? _zoom : _zoomSet) * size.width / roomSize.width, breathe = _still ? 0.0 : math.sin(page.value * 0.09) * 0.6;
+    return (Offset(size.width / 2, top * 0.6 + edge * 0.52 + breathe) - (moved ? _look : _lookSet) * z, z);
   }
 
   Widget _scenes(BuildContext context, Size size, double edge, double top, Ambience around, Widget room, List<RoomNook> nooks, List<SectionDef> sections, String? next) {
@@ -1219,7 +1275,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
-      animation: Listenable.merge([_turn, _cam, _cross, _tile]),
+      animation: Listenable.merge([_turn, _cam, _cross, _tile, _hand]),
       builder: (context, _) {
         final v = Curves.easeInOutCubic.transform(_turn.value), w = size.width + 46;
         final (at, z) = _eye(size, edge, top);
@@ -1233,14 +1289,10 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               height: size.height,
               child: _onTile && _tile.value >= 1 ? TileScene(size: size, edge: edge) : _place == _Place.corner && _page == 'gamiya' ? GamiyaScene(size: size, edge: edge) : _place == _Place.corner && _page == 'family' && ref.watch(pagePartProvider('family')) == 'jar' && ref.watch(jarOnTableProvider) != null ? GamiyaScene(size: size, edge: edge, jar: ref.watch(jarOnTableProvider)) : ClipRect(
                 child: GestureDetector(
-                  onPanUpdate: _place != _Place.around
-                      ? null
-                      : (d) => setState(() {
-                            final o = _look - d.delta / z;
-                            _lookFrom = _lookTo = _sitting ? Offset(o.dx.clamp(150.0, 236.0), o.dy.clamp(110.0, 210.0)) : _lib ? Offset(o.dx.clamp(118.0, 246.0), o.dy.clamp(110.0, 210.0)) : Offset(o.dx.clamp(96.0, 266.0), o.dy.clamp(120.0, 252.0));
-                            _zoomFrom = _zoomTo;
-                          }),
-                  child: Stack(clipBehavior: Clip.none, children: [
+                  onScaleStart: _onTile ? null : (_) => _hand.hold(),
+                  onScaleUpdate: _onTile ? null : (d) => _hand.move(-d.focalPointDelta / z, d.scale),
+                  onScaleEnd: _onTile ? null : (d) => _letGo(d, z),
+                  child: EyeDrift(by: 0.7, child: Stack(clipBehavior: Clip.none, children: [
                     Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
                     if (_onTile) ...[
                       Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: IgnorePointer(child: CustomPaint(painter: TileLiftPainter(Curves.easeInOutBack.transform(((_tile.value - 0.28) / 0.5).clamp(0.0, 1.0)).clamp(0.0, 1.1), around.light.stars)))),
@@ -1267,7 +1319,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                       _speech(size, at, z, top),
                       _clothesWord(size, at, z),
                     ],
-                  ]),
+                  ])),
                 ),
               ),
             ),
@@ -1343,10 +1395,24 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   /// The room itself, as it stands; and what moves in it.
+  /// What's outside the window is a picture of its own behind the glass, as far
+  /// away as it is: it goes less of the way than the room does.
   Widget _roomStill(DailyEntry data, Ambience around, {bool laptop = false}) => Positioned.fill(
-    child: RoomStill(
+    child: Stack(children: [
+      Positioned.fromRect(
+        rect: RoomWindowView.place,
+        child: ClipRect(
+          child: AnimatedBuilder(
+            animation: _hand,
+            builder: (context, view) => Transform.translate(offset: Offset((_hand.at.dx * 0.07).clamp(-4.0, 4.0), (_hand.at.dy * 0.06).clamp(-3.0, 3.0)), child: view),
+            child: EyeDrift(by: -0.28, child: RoomStill(size: RoomWindowView.place.size, scale: (1.7 * MediaQuery.devicePixelRatioOf(context)).clamp(2.0, 5.0), painter: RoomWindowView(around: around, garden: ref.watch(gardenGlimpseProvider)))),
+          ),
+        ),
+      ),
+      Positioned.fill(child: RoomStill(
       scale: (1.7 * MediaQuery.devicePixelRatioOf(context)).clamp(2.0, 5.0),
       painter: RoomPainter(
+        clear: true,
         around: around,
         garden: ref.watch(gardenGlimpseProvider),
         hour: currentTime(ref).hour,
@@ -1358,7 +1424,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         laptopOut: laptop,
         tile: ref.watch(userRoleProvider) != UserRole.child && _sections().any((s) => s.id == 'money'),
       ),
-    ),
+    )),
+    ]),
   );
 
   Widget _roomLife(DailyEntry data, Ambience around) {

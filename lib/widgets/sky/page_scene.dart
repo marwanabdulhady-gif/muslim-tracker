@@ -449,7 +449,10 @@ class RoomStill extends StatefulWidget {
   final CustomPainter painter;
   final Size size;
   final double scale; // pixels to a point
-  const RoomStill({super.key, required this.painter, required this.scale, this.size = roomSize});
+
+  /// The light it's seen in, without drawing it again.
+  final Color? light;
+  const RoomStill({super.key, required this.painter, required this.scale, this.size = roomSize, this.light});
 
   @override
   State<RoomStill> createState() => _RoomStillState();
@@ -483,5 +486,5 @@ class _RoomStillState extends State<RoomStill> {
   }
 
   @override
-  Widget build(BuildContext context) => RawImage(image: _image, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+  Widget build(BuildContext context) => RawImage(image: _image, fit: BoxFit.fill, filterQuality: FilterQuality.medium, color: widget.light, colorBlendMode: widget.light == null ? null : BlendMode.modulate);
 }
