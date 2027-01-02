@@ -151,9 +151,17 @@ class _NeedlePainter extends CustomPainter {
   bool shouldRepaint(_NeedlePainter old) => old.bearing != bearing || old.ink != ink || old.ring != ring;
 }
 
+/// What «تحت البلاطة» brings to the sheet, and what it says of it.
+class ZakatFrom {
+  final double cash, gold, gram; // the gram of 24, when its price is known
+  final List<String> says;
+  const ZakatFrom({required this.cash, required this.gold, this.gram = 0, this.says = const []});
+}
+
 /// The numbers stay in this sheet: nothing is saved or sent.
 class ZakatSheet extends ConsumerStatefulWidget {
-  const ZakatSheet({super.key});
+  final ZakatFrom? from;
+  const ZakatSheet({super.key, this.from});
 
   @override
   ConsumerState<ZakatSheet> createState() => _ZakatSheetState();
@@ -164,6 +172,17 @@ class _ZakatSheetState extends ConsumerState<ZakatSheet> {
   final _typed = {for (final f in _fields) f: TextEditingController()};
   final _gram = TextEditingController();
   bool _gold = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final f = widget.from;
+    if (f == null) return;
+    final n = NumberFormat('0.##', 'en');
+    if (f.cash > 0) _typed['zakatCash']!.text = n.format(f.cash);
+    if (f.gold > 0) _typed['zakatGold']!.text = n.format(f.gold);
+    if (f.gram > 0) _gram.text = n.format(f.gram);
+  }
 
   @override
   void dispose() {
@@ -210,6 +229,12 @@ class _ZakatSheetState extends ConsumerState<ZakatSheet> {
           children: [
             Text(l10n.get('zakat'), style: context.text.titleLarge),
             const SizedBox(height: 12),
+            if (widget.from case final from?)
+              for (final (i, s) in from.says.indexed)
+                Padding(
+                  padding: EdgeInsets.only(bottom: i == from.says.length - 1 ? 14 : 2),
+                  child: Text(s, style: context.text.bodyLarge?.copyWith(color: const Color(0xFF2C7360), height: 1.5)),
+                ),
             for (final f in _fields) field(l10n.get(f, her: her), _typed[f]!),
             Wrap(
               spacing: 8,

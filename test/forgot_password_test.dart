@@ -59,6 +59,9 @@ class _FakeAuth extends Fake implements AuthService {
   Stream<AuthState> get authStateChanges => events.stream;
 
   @override
+  Session? currentSession;
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     if (error != null) throw error!;
     sentTo.add(email);

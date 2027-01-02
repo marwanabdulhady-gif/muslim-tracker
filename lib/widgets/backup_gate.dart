@@ -7,13 +7,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/docs/expenses.dart';
 import '../data/docs/fitness.dart';
+import '../data/docs/gamiya.dart';
 import '../data/docs/heart.dart';
+import '../data/docs/house_jar.dart';
+import '../data/docs/journal.dart';
 import '../data/docs/library.dart';
+import '../data/docs/plans.dart' show plansProvider;
 import '../data/docs/relatives.dart';
+import '../data/docs/season_jar.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
-import '../providers/garden_provider.dart' show smallStepsProvider;
+import '../logic/month_page.dart' show monthNotesProvider;
+import '../providers/garden_provider.dart' show restPlantProvider, smallStepsProvider;
 import '../providers/app_providers.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -32,6 +38,8 @@ import 'companion/coach_moment.dart';
 import 'illustrations/coach_scenes.dart';
 import 'illustrations/figures.dart';
 import '../logic/prayer_settings.dart';
+import '../logic/tab_layout.dart' show tabLayoutProvider;
+import '../providers/bayti_provider.dart' show baytiProvider;
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -55,15 +63,24 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(khatmaPlanProvider);
   ref.invalidate(hifzProvider);
   ref.invalidate(smallStepsProvider);
+  ref.invalidate(restPlantProvider);
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);
   ref.invalidate(libraryProvider);
+  ref.invalidate(plansProvider);
+  ref.invalidate(monthNotesProvider);
   ref.invalidate(fitnessProvider);
   ref.invalidate(relativesProvider);
+  ref.invalidate(houseJarProvider);
+  ref.invalidate(seasonJarProvider);
+  ref.invalidate(gamiyaProvider);
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);
+  ref.invalidate(journalProvider);
   ref.invalidate(aiDocProvider);
+  ref.invalidate(tabLayoutProvider);
+  ref.invalidate(baytiProvider);
   // A new install has to ask again before reminders can show.
   if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
 }

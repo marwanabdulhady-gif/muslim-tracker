@@ -1,12 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/fitness.dart';
 import '../../data/docs/synced_doc.dart';
+import '../../data/sport_plans.dart';
 import '../../data/training_plans.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/companion.dart' show Say;
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_palette.dart';
@@ -16,7 +19,12 @@ import '../illustrations/base.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/inputs.dart';
+import '../room/notebook.dart';
+import '../room/page_marks.dart';
 import '../ui/motion.dart';
+import '../ui/undo.dart';
+import 'sport_panel.dart';
+import 'sport_ui.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 
@@ -35,40 +43,15 @@ void syncDayFitness(WidgetRef ref, String day) {
   }
 }
 
-/// The fitness section body: training plan, sports to log, today's total.
-class FitnessPanel extends ConsumerWidget {
+/// The sports to log, and the way to add another.
+class SportChips extends ConsumerWidget {
   final Color color;
-  const FitnessPanel({super.key, required this.color});
+  const SportChips({super.key, required this.color});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    final doc = ref.watch(fitnessProvider);
-    final day = dayKey(ref.watch(currentDateProvider));
-    final todayMin = doc.minutesOn(day);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const PlanCard(),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: InkText('🏅 ${l10n.get('mySports')}', style: context.text.headlineSmall)),
-            SketchRing(
-              progress: (todayMin / 30).clamp(0.0, 1.0),
-              size: 48,
-              color: color,
-              track: p.border.withValues(alpha: 0.5),
-              child: Text('$todayMin', style: context.text.titleMedium?.copyWith(color: color, height: 1)),
-            ),
-            const SizedBox(width: 4),
-            Text(l10n.get('minutes'), style: context.text.labelMedium?.copyWith(color: p.muted)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        LayoutBuilder(builder: (context, c) {
+    final l10n = AppLocalizations.of(context), doc = ref.watch(fitnessProvider), day = dayKey(ref.watch(currentDateProvider));
+    return LayoutBuilder(builder: (context, c) {
           const gap = 8.0;
           final w = (c.maxWidth - gap * 3) / 4;
           return Wrap(
@@ -98,10 +81,21 @@ class FitnessPanel extends ConsumerWidget {
               ),
             ],
           );
-        }),
-      ],
-    );
+        });
   }
+}
+
+/// A sport by name, with its picture.
+class SportName extends StatelessWidget {
+  final Sport sport;
+  const SportName(this.sport, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        AnimatedEmoji(sport.emoji, motion: EmojiMotion.bounce, size: 34, active: true),
+        const SizedBox(width: 8),
+        Expanded(child: Text(sportName(sport, AppLocalizations.of(context)), style: context.text.headlineSmall)),
+      ]);
 }
 
 class _SportChip extends ConsumerWidget {
@@ -118,12 +112,10 @@ class _SportChip extends ConsumerWidget {
     return TapScale(
       onTap: () => showLogMinutesSheet(context, ref, sport),
       child: GestureDetector(
-        onLongPress: sport.custom
-            ? () {
-                HapticFeedback.mediumImpact();
-                ref.read(fitnessProvider.notifier).removeSport(sport.id);
-              }
-            : null,
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          showSportSheet(context, ref, sport);
+        },
         child: SketchBorder(
           color: on ? color : p.border,
           width: on ? 2 : 1.2,
@@ -166,13 +158,7 @@ Future<void> showLogMinutesSheet(BuildContext context, WidgetRef ref, Sport spor
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  AnimatedEmoji(sport.emoji, motion: EmojiMotion.bounce, size: 34, active: true),
-                  const SizedBox(width: 8),
-                  Text(sportName(sport, l10n), style: context.text.headlineSmall),
-                ],
-              ),
+              SportName(sport),
               const SizedBox(height: 12),
               Center(child: NumberStepper(value: minutes, max: 600, color: c, unit: l10n.get('minutes'), onChanged: (v) => setState(() => minutes = v))),
               const SizedBox(height: 10),
@@ -212,7 +198,8 @@ Future<void> showLogMinutesSheet(BuildContext context, WidgetRef ref, Sport spor
 Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
   final name = TextEditingController();
-  var emoji = sportEmojis.first;
+  final say = speakNow(ref);
+  var emoji = sportEmojis.first, usual = 30, least = 10;
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -258,11 +245,23 @@ Future<void> showAddSportSheet(BuildContext context, WidgetRef ref) async {
                       ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                for (final (ask, value, set) in [
+                  (const Say('كام دقيقة عادةً؟', 'How many minutes, usually?'), usual, (int v) => usual = v),
+                  (const Say('وفي يوم تعبان؟', 'And on a tired day?', 'وفي يوم تعبانة؟'), least, (int v) => least = v),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(children: [
+                      Expanded(child: Text(say(ask), style: context.text.titleMedium)),
+                      NumberStepper(value: value, min: 1, max: 240, color: CategoryColors.fitness, onChanged: (v) => setState(() => set(v))),
+                    ]),
+                  ),
+                const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () {
                     if (name.text.trim().isEmpty) return;
-                    ref.read(fitnessProvider.notifier).addSport(name.text.trim(), emoji);
+                    ref.read(fitnessProvider.notifier).addSport(name.text.trim(), emoji, usual: usual, least: math.min(usual, least));
                     Navigator.pop(context);
                   },
                   child: Text(l10n.get('save')),
@@ -425,95 +424,76 @@ class PlanCard extends ConsumerWidget {
   }
 }
 
-Future<void> showPlanPicker(BuildContext context, WidgetRef ref) async {
-  final l10n = AppLocalizations.of(context);
-  final lang = ref.read(localeProvider).languageCode;
-  final female = ref.read(userRoleProvider) == UserRole.adultFemale;
-  await showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) {
-      final p = context.palette;
-      final doc = ref.read(fitnessProvider);
-      return SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            children: [
-              InkText('📋 ${l10n.get('trainingPlans')}', style: context.text.headlineSmall),
-              const SizedBox(height: 10),
-              for (var i = 0; i < trainingPlans.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: () {
-                    final plan = trainingPlans[i];
-                    final current = doc.plan?.planId == plan.id;
-                    final finished = doc.finishedPlans.contains(plan.id);
-                    return SketchBorder(
-                      color: current ? plan.color : p.border,
-                      width: current ? 2.2 : 1.3,
-                      seed: i + 40,
-                      fill: current ? plan.color.withValues(alpha: 0.08) : p.card,
-                      padding: const EdgeInsets.all(10),
-                      child: Row(
-                        children: [
-                          Illustration(painter: plan.painter(female: female), color: plan.color, size: 72, done: current),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('${plan.emoji} ${plan.nameIn(lang)}', style: context.text.titleMedium),
-                                Text(plan.descIn(lang), style: context.text.bodySmall?.copyWith(color: p.muted)),
-                                const SizedBox(height: 4),
-                                Wrap(spacing: 6, children: [
-                                  _Tag(plan.levelIn(lang), plan.color),
-                                  _Tag(l10n.fmt('nSessions', {'n': plan.sessions(lang).length}), plan.color),
-                                  if (finished) _Tag('🏅 ${l10n.get('done')}', p.accent),
-                                ]),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          current
-                              ? TextButton(
-                                  onPressed: () {
-                                    ref.read(fitnessProvider.notifier).stopPlan();
-                                    Navigator.pop(context);
-                                  },
-                                  child: Text(l10n.get('stopPlan'), style: TextStyle(color: p.margin)),
-                                )
-                              : FilledButton(
-                                  style: FilledButton.styleFrom(backgroundColor: plan.color, padding: const EdgeInsets.symmetric(horizontal: 12)),
-                                  onPressed: () {
-                                    ref.read(fitnessProvider.notifier).startPlan(plan.id);
-                                    Navigator.pop(context);
-                                  },
-                                  child: Text(l10n.get('startPlan')),
-                                ),
-                        ],
-                      ),
-                    ).animate(delay: (50 * i).ms).fadeIn(duration: 250.ms).slideY(begin: 0.06);
-                  }(),
+/// Every plan there is to choose from. [goal] puts the one that suits it first.
+Future<void> showPlanPicker(BuildContext context, WidgetRef ref, {SportGoal? goal}) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => Consumer(builder: (sheet, ref, _) {
+        final l10n = AppLocalizations.of(sheet), say = speakOf(ref), lang = ref.watch(localeProvider).languageCode, female = ref.watch(userRoleProvider) == UserRole.adultFemale;
+        final doc = ref.watch(fitnessProvider), n = ref.read(fitnessProvider.notifier), plans = offeredPlans(doc.plan?.planId);
+        if (goal != null) {
+          final first = plans.indexWhere((p) => p.id == goal.first);
+          plans.insert(0, plans.removeAt(first));
+        }
+        Widget row({required Widget picture, required String name, required String under, required Widget action, String? tag}) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                picture,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (tag != null) Handwritten(tag, color: sheet.coachInk, size: 19),
+                    Text(name, style: sheet.text.titleMedium?.copyWith(color: sheet.myInk, height: 1.3)),
+                    Pencilled(under),
+                    action,
+                  ]),
                 ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
+              ]),
+            );
+        void start(TrainingPlan plan) {
+          final was = doc.plan, messenger = ScaffoldMessenger.of(context);
+          n.startPlan(plan.id, from: ref.read(currentDateProvider));
+          Navigator.pop(sheet);
+          if (was != null) offerUndo(messenger, l10n, say(Say('بدأنا «${plan.nameIn('ar')}»', 'Started "${plan.nameIn('en')}"')), () => n.putPlan(was));
+        }
 
-class _Tag extends StatelessWidget {
-  final String text;
-  final Color color;
-  const _Tag(this.text, this.color);
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-        child: InkText(text, style: context.text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
-      );
-}
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.86),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 20), children: [
+              Text(l10n.get('trainingPlans'), style: sheet.text.headlineSmall),
+              const SizedBox(height: 10),
+              for (final plan in plans)
+                row(
+                  picture: plan.guided ? MovePicture(plan.workouts.first.steps.first.what, size: 78) : Illustration(painter: plan.painter(female: female), color: plan.color, size: 78),
+                  tag: goal?.first == plan.id ? say(const Say('أنسب بداية ليك', 'A good first step for you', 'أنسب بداية ليكي')) : null,
+                  name: plan.nameIn(lang),
+                  under: [
+                    plan.descIn(lang),
+                    [
+                      plan.levelIn(lang),
+                      if (plan.guided) say(Say('${plan.weeks} ${plan.weeks > 10 ? 'أسبوع' : 'أسابيع'}، ${plan.days.length == 2 ? 'مرتين' : '${plan.days.length} أيام'} في الأسبوع', '${plan.weeks} weeks, ${plan.days.length} days a week')) else l10n.fmt('nSessions', {'n': plan.sessions(lang).length}),
+                      if (doc.finishedPlans.contains(plan.id)) say(const Say('خلصتها قبل كده', 'done before', 'خلصتيها قبل كده')),
+                    ].join(' · '),
+                  ].join('\n'),
+                  action: doc.plan?.planId == plan.id
+                      ? InkWord(l10n.get('stopPlan'), small: true, color: sheet.pencil, onTap: () {
+                          final was = doc.plan!, messenger = ScaffoldMessenger.of(context);
+                          n.stopPlan();
+                          Navigator.pop(sheet);
+                          offerUndo(messenger, l10n, say(const Say('وقّفنا الخطة', 'Plan stopped')), () => n.putPlan(was));
+                        })
+                      : InkWord(l10n.get('startPlan'), small: true, color: sheet.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => start(plan)),
+                ),
+              row(
+                picture: MovePicture(salahMoves['asr']!.what, size: 78),
+                name: say(const Say('ركعات الحركة', 'A move after each prayer')),
+                under: say(const Say('دقيقتين بعد كل صلاة، لوحدها أو مع أي خطة', 'Two minutes after each prayer, alone or beside any plan')),
+                action: InkWord(say(doc.afterPrayers ? const Say('شغّالة، نوقّفها', 'On. Turn off') : const Say('نشغّلها', 'Turn on')), small: true, on: doc.afterPrayers, color: sheet.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => n.setAfterPrayers(!doc.afterPrayers)),
+              ),
+              Pencilled(say(askDoctor)),
+            ]),
+          ),
+        );
+      }),
+    );

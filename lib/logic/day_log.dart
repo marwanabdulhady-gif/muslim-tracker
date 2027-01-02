@@ -3,7 +3,6 @@ import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../data/docs/expenses.dart';
 import 'bank_sms.dart' show guessCategory;
-import 'day_score.dart' show fardPrayers;
 import 'fold_text.dart';
 
 /// What the user said they did, pulled out of a sentence like
@@ -19,7 +18,7 @@ class DayLog {
   final int water;
   final int exerciseMinutes;
   final String exercise;
-  final List<String> azkar; // morning / evening
+  final List<String> azkar; // morning / evening / sleep
   final List<String> done;
   final List<String> todo;
   final List<({num amount, String what, String category})> spent;
@@ -54,45 +53,6 @@ class DayLog {
   factory DayLog.corrected(String text, Map<String, dynamic>? json) {
     final fix = _corrected(text, json);
     return _read(fix.text, fix.heard);
-  }
-
-  static int _int(Object? v, int max) => (v is num ? v.round() : int.tryParse('$v') ?? 0).clamp(0, max);
-  static String _str(Object? v, [int max = 80]) {
-    final s = '${v ?? ''}'.trim();
-    return s.length > max ? s.substring(0, max) : s;
-  }
-
-  static List<Map> _maps(Object? v) => v is List ? v.whereType<Map>().toList() : const [];
-  static List<String> _strs(Object? v) => v is List ? [for (final x in v) _str(x)].where((x) => x.isNotEmpty).take(8).toList() : const [];
-
-  factory DayLog.fromJson(Map<String, dynamic> j) {
-    final seen = <String>{};
-    return DayLog(
-      prayers: [
-        for (final p in _maps(j['prayers']))
-          if (fardPrayers.contains(p['name']) && seen.add('${p['name']}'))
-            (prayer: '${p['name']}', onTime: p['on_time'] != false, focused: p['focused'] != false),
-      ],
-      quranPages: _int(j['quran_pages'], 604),
-      water: _int(j['water_glasses'], 20),
-      exerciseMinutes: _int(j['exercise_minutes'], 600),
-      exercise: _str(j['exercise_type'], 40),
-      azkar: [for (final a in _strs(j['azkar'])) if (a == 'morning' || a == 'evening' || a == 'sleep') a],
-      done: _strs(j['done']),
-      todo: _strs(j['todo']),
-      spent: [
-        for (final s in _maps(j['spent']))
-          if (s['amount'] is num && (s['amount'] as num) > 0)
-            (
-              amount: s['amount'] as num,
-              what: _str(s['what'], 60),
-              category: expenseCategories.any((c) => c.id == s['category'])
-                  ? '${s['category']}'
-                  : guessCategory(_str(s['what'], 60)),
-            ),
-      ],
-      note: _str(j['note'], 300),
-    );
   }
 
   /// Something counted: a prayer, pages, water, exercise, adhkar or spending.
@@ -718,74 +678,3 @@ bool wantsTalk(String text) {
       words.any(_questions.contains) ||
       const ['مش عارف', 'اعمل اي', 'ازاي', 'محتار', 'مضايق', 'متضايق', 'مضيق', 'مخنوق', 'زهقان', 'زعلان', 'خايف', 'قلقان', 'حاسس', 'تعبان نفسي', "don't know", 'what should', 'how do'].any(t.contains);
 }
-
-// -------------------------------------------------------- filled by the model
-
-const dayLogSchema = {
-  'type': 'object',
-  'properties': {
-    'prayers': {
-      'type': 'array',
-      'items': {
-        'type': 'object',
-        'properties': {
-          'name': {
-            'type': 'string',
-            'enum': ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
-          },
-          'on_time': {'type': 'boolean'},
-          'focused': {'type': 'boolean'},
-        },
-        'required': ['name', 'on_time', 'focused'],
-        'additionalProperties': false,
-      },
-    },
-    'quran_pages': {'type': 'integer'},
-    'water_glasses': {'type': 'integer'},
-    'exercise_minutes': {'type': 'integer'},
-    'exercise_type': {'type': 'string'},
-    'azkar': {
-      'type': 'array',
-      'items': {
-        'type': 'string',
-        'enum': ['morning', 'evening', 'sleep'],
-      },
-    },
-    'done': {
-      'type': 'array',
-      'items': {'type': 'string'},
-    },
-    'todo': {
-      'type': 'array',
-      'items': {'type': 'string'},
-    },
-    'spent': {
-      'type': 'array',
-      'items': {
-        'type': 'object',
-        'properties': {
-          'amount': {'type': 'number'},
-          'what': {'type': 'string'},
-          'category': {
-            'type': 'string',
-            'enum': ['food', 'groceries', 'transport', 'bills', 'home', 'health', 'family', 'shopping', 'learning', 'charity', 'other'],
-          },
-        },
-        'required': ['amount', 'what', 'category'],
-        'additionalProperties': false,
-      },
-    },
-    'note': {'type': 'string'},
-  },
-  'required': ['prayers', 'quran_pages', 'water_glasses', 'exercise_minutes', 'exercise_type', 'azkar', 'done', 'todo', 'spent', 'note'],
-  'additionalProperties': false,
-};
-
-const dayLogPrompt = 'إنت بتحوّل كلام المستخدم عن يومه لبيانات تتسجّل في دفتره. سجّل بس اللي قاله صراحةً، وما تخمّنش.\n'
-    'prayers: الصلوات اللي قال إنه صلاها (fajr الفجر، dhuhr الضهر، asr العصر، maghrib المغرب، isha العشا). on_time=false لو قال إنه أخّرها أو قضاها. focused=false لو قال إنه ماكانش مركّز أو سرحان.\n'
-    'quran_pages: عدد صفحات القرآن (0 لو ماقالش). water_glasses: كوبايات المية. exercise_minutes ودقايق الرياضة، و exercise_type نوعها.\n'
-    'azkar: morning لو قال أذكار الصبح، evening لو أذكار المسا، sleep لو أذكار النوم.\n'
-    'done: حاجات تانية عملها (زي "غسلت سناني")، كل واحدة في كلمتين تلاتة. todo: حاجات ناوي يعملها بعدين.\n'
-    'spent: فلوس صرفها: amount الرقم و what صرفها في إيه و category من: food أكل، groceries بقالة، transport مواصلات وبنزين، bills فواتير، home بيت، health صحة، family عيلة، shopping تسوّق، learning تعلّم، charity صدقة، other تاني.\n'
-    'note: أي إحساس أو ملاحظة قالها.\n'
-    'اكتب النصوص بالعامية زي ما قالها. لو حاجة مش موجودة سيبها فاضية أو 0. رد بـ JSON بس.';

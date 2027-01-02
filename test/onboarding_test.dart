@@ -107,7 +107,7 @@ void main() {
     expect(find.text('Fajr'), findsOneWidget);
     await tap(tester, 'OK');
     await tap(tester, 'Moroccan');
-    expect(c.read(coachLookProvider).person, 3);
+    expect(c.read(coachLookProvider).person, 2);
     await tap(tester, 'OK');
     expect(says('tea'), findsOneWidget); // no dialect: only for Arabic
     await tap(tester, 'Not now');
@@ -221,7 +221,7 @@ void main() {
       await tap(tester, 'القاهرة');
       await tap(tester, 'تمام');
       await tap(tester, 'مغربية');
-      expect(c.read(coachLookProvider).person, 3);
+      expect(c.read(coachLookProvider).person, 2);
       await tap(tester, 'تمام');
       await tap(tester, 'بعدين');
       await tap(tester, 'مش دلوقتي');

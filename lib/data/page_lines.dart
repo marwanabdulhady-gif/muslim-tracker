@@ -1,5 +1,8 @@
 import '../logic/companion.dart' show Say;
 
+/// The one line on a page that tells how to use it: shown once, then left out.
+const helpLines = <String, int>{'prayer': 0};
+
 /// What the coach says on each page when it's tapped, by the section's id (or
 /// 'stats' and 'settings'). Lines take turns.
 const pageLines = <String, List<Say>>{
@@ -47,8 +50,16 @@ const pageLines = <String, List<Say>>{
     Say('الحاجات الصغيرة هي اللي بتفضل.', 'It is the small things that last.'),
     Say('واحدة بس دلوقتي{n}؟', 'Just one now{n}?'),
   ],
+  'plans': [
+    Say('زرعة أو اتنين كفاية، والباقي ليه وقته.', 'One or two in hand is enough. The rest have their time.'),
+    Say('خطوة صغيرة النهارده بتطلّع ورقة.', 'A small step today grows a leaf.'),
+  ],
   'us': [
     Say('كلمة حلوة تكفي النهارده.', 'One kind word is enough today.'),
+  ],
+  'bayti': [
+    Say('لقمة حلوة وكلمة أحلى، وده يكفي.', 'A kind bite and a kinder word. That is enough.'),
+    Say('البيت الهادي بيبدأ بسلام.', 'A calm home begins with a greeting.'),
   ],
   'mood': [
     Say('أنا سامعك{n}، قول براحتك.', 'I am listening{n}. Take your time.', 'أنا سامعاكِ{n}، قولي براحتك.'),
@@ -59,6 +70,19 @@ const pageLines = <String, List<Say>>{
   ],
   'family': [
     Say('لمّة العيلة أحلى حاجة{n}.', 'Nothing beats family together{n}.'),
+  ],
+  'friends': [
+    Say('الصاحب ساحب{n}، خليه يسحبك للخير.', 'A friend pulls you along{n}. Let it be toward good.'),
+  ],
+  'jar': [
+    Say('فكرة صغيرة من كل واحد، والبيت كله يكسب.', 'A small idea from each, and the whole house gains.'),
+  ],
+  'gamiya': [
+    Say('ونس بيكتب بس. الفلوس بينكم إنتوا.', 'Wanas only writes. The money stays between you.'),
+  ],
+  'journal': [
+    Say('اكتب براحتك{n}، أنا مش ببص.', 'Write freely{n}. I am not looking.', 'اكتبي براحتك{n}، أنا مش ببص.'),
+    Say('الصفحة دي بتاعتك لوحدك.', 'This page is only yours.', 'الصفحة دي بتاعتك لوحدك.'),
   ],
   'reflection': [
     Say('سطر واحد عن يومك، وأنا ساكت.', 'One line about your day. I will be quiet.', 'سطر واحد عن يومك، وأنا ساكتة.'),

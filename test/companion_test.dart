@@ -45,8 +45,10 @@ import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/coach_look_screen.dart';
+import 'package:muslim_leader/screens/calm_screen.dart' show CalmScreen;
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
+import 'package:muslim_leader/screens/reset_screen.dart' show ResetDoor, ResetScreen;
 import 'package:muslim_leader/screens/welcome_back_screen.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
@@ -279,6 +281,16 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('good morning closes quietly for someone who does not follow tasks', (tester) async {
+      Hive.box('settings').put('habits', ['prayer']);
+      addTearDown(() => Hive.box('settings').delete('habits'));
+      await open(tester, const MorningScreen(), morning);
+      expect(find.byType(MorningScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
     testWidgets('on a narrow phone, no word of the greeting is broken in two', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Builder(builder: (context) {
@@ -441,7 +453,7 @@ void main() {
 
     testWidgets('a relative is dressed before being added', (tester) async {
       final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
-      await tester.tap(find.textContaining('＋'));
+      await tester.tap(find.textContaining('+ '));
       await settle(tester);
       await tester.enterText(find.byType(TextField), 'Grandma');
       await tester.tap(find.text('Change how they look'));
@@ -471,10 +483,12 @@ void main() {
       await tester.tap(find.text('Moroccan'));
       await tester.pump();
       await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Glasses'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
       await tester.tap(find.text('Glasses'));
       await tester.pump();
-      expect(c.read(coachLookProvider), const CoachLook(person: 3, height: -1, glasses: true));
-      expect(CoachLook.decode(Hive.box('settings').get('coachLook2') as String), c.read(coachLookProvider));
+      expect(c.read(coachLookProvider), const CoachLook(person: 2, height: -1, glasses: true));
+      expect(CoachLook.decode(Hive.box('settings').get('coachLook') as String), c.read(coachLookProvider));
       expect(tester.takeException(), isNull);
       await close(tester);
     });
@@ -608,6 +622,21 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('a lantern of the floating coach opens its door of calm, also before good morning', (tester) async {
+      for (final at in [morning, s.dhuhr.add(minute)]) {
+        for (final door in ResetDoor.values.take(4)) {
+          await open(tester, const HomeShell(), at);
+          NotificationService.opened.value = 'ease:${door.name}';
+          await settle(tester);
+          expect(find.byType(MorningScreen), findsNothing);
+          expect(find.byType(CalmScreen), door == ResetDoor.anger ? findsOneWidget : findsNothing);
+          expect(find.byWidgetPredicate((w) => w is ResetScreen && w.door == door), door == ResetDoor.anger ? findsNothing : findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await close(tester);
+        }
+      }
+    });
+
     testWidgets('a photo of the day stays on the phone, shows, and goes when deleted', (tester) async {
       final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: MomentsCard())), s.dhuhr);
       await tester.tap(find.textContaining('Photo'));
@@ -701,7 +730,7 @@ void main() {
       expect(CoachLook.decode(''), const CoachLook());
       expect(CoachLook.decode('x,1,2'), const CoachLook());
       expect(CoachLook.decode('99,9,99,-7,9,9,5,-5,9,9,0'),
-          const CoachLook(person: 14, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
+          const CoachLook(person: CoachLook.people - 1, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
     });
   });
 }

@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:  # Allows manual trigger from GitHub UI
+    inputs:
+      move_key:
+        description: 'Only move the signing key into Secrets (docs/signing-keys.md); builds nothing'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * 1,4'  # Monday and Thursday: keeps the signing keys in the cache alive
 
@@ -36,9 +41,44 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: gh workflow run build-apk.yml --repo "$GITHUB_REPOSITORY" --ref local-coach -f keep_key_only=true
 
+  # Once, by hand (docs/signing-keys.md): the test key and its password, unchanged,
+  # from the Actions cache into Secrets. Prints only the key's public fingerprint.
+  move-signing-key:
+    if: github.event_name == 'workflow_dispatch' && inputs.move_key
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+    - name: Restore the signing key from the cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/release-key
+        key: android-release-key-v1
+        fail-on-cache-miss: true
+
+    - name: Check it is the key the test APKs are signed with
+      run: |
+        PW=$(cat ~/release-key/password)
+        echo "::add-mask::$PW"
+        FP=$(keytool -list -v -keystore ~/release-key/release.jks -storepass "$PW" -alias muslimleader | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
+        echo "Fingerprint: $FP"
+        [ "$FP" = "6103f97d0146a0c18467828f3221cca0f91e8318f31bca5de5a83ccdda339ff6" ] || { echo "::error::Not the test APKs' key; nothing moved."; exit 1; }
+
+    - name: Put the key and its password in Secrets
+      env:
+        GH_TOKEN: ${{ secrets.MOVE_KEY_TOKEN }}
+      run: |
+        [ -n "$GH_TOKEN" ] || { echo "::error::Add the MOVE_KEY_TOKEN secret first."; exit 1; }
+        base64 -w0 ~/release-key/release.jks | gh secret set ANDROID_KEYSTORE_BASE64 --repo "$GITHUB_REPOSITORY"
+        gh secret set ANDROID_KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY" < ~/release-key/password
+        echo "Moved. Now delete the MOVE_KEY_TOKEN secret and the token itself."
+
+    - name: Remove the key from this machine
+      if: always()
+      run: rm -f ~/release-key/release.jks ~/release-key/password
+
   # Must pass before anything is built or released. Never touches the signing key.
   checks:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.move_key
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -59,23 +99,7 @@ jobs:
       run: flutter pub get
 
     - name: Run code generation
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        set +e
-        OUT=$(flutter pub run build_runner build --delete-conflicting-outputs 2>&1)
-        CODE=$?
-        echo "$OUT"
-        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
-          {
-            echo "### build_runner failed (exit $CODE)"
-            echo '```'
-            echo "$OUT" | tail -n 80
-            echo '```'
-          } > /tmp/gen-comment.md
-          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/gen-comment.md || true
-        fi
-        exit $CODE
+      run: flutter pub run build_runner build --delete-conflicting-outputs
 
     # Errors and warnings fail; "info" hints (such as new Flutter deprecations)
     # are listed but don't block a release.
@@ -103,25 +127,7 @@ jobs:
         exit $CODE
 
     - name: Test
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        set +e
-        OUT=$(flutter test 2>&1)
-        CODE=$?
-        echo "$OUT"
-        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
-          {
-            echo "### flutter test failed (exit $CODE)"
-            echo '```'
-            echo "$OUT" | grep -E "❌|\[E\]| -[0-9]+:|Warning: A call to|would not hit test|could not find any matching|ambiguously found|Expected:|Actual:|package:|╡" | head -n 200
-            echo '--- last 40 lines ---'
-            echo "$OUT" | tail -n 40
-            echo '```'
-          } > /tmp/test-comment.md
-          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/test-comment.md || true
-        fi
-        exit $CODE
+      run: flutter test
 
     # Supply-chain: match pubspec.lock against the OSV database (pub ecosystem).
     # Official google/osv-scanner-action — install.sh was removed in v2.x, so
@@ -175,9 +181,24 @@ jobs:
     # each of main and local-coach has its own.
     # Pull requests skip it: their APK is signed with the debug key, so it is
     # only for trying out and won't install over the released app.
+    # Once moved (docs/signing-keys.md), the key comes from the repo's Secrets,
+    # which pull requests from other people's copies of the repo can't read.
+    - name: Take the signing key from Secrets
+      id: secretkey
+      if: github.event_name != 'pull_request'
+      env:
+        KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      run: |
+        if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then echo "found=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+        mkdir -p ~/release-key
+        printf '%s' "$KEYSTORE" | base64 -d > ~/release-key/release.jks
+        printf '%s' "$PASSWORD" > ~/release-key/password
+        echo "found=true" >> "$GITHUB_OUTPUT"
+
     - name: Restore the signing key
       id: signkey
-      if: github.event_name != 'pull_request'
+      if: github.event_name != 'pull_request' && steps.secretkey.outputs.found != 'true'
       uses: actions/cache/restore@v4
       with:
         path: ~/release-key
@@ -185,9 +206,9 @@ jobs:
 
     # Never make a replacement key: phones refuse an update signed with one.
     - name: Stop if the signing key is missing
-      if: github.event_name != 'pull_request' && steps.signkey.outputs.cache-hit != 'true'
+      if: github.event_name != 'pull_request' && steps.secretkey.outputs.found != 'true' && steps.signkey.outputs.cache-hit != 'true'
       run: |
-        echo "::error::The signing key is not in the Actions cache for this branch. Nothing was built, because an APK signed with a new key can't update the installed app."
+        echo "::error::The signing key is neither in Secrets nor in the Actions cache for this branch. Nothing was built, because an APK signed with a new key can't update the installed app."
         exit 1
 
     - name: Use the signing key
@@ -201,92 +222,56 @@ jobs:
           echo "ANDROID_KEY_ALIAS=muslimleader"
         } >> "$GITHUB_ENV"
 
-    # One fat APK carries every ABI (~146 MB with the offline coach). Split per
-    # ABI so phones download only their slice: arm64 is what almost everyone
-    # gets (~72 MB with CPU-only llama.cpp). Keep symbols for crash reports.
-    # Note: Flutter does not allow --analyze-size with --split-per-abi or
-    # --split-debug-info, so size analysis runs as its own step below.
-    - name: Build APK (split per ABI)
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        set +e
-        OUT=$(flutter build apk --release --split-per-abi \
-          --obfuscate --split-debug-info=build/symbols 2>&1)
-        CODE=$?
-        echo "$OUT"
-        if [ "$CODE" -ne 0 ] && [ "${{ github.event_name }}" = "pull_request" ]; then
-          {
-            echo "### Build APK failed (exit $CODE)"
-            echo '```'
-            echo "$OUT" | tail -n 80
-            echo '```'
-          } > /tmp/apk-comment.md
-          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file /tmp/apk-comment.md || true
-        fi
-        exit $CODE
+    # The coach's voices are downloaded and prepared once (see build_voice.sh).
+    - name: Keep the coach's voices
+      uses: actions/cache@v4
+      with:
+        path: build/coach-voice
+        key: coach-voice-${{ hashFiles('android/voice/tool/*') }}
 
-    - name: Analyze arm64 size (budget-gated)
-      # Source: youssef336/flutter-app-size-budget pattern — fail closed when
-      # the arm64 slice grows past the offline-coach ceiling (~72 MB + headroom).
-      # --tree-shake-icons is default on release; --obfuscate is on the split build.
+    # Phone test build (this branch only; published when started by hand): the same app and key
+    # without the SMS permission. A pre-release, so "latest" doesn't change.
+    # For the phone alone: half the size without the emulator's half.
+    - name: Build the test APK for phones
+      run: flutter build apk --release --dart-define=BANK_SMS=false --dart-define=TEST_BUILD=${{ github.run_number }} --target-platform android-arm64 --android-project-arg=armOnly=true
+
+    # Play Protect blocks APKs installed from a browser or chat app when they
+    # ask for any of these. A plugin can add one too, so check the built APK.
+    # versionCode stays 1: a higher one would refuse every later test build.
+    - name: Check the APK can be installed over the last test build
       run: |
-        mkdir -p build/size
-        flutter build apk --release --target-platform android-arm64 \
-          --analyze-size --code-size-directory=build/size
-        APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-        BYTES=$(stat -c%s "$APK")
-        MB=$((BYTES / 1024 / 1024))
-        echo "arm64 APK: ${MB} MB (budget 90 MB)"
-        JSON=$(ls build/size/*code-size-analysis*.json 2>/dev/null | head -1 || true)
-        if [ -n "$JSON" ]; then
-          python3 -c "import json,sys;d=json.load(open(sys.argv[1]));c=d.get('contents') or [];[print('%.1f MB  %s'%(r.get('size',0)/1048576,r.get('name'))) for r in c[:12]]" "$JSON" || true
-        fi
-        if [ "$MB" -gt 90 ]; then
-          echo "::error::arm64 APK ${MB} MB exceeds 90 MB size budget"
+        APK=build/app/outputs/flutter-apk/app-release.apk
+        TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        "$TOOLS/aapt" dump badging "$APK" | grep "versionCode='1'"
+        MANIFEST=$("$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml)
+        if echo "$MANIFEST" | grep -E 'permission\.(READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE)"'; then
+          echo "::error::The APK asks for a permission that Play Protect blocks on sideloaded apps"
           exit 1
         fi
 
-    - name: Name the APKs
+    # The size people download, and what the voices take inside it.
+    - name: Say how big the test APK is
       run: |
         cd build/app/outputs/flutter-apk
-        cp app-arm64-v8a-release.apk korrasti-arm64-v8a.apk
-        cp app-armeabi-v7a-release.apk korrasti-armeabi-v7a.apk
-        cp app-x86_64-release.apk korrasti-x86_64.apk
-        echo "APK sizes:"
-        ls -lh korrasti-*.apk
+        { echo "APK: $(du -m app-release.apk | cut -f1) MB"
+          unzip -l app-release.apk | grep -E 'voice\.zip|chaquopy' | awk '{s+=$1} END {printf "voices and Python inside: %d MB\n", s/1e6}'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
 
-    - name: Upload APK artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: korrasti-apks
-        path: |
-          build/app/outputs/flutter-apk/korrasti-*.apk
-          build/symbols/**
-          build/size/**
-        retention-days: 7
+    - name: Check the test APK has the release key
+      run: |
+        TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        cd build/app/outputs/flutter-apk
+        "$TOOLS/apksigner" verify --print-certs app-release.apk | grep -q 6103f97d0146a0c18467828f3221cca0f91e8318f31bca5de5a83ccdda339ff6
+        cp app-release.apk korrasti-test.apk
 
-    # On main, publish the APKs as a GitHub Release so they can be downloaded
-    # straight to a phone (artifacts need a GitHub login and come zipped).
-    - name: Publish APKs as a release
-      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    - name: Publish the test APK
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-dv6cmt'
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: build-${{ github.run_number }}
-        name: Korrasti — build ${{ github.run_number }}
-        body: |
-          Android APKs built from ${{ github.sha }}.
-
-          | File | For |
-          |---|---|
-          | `korrasti-arm64-v8a.apk` | Almost every phone made after ~2017 (download this) |
-          | `korrasti-armeabi-v7a.apk` | Older 32-bit phones |
-          | `korrasti-x86_64.apk` | Emulators / Chromebooks |
-
-          Open the file on your phone and allow "Install unknown apps" if asked.
-          Symbols for crash reports and size JSON are in the `korrasti-apks` artifact of this run.
-        files: |
-          build/app/outputs/flutter-apk/korrasti-arm64-v8a.apk
-          build/app/outputs/flutter-apk/korrasti-armeabi-v7a.apk
-          build/app/outputs/flutter-apk/korrasti-x86_64.apk
-        make_latest: true
+        tag_name: test-${{ github.run_number }}
+        target_commitish: ${{ github.sha }}
+        name: Korrasti install test ${{ github.run_number }} (no bank SMS)
+        body: Test build without the SMS permission, to find out why some phones refuse the app.
+        files: build/app/outputs/flutter-apk/korrasti-test.apk
+        prerelease: true
+        make_latest: false

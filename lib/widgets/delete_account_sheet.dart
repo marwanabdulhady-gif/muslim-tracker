@@ -4,15 +4,18 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, Post
 
 import '../l10n/app_localizations.dart';
 import '../logic/hifz.dart' show hifzProvider;
+import '../data/docs/tile.dart' show tileProvider;
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/care_provider.dart';
-import '../providers/garden_provider.dart' show smallStepsProvider;
+import '../providers/garden_provider.dart' show restPlantProvider, smallStepsProvider;
 import '../providers/us_provider.dart';
 import '../services/ai_coach.dart';
 import '../services/home_widget_sync.dart';
+import '../providers/adhan_provider.dart';
+import '../services/adhan.dart';
 import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import 'journal/doodle_icons.dart';
@@ -56,7 +59,8 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
-    if (_password.text.isEmpty) {
+    final byGoogle = ref.read(authServiceProvider).googleOnly;
+    if (!byGoogle && _password.text.isEmpty) {
       setState(() => _error = l10n.get('pwWrongCurrent'));
       return;
     }
@@ -69,7 +73,15 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
       _error = null;
     });
     try {
-      await ref.read(authServiceProvider).deleteAccount(password: _password.text);
+      await ref.read(authServiceProvider).deleteAccount(password: byGoogle ? null : _password.text);
+    } on AuthException catch (e) {
+      if (e.message == 'cancelled') {
+        _fail(null);
+        return;
+      }
+      debugPrint('delete account: $e');
+      _fail(l10n.get(e.message == 'a different Google account' ? 'deleteOtherGoogle' : deleteAccountErrorKey(e)));
+      return;
     } catch (e) {
       debugPrint('delete account: $e');
       _fail(l10n.get(deleteAccountErrorKey(e)));
@@ -78,6 +90,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     if (navigator.mounted) navigator.pop();
     messenger.showSnackBar(SnackBar(content: Text(l10n.get('deleteAccountDone'))));
     await NotificationService.cancelAll();
+    await Adhan.clear();
     await HomeWidgetSync.clear();
     // Forget what is still in memory, so the next account starts empty.
     container.invalidate(userRoleProvider);
@@ -88,15 +101,18 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(cityProvider);
     container.invalidate(prayerRulesProvider);
     container.invalidate(remindersProvider);
+    container.invalidate(adhanPrefsProvider);
     container.invalidate(onboardedProvider);
     container.invalidate(khatmaPlanProvider);
     container.invalidate(hifzProvider);
     container.invalidate(smallStepsProvider);
+    container.invalidate(restPlantProvider);
+    container.invalidate(tileProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);
   }
 
-  void _fail(String message) {
+  void _fail(String? message) {
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -120,13 +136,16 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
               const SizedBox(height: 10),
               Text(l10n.get('deleteAccountWarning'), style: context.text.bodyLarge),
               const SizedBox(height: 12),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                enabled: !_busy,
-                autofillHints: const [AutofillHints.password],
-                decoration: InputDecoration(labelText: l10n.get('currentPassword'), prefixIcon: const Doodle(Icons.lock_outline)),
-              ),
+              if (ref.read(authServiceProvider).googleOnly)
+                Text(l10n.get('deleteByGoogle'), style: context.text.bodyMedium?.copyWith(color: p.muted))
+              else
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  enabled: !_busy,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(labelText: l10n.get('currentPassword'), prefixIcon: const Doodle(Icons.lock_outline)),
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

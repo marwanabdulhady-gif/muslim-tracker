@@ -12,6 +12,7 @@ import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/providers/bayti_provider.dart';
 import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -27,7 +28,7 @@ class FakeRemote implements BackupRemote {
   final Map<String, CloudDoc> docRows = {};
   Map<String, dynamic>? stats;
   bool offline = false;
-  int dayWrites = 0, docWrites = 0;
+  int dayWrites = 0, docWrites = 0, docReads = 0;
 
   T _json<T>(T v) => jsonDecode(jsonEncode(v)) as T;
   void _check() {
@@ -53,7 +54,14 @@ class FakeRemote implements BackupRemote {
   @override
   Future<Map<String, CloudDoc>> docs() async {
     _check();
+    docReads++;
     return {...docRows};
+  }
+
+  @override
+  Future<Map<String, DateTime>> docDates() async {
+    _check();
+    return {for (final e in docRows.entries) e.key: e.value.updatedAt};
   }
 
   @override
@@ -138,6 +146,62 @@ void main() {
     expect(days.get(id('2026-12-02'))!.waterIntake, 7);
     expect(jsonDecode(docs.get('${uid}_expenses') as String)['data'], {'items': [1]});
     expect(docs.containsKey('${uid}_settings'), isFalse);
+  });
+
+  group('the tab order and «بيتي»', () {
+    const order = {'top': {'order': ['day', 'pin:quran', 'worship'], 'hidden': ['money']}, 'pins': {'order': ['quran'], 'hidden': []}};
+    const mine = {'on': true, 'asked': true, 'day': '2027-01-02', 'picked': [1, 2], 'ayah': 142, 'begun': true, 'finished': false};
+
+    test('come back after a reinstall, only the account\'s own «بيتي»', () async {
+      await settings.putAll({
+        'onboarded': true,
+        'tabLayout': order,
+        BaytiNotifier.keyFor(uid): mine,
+        BaytiNotifier.keyFor('guest'): {'on': true, 'ayah': 9},
+        BaytiNotifier.keyFor('someone-else'): {'on': true, 'ayah': 77},
+      });
+      await CloudBackup(uid, cloud).sync();
+      final sent = cloud.docRows['settings']!.content;
+      expect(sent['tabLayout'], order);
+      expect(sent[CloudBackup.baytiName], mine);
+      expect(sent.keys.where((k) => k.startsWith('baytiCorner_')), isEmpty, reason: 'no phone key, no one else\'s');
+      expect(jsonEncode(sent), isNot(contains('"ayah":9')));
+      expect(jsonEncode(sent), isNot(contains('"ayah":77')));
+
+      await wipePhone();
+      expect(await CloudBackup(uid, cloud).sync(), isTrue);
+      expect(settings.get('tabLayout'), order);
+      expect(settings.get(BaytiNotifier.keyFor(uid)), mine);
+      expect(settings.containsKey(BaytiNotifier.keyFor('guest')), isFalse);
+    });
+
+    test('a phone that already has its own tab order keeps it', () async {
+      await settings.putAll({'onboarded': true, 'tabLayout': order});
+      await CloudBackup(uid, cloud).sync();
+      // another phone of the same account, already set up with its own order
+      await wipePhone();
+      const other = {'top': {'order': ['day', 'tasks'], 'hidden': []}};
+      await settings.putAll({'onboarded': true, 'tabLayout': other, 'backupReady_$uid': true});
+      await CloudBackup(uid, cloud).sync();
+      expect(settings.get('tabLayout'), other);
+    });
+
+    test('a settings document from an older version, with neither, still restores', () async {
+      cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'jeddah'}, updatedAt: DateTime(2026, 12, 1));
+      expect(await CloudBackup(uid, cloud).sync(), isTrue);
+      expect(settings.get('cityId'), 'jeddah');
+      expect(settings.containsKey('tabLayout'), isFalse);
+      expect(settings.containsKey(BaytiNotifier.keyFor(uid)), isFalse);
+    });
+
+    test('«بيتي» changes are sent when they happen', () async {
+      await settings.put('onboarded', true);
+      final b = CloudBackup(uid, cloud);
+      await b.sync();
+      await settings.put(BaytiNotifier.keyFor(uid), mine);
+      await b.pushSettings();
+      expect(cloud.docRows['settings']!.content[CloudBackup.baytiName], mine);
+    });
   });
 
   test('days saved before the account existed are uploaded too', () async {
@@ -260,6 +324,77 @@ void main() {
         'goal': 3,
       },
     );
+  });
+
+  test('later starts read only the dates of the documents, and still send what changed', () async {
+    await settings.put('onboarded', true);
+    await docs.put('${uid}_plans', jsonEncode({'data': {'items': [1]}, 'updatedAt': '2026-12-02T10:00:00.000Z'}));
+    await docs.put('${uid}_library', jsonEncode({'data': {'items': [1]}, 'updatedAt': '2026-12-02T10:00:00.000Z'}));
+    final backup = CloudBackup(uid, cloud);
+    await backup.sync();
+    expect(cloud.docReads, 1); // the first time everything is read
+    cloud.docWrites = 0;
+
+    await docs.put('${uid}_plans', jsonEncode({'data': {'items': [1, 2]}, 'updatedAt': '2026-12-03T10:00:00.000Z'}));
+    await CloudBackup(uid, cloud).sync();
+    expect(cloud.docReads, 1); // no document was read again
+    expect(cloud.docWrites, 1); // only the plan went up
+    expect(cloud.docRows['plans']!.content, {'items': [1, 2]});
+    expect(cloud.docRows['library']!.content, {'items': [1]});
+    expect(jsonDecode(docs.get('${uid}_library') as String)['data'], {'items': [1]});
+  });
+
+  group('reading only the dates on later starts', () {
+    Future<void> put(String key, Object data, String at) => docs.put('${uid}_$key', jsonEncode({'data': data, 'updatedAt': at}));
+    Map<String, dynamic> mine(String key) => jsonDecode(docs.get('${uid}_$key') as String) as Map<String, dynamic>;
+
+    test('a fresh install still brings every document back, the newest ones too', () async {
+      await settings.put('onboarded', true);
+      await put('month', {'pots': ['a']}, '2027-01-02T08:00:00.000Z');
+      await put('gamiya', {'all': ['g']}, '2027-01-02T08:00:00.000Z');
+      await put('houseJar', {'ideas': ['i']}, '2027-01-02T08:00:00.000Z');
+      await put('plans', {'items': [1]}, '2027-01-02T08:00:00.000Z');
+      await CloudBackup(uid, cloud).sync();
+      await CloudBackup(uid, cloud).sync(); // a later start: dates only
+
+      await wipePhone();
+      expect(await CloudBackup(uid, cloud).sync(), isTrue);
+      expect(mine('month')['data'], {'pots': ['a']});
+      expect(mine('gamiya')['data'], {'all': ['g']});
+      expect(mine('houseJar')['data'], {'ideas': ['i']});
+      expect(mine('plans')['data'], {'items': [1]});
+    });
+
+    test('a change from another phone is never covered by this phone\'s older copy', () async {
+      await settings.put('onboarded', true);
+      await put('month', {'pots': ['a']}, '2027-01-02T08:00:00.000Z');
+      await CloudBackup(uid, cloud).sync();
+      // the other phone saves a newer month
+      cloud.docRows['month'] = (content: {'pots': ['a', 'b']}, updatedAt: DateTime.parse('2027-01-02T09:00:00.000Z'));
+      cloud.docWrites = 0;
+      await CloudBackup(uid, cloud).sync();
+      expect(cloud.docWrites, 0);
+      expect(cloud.docRows['month']!.content, {'pots': ['a', 'b']});
+      expect(mine('month')['data'], {'pots': ['a']}); // the document itself fetches the newer copy when it opens
+    });
+
+    test('what is written offline stays on the phone and goes up once back online', () async {
+      await settings.put('onboarded', true);
+      await put('gamiya', {'all': ['g']}, '2027-01-02T08:00:00.000Z');
+      final backup = CloudBackup(uid, cloud);
+      await backup.sync();
+
+      await put('gamiya', {'all': ['g', 'h']}, '2027-01-02T10:00:00.000Z');
+      cloud.offline = true;
+      await expectLater(backup.sync(), throwsA(isA<SocketException>()));
+      expect(mine('gamiya')['data'], {'all': ['g', 'h']});
+      expect(cloud.docRows['gamiya']!.content, {'all': ['g']});
+
+      cloud.offline = false;
+      await backup.sync();
+      expect(cloud.docRows['gamiya']!.content, {'all': ['g', 'h']});
+      expect(mine('gamiya')['data'], {'all': ['g', 'h']});
+    });
   });
 
   test('a second sync with no changes writes nothing', () async {

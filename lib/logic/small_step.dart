@@ -18,6 +18,10 @@ enum StepKind {
   final String? habit;
   const StepKind(this.section, this.habit);
 
+  /// Brings something to the house besides its tree. What is worship grows its
+  /// tree and no more: the radio isn't wages for a prayer.
+  bool get brings => this == move || this == family;
+
   /// Waits, without a word, while she rests from prayer.
   bool get waitsInRest => this == fajr || this == quran;
 

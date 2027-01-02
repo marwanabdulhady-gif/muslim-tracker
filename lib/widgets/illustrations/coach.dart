@@ -52,6 +52,9 @@ enum CoachMood {
   /// Busy writing in a notebook.
   write(poseWrite),
 
+  /// At work on a laptop, on a chair.
+  laptop(poseLaptop),
+
   /// Opening up again: showing a key.
   key(poseKey),
 
@@ -210,6 +213,8 @@ IlloPainterFn coachPainter(
   double slope = 0,
 }) {
   final her = style == FigureStyle.woman;
+  // a girl whose hair shows puts her scarf on to pray
+  if (her && look.head == CoachLook.plaits && mood == CoachMood.pray) look = look.copyWith(head: 0);
   final light = sky ?? (her ? const Color(0xFFF1E3E1) : const Color(0xFFDDE8E4));
   final disc = Rect.fromCircle(center: const Offset(50, 52), radius: 46);
   final behind = CrayonPage();

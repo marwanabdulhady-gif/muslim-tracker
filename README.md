@@ -13,7 +13,6 @@ A Flutter application for Muslim daily tracking with role-based UI.
 - **Family Ties** - Track who you connected with
 - **Role-Based UI** - Different layouts for Adult Male, Adult Female, and Child
 - **Bilingual** - Full English and Arabic support
-- **The Atlas** - Old houses and rooms of fifteen countries, and the «لبّس المرشد» wardrobe drawn from their traditional attire (`tool/extract_atlas.py` cuts the plates from the source PDF into `assets/atlas/`)
 
 ## Running the App
 

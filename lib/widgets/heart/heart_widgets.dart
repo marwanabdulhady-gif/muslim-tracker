@@ -267,7 +267,7 @@ class NiyyahCard extends ConsumerWidget {
                   color: p.muted,
                   seed: 31,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Text('＋ ${l10n.get('niyyahAdd')}', style: context.text.titleSmall?.copyWith(color: p.muted)),
+                  child: Text('+ ${l10n.get('niyyahAdd')}', style: context.text.titleSmall?.copyWith(color: p.muted)),
                 ),
               ),
             ],

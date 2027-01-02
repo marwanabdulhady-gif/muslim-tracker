@@ -19,6 +19,7 @@ import '../widgets/family/meetings_widgets.dart';
 import '../widgets/family/person_picture.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/decor.dart' show StickyNote, NoteEdge;
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/sky/page_air.dart';
@@ -239,7 +240,9 @@ class _Card extends ConsumerWidget {
 
 /// The way in, on the day's page: today's next card, small.
 class IdeaDoor extends ConsumerWidget {
-  const IdeaDoor({super.key});
+  /// On the notebook's page, which has margins of its own.
+  final bool inPage;
+  const IdeaDoor({super.key, this.inPage = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -249,6 +252,34 @@ class IdeaDoor extends ConsumerWidget {
     final idea = deck.cards.skip(ref.watch(ideaAtProvider(dayKey(DateTime.now())))).firstOrNull;
     if (idea == null) return const SizedBox.shrink();
     final words = ideaWords(idea, ref.watch(localeProvider).languageCode, her: ref.watch(speaksToHerProvider), who: deck.who?.name);
+    if (inPage) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 30, 6),
+        child: Semantics(
+          button: true,
+          child: TapScale(
+            onTap: () => IdeasScreen.open(context),
+            child: StickyNote(
+              color: const Color(0xFFFFF0A6),
+              angle: 0.014,
+              edge: NoteEdge.spiral,
+              curl: true,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Row(children: [
+                TickerMode(enabled: false, child: CoachPicture(CoachScene.hello, size: 52, doing: idea.mood)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l10n.get('ideaToday'), style: const TextStyle(fontFamily: 'Aref Ruqaa', fontSize: 18, color: Color(0xFF6A5C38))),
+                    Text(words, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Aref Ruqaa', fontSize: 19, height: 1.45, color: Color(0xFF2E2614))),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 22, AppSpace.page, 0),
       child: Semantics(

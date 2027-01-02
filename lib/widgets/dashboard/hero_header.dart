@@ -47,8 +47,8 @@ String greetingKey(DayPart part) => switch (part) {
 
 String encouragementKey(double p) {
   if (p >= 1) return 'encourage4';
-  if (p >= 0.75) return 'encourage3';
-  if (p >= 0.5) return 'encourage2';
+  if (p >= 0.6) return 'encourage3'; // 60 percent is a good day
+  if (p >= 0.35) return 'encourage2';
   if (p > 0) return 'encourage1';
   return 'encourage0';
 }

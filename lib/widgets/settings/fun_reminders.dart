@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -378,35 +376,15 @@ class _TimePill extends StatelessWidget {
   }
 }
 
-OverlayEntry? _activeNudgeBubble;
-
 /// A pretend notification that drops in from the top of the screen.
-///
-/// Only one bubble exists at a time: tapping “try it” repeatedly used to
-/// stack identical bubbles, so dismissing the top one revealed another —
-/// the popup felt stuck until every copy was tapped.
 void showNudgeBubble(BuildContext context, String emoji, String title, String body, Color color) {
   final overlay = Overlay.maybeOf(context);
   if (overlay == null) return;
   HapticFeedback.lightImpact();
-
-  final previous = _activeNudgeBubble;
-  if (previous != null && previous.mounted) previous.remove();
-  _activeNudgeBubble = null;
-
   late OverlayEntry entry;
-  var removed = false;
-  void removeOnce() {
-    if (removed) return;
-    removed = true;
-    if (identical(_activeNudgeBubble, entry)) _activeNudgeBubble = null;
-    if (entry.mounted) entry.remove();
-  }
-
   entry = OverlayEntry(
-    builder: (ctx) => _Bubble(emoji: emoji, title: title, body: body, color: color, onDone: removeOnce),
+    builder: (ctx) => _Bubble(emoji: emoji, title: title, body: body, color: color, onDone: () => entry.remove()),
   );
-  _activeNudgeBubble = entry;
   overlay.insert(entry);
 }
 
@@ -422,41 +400,20 @@ class _Bubble extends StatefulWidget {
 
 class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-  Timer? _autoDismiss;
-  Timer? _forceDismiss;
-  bool _dismissing = false;
-
-  /// Single-flight dismissal. The hard fallback guarantees removal even if
-  /// the reverse animation's future never completes (muted ticker), and
-  /// [dispose] cancels both timers so nothing fires after the entry is gone.
-  Future<void> _dismiss() async {
-    if (_dismissing || !mounted) return;
-    _dismissing = true;
-    _autoDismiss?.cancel();
-    _forceDismiss = Timer(const Duration(milliseconds: 650), () {
-      if (mounted) widget.onDone();
-    });
-    try {
-      await _c.reverse();
-    } catch (_) {
-      // Disposed by the fallback above; removal already happened.
-    } finally {
-      _forceDismiss?.cancel();
-    }
-    if (mounted) widget.onDone();
-  }
 
   @override
   void initState() {
     super.initState();
     _c.forward();
-    _autoDismiss = Timer(const Duration(milliseconds: 3600), _dismiss);
+    Future.delayed(const Duration(milliseconds: 3600), () async {
+      if (!mounted) return;
+      await _c.reverse();
+      widget.onDone();
+    });
   }
 
   @override
   void dispose() {
-    _autoDismiss?.cancel();
-    _forceDismiss?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -474,7 +431,10 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
         child: Material(
           color: Colors.transparent,
           child: GestureDetector(
-            onTap: _dismiss,
+            onTap: () async {
+              await _c.reverse();
+              widget.onDone();
+            },
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(

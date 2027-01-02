@@ -1,3 +1,4 @@
+import 'dart:ui' show Color;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/daily_entry.dart';
@@ -18,6 +19,7 @@ bool isHabitKey(String key) => key.startsWith('habit:');
 
 bool isCustomTodoKey(String key) =>
     !isHabitKey(key) &&
+    !key.startsWith('kid:') &&
     !_parentsKeys.contains(key) &&
     !householdKeys.contains(key) &&
     !kidActivityKeys.contains(key) &&
@@ -46,6 +48,11 @@ class DayScore {
 
   double get progress => total == 0 ? 0 : (completed / total).clamp(0.0, 1.0);
   int get percent => (progress * 100).round();
+
+  /// A good day: 60 percent is enough, and the day turns green. A whole day is
+  /// a rare treat, never the bar.
+  bool get green => greenDay(progress);
+  bool get whole => progress >= 1;
 
   static const empty = DayScore(completed: 0, total: 1, hasanat: 0, fardDone: 0, stars: 0);
 
@@ -105,6 +112,8 @@ class DayScore {
     if (on('knowledge')) item(d.knowledgeCompleted, 10);
 
     d.roleSpecificTasks.forEach((key, done) {
+      // a good deed nobody saw is never counted: its reward is God's to know
+      if (key.startsWith('hidden_')) return;
       if (isHabitKey(key)) {
         // helps the day when it's done, and never holds it back
         if (done) item(true, 5);
@@ -184,3 +193,10 @@ class HistoryRepo {
     }
   }
 }
+
+/// 60 percent of a day is a good day.
+bool greenDay(double progress) => progress >= 0.6;
+
+/// The colour a day is drawn in: its ink, green from 60 percent, gold when
+/// whole. Never red.
+Color dayColor(double progress, Color ink) => progress >= 1 ? const Color(0xFFD9A441) : (greenDay(progress) ? const Color(0xFF4F8F6E) : ink);

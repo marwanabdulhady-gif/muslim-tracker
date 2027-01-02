@@ -26,6 +26,7 @@ import '../journal/doodle_icons.dart';
 import '../money/money_widgets.dart';
 import '../journal/ink_text.dart';
 import '../garden/garden_card.dart';
+import 'month_pots.dart';
 
 /// Day / week / month — remembered between launches.
 final periodProvider = StateProvider<Period>((ref) {
@@ -672,7 +673,7 @@ class MonthView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _PeriodNav(period: Period.month, days: sum.days),
-            const SizedBox(height: 8),
+            if (kid) const SizedBox(height: 8) else MonthPots(month: sum.days.first),
             _MonthCalendar(sum: sum),
             _stats(context, [
               ('${sum.avgPercent}%', l10n.get('avgPeriod')),
@@ -818,7 +819,7 @@ class _MonthCalendar extends ConsumerWidget {
                 ],
                 const SizedBox(width: 4),
                 Flexible(
-                  child: InkText('${l10n.get('legendLess')} → ${l10n.get('legendMore')}  ·  ⭐ ${l10n.get('bestDay')}',
+                  child: InkText('${l10n.get('legendRange')}  ·  ⭐ ${l10n.get('bestDay')}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelSmall?.copyWith(color: p.muted)),
                 ),
               ],

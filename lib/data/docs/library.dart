@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'month.dart';
 import 'synced_doc.dart';
 
 /// What kind of learning item it is; decides the unit and the illustration.
-enum LibType { book, course, series, podcast }
+enum LibType { book, course, series, podcast, video, playlist }
 
 extension LibTypeX on LibType {
   /// l10n key of the unit ("pages", "lessons", "episodes").
@@ -12,6 +15,8 @@ extension LibTypeX on LibType {
         LibType.course => 'unitLessons',
         LibType.series => 'unitEpisodes',
         LibType.podcast => 'unitEpisodes',
+        LibType.video => 'unitVideos',
+        LibType.playlist => 'unitVideos',
       };
   String get labelKey => 'lib_$name';
 }
@@ -29,6 +34,14 @@ class LibItem {
   final Map<String, int> log; // dayKey → units done that day
   final String url; // optional link (course page, playlist, PDF…)
 
+  /// Its cover: a photo kept on the phone ("photo:<name>"), or a picture's
+  /// https address found for it; empty draws one.
+  final String cover;
+
+  /// What it's for: a plan («plan:<id>»), a corner of life («side:<tab>»), or
+  /// '' for reading it and no more.
+  final String forWhat;
+
   const LibItem({
     required this.id,
     required this.type,
@@ -40,6 +53,8 @@ class LibItem {
     this.finishedAt,
     this.log = const {},
     this.url = '',
+    this.cover = '',
+    this.forWhat = '',
   });
 
   int get done => log.values.fold(0, (a, b) => a + b).clamp(0, total);
@@ -65,6 +80,8 @@ class LibItem {
     bool clearFinished = false,
     Map<String, int>? log,
     String? url,
+    String? cover,
+    String? forWhat,
   }) =>
       LibItem(
         id: id,
@@ -77,6 +94,8 @@ class LibItem {
         finishedAt: clearFinished ? null : (finishedAt ?? this.finishedAt),
         log: log ?? this.log,
         url: url ?? this.url,
+        cover: cover ?? this.cover,
+        forWhat: forWhat ?? this.forWhat,
       );
 
   Map<String, dynamic> toJson() => {
@@ -90,6 +109,7 @@ class LibItem {
         if (finishedAt != null) 'finishedAt': finishedAt!.toIso8601String(),
         'log': log,
         if (url.isNotEmpty) 'url': url,
+        if (cover.isNotEmpty) 'cover': cover,
       };
 
   static LibItem fromJson(Map<String, dynamic> j) => LibItem(
@@ -103,6 +123,7 @@ class LibItem {
         finishedAt: DateTime.tryParse(j['finishedAt'] as String? ?? ''),
         log: (j['log'] as Map? ?? const {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
         url: j['url'] as String? ?? '',
+        cover: j['cover'] as String? ?? '',
       );
 }
 
@@ -118,11 +139,38 @@ Uri? cleanLink(String raw) {
 }
 
 class LibraryNotifier extends SyncedDocNotifier<List<LibItem>> {
-  LibraryNotifier() : super('library', const []);
+  final MonthNotesNotifier month;
+  late final void Function() _unlisten;
+
+  /// [month] keeps what each item is for.
+  LibraryNotifier({MonthNotesNotifier? month})
+      : month = month ?? MonthNotesNotifier(),
+        super('library', const []) {
+    _unlisten = this.month.addListener((notes) {
+      if (mounted) state = _joined(state, notes);
+    }, fireImmediately: false);
+  }
+
+  @override
+  void dispose() {
+    _unlisten();
+    super.dispose();
+  }
+
+  static List<LibItem> _joined(List<LibItem> items, MonthNotes notes) => [for (final e in items) e.forWhat == (notes.things[e.id] ?? '') ? e : e.copyWith(forWhat: notes.things[e.id] ?? '')];
+
+  @override
+  void save(List<LibItem> value) {
+    final was = state, ids = {for (final e in value) e.id};
+    final same = jsonEncode(encode(value)) == jsonEncode(encode(was)); // only what one is for changed
+    state = value;
+    month.keepThings({for (final e in value) e.id: e.forWhat}, gone: [for (final e in was) if (!ids.contains(e.id)) e.id]);
+    if (!same) super.save(value);
+  }
 
   @override
   List<LibItem> decode(Map<String, dynamic> json) =>
-      (json['items'] as List? ?? const []).map((e) => LibItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      _joined((json['items'] as List? ?? const []).map((e) => LibItem.fromJson(Map<String, dynamic>.from(e as Map))).toList(), month.state);
 
   @override
   Map<String, dynamic> encode(List<LibItem> value) => {'items': value.map((e) => e.toJson()).toList()};
@@ -174,7 +222,7 @@ class LibraryNotifier extends SyncedDocNotifier<List<LibItem>> {
 
 final libraryProvider = StateNotifierProvider<LibraryNotifier, List<LibItem>>((ref) {
   ref.watch(authUserIdProvider); // reload when the account changes
-  return LibraryNotifier();
+  return LibraryNotifier(month: ref.watch(monthNotesProvider.notifier));
 });
 
 String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);

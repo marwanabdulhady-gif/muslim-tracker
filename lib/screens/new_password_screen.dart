@@ -65,6 +65,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return JournalCover(
+      title: l10n.get('appTitle'),
       subtitle: l10n.get('resetTitle'),
       leading: IconButton(
         icon: const BackButtonIcon(),

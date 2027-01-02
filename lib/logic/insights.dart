@@ -5,7 +5,6 @@ import '../data/docs/relatives.dart';
 import '../data/docs/synced_doc.dart';
 import '../models/daily_entry.dart';
 import 'day_score.dart';
-import 'screen_time.dart';
 
 /// Something the app (or the AI coach) can do for the user after a tap.
 class CoachAction {
@@ -43,41 +42,13 @@ List<Insight> findInsights({
   RelativesDoc relatives = const RelativesDoc(),
   bool waterRemindersOn = false,
   bool prayerRemindersOn = false,
-  ScreenTimeSnapshot? screenTime,
-  int screenTimeLimitMinutes = 240,
-  String? screenTimeText,
-  String? screenLimitText,
-  String? screenTopText,
 }) {
   final today = DateUtils.dateOnly(now);
   final last7 = [for (var i = 1; i <= 7; i++) today.subtract(Duration(days: i))]; // the 7 days before today
   final entries = {for (final d in last7) d: HistoryRepo.onDay(history, d)};
   final logged = entries.values.whereType<DailyEntry>().toList();
   final out = <Insight>[];
-
-  // 0. too much phone today — independent of journal history, so he hears it
-  //    even on a day he has not logged anything yet.
-  if (screenTime != null && screenTime.isOverLimit(screenTimeLimitMinutes)) {
-    final top = screenTime.topApp;
-    out.add(Insight(
-      'screen_time',
-      '📱',
-      'insScreenMuch',
-      {
-        't': screenTimeText ?? '${screenTime.totalMinutes} minutes',
-        'limit': screenLimitText ?? '$screenTimeLimitMinutes minutes',
-        'app': top?.displayName ?? '',
-        'at': screenTopText ?? (top == null ? '' : formatScreenDuration(top.foreground, arabic: false)),
-      },
-      action: const CoachAction('open_section', 'ocScreenWalk', 'fitness'),
-      priority: 6,
-    ));
-  }
-
-  if (logged.length < 3) {
-    out.sort((a, b) => b.priority.compareTo(a.priority));
-    return out; // too little journal history to say anything fair
-  }
+  if (logged.length < 3) return out; // too little to say anything fair
 
   // 1. the prayer most often missed
   String? worst;

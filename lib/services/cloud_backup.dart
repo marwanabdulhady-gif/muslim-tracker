@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/docs/journal.dart' show SupabaseJournal;
 import '../data/docs/synced_doc.dart' show userDocsBox;
 import '../models/daily_entry.dart';
 import '../models/gamification_stats.dart';
+import 'tile_copy.dart' show tileDocKey;
 
 /// `user_docs` key that holds the phone's settings. The offline-coach app
 /// (branch local-coach) must use its own key, because both apps can be
@@ -42,6 +44,9 @@ abstract class BackupRemote {
   Future<Map<String, Map<String, dynamic>>> days();
   Future<void> putDays(Map<String, Map<String, dynamic>> days);
   Future<Map<String, CloudDoc>> docs();
+
+  /// When each document was last saved, without reading what is in it.
+  Future<Map<String, DateTime>> docDates();
   Future<void> putDoc(String key, CloudDoc doc);
   Future<int?> totalXp();
   Future<void> putStats(Map<String, dynamic> stats);
@@ -90,11 +95,18 @@ class SupabaseBackupRemote implements BackupRemote {
 
   @override
   Future<Map<String, CloudDoc>> docs() async => {
-        for (final r in await client.from('user_docs').select().eq('user_id', uid))
+        // the journal has its own copy, only when the user asks for one
+        for (final r in await client.from('user_docs').select().eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%').neq('key', tileDocKey))
           r['key'] as String: (
             content: Map<String, dynamic>.from(r['content'] as Map),
             updatedAt: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
           ),
+      };
+
+  @override
+  Future<Map<String, DateTime>> docDates() async => {
+        for (final r in await client.from('user_docs').select('key, updated_at').eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%').neq('key', tileDocKey))
+          r['key'] as String: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
       };
 
   @override
@@ -181,8 +193,15 @@ class CloudBackup {
   Future<bool> _sync() async {
     final first = !ready;
     await _adoptOldIds();
+    // Once the phone has everything, only the dates are needed to see what to
+    // send: reading every document again on each start would waste the data plan.
+    // Read beside the days: somebody may be waiting for both on a new phone.
+    final every = first || restorePending ? remote.docs() : null;
+    every?.ignore(); // its failure is heard where it is waited for
     final count = await _syncDays(full: first, combine: restorePending);
-    final cloudDocs = await remote.docs();
+    final cloudDocs = every != null
+        ? await every
+        : {for (final e in (await remote.docDates()).entries) e.key: (content: const <String, dynamic>{}, updatedAt: e.value)};
     await _syncDocs(cloudDocs, download: first, combine: restorePending);
     await _syncStats();
     final restored = first && freshInstall;
@@ -214,7 +233,9 @@ class CloudBackup {
   }
 
   Future<int> _syncDays({required bool full, required bool combine}) async {
-    final ids = await remote.dayIds();
+    // every day is read below anyway: no need to ask for their names first
+    final all = full ? await remote.days() : null;
+    final ids = all?.keys.toSet() ?? await remote.dayIds();
     final mine = _myDays;
     final changed = UnsyncedDays.all;
     final upload = <String, DailyEntry>{
@@ -223,24 +244,27 @@ class CloudBackup {
     };
 
     if (full || ids.any((id) => !mine.containsKey(id))) {
-      final cloud = await remote.days();
+      final cloud = all ?? await remote.days();
+      final write = <String, DailyEntry>{};
       for (final e in cloud.entries) {
         final theirs = DailyEntry.fromJson(e.value)..id = e.key;
         final ours = mine[e.key];
         if (ours == null) {
           // Opened while we were downloading? Then leave it alone.
-          if (!_days.containsKey(e.key)) await _days.put(e.key, theirs);
+          if (!_days.containsKey(e.key)) write[e.key] = theirs;
         } else if (full && (combine || !changed.contains(e.key))) {
           var both = mergeDays(ours, theirs);
           final json = jsonEncode(both.toJson());
           if (json == jsonEncode(ours.toJson())) {
             both = ours;
           } else {
-            await _days.put(e.key, both);
+            write[e.key] = both;
           }
           if (json != jsonEncode(theirs.toJson())) upload[e.key] = both;
         }
       }
+      // all at once: one by one, a year of days takes most of a second
+      await _days.putAll(write);
     }
 
     if (upload.isNotEmpty) {
@@ -255,10 +279,14 @@ class CloudBackup {
 
   // ---------------------------------------------------------------- documents
 
-  Future<void> _syncDocs(Map<String, CloudDoc> cloud, {required bool download, required bool combine}) async {
-    final prefix = '${uid}_';
+  /// Never sent or brought back with the rest: what is under the tile goes up
+  /// only when its owner asks, by itself (`TileNotifier.keepCopy`).
+  static const apart = {tileDocKey};
+
+  Future<void> _syncDocs(Map<String, CloudDoc> every, {required bool download, required bool combine}) async {
+    final prefix = '${uid}_', cloud = {for (final e in every.entries) if (!apart.contains(e.key)) e.key: e.value};
     final local = <String, CloudDoc>{};
-    for (final k in _docs.keys.whereType<String>().where((k) => k.startsWith(prefix))) {
+    for (final k in _docs.keys.whereType<String>().where((k) => k.startsWith(prefix) && !apart.contains(k.substring(prefix.length)))) {
       try {
         final m = jsonDecode(_docs.get(k) as String) as Map<String, dynamic>;
         local[k.substring(prefix.length)] = (
@@ -307,23 +335,35 @@ class CloudBackup {
   // ---------------------------------------------------------------- settings
 
   static const _settingKeys = {
-    'khatma', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
-    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'coachLook2', 'roomLook', 'coachDialect', 'smallSteps', 'myHabits', 'asrMadhab', 'calculationMethod',
+    'khatma', 'mushafPage', 'mushafRibbons', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
+    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'kidCoachLook', 'myLook', 'roomLook', 'coachDialect', 'smallSteps', 'journalCopy', 'myHabits', 'asrMadhab', 'calculationMethod',
+    'restLeaves', // the plant of rest
+    'tabLayout', // the top row's order, what is put away, and the pins
+    'simpleLook', // the grandparents' home; the grown-ups' number stays on its phone
   };
+
+  /// Where this account stands in al-Baqarah in «بيتي». The phone keeps one
+  /// for each account that uses it (`BaytiNotifier.keyFor`); only this
+  /// account's own goes up, under one name, so it never reaches another.
+  static const baytiName = 'bayti';
+  String get _baytiKey => 'baytiCorner_$uid';
 
   static bool isBackedUp(Object? key) =>
       key is String && (_settingKeys.contains(key) || key.startsWith('remind') || key.startsWith('carry_'));
 
-  static Map<String, dynamic> _currentSettings() {
+  Map<String, dynamic> _currentSettings() {
     final keys = _settings.keys.where(isBackedUp).cast<String>().toList()..sort();
-    return {for (final k in keys) k: _settings.get(k)};
+    final bayti = _settings.get(_baytiKey);
+    return {for (final k in keys) k: _settings.get(k), if (bayti is Map) baytiName: bayti};
   }
 
   Future<void> _restoreSettings(CloudDoc? doc) async {
     if (doc == null) return;
+    final bayti = doc.content[baytiName];
     await _settings.putAll({
       for (final e in doc.content.entries)
         if (isBackedUp(e.key)) e.key: e.value,
+      if (bayti is Map) _baytiKey: bayti,
     });
   }
 
@@ -342,7 +382,7 @@ class CloudBackup {
 
   /// Sends settings a few seconds after they change.
   void watchSettings() {
-    _changes ??= _settings.watch().where((e) => isBackedUp(e.key)).listen((_) {
+    _changes ??= _settings.watch().where((e) => isBackedUp(e.key) || e.key == _baytiKey).listen((_) {
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 3), () {
         pushSettings().catchError((Object e) => debugPrint('backup: settings not sent: $e'));

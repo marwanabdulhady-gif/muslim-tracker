@@ -246,39 +246,6 @@ class RemindersNotifier extends StateNotifier<ReminderPrefs> {
   }
 }
 
-/// Digital-wellbeing preferences. Reading stays on the phone; Android still
-/// needs its own usage-access switch before any numbers exist.
-class ScreenTimePrefs {
-  final bool enabled;
-  final int limitMinutes;
-
-  const ScreenTimePrefs({this.enabled = true, this.limitMinutes = 240});
-
-  ScreenTimePrefs copyWith({bool? enabled, int? limitMinutes}) => ScreenTimePrefs(
-        enabled: enabled ?? this.enabled,
-        limitMinutes: limitMinutes ?? this.limitMinutes,
-      );
-}
-
-final screenTimePrefsProvider =
-    StateNotifierProvider<ScreenTimePrefsNotifier, ScreenTimePrefs>((ref) => ScreenTimePrefsNotifier());
-
-class ScreenTimePrefsNotifier extends StateNotifier<ScreenTimePrefs> {
-  ScreenTimePrefsNotifier()
-      : super(ScreenTimePrefs(
-          enabled: _settings.get('screenTimeEnabled', defaultValue: true) as bool,
-          limitMinutes: _settings.get('screenTimeLimitMinutes', defaultValue: 240) as int,
-        ));
-
-  void set(ScreenTimePrefs prefs) {
-    state = prefs;
-    _settings.putAll({
-      'screenTimeEnabled': prefs.enabled,
-      'screenTimeLimitMinutes': prefs.limitMinutes,
-    });
-  }
-}
-
 /// Whether the first-run setup has been completed.
 final onboardedProvider = StateNotifierProvider<OnboardedNotifier, bool>((ref) => OnboardedNotifier());
 

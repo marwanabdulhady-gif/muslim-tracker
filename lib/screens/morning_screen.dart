@@ -40,12 +40,13 @@ class MorningScreen extends ConsumerStatefulWidget {
 }
 
 class _MorningScreenState extends ConsumerState<MorningScreen> {
-  late final _task = TextEditingController(text: ref.read(dailyEntryProvider).mainTask);
+  late final TextEditingController _task;
   MoodOption? _slept;
 
   @override
   void initState() {
     super.initState();
+    _task = TextEditingController(text: ref.read(dailyEntryProvider).mainTask);
     final mood = ref.read(heartProvider).moodsOn(dayKey(DateTime.now()))['morning'];
     for (final m in adultMoods) {
       if (m.emoji == mood) _slept = m;

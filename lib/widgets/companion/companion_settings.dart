@@ -6,7 +6,6 @@ import '../../logic/companion.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
-import '../../screens/atlas_screen.dart';
 import '../../screens/coach_look_screen.dart';
 import '../../screens/news_screen.dart';
 import '../../services/notification_service.dart';
@@ -17,8 +16,10 @@ import '../illustrations/coach_scenes.dart';
 import '../stateful_text_field.dart';
 import '../ui/cards.dart';
 import '../ui/paper_button.dart';
+import '../../services/floating_coach.dart';
 import 'coach_moment.dart';
 import 'companion_card.dart';
+import 'floating_settings.dart';
 
 /// Settings: the coach's good morning and check-ins, its voice, and what it
 /// calls the user.
@@ -62,7 +63,6 @@ class CompanionSettingsCard extends ConsumerWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   PaperButton(label: l10n.get('lookTitle', her: her), onTap: () => CoachLookScreen.open(context)),
-                  TextButton(onPressed: () => AtlasScreen.open(context), child: Text(l10n.get('atlasOpen'))),
                   TextButton(onPressed: () => NewsScreen.open(context), child: Text(l10n.get('newsOpen'))),
                 ]),
               ),
@@ -112,6 +112,7 @@ class CompanionSettingsCard extends ConsumerWidget {
               ]),
             ),
           ],
+          if (FloatingCoach.supported) const FloatingCoachRow(),
           if (VoiceDevice.supported)
             CheckRow(
               label: l10n.get('companionAloud'),

@@ -9,9 +9,11 @@ import '../logic/coach_look.dart';
 import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
+import '../logic/prayer_rest.dart';
 import '../logic/prayer_schedule.dart';
 import '../logic/room_look.dart';
 import '../models/user_role.dart';
+import '../services/floating_coach.dart';
 import 'app_providers.dart';
 import 'preferences_provider.dart';
 import '../logic/dialect_profile.dart';
@@ -22,13 +24,14 @@ class CompanionPrefs {
   final String name; // what to call the user; empty = no name
   final bool aloud; // says its words, not only writes them
   final bool met; // was asked for the name, and answered or passed
-  const CompanionPrefs({this.name = '', this.aloud = false, this.met = false});
+  final bool asks; // over other apps, asks about prayers, adhkar and Quran
+  const CompanionPrefs({this.name = '', this.aloud = false, this.met = false, this.asks = true});
 
   /// The coach asks for the name once.
   bool get asksName => !met && name.trim().isEmpty;
 
-  CompanionPrefs copyWith({String? name, bool? aloud, bool? met}) =>
-      CompanionPrefs(name: name ?? this.name, aloud: aloud ?? this.aloud, met: met ?? this.met);
+  CompanionPrefs copyWith({String? name, bool? aloud, bool? met, bool? asks}) =>
+      CompanionPrefs(name: name ?? this.name, aloud: aloud ?? this.aloud, met: met ?? this.met, asks: asks ?? this.asks);
 }
 
 class CompanionPrefsNotifier extends StateNotifier<CompanionPrefs> {
@@ -37,11 +40,12 @@ class CompanionPrefsNotifier extends StateNotifier<CompanionPrefs> {
           name: Hive.box('settings').get('companionName', defaultValue: '') as String,
           aloud: Hive.box('settings').get('companionAloud', defaultValue: false) as bool,
           met: Hive.box('settings').get('companionMet', defaultValue: false) as bool,
+          asks: Hive.box('settings').get('floatingAsks', defaultValue: true) as bool,
         ));
 
   void set(CompanionPrefs prefs) {
     state = prefs;
-    Hive.box('settings').putAll({'companionName': prefs.name.trim(), 'companionAloud': prefs.aloud, 'companionMet': prefs.met});
+    Hive.box('settings').putAll({'companionName': prefs.name.trim(), 'companionAloud': prefs.aloud, 'companionMet': prefs.met, 'floatingAsks': prefs.asks});
   }
 }
 
@@ -77,6 +81,22 @@ final gentleProvider = Provider<bool>((ref) {
   return wasLow(heart, now, 'morning') || wasLow(heart, now, 'night') || wasLow(heart, DateTime(now.year, now.month, now.day - 1), 'night');
 });
 
+/// The last days a woman asked not to be reminded of prayer; see [PrayerRest].
+final prayerRestProvider = StateNotifierProvider<PrayerRestNotifier, PrayerRest?>((ref) => PrayerRestNotifier(ref.watch(speaksToHerProvider)));
+
+class PrayerRestNotifier extends StateNotifier<PrayerRest?> {
+  final bool her;
+  PrayerRestNotifier(this.her) : super(null) {
+    look();
+  }
+
+  /// It is set from outside the app, so ask the phone each time.
+  Future<void> look() async {
+    final rest = her ? await FloatingCoach.rest() : null;
+    if (mounted && rest != state) state = rest;
+  }
+}
+
 /// How the coach speaks today about something still open, by its id.
 final coachToneProvider = Provider.family<CoachTone, String>((ref, id) {
   final role = ref.watch(userRoleProvider);
@@ -84,7 +104,8 @@ final coachToneProvider = Provider.family<CoachTone, String>((ref, id) {
   final now = ref.watch(timeProvider);
   ref.watch(dailyEntryProvider);
   final history = HistoryRepo.forRole(role);
-  return toneFor(id, missesBefore(id, now, (d) => HistoryRepo.onDay(history, d)),
+  final rest = ref.watch(prayerRestProvider);
+  return toneFor(id, missesBefore(id, now, (d) => rest?.covers(d) ?? false ? null : HistoryRepo.onDay(history, d)),
       gentle: ref.watch(gentleProvider), her: role == UserRole.adultFemale);
 });
 
@@ -157,32 +178,25 @@ final showNoteProvider = StateProvider<int>((ref) => 0);
 
 /// How the user dressed the coach.
 class CoachLookNotifier extends StateNotifier<CoachLook> {
-  CoachLookNotifier([RoomLook room = RoomLook.korrasti]) : super(_load(room));
+  /// A child dresses the coach for themselves, and the grown-up's own stays as
+  /// it was; until they do, it is the same one.
+  final bool child;
+  CoachLookNotifier([RoomLook room = RoomLook.korrasti, this.child = false]) : super(_load(room, child));
 
   /// Until the user dresses the coach, it wears what goes with the room.
-  static CoachLook _load(RoomLook room) {
-    final box = Hive.box('settings');
-    // The atlas wardrobe (fifteen countries) keeps its own key; a look saved
-    // before it is read once from the old one, its person put in place.
-    final now = box.get('coachLook2');
-    if (now is String) return CoachLook.decode(now);
-    final old = box.get('coachLook');
-    if (old is String) {
-      final look = CoachLook.decode(CoachLook.migrated(old));
-      box.put('coachLook2', look.encode());
-      return look;
-    }
-    // a white thobe, and the turban with yellow needlework
-    return room.roshan || room == RoomLook.sa ? const CoachLook(person: 1, head: 1, headColor: 1) : const CoachLook();
-  }
+  static CoachLook _load(RoomLook room, bool child) => switch ((child ? Hive.box('settings').get('kidCoachLook') : null) ?? Hive.box('settings').get('coachLook')) {
+        final String saved => CoachLook.decode(saved),
+        // a white thobe, and the turban with yellow needlework
+        _ => room.roshan ? const CoachLook(person: 0, head: 1, headColor: 1) : const CoachLook(),
+      };
 
   void set(CoachLook look) {
     state = look;
-    Hive.box('settings').put('coachLook2', look.encode());
+    Hive.box('settings').put(child ? 'kidCoachLook' : 'coachLook', look.encode());
   }
 }
 
-final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier(ref.watch(roomLookProvider)));
+final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier(ref.watch(roomLookProvider), ref.watch(userRoleProvider) == UserRole.child));
 
 /// How the coach speaks Arabic: Egyptian until the user picks another.
 class CoachDialectNotifier extends StateNotifier<Dialect> {
@@ -204,3 +218,7 @@ bool backAfterAWhile(DateTime now) {
   box.put('lastOpened', now.toIso8601String());
   return last != null && daysAway(last, now) >= awayDays;
 }
+
+/// Counts the times the coach over other apps was turned on or off here, so
+/// the reminders are planned again.
+final floatingTurnedProvider = StateProvider<int>((ref) => 0);

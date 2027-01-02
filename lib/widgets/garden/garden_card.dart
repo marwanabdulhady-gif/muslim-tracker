@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/garden.dart';
 import '../../logic/small_step.dart';
+import '../../logic/ambience.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/garden_provider.dart';
 import '../../providers/rukhsah_provider.dart';
@@ -13,13 +16,16 @@ import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../illustrations/base.dart';
 import '../illustrations/calm_icons.dart' show beadsPainter, kindCallPainter;
-import '../illustrations/crayon_canvas.dart';
 import '../illustrations/garden_plants.dart';
 import '../illustrations/habit_icons.dart' show mushafPainter, prayingPainter;
 import '../illustrations/pack_icons.dart' show walkPainter;
 import '../journal/sketch.dart';
+import '../room/country_outside.dart';
+import '../sky/page_scene.dart' show RoomStill;
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
+import 'farm_card.dart';
+import 'plan_plants.dart';
 
 const gardenColor = Color(0xFF4C8250);
 
@@ -31,29 +37,27 @@ const gardenColor = Color(0xFF4C8250);
       StepKind.family => (kindCallPainter, const Color(0xFFD95F6F)),
     };
 
-/// The garden itself, as wide as it's given.
+/// The land by the house, as wide as it's given: the same that is outside the
+/// window, or as much of it as [crop].
 class GardenView extends ConsumerWidget {
-  final int shown; // of the trees, with room left at the end of the hedge
-  const GardenView({super.key, this.shown = GardenPainter.most});
+  static const land = Rect.fromLTWH(-32, 408, 322, 276);
+  final Rect crop;
+  const GardenView({super.key, this.crop = land});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final plots = ref.watch(gardenProvider), steps = ref.watch(smallStepsProvider);
+    final l10n = AppLocalizations.of(context), farm = ref.watch(farmProvider);
+    if (farm == null) return const SizedBox.shrink();
     return Semantics(
       image: true,
-      label: '${gardenCount(l10n, plots)} ${l10n.get('gardenHint')}',
-      child: RepaintBoundary(
-        child: AspectRatio(
-          aspectRatio: GardenPainter.size.aspectRatio,
-          child: CustomPaint(
-            painter: GardenPainter(
-              hand: (c) => CrayonCanvas(c, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0),
-              plots: plots,
-              trees: [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i)],
-              shown: shown,
-              rtl: Directionality.of(context) == TextDirection.rtl,
-            ),
+      label: '${gardenCount(l10n, ref.watch(gardenProvider))} ${l10n.get('gardenHint')}',
+      child: AspectRatio(
+        aspectRatio: crop.width / crop.height,
+        child: LayoutBuilder(
+          builder: (context, box) => RoomStill(
+            size: crop.size,
+            scale: (box.maxWidth / crop.width * MediaQuery.devicePixelRatioOf(context) * 1.2).clamp(1.0, 4.0),
+            painter: FarmStill(farm, crop, night: ref.watch(ambienceProvider).light.stars, rtl: Directionality.of(context) == TextDirection.rtl),
           ),
         ),
       ),
@@ -124,7 +128,7 @@ class StepStrip extends ConsumerWidget {
     if (was == null) return;
     HapticFeedback.mediumImpact();
     PaperSounds.play(PaperSound.check);
-    ref.read(smallStepsProvider.notifier).put(steps.plant());
+    plantStep(ref);
     onPlanted == null ? GardenScreen.open(context, planted: was.kind) : onPlanted!(was.kind);
   }
 
@@ -155,7 +159,8 @@ class StepStrip extends ConsumerWidget {
           fill: Color.alphaBlend(color.withValues(alpha: ready ? 0.2 : 0.09), p.card),
           padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 12, 7),
           child: Row(children: [
-            Illustration(painter: painter, color: color, size: 46, period: const Duration(seconds: 5)),
+            // under way, it grows in a pot as a plan does
+            if (step == null) Illustration(painter: painter, color: color, size: 46, period: const Duration(seconds: 5)) else Pot(clay: Color.lerp(color, const Color(0xFFFFF3D9), 0.12)!, growth: math.max(0.08, done / step.goal), size: const Size(46, 54), wide: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

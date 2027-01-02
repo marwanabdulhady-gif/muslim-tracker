@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
+import '../providers/app_providers.dart';
+import '../providers/door_provider.dart';
+import '../services/door_links.dart';
 import '../widgets/backup_gate.dart';
-import '../widgets/companion/coach_moment.dart';
-import '../widgets/illustrations/coach_scenes.dart';
+import 'door_sign_in.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 import 'new_password_screen.dart';
@@ -38,20 +39,28 @@ class AuthWrapper extends ConsumerStatefulWidget {
 
 class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   late final StreamSubscription<AuthState> _sub;
-  bool _loading = true;
   bool _recovering = false;
   Session? _session;
 
   @override
   void initState() {
     super.initState();
+    final auth = ref.read(authServiceProvider);
+    // Before the first word, whoever is signed in on this phone still is.
+    _session = auth.currentSession;
     // Every event counts here; a StreamBuilder only shows the latest one.
-    _sub = ref.read(authServiceProvider).authStateChanges.listen(_onEvent, onError: _onError);
+    _sub = auth.authStateChanges.listen(_onEvent, onError: _onError);
+    // heard here, so an invite waits through signing in too
+    WidgetsBinding.instance.addPostFrameCallback((_) => DoorLinks.listen(
+          onInvite: (code) => mounted ? ref.read(waitingInviteProvider.notifier).keep(code) : null,
+          onKnock: (kind, knock) => mounted ? ref.read(knockOpensProvider.notifier).state = (kind, knock) : null,
+        ));
   }
 
   @override
   void dispose() {
     _sub.cancel();
+    DoorLinks.stop();
     super.dispose();
   }
 
@@ -61,14 +70,15 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
     setState(() {
-      _loading = false;
       _session = state.session;
       _recovering = recoveringAfter(_recovering, state.event);
     });
   }
 
   void _onError(Object error) {
-    setState(() => _loading = false);
+    // When the sign-in couldn't be renewed for want of a connection, they are
+    // still signed in. Signed out is a word of its own.
+    setState(() => _session = ref.read(authServiceProvider).currentSession);
     if (_session == null && isBadResetLink(error)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).get('resetLinkBad'))),
@@ -78,13 +88,10 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Scaffold(
-        body: Center(child: const CoachPicture(CoachScene.desk).animate().fadeIn(delay: 300.ms)),
-      );
-    }
     final session = _session;
-    if (session == null) return const LoginScreen();
+    if (session == null) {
+      return ref.watch(waitingInviteProvider) == null ? const LoginScreen() : const DoorSignIn();
+    }
     if (_recovering) return const NewPasswordScreen();
     return BackupGate(key: ValueKey(session.user.id), uid: session.user.id, child: const HomeShell());
   }

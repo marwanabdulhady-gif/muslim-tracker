@@ -23,7 +23,7 @@ Color inkOf(RelativesDoc doc, Relative person) {
 }
 
 /// Relations that don't say whether it's a man or a woman.
-const eitherRelations = {'child', 'cousin', 'otherRelative'};
+const eitherRelations = {'spouse', 'child', 'cousin', 'brotherChild', 'sisterChild', 'grandchild', 'otherRelative'};
 
 bool isHer(Relative r) => eitherRelations.contains(r.relation)
     ? r.her
@@ -44,7 +44,8 @@ CoachLook lookOf(Relative r) {
     'paternalAunt' => const CoachLook(person: 3, age: CoachAge.grown, build: 1),
     'maternalUncle' => const CoachLook(person: 0, age: CoachAge.grown),
     'paternalUncle' => const CoachLook(person: 1, age: CoachAge.grown, build: 1),
-    'child' => const CoachLook(age: CoachAge.kid, head: -1),
+    'spouse' => const CoachLook(person: 1, age: CoachAge.grown, head: 5, beard: CoachBeard.light),
+    'child' || 'brotherChild' || 'sisterChild' || 'grandchild' => const CoachLook(age: CoachAge.kid, head: -1),
     'cousin' => const CoachLook(person: 3, beard: CoachBeard.none),
     _ => const CoachLook(person: 4, beard: CoachBeard.light),
   };

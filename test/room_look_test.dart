@@ -25,9 +25,7 @@ void main() {
     expect(RoomLook.of(cityById('makkah')), RoomLook.hijaz);
     expect(RoomLook.of(cityById('madinah')), RoomLook.hijaz);
     expect(RoomLook.of(cityById('jeddah')), RoomLook.jeddah);
-    expect(RoomLook.of(cityById('riyadh')), RoomLook.sa);
-    expect(RoomLook.of(cityById('casablanca')), RoomLook.ma);
-    expect(RoomLook.of(cityById('tunis')), RoomLook.tn);
+    expect(RoomLook.of(cityById('riyadh')), RoomLook.korrasti);
   });
 
   test('without a city the room keeps its own look, and a chosen one wins over the city', () async {

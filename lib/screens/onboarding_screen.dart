@@ -730,7 +730,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
       child: Stack(children: [
         Positioned.fill(child: RepaintBoundary(child: FlipPaint(page: page, painter: () => ClothesLinePainter(page: page.value, worn: worn, her: her)))),
         Row(children: [
-          for (var i = 0; i < CoachLook.people; i++)
+          for (var i = 0; i < CoachLook.home; i++)
             Expanded(
               child: Semantics(
                 button: true,

@@ -97,7 +97,7 @@ class _Body extends ConsumerWidget {
       final e = HistoryRepo.onDay(history, d);
       return e == null ? null : DayScore.of(e, role, habits: habits);
     }).toList();
-    final avg = (weekScores.map((s) => s?.percent ?? 0).fold<int>(0, (a, b) => a + b) / 7).round();
+    final green = weekScores.where((s) => s?.green ?? false).length;
     final fardWeek = weekScores.map((s) => s?.fardDone ?? 0).fold<int>(0, (a, b) => a + b);
     final pages = history.fold<int>(0, (a, e) => a + e.quranPages);
 
@@ -110,7 +110,8 @@ class _Body extends ConsumerWidget {
           spacing: 14,
           runSpacing: 16,
           children: [
-            _StatNote(value: '$avg%', label: l10n.get('avgScore'), color: const Color(0xFFFFE98A), angle: -0.03),
+            // how many days were good, not how far from a whole one
+            _StatNote(value: '$green/7', label: l10n.get('greenDays'), color: const Color(0xFFBFE3C8), angle: -0.03),
             _StatNote(value: '$fardWeek/35', label: l10n.get('fardThisWeek'), color: const Color(0xFFBFE8D6), angle: 0.025),
             _StatNote(value: '$pages', label: l10n.get('totalPages'), color: const Color(0xFFFFCFD8), angle: 0.02),
             _StatNote(value: '${ref.watch(gardenProvider).where((g) => g.grown).length}', label: l10n.get('gardenStat'), color: const Color(0xFFCFDcff), angle: -0.025),
@@ -246,7 +247,7 @@ class _WeekChart extends StatelessWidget {
                   curve: Curves.easeOutBack,
                   builder: (context, t, _) => CustomPaint(
                     size: Size(26, math.max(4, 130 * t.clamp(0.0, 1.05))),
-                    painter: _BarPainter(p.pen, p.ink.withValues(alpha: 0.7), i),
+                    painter: _BarPainter(dayColor(v, p.pen), p.ink.withValues(alpha: 0.7), i),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -466,7 +467,7 @@ class _DiaryEntryState extends State<_DiaryEntry> {
                 SketchRing(
                   progress: s.progress,
                   size: 48,
-                  color: p.pen,
+                  color: dayColor(s.progress, p.pen),
                   track: p.border.withValues(alpha: 0.5),
                   seed: date.day,
                   child: Text('${s.percent}%', style: context.text.labelMedium?.copyWith(color: p.pen)),
