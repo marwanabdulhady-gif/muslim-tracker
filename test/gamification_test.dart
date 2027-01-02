@@ -451,7 +451,7 @@ void main() {
           FamilyMember(userId: 'me', name: 'Dad', avatar: '🧔'),
           FamilyMember(userId: 'mom', name: 'Mom', avatar: '👩'),
         ],
-        today: const {'mom': MemberDay(percent: 60, fard: 4, mood: '🙂')},
+        today: const {'mom': MemberDay(percent: 60, fard: 4)},
         inbox: [Cheer(id: '1', fromUser: 'mom', toUser: 'me', emoji: '👏', message: 'Keep going!', seen: true, at: DateTime(2026))],
       ),
     );

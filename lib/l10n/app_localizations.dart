@@ -1,3 +1,4 @@
+import 'door_words.dart';
 import 'package:flutter/material.dart';
 
 class AppLocalizations {
@@ -5893,9 +5894,9 @@ class AppLocalizations {
   /// [her]: spoken to a woman. Arabic keeps those words under `key_her`, only
   /// where they differ.
   String get(String key, {bool her = false}) {
-    final words = _localizedValues[locale.languageCode];
+    final words = _localizedValues[locale.languageCode], more = doorWords[locale.languageCode];
     final spoken = her ? '${key}_her' : key;
-    return words?[spoken] ?? words?[key] ?? key;
+    return words?[spoken] ?? more?[spoken] ?? words?[key] ?? more?[key] ?? key;
   }
 
   bool get isRtl => locale.languageCode == 'ar';

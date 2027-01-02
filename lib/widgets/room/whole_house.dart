@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,8 @@ import '../../logic/ambience.dart';
 import '../../providers/companion_provider.dart' show speaksToHerProvider;
 import '../../providers/majlis_provider.dart';
 import '../../theme/app_palette.dart';
+import '../../providers/door_provider.dart';
+import '../family/door_parts.dart' show DoorWords;
 import '../illustrations/room.dart';
 import '../sky/page_scene.dart' show RoomStill;
 import '../ui/motion.dart';
@@ -14,7 +18,7 @@ import 'ink_name.dart';
 import 'room_door.dart' show roomDoorName;
 
 /// A place that can be walked into from outside the house.
-enum HousePlace { room, library, majlis, mosque }
+enum HousePlace { room, library, majlis, mosque, hara }
 
 /// The small clay house on the room's floor: a touch, and the whole house is
 /// seen. Its windows are lit when the family has left something in it.
@@ -53,7 +57,7 @@ class SmallHouse extends ConsumerWidget {
               child: FittedBox(
                 child: ColorFiltered(
                   colorFilter: ColorFilter.mode(Color.lerp(Colors.white, const Color(0xFFCFC8DC), night)!, BlendMode.modulate),
-                  child: RoomStill(size: SmallHousePainter.size, scale: (1.5 * dots).clamp(2.0, 5.0), painter: SmallHousePainter(lit: m.tea != null || m.letter != null || m.fresh)),
+                  child: RoomStill(size: SmallHousePainter.size, scale: (1.5 * dots).clamp(2.0, 5.0), painter: SmallHousePainter(lit: m.tea != null || m.letter != null || m.fresh || ref.watch(knocksProvider).isNotEmpty)),
                 ),
               ),
             ),
@@ -120,7 +124,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with SingleTickerProvide
     return Offset(widget.size.width / 2 - 180 * s, widget.edge - (128 * s / 0.573) - 324 * s - low * 0.18);
   }
 
-  static Offset _from(HousePlace p) => switch (p) { HousePlace.library => WholeHousePainter.library, HousePlace.majlis => WholeHousePainter.majlis, HousePlace.mosque => const Offset(0, -330), _ => Offset.zero };
+  static Offset _from(HousePlace p) => switch (p) { HousePlace.library => WholeHousePainter.library, HousePlace.majlis => WholeHousePainter.majlis, HousePlace.mosque => const Offset(0, -330), HousePlace.hara => const Offset(0, 420), _ => Offset.zero };
 
   void _tapped(Offset p) {
     final q = (p - _at) / _scale;
@@ -129,13 +133,19 @@ class WholeHouseState extends ConsumerState<WholeHouse> with SingleTickerProvide
       if (const RoomShape().getClip(roomSize).contains(q - _from(to))) return enter(to);
     }
     if (const Rect.fromLTRB(70, -400, 300, -120).contains(q)) return enter(HousePlace.mosque);
+    // down the path from the door
+    if (ref.read(haraProvider).shown && const Rect.fromLTRB(60, 400, 290, 900).contains(q)) return enter(HousePlace.hara);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = _scale, at = _at, night = widget.around.light.stars, look = widget.around.look, size = widget.size, dots = MediaQuery.devicePixelRatioOf(context);
     final l10n = AppLocalizations.of(context), m = ref.watch(majlisProvider);
-    final waits = m.tea != null
+    final hara = ref.watch(haraProvider).shown, her = ref.watch(speaksToHerProvider), words = DoorWords(l10n, her);
+    final outside = ref.watch(knocksProvider).where((k) => k.circle.kind == 'club').firstOrNull;
+    final waits = m.knock != null
+        ? words.about('knocking', m.knock!.who.avatar, {'name': m.knock!.who.name})
+        : m.tea != null
         ? l10n.fmt('majTea', {'name': m.teaFrom})
         : m.letter != null
             ? l10n.fmt('majLetter', {'name': m.letterFrom})
@@ -213,6 +223,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with SingleTickerProvide
                       if (widget.library) name(HousePlace.library, const Offset(-72, 232), l10n.get('roomLibrary')),
                       name(HousePlace.majlis, const Offset(432, 232), l10n.get('roomMajlis'), under: waits),
                       name(HousePlace.room, const Offset(180, 366), roomDoorName(l10n, ref).replaceAll('\n', ' ')),
+                      if (hara) name(HousePlace.hara, Offset(168, math.max(452, math.min(486, (widget.edge - 34 - at.dy) / s))), l10n.get('hara'), under: outside == null ? null : words.about('knocking', outside.who.avatar, {'name': outside.who.name})),
                     ]),
                   ),
                 ),

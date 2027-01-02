@@ -8,6 +8,7 @@ import '../logic/coach_look.dart';
 import '../widgets/illustrations/coach.dart' show CoachMood;
 import '../widgets/illustrations/figures.dart' show FigureStyle;
 import '../widgets/quran/halaqa_room.dart' show figureOfAvatar;
+import 'door_provider.dart';
 
 /// The cheer that is a glass of tea left on the tray; any other is a letter.
 const teaEmoji = '☕';
@@ -23,7 +24,7 @@ class MajlisPerson {
 }
 
 /// What's open on a slip of paper over the room.
-enum MajlisSlip { none, tea, letter, leave, wall, start, me }
+enum MajlisSlip { none, tea, letter, leave, wall, start, me, invite, knock, came }
 
 /// What was last touched in the room.
 @immutable
@@ -42,11 +43,13 @@ class MajlisState {
   final bool family; // there's a family to sit with
   final List<MajlisPerson?> seats; // four of them
   final Cheer? tea, letter; // left for you, and not yet taken
+  final Knock? knock; // someone at the door, where I keep it
+  final bool alone; // a family, and nobody else in it yet
   final String teaFrom, letterFrom;
   final int khatmas;
   final double next;
   final bool fresh; // one more than was last seen on the wall
-  const MajlisState({this.family = false, this.seats = const [null, null, null, null], this.tea, this.letter, this.teaFrom = '', this.letterFrom = '', this.khatmas = 0, this.next = 0, this.fresh = false});
+  const MajlisState({this.family = false, this.seats = const [null, null, null, null], this.tea, this.letter, this.teaFrom = '', this.letterFrom = '', this.khatmas = 0, this.next = 0, this.fresh = false, this.knock, this.alone = false});
 }
 
 final majlisProvider = Provider<MajlisState>((ref) {
@@ -77,5 +80,7 @@ final majlisProvider = Provider<MajlisState>((ref) {
     khatmas: done,
     next: f.khatma.finished ? 0 : f.khatma.read / 30,
     fresh: seen != null && done > seen,
+    knock: ref.watch(knocksProvider).where((k) => k.circle.id == f.family!.id).firstOrNull,
+    alone: others.isEmpty,
   );
 });

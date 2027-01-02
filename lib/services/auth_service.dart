@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/family/doors.dart';
 import 'account_deletion.dart';
+import 'knock_watch.dart';
 import 'floating_coach.dart';
 import 'photos/photo_store_stub.dart' if (dart.library.io) 'photos/photo_store_io.dart';
 import 'voice/voice_files_stub.dart' if (dart.library.io) 'voice/voice_files_io.dart';
@@ -95,6 +97,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    await KnockWatch.stop(SupabaseDoorsBackend()); // while the account can still end its key
     await _client.auth.signOut();
     if (_googleReady != null) {
       try {
@@ -139,6 +142,7 @@ class AuthService {
     } catch (_) {
       // The account is already gone; the session on this phone is dropped anyway.
     }
+    await KnockWatch.stop(SupabaseDoorsBackend());
     // Last, so nothing still open writes the old data back.
     await wipePhoneData(user.id);
     await createVoiceFiles().wipe(user.id);

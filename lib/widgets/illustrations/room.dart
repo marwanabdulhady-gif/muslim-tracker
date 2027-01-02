@@ -32,6 +32,7 @@ part 'room_library.dart';
 part 'room_majlis.dart';
 part 'room_mosque.dart';
 part 'room_house.dart';
+part 'room_hara.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.

@@ -39,6 +39,8 @@ import '../data/family/presence.dart' show majlisLive;
 import '../providers/library_room_provider.dart';
 import '../providers/majlis_provider.dart';
 import '../providers/mosque_provider.dart';
+import '../widgets/family/door_parts.dart' show DoorWords, KnockLines;
+import 'hara_screen.dart';
 import 'mosque_screen.dart';
 import '../widgets/room/whole_house.dart';
 import '../widgets/room/ink_name.dart';
@@ -211,6 +213,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   void _asked(String? page) {
     if (!mounted || page == null) return;
     ref.read(roomPageProvider.notifier).state = null;
+    if (page == 'majlis' || page == 'knock') return _toMajlis(knock: page == 'knock');
     final place = switch (page) { 'book' => _Place.window, 'room' => _Place.around, _ => null };
     if (place == null && !_sections().any((s) => s.id == pageHome(page))) return;
     _opening?.cancel();
@@ -662,8 +665,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (ref.read(majlisTouchProvider).slip != MajlisSlip.none) return _slip(MajlisSlip.none);
       if (m.tea != null && (at - MajlisPlaces.cup).distance < 17) return _slip(MajlisSlip.tea);
       if (m.letter != null && (at - MajlisPlaces.letter).distance < 17) return _slip(MajlisSlip.letter);
-      if ((at - MajlisPlaces.tray).distance < 34) return _slip(m.family ? MajlisSlip.leave : MajlisSlip.start);
+      if ((at - MajlisPlaces.tray).distance < 34) return _slip(!m.family ? MajlisSlip.start : m.alone ? MajlisSlip.invite : MajlisSlip.leave);
       if (MajlisPlaces.wall.contains(at)) return _slip(m.family ? MajlisSlip.wall : MajlisSlip.start);
+      if (m.knock != null && MajlisPlaces.doorHit.inflate(8).contains(at)) return _slip(MajlisSlip.knock);
       if (MajlisPlaces.doorHit.contains(at)) return _move(_Place.around, hall: _Hall.room);
       if (majlisLive && m.family && Rect.fromLTWH(_feet.dx - 24, _feet.dy - 84, 48, 84).contains(at)) return _slip(MajlisSlip.me);
       return;
@@ -1039,6 +1043,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     );
   }
 
+  /// Into the sitting room from outside it, such as from a knock.
+  void _toMajlis({bool knock = false}) {
+    _opening?.cancel();
+    _cover.value = 1;
+    if (!_sitting || _place != _Place.around) _move(_Place.around, hall: _Hall.majlis);
+    if (!knock) return;
+    _hush?.cancel();
+    _hush = Timer(Duration(milliseconds: _still ? 1 : 900), () => mounted && _sitting && ref.read(majlisProvider).knock != null ? _slip(MajlisSlip.knock) : null);
+  }
+
   /// Steps back from the room until the whole house is in sight.
   void _seeHouse() {
     HapticFeedback.selectionClick();
@@ -1055,6 +1069,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   /// already where the room's own begins, so nothing jumps.
   void _enter(HousePlace to) {
     if (!mounted || !_far) return;
+    if (to == HousePlace.hara) {
+      HaraScreen.open(context);
+      _then = Timer(const Duration(milliseconds: 600), () => mounted ? setState(() => _far = false) : null);
+      return;
+    }
     if (to == HousePlace.mosque) {
       _toMosque();
       // put away once the mosque covers it
@@ -1249,6 +1268,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (m.tea != null) name(MajlisPlaces.cup + const Offset(30, -18), l10n.fmt('majTea', {'name': m.teaFrom}), MajlisSlip.tea),
       if (m.letter != null) name(MajlisPlaces.letter + const Offset(4, 27), l10n.fmt('majLetter', {'name': m.letterFrom}), MajlisSlip.letter),
       if (m.fresh) name(const Offset(112, 52), l10n.get('majFresh'), MajlisSlip.wall),
+      if (m.knock case final k?) ...[
+        Positioned(left: (at + MajlisPlaces.door * z).dx - 34, top: (at + (MajlisPlaces.door + const Offset(0, -42)) * z).dy - 23, child: const KnockLines()),
+        name(MajlisPlaces.door + const Offset(-4, -92), DoorWords(l10n, ref.watch(speaksToHerProvider)).about('knocking', k.who.avatar, {'name': k.who.name}), MajlisSlip.knock),
+      ],
+      if (m.family && m.alone) name(MajlisPlaces.tray + const Offset(0, -30), l10n.get('inviteTitle', her: ref.watch(speaksToHerProvider)), MajlisSlip.invite),
       if (!m.family) name(MajlisPlaces.tray + const Offset(0, -30), l10n.get('majStart'), MajlisSlip.start),
     ];
   }

@@ -51,6 +51,15 @@ import 'morning_screen.dart';
 import 'reset_screen.dart' show ResetDoor, ResetScreen;
 import 'section_screen.dart';
 import 'news_screen.dart';
+import 'door_screen.dart';
+import 'hara_screen.dart';
+import 'mosque_screen.dart';
+import '../providers/door_provider.dart';
+import '../providers/library_room_provider.dart' show hallOpenProvider;
+import '../providers/mosque_provider.dart';
+import '../services/knock_watch.dart';
+import '../widgets/family/door_parts.dart' show showSlip;
+import '../widgets/family/door_slips.dart';
 import 'room_home.dart';
 import 'together_screen.dart';
 import 'welcome_back_screen.dart';
@@ -64,8 +73,8 @@ import '../widgets/sky/page_air.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/page_curl.dart';
 import '../widgets/ui/paper_button.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:home_widget/home_widget.dart';
-import '../data/docs/heart.dart';
 import '../data/docs/synced_doc.dart';
 import '../data/family/family.dart';
 import '../logic/day_score.dart';
@@ -336,11 +345,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (opens != null && mounted) NotificationService.opened.value = opens;
   }
 
-  late final _floatLife = AppLifecycleListener(onResume: _onFloating);
+  late final _floatLife = AppLifecycleListener(onResume: () {
+    _onFloating();
+    if (mounted) lookAtTheDoors(ref); // whoever knocked meanwhile
+  });
 
   @override
   void dispose() {
     _life.dispose();
+    _hushKnock();
     _floatLife.dispose();
     FloatingCoach.listen(null);
     paperRoutes.unsubscribe(this);
@@ -438,12 +451,128 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final day = MemberDay(
       percent: score.percent,
       fard: score.fardDone,
-      quranPages: data.quranPages,
-      mood: ref.read(heartProvider).lastMood(dayKey(open)),
     );
     for (final c in circles) {
       ref.read(c.notifier).publishToday(day);
     }
+  }
+
+  // --------------------------------------------------------------- the doors
+
+  final _told = {...(Hive.box('settings').get('knocksTold', defaultValue: const []) as List).cast<String>()};
+  OverlayEntry? _note;
+  Timer? _noteTimer;
+  String? _watching; // what the phone was last told to look for
+
+  void _doors() {
+    ref.listen(waitingInviteProvider, (_, __) => _atTheDoor());
+    ref.listen(knockOpensProvider, (_, __) => _fromKnock());
+    ref.listen(knocksProvider, (_, all) => _knocked(all));
+    ref.listen(hallOpenProvider, (_, on) => on == 'hara' || on == 'majlis' ? _hushKnock() : null);
+    final circles = [ref.watch(familyProvider.select((f) => (f.family?.id, f.waiting))).toString(), ref.watch(friendsProvider.select((f) => f.family?.id)), '${ref.watch(haraProvider.select((h) => h.circles.length))}'].join();
+    final some = ref.read(familyProvider).family != null || ref.read(familyProvider).waiting || ref.read(friendsProvider).family != null || ref.read(haraProvider).circles.isNotEmpty;
+    final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider), uid = ref.watch(authUserIdProvider).valueOrNull;
+    final now = '$uid$lang$her$circles';
+    if (some && uid != null && now != _watching && ref.read(userRoleProvider) != UserRole.child) {
+      _watching = now;
+      unawaited(KnockWatch.start(ref.read(doorsBackendProvider), uid, lang: lang, her: her));
+    }
+    if (_looked) return;
+    _looked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _atTheDoor();
+      _fromKnock();
+      if (mounted) _knocked(ref.read(knocksProvider));
+    });
+  }
+
+  bool _looked = false;
+
+  /// An invite was touched, now or before signing in: its door opens.
+  void _atTheDoor() {
+    final code = ref.read(waitingInviteProvider);
+    if (!mounted || code == null || !ref.read(onboardedProvider)) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    DoorScreen.open(context, code);
+  }
+
+  /// A knock told outside the app was touched.
+  void _fromKnock() {
+    final opens = ref.read(knockOpensProvider);
+    if (!mounted || opens == null || !ref.read(onboardedProvider)) return;
+    ref.read(knockOpensProvider.notifier).state = null;
+    lookAtTheDoors(ref);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _toDoorOf(opens.$1, knock: opens.$2);
+  }
+
+  void _toDoorOf(String kind, {String? circle, bool knock = true}) {
+    if (kind == 'club') {
+      HaraScreen.open(context, at: circle, knock: knock);
+      return;
+    }
+    if (kind == 'mosque') {
+      MosqueScreen.open(context, ref, MosqueCircle.mine);
+      return;
+    }
+    openToday(ref);
+    ref.read(dayListProvider.notifier).state = false;
+    ref.read(roomPageProvider.notifier).state = kind == 'friends' ? 'family' : (knock ? 'knock' : 'majlis');
+    setState(() => _index = 0);
+  }
+
+  /// Someone new at a door of mine, while the app is open.
+  void _knocked(List<Knock> all) {
+    final fresh = [for (final k in all) if (!_told.contains(k.id)) k];
+    _told.removeWhere((id) => !all.any((k) => k.id == id)); // who left may knock again
+    if (fresh.isEmpty || !mounted || !ref.read(onboardedProvider)) return;
+    _told.addAll([for (final k in fresh) k.id]);
+    Hive.box('settings').put('knocksTold', _told.toList());
+    final k = fresh.first;
+    // where it can be seen already, nothing more is said
+    final here = ref.read(hallOpenProvider);
+    if (k.circle.kind == 'family' && here == 'majlis' || k.circle.kind == 'club' && here == 'hara') return;
+    _hushKnock();
+    PaperSounds.play(PaperSound.crinkle);
+    _note = OverlayEntry(
+      builder: (c) => Positioned(
+        left: 14,
+        right: 14,
+        top: MediaQuery.viewPaddingOf(c).top + 8,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Material(
+              type: MaterialType.transparency,
+              child: TweenAnimationBuilder(
+                tween: Tween(begin: -1.0, end: 0.0),
+                duration: MediaQuery.maybeDisableAnimationsOf(c) ?? false ? Duration.zero : const Duration(milliseconds: 380),
+                curve: Curves.easeOutCubic,
+                builder: (_, t, child) => Transform.translate(offset: Offset(0, 160 * t), child: child),
+                child: KnockNote(
+                  knock: k,
+                  onShut: _hushKnock,
+                  onSee: () {
+                    _hushKnock();
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    _toDoorOf(k.circle.kind, circle: k.circle.id);
+                    if (k.circle.kind == 'friends') showSlip<void>(context, (s) => KnockSlip(knock: k, onShut: () => Navigator.maybePop(s)));
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context, rootOverlay: true).insert(_note!);
+    _noteTimer = Timer(const Duration(seconds: 12), _hushKnock);
+  }
+
+  void _hushKnock() {
+    _noteTimer?.cancel();
+    _note?.remove();
+    _note = null;
   }
 
   void _turnTo(int page) {
@@ -465,6 +594,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(onboardedProvider)) return const OnboardingScreen();
+    _doors();
     ref.listen(remindersProvider, (_, __) => _scheduleReminders());
     ref.listen(coachLookProvider, (_, __) => _scheduleReminders());
     ref.listen(floatingTurnedProvider, (_, __) => _scheduleReminders());
@@ -503,7 +633,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       cheerFor(context, finished,
           lang: ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider), name: ref.read(companionPrefsProvider).name);
     });
-    ref.listen(heartProvider, (_, __) => _shareWithFamily());
     ref.listen(familyProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
     ref.listen(friendsProvider.select((f) => f.family?.id), (_, __) => _shareWithFamily());
     final l10n = AppLocalizations.of(context);

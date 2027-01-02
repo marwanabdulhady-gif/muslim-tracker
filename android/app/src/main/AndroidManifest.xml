@@ -50,6 +50,25 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The app reads its own links (lib/services/door_links.dart); Flutter
+                 would take them for the name of a page. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <!-- An invite: wanas://d/#CODE, from the web page's button -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="wanas" android:host="d"/>
+            </intent-filter>
+            <!-- The same invite as a web link, https://HOST/d/#CODE. HOST is the
+                 INVITE_HOST the app is built with; the page there has to name this
+                 app and its signing key in /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="${inviteHost}" android:pathPrefix="/d"/>
+            </intent-filter>
         </activity>
         <!-- "Share" a bank message into the app. Needs no permission. It has no
              screen: it passes the text on to MainActivity, so the app never
@@ -82,6 +101,8 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".AskAlarm" android:exported="false" />
+        <!-- Looks now and then for a knock at the door (Knocks.kt) -->
+        <service android:name=".KnockJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter>

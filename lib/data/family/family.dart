@@ -9,7 +9,7 @@ import '../docs/synced_doc.dart';
 /// A circle: the family, or the friends one keeps close ("صحبتي").
 class FamilyGroup {
   final String id, name, code;
-  final String kind; // 'family' or 'friends'
+  final String kind; // 'family' or 'friends'; out in the square, 'club' or 'mosque'
   final String? createdBy;
   const FamilyGroup({required this.id, required this.name, required this.code, this.kind = 'family', this.createdBy});
 }
@@ -17,11 +17,12 @@ class FamilyGroup {
 /// Someone who used an invite and waits for the circle's keeper to say yes.
 class JoinRequest {
   final String userId, name, avatar;
-  const JoinRequest({required this.userId, required this.name, required this.avatar});
+  final String? invitedBy; // whose link they came with, where the server says
+  const JoinRequest({required this.userId, required this.name, required this.avatar, this.invitedBy});
 }
 
 /// What came of using an invite.
-enum JoinStatus { asked, already, notFound, oldCode, tooMany, busy }
+enum JoinStatus { asked, already, notFound, oldCode, tooMany, busy, full, rules, otherSide, held }
 
 class JoinAnswer {
   final JoinStatus status;
@@ -36,6 +37,10 @@ class JoinAnswer {
           'old_code' => JoinStatus.oldCode,
           'too_many' => JoinStatus.tooMany,
           'busy' => JoinStatus.busy,
+          'full' => JoinStatus.full,
+          'rules' => JoinStatus.rules,
+          'other_side' => JoinStatus.otherSide,
+          'held' => JoinStatus.held,
           _ => JoinStatus.notFound,
         },
         name: r['name'] as String?,
@@ -77,11 +82,11 @@ class FamilyMember {
   const FamilyMember({required this.userId, required this.name, required this.avatar});
 }
 
-/// What a member shares about today (numbers only).
+/// What a member shares about today: exactly what the page promises, the day's
+/// share and its prayers. How they feel and what they read stay with them.
 class MemberDay {
-  final int percent, fard, quranPages;
-  final String? mood;
-  const MemberDay({this.percent = 0, this.fard = 0, this.quranPages = 0, this.mood});
+  final int percent, fard;
+  const MemberDay({this.percent = 0, this.fard = 0});
 }
 
 class Cheer {
@@ -175,14 +180,12 @@ class SupabaseFamilyBackend extends FamilyBackend {
 
   @override
   Future<Map<String, MemberDay>> statusOn(String familyId, String day) async {
-    final rows = await _client.from('family_status').select().eq('family_id', familyId).eq('day', day);
+    final rows = await _client.from('family_status').select('user_id, percent, fard').eq('family_id', familyId).eq('day', day);
     return {
       for (final r in rows)
         r['user_id'] as String: MemberDay(
           percent: r['percent'] as int? ?? 0,
           fard: r['fard'] as int? ?? 0,
-          quranPages: r['quran_pages'] as int? ?? 0,
-          mood: r['mood'] as String?,
         ),
     };
   }
@@ -234,7 +237,7 @@ class SupabaseFamilyBackend extends FamilyBackend {
     final rows = await _client.from('circle_requests').select().eq('family_id', familyId).order('asked_at');
     return [
       for (final r in rows)
-        if (r['user_id'] != myId) JoinRequest(userId: r['user_id'] as String, name: r['display_name'] as String, avatar: r['avatar'] as String? ?? '🙂'),
+        if (r['user_id'] != myId) JoinRequest(userId: r['user_id'] as String, name: r['display_name'] as String, avatar: r['avatar'] as String? ?? '🙂', invitedBy: r['invited_by'] as String?),
     ];
   }
 
@@ -266,8 +269,9 @@ class SupabaseFamilyBackend extends FamilyBackend {
       'day': day,
       'percent': d.percent.clamp(0, 100),
       'fard': d.fard.clamp(0, 5),
-      'quran_pages': d.quranPages,
-      'mood': d.mood,
+      // emptied, in case an older version of the app had sent them today
+      'quran_pages': 0,
+      'mood': null,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'family_id,user_id,day');
   }
@@ -374,6 +378,8 @@ class MemoryFamilyBackend extends FamilyBackend {
   final List<Cheer> cheers;
   final List<JoinRequest> asks = [];
   final Set<String> invites = {};
+  final Map<String, List<FamilyMember>> elsewhere = {}; // other circles' people, by circle
+  final Map<String, List<JoinRequest>> asksAt = {};
   bool asked = false;
 
   MemoryFamilyBackend({this.myId = 'me', this.family, List<FamilyMember>? people, Map<String, Map<String, MemberDay>>? status, List<Cheer>? cheers})
@@ -384,7 +390,7 @@ class MemoryFamilyBackend extends FamilyBackend {
   @override
   Future<FamilyGroup?> myFamily({String kind = 'family'}) async => family?.kind == kind ? family : null;
   @override
-  Future<List<FamilyMember>> members(String familyId) async => List.of(people);
+  Future<List<FamilyMember>> members(String familyId) async => List.of(elsewhere[familyId] ?? people);
   @override
   Future<Map<String, MemberDay>> statusOn(String familyId, String day) async => Map.of(status[day] ?? {});
   @override
@@ -418,16 +424,16 @@ class MemoryFamilyBackend extends FamilyBackend {
   }
 
   @override
-  Future<List<JoinRequest>> requests(String familyId) async => List.of(asks);
+  Future<List<JoinRequest>> requests(String familyId) async => List.of(asksAt[familyId] ?? (elsewhere.containsKey(familyId) ? const [] : asks));
 
   @override
   Future<bool> waiting() async => asked;
 
   @override
   Future<void> answer(String familyId, String userId, bool yes) async {
-    final r = asks.firstWhere((a) => a.userId == userId);
-    asks.remove(r);
-    if (yes) people.add(FamilyMember(userId: r.userId, name: r.name, avatar: r.avatar));
+    final all = asksAt[familyId] ?? asks, r = all.firstWhere((a) => a.userId == userId);
+    all.remove(r);
+    if (yes) (elsewhere[familyId] ?? people).add(FamilyMember(userId: r.userId, name: r.name, avatar: r.avatar));
   }
 
   @override
@@ -670,7 +676,7 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
     final f = state.family;
     if (f == null) return;
     final last = _lastPublished;
-    if (last != null && last.percent == d.percent && last.fard == d.fard && last.quranPages == d.quranPages && last.mood == d.mood) {
+    if (last != null && last.percent == d.percent && last.fard == d.fard) {
       return;
     }
     _publishTimer?.cancel();
@@ -686,6 +692,8 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
           today: {...state.today, if (state.myId != null) state.myId!: d},
           inbox: state.inbox,
           khatma: state.khatma,
+          requests: state.requests,
+          waiting: state.waiting,
         );
       } catch (e) {
         debugPrint('family publish failed: $e');

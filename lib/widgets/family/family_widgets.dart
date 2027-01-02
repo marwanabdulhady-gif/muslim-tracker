@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../data/family/doors.dart';
 import '../../data/family/family.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_palette.dart';
@@ -18,6 +20,10 @@ import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
+import '../../providers/door_provider.dart';
+import '../../screens/door_screen.dart';
+import 'door_parts.dart' show DoorWords, showSlip;
+import 'door_slips.dart';
 import 'khatma_together.dart';
 
 const familyColor = Color(0xFFEA580C);
@@ -36,78 +42,11 @@ String circleWord(AppLocalizations l10n, String kind, String key) {
   return w == theirs ? l10n.get(key) : w;
 }
 
-/// A new invite for one person: made on the server, shown once, sent or copied.
+/// A link to send, or a code for the phone next to you.
 Future<void> showCircleInvite(BuildContext context, WidgetRef ref, String kind) {
-  final l10n = AppLocalizations.of(context);
-  final state = ref.read(circleOf(kind));
-  final made = ref.read(circleOf(kind).notifier).makeInvite();
-  final rules = state.iKeep ? l10n.get('inviteRules') : l10n.fmt('inviteRulesMember', {'keeper': state.nameOf(state.keeper ?? '')});
-  return showDialog<void>(
-    context: context,
-    builder: (c) => FutureBuilder<String>(
-      future: made,
-      builder: (c, snap) {
-        final code = snap.data;
-        final p = c.palette;
-        Widget middle;
-        if (snap.hasError) {
-          middle = Text(l10n.get('$snap.error'.contains('too many') ? 'inviteTooMany' : 'inviteFailed'),
-              textAlign: TextAlign.center, style: c.text.bodyMedium?.copyWith(color: p.margin, height: 1.5));
-        } else if (code == null) {
-          middle = Column(mainAxisSize: MainAxisSize.min, children: [
-            const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: familyColor)),
-            const SizedBox(height: 8),
-            Text(l10n.get('inviteMaking'), style: c.text.labelMedium?.copyWith(color: p.muted)),
-          ]);
-        } else {
-          middle = Column(mainAxisSize: MainAxisSize.min, children: [
-            SketchBorder(
-              color: familyColor,
-              seed: 11,
-              fill: familyColor.withValues(alpha: 0.07),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: FittedBox(
-                  child: Text(code, style: c.text.titleLarge?.copyWith(color: familyColor, fontWeight: FontWeight.w800, letterSpacing: 2)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(rules, textAlign: TextAlign.center, style: c.text.bodySmall?.copyWith(color: p.muted, height: 1.5)),
-          ]);
-        }
-        final message = code == null ? '' : l10n.fmt('inviteMessage', {'name': state.family?.name ?? '', 'code': code});
-        return AlertDialog(
-          title: InkText(l10n.get('inviteTitle'), textAlign: TextAlign.center, style: c.text.headlineSmall),
-          content: middle,
-          actionsAlignment: MainAxisAlignment.center,
-          actions: code == null
-              ? null
-              : [
-                  TextButton.icon(
-                    icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: Text(l10n.get('inviteCopy')),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: message));
-                      Navigator.pop(c);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('inviteCopied'))));
-                    },
-                  ),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: familyColor),
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: Text(l10n.get('inviteSend')),
-                    onPressed: () async {
-                      Navigator.pop(c);
-                      await SharePlus.instance.share(ShareParams(text: message));
-                    },
-                  ),
-                ],
-        );
-      },
-    ),
-  );
+  final state = ref.read(circleOf(kind)), circle = state.family;
+  if (circle == null) return Future.value();
+  return showSlip<void>(context, (c) => InviteSlip(circle: circle, iKeep: state.iKeep, keeper: state.nameOf(state.keeper ?? '')));
 }
 
 class FamilyCard extends ConsumerStatefulWidget {
@@ -268,14 +207,17 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, String kind, {req
                     helperText: note,
                   ),
                 ),
+                // at a door they say who they are there
+                if (!join) ...[
                 TextField(controller: me, decoration: InputDecoration(labelText: circleWord(l10n, kind, 'familyYourName'))),
-                const SizedBox(height: 10),
-                Text(l10n.get('familyAvatar'), style: ctx.text.titleSmall),
-                const SizedBox(height: 4),
-                Wrap(spacing: 4, children: [
-                  for (final a in familyAvatars)
-                    ChoiceChip(label: EmojiGlyph(a, size: 26), selected: avatar == a, onSelected: (_) => setState(() => avatar = a)),
-                ]),
+                  const SizedBox(height: 10),
+                  Text(l10n.get('familyAvatar'), style: ctx.text.titleSmall),
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 4, children: [
+                    for (final a in familyAvatars)
+                      ChoiceChip(label: EmojiGlyph(a, size: 26), selected: avatar == a, onSelected: (_) => setState(() => avatar = a)),
+                  ]),
+                ],
                 if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
                 const SizedBox(height: 14),
                 FilledButton(
@@ -283,42 +225,22 @@ Future<void> _familySheet(BuildContext context, WidgetRef ref, String kind, {req
                   onPressed: busy
                       ? null
                       : () async {
-                          if (first.text.trim().isEmpty || me.text.trim().isEmpty) {
-                            setState(() => error = l10n.get('familyFillBoth'));
+                          if (first.text.trim().isEmpty || !join && me.text.trim().isEmpty) {
+                            setState(() => error = l10n.get(join ? 'joinNotFound' : 'familyFillBoth'));
+                            return;
+                          }
+                          if (join) {
+                            final code = inviteIn(first.text);
+                            if (code == null) {
+                              setState(() => error = l10n.get(RegExp(r'^[A-Za-z0-9]{6}$').hasMatch(first.text.trim()) ? 'joinOldCode' : 'joinNotFound'));
+                              return;
+                            }
+                            Navigator.pop(ctx);
+                            unawaited(DoorScreen.open(context, code));
                             return;
                           }
                           setState(() => busy = true);
                           final n = ref.read(circleOf(kind).notifier);
-                          if (join) {
-                            JoinAnswer? a;
-                            try {
-                              a = await n.ask(inviteIn(first.text) ?? first.text, me.text.trim(), avatar);
-                            } catch (_) {}
-                            // an invite is the circle's own: a friends' invite opens the friends, whichever page it was used on
-                            if (a?.ok ?? false) {
-                              ref.read(familyProvider.notifier).load();
-                              ref.read(friendsProvider.notifier).load();
-                            }
-                            if (!ctx.mounted) return;
-                            if (a != null && a.ok) {
-                              Navigator.pop(ctx);
-                              if (a.status == JoinStatus.asked && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.fmt('joinAsked', {'name': a.name ?? ''}))));
-                              }
-                              return;
-                            }
-                            setState(() {
-                              busy = false;
-                              error = l10n.get(switch (a?.status) {
-                                null => 'familyOffline',
-                                JoinStatus.oldCode => 'joinOldCode',
-                                JoinStatus.tooMany => 'joinTooMany',
-                                JoinStatus.busy => 'joinBusy',
-                                _ => 'joinNotFound',
-                              });
-                            });
-                            return;
-                          }
                           final err = await n.create(first.text.trim(), me.text.trim(), avatar);
                           if (!ctx.mounted) return;
                           if (err == null) {
@@ -408,6 +330,13 @@ class _FamilyBody extends ConsumerWidget {
               ),
           ],
         ),
+        if (state.iKeep && (ref.watch(keptOutProvider(fam.id)).valueOrNull?.isNotEmpty ?? false))
+          Center(
+            child: TextButton(
+              onPressed: () => showSlip<void>(context, (_) => KeptOutSlip(fam.id)),
+              child: Text(l10n.fmt('keptOut', {'n': DoorWords(l10n, false).n(ref.watch(keptOutProvider(fam.id)).valueOrNull!.length)}), style: context.text.labelMedium?.copyWith(color: p.muted)),
+            ),
+          ),
         const SizedBox(height: 18),
         KhatmaTogether(kind: kind, state: state, inviteLine: false),
         if (state.inbox.isNotEmpty) ...[
@@ -476,6 +405,12 @@ class _RequestRow extends ConsumerStatefulWidget {
 class _RequestRowState extends ConsumerState<_RequestRow> {
   var _busy = false;
 
+  /// Whose link they came with, and the way to say they aren't known.
+  void _who(BuildContext context) {
+    final k = ref.read(knocksProvider).where((k) => k.circle.kind == widget.kind && k.who.userId == widget.request.userId).firstOrNull;
+    if (k != null) showSlip<void>(context, (c) => KnockSlip(knock: k, onShut: () => Navigator.maybePop(c)));
+  }
+
   Future<void> _answer(bool yes) async {
     setState(() => _busy = true);
     final err = await ref.read(circleOf(widget.kind).notifier).answer(widget.request.userId, yes);
@@ -502,6 +437,12 @@ class _RequestRowState extends ConsumerState<_RequestRow> {
           Expanded(
             child: Text(r.name,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+          ),
+          IconButton(
+            tooltip: l10n.get('knockSee'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.more_horiz_rounded, size: 20, color: p.muted),
+            onPressed: _busy ? null : () => _who(context),
           ),
           TextButton(onPressed: _busy ? null : () => _answer(false), child: Text(l10n.get('joinNo'), style: TextStyle(color: p.muted))),
           FilledButton(
@@ -534,18 +475,33 @@ class _MemberTile extends ConsumerWidget {
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.get('circleRemove')),
         content: Text(l10n.fmt('circleRemoveAsk', {'name': member.name})),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('circleRemove'))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.get('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, 'out'), child: Text(l10n.get('circleRemove'))),
+          TextButton(onPressed: () => Navigator.pop(c, 'never'), child: Text(DoorWords(l10n, false).about('circleRemoveNever', member.avatar), style: TextStyle(color: c.palette.margin))),
         ],
       ),
     );
-    if (ok == true) {
+    if (ok == 'never') {
+      try {
+        final circle = ref.read(circleOf(kind)).family!.id;
+        await ref.read(doorsBackendProvider).keepOut(circle, member.userId);
+        ref.invalidate(keptOutProvider(circle));
+        await ref.read(circleOf(kind).notifier).load();
+        return;
+      } on NotThereYet {
+        // the server can only take them out for now
+      } catch (_) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('familyOffline'))));
+        return;
+      }
+    }
+    if (ok != null) {
       final err = await ref.read(circleOf(kind).notifier).remove(member.userId);
       if (err != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('familyOffline'))));
@@ -581,8 +537,6 @@ class _MemberTile extends ConsumerWidget {
                     seed: index + 40,
                     child: AnimatedEmoji(member.avatar, motion: EmojiMotion.float, size: 32, active: pct >= 100),
                   ),
-                  if (day?.mood != null)
-                    PositionedDirectional(top: -4, end: -2, child: Text(day!.mood!, style: const TextStyle(fontSize: 18))),
                   if (keeper)
                     PositionedDirectional(
                       top: -6,

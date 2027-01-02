@@ -11,6 +11,8 @@ import '../../logic/ambience.dart';
 import '../../providers/companion_provider.dart' show speaksToHerProvider;
 import '../../providers/majlis_provider.dart';
 import '../../theme/app_palette.dart';
+import '../family/door_parts.dart' show DoorWords;
+import '../family/door_slips.dart';
 import '../family/family_widgets.dart' show cheerSheet;
 import '../illustrations/figures.dart';
 import '../illustrations/room.dart';
@@ -83,6 +85,8 @@ class MajlisSlipCard extends ConsumerWidget {
     const ink = Color(0xFF2A3350), green = Color(0xFF2F6B55);
     final title = context.text.titleLarge?.copyWith(color: ink, height: 1.3), body = context.text.bodyMedium?.copyWith(color: const Color(0xFF5C5140), height: 1.45);
     Widget word(String s, VoidCallback tap, {bool main = false}) => InkWord(s, on: main, color: green, patch: main ? const Color(0xFF6BAA8A) : const Color(0xFFE9A93C), onTap: tap);
+    if (t.slip == MajlisSlip.invite && f.family != null) return InviteSlip(circle: f.family!, iKeep: f.iKeep, keeper: f.nameOf(f.keeper ?? ''), onClose: shut);
+    if (t.slip == MajlisSlip.knock && m.knock != null) return KnockSlip(key: ValueKey(m.knock!.id), knock: m.knock!, onShut: shut, onCameIn: (who) => to(MajlisTouch(slip: MajlisSlip.came, to: who.userId, left: t.left)));
     final others = f.members.where((o) => o.userId != f.myId).toList(), one = others.length == 1 ? others.first : others.where((o) => o.userId == t.to).firstOrNull;
 
     Future<void> tea(FamilyMember who) async {
@@ -130,7 +134,10 @@ class MajlisSlipCard extends ConsumerWidget {
               }),
           ]
         ),
-      MajlisSlip.leave when others.isNotEmpty && one == null => (say('majLeaveWho'), null, [for (final o in others) word(o.name, () => to(MajlisTouch(slip: MajlisSlip.leave, to: o.userId, left: t.left)))]),
+      MajlisSlip.leave when others.isNotEmpty && one == null => (say('majLeaveWho'), null, [
+          for (final o in others) word(o.name, () => to(MajlisTouch(slip: MajlisSlip.leave, to: o.userId, left: t.left))),
+          word(l10n.get('inviteTitle', her: her), () => to(MajlisTouch(slip: MajlisSlip.invite, left: t.left)), main: true),
+        ]),
       MajlisSlip.leave when one != null => (
           say('majLeave', one.name),
           say('majLeaveLine'),
@@ -140,8 +147,24 @@ class MajlisSlipCard extends ConsumerWidget {
               shut();
               cheerSheet(context, ref, 'family', one);
             }),
+            word(l10n.get('inviteTitle', her: her), () => to(MajlisTouch(slip: MajlisSlip.invite, left: t.left))),
           ]
         ),
+      // just let in: the first thing between you is a glass of tea or a word
+      MajlisSlip.came when others.any((o) => o.userId == t.to) => () {
+          final who = others.firstWhere((o) => o.userId == t.to), w = DoorWords(l10n, her);
+          return (
+            w.about('cameIn', who.avatar, {'name': who.name}),
+            w('cameInLine'),
+            [
+              word(w.about('cameTea', who.avatar), () => tea(who), main: true),
+              word(w.about('cameWord', who.avatar), () {
+                shut();
+                cheerSheet(context, ref, 'family', who);
+              }),
+            ]
+          );
+        }(),
       MajlisSlip.wall => (
           say('majWall'),
           m.khatmas == 0 ? say('majWallFirst') : say(m.fresh ? 'majWallNew' : 'majWallLine'),
