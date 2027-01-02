@@ -37,6 +37,7 @@ import '../voice/speech_widgets.dart';
 import 'notebook.dart';
 import 'view_switch.dart' show showDayLooks;
 import 'page_marks.dart';
+import 'athar_line.dart';
 import 'day_verse.dart';
 import '../habits/sleep_sunnah.dart' show WakeNote;
 import 'day_doors.dart';
@@ -190,6 +191,7 @@ class _DayPageState extends ConsumerState<DayPage> {
           if (around.resting) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('rukhsahTitle'), onTap: widget.onRest, patch: const Color(0xFFD98A86), on: true)) else const DayLanterns(),
           const InboxCard(),
           if (water) const DayGlasses(),
+          const AtharLine(),
           const DayVerseCard(),
           const IdeaDoor(inPage: true),
           if (says != null) ...[

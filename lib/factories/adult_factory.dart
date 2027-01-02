@@ -69,6 +69,7 @@ import '../data/docs/heart.dart';
 import '../data/family/family.dart';
 import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
+import '../widgets/family/house_jar.dart';
 import '../widgets/family/relatives_widgets.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
@@ -326,6 +327,7 @@ class AdultFactory implements SectionFactory {
           PagePart('family', l10n.get('familyTitle') + (fam.unseen > 0 ? ' 💌' : ''),
               (c) => female ? const FamilyCard(index: 2) : const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [BaytiInvitation(), FamilyCard(index: 2), BaytiLater()])),
           PagePart('friends', l10n.get('friendsTitle') + (friends.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2, kind: 'friends')),
+          PagePart('jar', l10n.get('jarTab'), (c) => const HouseJarPage()),
         ]),
       ),
       SectionDef(

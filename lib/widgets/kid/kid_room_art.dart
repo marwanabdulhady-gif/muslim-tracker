@@ -42,6 +42,8 @@ double ez(double t, double a, double b, [Curve c = Curves.easeInOut]) => c.trans
 const layerBox = Rect.fromLTWH(-120, -70, 580, 470);
 final bowlAt = roomAt(0.95, 0.85, 2.3) + const Offset(0, -12);
 final chestAt = roomAt(11.45, 8.1, 1.1);
+/// The house's jar, on the floor in front of the toy box.
+final kidJarAt = roomAt(8.6, 10.9) + const Offset(71, 28);
 final tableAt = roomAt(11.7, 3.7);
 final tentDoor = roomAt(3.9, 4.3, 1.4);
 Offset lampAt(int i) => roomAt(0, 0.75 + i * 1.18, 8.1 - math.sin((i + 0.5) / 5 * math.pi) * 0.35);

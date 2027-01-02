@@ -20,6 +20,7 @@ import 'sheep.dart';
 
 part 'room_things.dart';
 part 'room_halaqa.dart';
+part 'room_jar.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
@@ -390,7 +391,7 @@ class RoomPainter extends CustomPainter {
     } else if (!_picture(c) && !_wallTaken) {
       _box(c, 5.1, 0, 5.1, 7.2, 0.6, 5.3, _wood);
       for (final (i, col) in const [_clay, _cream, _green, _gold].indexed) {
-        _cup(c, roomAt(5.4 + i * 0.5, 0.3, 5.3), col, 0.8);
+        _cup(c, roomAt(5.4 + i * (own == null ? 0.5 : 0.4), 0.3, 5.3), col, 0.8);
       }
     }
     _box(c, x0, 0, 0, x1, y1, 2.5, const Color(0xFF8FB0A0));
@@ -431,6 +432,7 @@ class RoomPainter extends CustomPainter {
       ..drawArc(Rect.fromCenter(center: j + const Offset(9, -11), width: 11, height: 13), -math.pi / 2, math.pi, false, strokeP(const Color(0xFF4F7F96), 2));
     _cup(c, roomAt(5.9, 1.3, z), _gold, 1);
     _cup(c, roomAt(6.9, 1.35, z), _clay, 1);
+    if (own case final own?) ideasJar(c, roomJar(around, own), 0.82, papers: own.jar);
   }
 
   void _cup(Canvas c, Offset at, Color color, double k) => c

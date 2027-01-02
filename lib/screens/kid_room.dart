@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/adhkar.dart';
 import '../data/docs/heart.dart';
+import '../data/docs/house_jar.dart';
 import '../data/docs/kid_room.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../data/kid_lines.dart';
@@ -39,6 +40,7 @@ import '../widgets/ui/motion.dart';
 import '../widgets/voice/speech_widgets.dart' show showMicProblem;
 import 'adhkar_screen.dart';
 import 'doodle_screen.dart';
+import 'house_jar_screen.dart';
 import 'kid_timetable_screen.dart';
 import 'room_home.dart' show dayListProvider, roomPageProvider;
 
@@ -462,6 +464,8 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
         done(KidDeed.bed) ? _say(_line(kidBed), answers: [_word(kidWords[KidDeed.nap]!.ask, () => _begin(KidDeed.nap)), _later]) : _begin(KidDeed.bed);
       case KidPlace.bag:
         _room.on(bagDay(now)).lessons.isEmpty ? _plan() : _begin(KidDeed.bag);
+      case KidPlace.jar:
+        _say(_line(kidJar), answers: [_word(kidJarOpen, () => HouseJarScreen.open(context), main: true), _later]);
       case KidPlace.timetable:
         _plan();
       case KidPlace.table:
@@ -709,6 +713,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       packed: did(KidDeed.bag),
       surah: room.surah,
       stories: room.stories,
+      ideas: ref.watch(houseJarProvider).ideas.length.clamp(0, 5),
       hangs: hangs,
       photos: Map.of(_photos),
     );

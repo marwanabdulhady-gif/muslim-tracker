@@ -176,6 +176,8 @@ const kidHideFound = Say('هههه لقيتني!\nعليك المرة الجاي
 const kidDraw = Say('أرسم', 'Draw');
 const kidPhoto = Say('أصوّر رسمتي', 'Photograph mine');
 const kidMyWall = Say('رسوماتك على الحيطة.\nنعلّق واحدة جديدة؟', 'Your drawings.\nShall we hang a new one?');
+const kidJar = Say('البرطمان ده لأفكار الخير{n}.\nعندك فكرة نعملها سوا؟', 'This jar is for good ideas{n}.\nDo you have one we could do together?');
+const kidJarOpen = Say('عندي فكرة', 'I have one');
 const kidReadAdhkar = Say('أذكار', 'Adhkar');
 const kidReadQuran = Say('قرآن', 'Quran');
 const kidReadStory = Say('قصة', 'A story');
@@ -211,6 +213,7 @@ const kidPlaceNames = <String, Say>{
   'basin': Say('الحوض', 'The basin'),
   'table': Say('الترابيزة', 'The table'),
   'box': Say('صندوق اللعب', 'The toy box'),
+  'jar': Say('حصالة البيت', 'The house jar'),
   'timetable': Say('الجدول', 'The timetable'),
   'wall': Say('رسمتي', 'My drawing'),
   'bed': Say('السرير', 'The bed'),

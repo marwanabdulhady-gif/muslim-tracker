@@ -482,6 +482,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_with != null) return;
     if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
     if (_window.contains(at)) return _sit();
+    final jar = roomJar(ref.read(ambienceProvider), ref.read(roomOwnProvider));
+    if (Rect.fromCenter(center: jar - const Offset(0, 8), width: 22, height: 24).contains(at) && sections.any((s) => s.id == 'family')) return _go(RoomNook.counter, 'jar');
     if (roomWall.contains(at)) return unawaited(_draw());
     final near = [
       for (final n in RoomNook.values)

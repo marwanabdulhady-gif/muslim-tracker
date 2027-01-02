@@ -10,11 +10,11 @@ import '../../logic/coach_look.dart';
 import '../../logic/doodle.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
-import '../illustrations/room.dart' show roomAt;
+import '../illustrations/room.dart' show ideasJar, roomAt;
 import 'kid_room_art.dart';
 
 /// What can be touched in the room.
-enum KidPlace { boy, girl, coach, kid, toy, teddy, lantern, bowl, mushaf, stories, bag, basket, basin, table, box, timetable, wall, bed, tent, rug }
+enum KidPlace { boy, girl, coach, kid, toy, teddy, lantern, bowl, mushaf, stories, bag, basket, basin, table, box, jar, timetable, wall, bed, tent, rug }
 
 typedef KidTouch = ({KidPlace place, int at}); // which lantern, toy or drawing
 
@@ -215,6 +215,7 @@ class KidRoomShows {
   final bool bedMade, tidy, packed;
   final String surah;
   final List<String> stories;
+  final int ideas; // the papers in the house's jar
   final List<Drawing> hangs;
   final Map<String, ui.Image> photos;
   const KidRoomShows({
@@ -233,6 +234,7 @@ class KidRoomShows {
     required this.packed,
     required this.surah,
     required this.stories,
+    required this.ideas,
     required this.hangs,
     required this.photos,
   });
@@ -301,6 +303,7 @@ class KidRoomPainter extends CustomPainter {
       (the(KidPlace.basin), roomAt(0.6, 10, 3), 32),
       (the(KidPlace.table), tableAt + const Offset(0, -12), 27),
       (the(KidPlace.box), chestAt, 30),
+      (the(KidPlace.jar), kidJarAt - const Offset(0, 14), 20),
       (the(KidPlace.bed), roomAt(4.7, 1.4, 1.2), 36),
       (the(KidPlace.tent), tentDoor + const Offset(-4, -24), 40),
       (the(KidPlace.rug), roomAt(6.6, 6.6), 40),
@@ -439,6 +442,7 @@ class KidRoomPainter extends CustomPainter {
       final u = s.still ? 1.0 : ez(t, due, due + 0.75);
       if (u < 1) toy(plain, what, Offset.lerp(roomAt(x, y), chestAt, u)! + Offset(0, -46 * math.sin(u * math.pi)), u * 5, hand, 1 - 0.35 * u);
     }
+    ideasJar(crayon(plain, hand), kidJarAt, 1.5, papers: shows.ideas);
     // seen over the edge of the box
     for (final (n, i) in const [0, 1, 2].indexed) {
       final inBox = shows.tidy && !fresh || (s.put[i] != null && (s.still || t > s.put[i]! + 0.75));

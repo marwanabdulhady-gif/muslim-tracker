@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/docs/expenses.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/heart.dart';
+import '../data/docs/house_jar.dart';
 import '../data/docs/journal.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
@@ -64,6 +65,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(libraryProvider);
   ref.invalidate(fitnessProvider);
   ref.invalidate(relativesProvider);
+  ref.invalidate(houseJarProvider);
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);
   ref.invalidate(journalProvider);

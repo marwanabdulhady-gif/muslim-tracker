@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/docs/fitness.dart';
+import '../data/docs/house_jar.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
@@ -38,7 +39,8 @@ class RoomOwn {
   final int grown; // the plant: 0 to 4, and it never shrinks
   final List<RoomFace> faces;
   final List<Drawing> doodles; // on the wall
-  const RoomOwn({this.books = const [], this.surah = '', this.juz = 0, this.wird = '', this.sports = const {}, this.trained = 0, this.grown = 2, this.faces = const [], this.doodles = const []});
+  final int jar; // folded ideas in the house's jar, five at most are seen
+  const RoomOwn({this.books = const [], this.surah = '', this.juz = 0, this.wird = '', this.sports = const {}, this.trained = 0, this.grown = 2, this.faces = const [], this.doodles = const [], this.jar = 0});
 
   @override
   bool operator ==(Object other) =>
@@ -51,10 +53,11 @@ class RoomOwn {
       other.trained == trained &&
       other.grown == grown &&
       listEquals(other.faces, faces) &&
-      listEquals(other.doodles, doodles);
+      listEquals(other.doodles, doodles) &&
+      other.jar == jar;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(books), surah, juz, wird, Object.hashAllUnordered(sports), trained, grown, Object.hashAll(faces), Object.hashAll(doodles));
+  int get hashCode => Object.hash(Object.hashAll(books), surah, juz, wird, Object.hashAllUnordered(sports), trained, grown, Object.hashAll(faces), Object.hashAll(doodles), jar);
 }
 
 /// How far the plant has come after [days] days in the notebook.
@@ -115,5 +118,6 @@ final roomOwnProvider = Provider<RoomOwn>((ref) {
     // those who have passed away are remembered in prayer, not hung here
     faces: [for (final p in people.living.take(3)) (ink: inkOf(people, p).toARGB32(), her: isHer(p))],
     doodles: [for (final d in ref.watch(doodlesProvider)) if (d.hung) d],
+    jar: ref.watch(houseJarProvider).ideas.length.clamp(0, 5),
   );
 });

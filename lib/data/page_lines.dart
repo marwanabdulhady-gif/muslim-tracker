@@ -70,6 +70,9 @@ const pageLines = <String, List<Say>>{
   'friends': [
     Say('الصاحب ساحب{n}، خليه يسحبك للخير.', 'A friend pulls you along{n}. Let it be toward good.'),
   ],
+  'jar': [
+    Say('فكرة صغيرة من كل واحد، والبيت كله يكسب.', 'A small idea from each, and the whole house gains.'),
+  ],
   'journal': [
     Say('اكتب براحتك{n}، أنا مش ببص.', 'Write freely{n}. I am not looking.', 'اكتبي براحتك{n}، أنا مش ببص.'),
     Say('الصفحة دي بتاعتك لوحدك.', 'This page is only yours.', 'الصفحة دي بتاعتك لوحدك.'),
