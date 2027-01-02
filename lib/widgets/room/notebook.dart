@@ -11,6 +11,7 @@ import '../illustrations/base.dart';
 import '../illustrations/crayon_canvas.dart';
 import '../ui/crayon.dart';
 import '../ui/motion.dart';
+import 'index_page.dart' show IndexMark, PinMark;
 
 /// The two hands that write in the notebook.
 extension NotebookInk on BuildContext {
@@ -26,7 +27,10 @@ class PageTab {
 
   /// Something is waiting there.
   final bool next;
-  const PageTab(this.id, this.label, this.color, {this.next = false});
+
+  /// A page pinned to the top row.
+  final bool pinned;
+  const PageTab(this.id, this.label, this.color, {this.next = false, this.pinned = false});
 }
 
 /// The notebook, open in front of the user: its cover, the leaves under the
@@ -68,8 +72,10 @@ class OpenNotebook extends StatefulWidget {
 
   /// The tabs that stay where they are.
   final Set<String> fixed;
+  /// Opens the contents page, from its own small tab at the end of the row.
+  final VoidCallback? onIndex;
   static const sideOut = 28.0; // how far they stand out
-  const OpenNotebook({super.key, this.wide = false, required this.tabs, required this.open, required this.onTab, required this.child, required this.onUp, required this.onDown, this.sunny = false, this.breeze, this.side = const [], this.sideOpen, this.onSide, this.onArrangeTabs, this.onArrangeSide, this.onMoveTabs, this.onMoveSide, this.onHideTab, this.onHideSide, this.fixed = const {}});
+  const OpenNotebook({super.key, this.wide = false, required this.tabs, required this.open, required this.onTab, required this.child, required this.onUp, required this.onDown, this.sunny = false, this.breeze, this.side = const [], this.sideOpen, this.onSide, this.onArrangeTabs, this.onArrangeSide, this.onMoveTabs, this.onMoveSide, this.onHideTab, this.onHideSide, this.fixed = const {}, this.onIndex});
 
   static double lift(double x, double w) => 8 * math.sin((x / w).clamp(0.0, 1.0) * math.pi * 0.92);
 
@@ -239,7 +245,7 @@ class _OpenNotebookState extends State<OpenNotebook> {
   }
 
   Widget _book(BuildContext context, bool rtl, bool dark) {
-    final tabs = _row(false), tight = tabs.length > 5;
+    final tabs = _row(false), tight = tabs.length > 5 && tabs.length <= 9, room = widget.onIndex == null ? 0.0 : 34.0;
     Widget tab(PageTab t, [double? size]) => KeyedSubtree(
           key: ValueKey('top_${t.id}'),
           child: _holdable(
@@ -259,7 +265,7 @@ class _OpenNotebookState extends State<OpenNotebook> {
           // many tabs share the width, so every one of them is in sight
           child: tight
               ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: EdgeInsetsDirectional.only(start: 6, end: 6 + room),
                   child: LayoutBuilder(builder: (context, box) {
                     final size = _shared(context, tabs, box.maxWidth);
                     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) Expanded(key: ValueKey('slot_${t.id}'), child: tab(t, size))]);
@@ -267,10 +273,13 @@ class _OpenNotebookState extends State<OpenNotebook> {
                 )
               : SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsetsDirectional.only(start: 12, end: 12 + room),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) tab(t)]),
                 ),
         ),
+        // the contents page's own small tab, always at the end of the row
+        if (widget.onIndex case final open?)
+          PositionedDirectional(end: 0, top: 0, width: 46, height: OpenNotebook.tabsHigh + 14, child: _IndexTab(open: widget.open == 'index', onTap: open)),
         Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _PagePainter(rtl, dark, widget.sunny)))),
         // the tabs are touched through the painted page's empty top
         PositionedDirectional(
@@ -547,6 +556,7 @@ class _TabState extends State<_Tab> {
             padding: EdgeInsets.only(top: open ? 0 : 4, left: 2, right: 2),
             child: CustomPaint(
               painter: TabPaper(tab.color, open),
+              foregroundPainter: tab.pinned ? const _PinOnTab() : null,
               child: Container(
                 constraints: BoxConstraints(minWidth: widget.tight ? 0 : 52),
                 padding: widget.tight ? const EdgeInsets.fromLTRB(4, 3, 4, 0) : const EdgeInsets.fromLTRB(11, 3, 11, 0),
@@ -563,6 +573,54 @@ class _TabState extends State<_Tab> {
           ),
         ),
       );
+}
+
+/// The small tab of the contents page: no word, only its lines.
+class _IndexTab extends StatelessWidget {
+  final bool open;
+  final VoidCallback onTap;
+  const _IndexTab({required this.open, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        selected: open,
+        label: AppLocalizations.of(context).get('indexTab'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedPadding(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            padding: EdgeInsetsDirectional.only(top: open ? 0 : 6, start: 4, end: 12),
+            child: CustomPaint(
+              painter: TabPaper(const Color(0xFFF2E2BE), open),
+              child: Align(
+                alignment: const Alignment(0, -0.62),
+                child: CustomPaint(size: const Size(16, 15), painter: IndexMark(open ? const Color(0xFF2A3350) : const Color(0xFF6F6353), rtl: Directionality.of(context) == TextDirection.rtl)),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The pin that holds a page's tab in the top row.
+class _PinOnTab extends CustomPainter {
+  const _PinOnTab();
+
+  // on the tab's corner, low enough to stay clear of the door above the row
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.save();
+    canvas.translate(-1, -3);
+    const PinMark(true, pencil: Color(0xFF6F6353)).paint(canvas, const Size(12, 15));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PinOnTab old) => false;
 }
 
 /// A paper tab, standing up out of what's under it.

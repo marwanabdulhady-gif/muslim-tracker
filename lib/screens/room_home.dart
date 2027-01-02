@@ -42,10 +42,12 @@ import '../widgets/illustrations/room.dart';
 import '../widgets/illustrations/sheep_pet.dart';
 import '../widgets/journal/decor.dart' show OnPage;
 import '../widgets/periods/period_views.dart';
+import '../logic/pin_idea.dart';
 import '../logic/tab_layout.dart';
 import '../widgets/room/room_door.dart';
 import '../widgets/room/day_page.dart';
 import '../widgets/room/tabs_sheet.dart';
+import '../widgets/room/index_page.dart';
 import '../widgets/room/journal_page.dart';
 import '../widgets/room/nook_card.dart';
 import '../widgets/room/notebook.dart';
@@ -109,6 +111,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   RoomNook? _at;
   String? _page; // the section that's open in the corner
   bool _wide = false; // the whole section, rather than its short page
+  bool _index = false; // the contents page
+  String? _seen; // the page last counted as opened
   bool _lifted = false; // the notebook slid up over the room, by scrolling its page
   bool _writing = false;
   Deed? _with; // being done together now
@@ -216,7 +220,25 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (ref.watch(asksNameProvider)) return (text: l10n.get('companionAskName', her: her), answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
     if (ref.watch(openingProvider)?.of(lang, her: her) case final line?) return (text: line, answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
     final step = ref.watch(nextStepsProvider).firstOrNull;
-    if (step == null) return null;
+    if (step == null) {
+      // nothing due: it may ask about a page that is opened most days
+      final page = ref.watch(pinIdeaProvider), def = page == null ? null : _sections().where((s) => s.id == page).firstOrNull;
+      if (def == null) return null;
+      final idea = ref.read(pinIdeaProvider.notifier);
+      return (
+        text: l10n.fmt('pinAsk', {'page': def.title}, her: her),
+        answers: [
+          (
+            l10n.get('pinYes', her: her),
+            () {
+              _pin(def.id);
+              idea.answered(def.id);
+            }
+          ),
+          (l10n.get('pinNo', her: her), () => idea.answered(def.id)),
+        ]
+      );
+    }
     final text = stepText(l10n, step, her: her, tone: ref.watch(coachToneProvider(step.id)), name: ref.watch(companionPrefsProvider).name);
     final act = step.lead ?? step.action;
     return (
@@ -309,6 +331,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final look = _look, zoom = _zoom, feet = _feet, wasAway = _place == _Place.window;
     setState(() {
       _lifted = false;
+      _index = false;
       _place = place;
       _at = at;
       _page = page;
@@ -344,12 +367,32 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   void _go(RoomNook to, [String? page]) {
     // a page merged into another opens there, on its own part
     if (page != null) page = openPart(ref, page);
-    if (to != _at) return _move(_Place.corner, at: to, page: page);
+    if (to != _at || _place != _Place.corner) return _move(_Place.corner, at: to, page: page);
     _closeJournal();
-    if (page != null) setState(() => _page = page);
+    setState(() {
+      _index = false;
+      if (page != null) _page = page;
+    });
   }
 
+  /// Opens the contents page over whatever is open, or closes it again.
+  void _contents() {
+    if (_with != null) _leave();
+    _closeJournal();
+    HapticFeedback.selectionClick();
+    PaperSounds.play(PaperSound.page);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _index = !_index;
+      _lifted = false;
+    });
+  }
+
+  /// A page pinned to the top row opens at its corner.
   void _tab(String id) {
+    if (id == 'index') return _contents();
+    if (_index) setState(() => _index = false);
+    if (TabLayout.pageOf(id) case final page?) return _go(RoomNook.of(page), page);
     if (id == 'day') {
       if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
       return _sit();
@@ -363,6 +406,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   /// One step back, towards the seat by the window.
   void _back() {
+    if (_index) return setState(() => _index = false);
     if (_with != null) return _leave();
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
@@ -372,6 +416,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   void _raise() {
+    if (_index) return;
     if (_place == _Place.around) return _sit();
     if (_place == _Place.corner && _with == null) setState(() => _wide = true);
   }
@@ -379,7 +424,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   /// Scrolling the page down slides the notebook up over the room; pulling
   /// it down again at the top of the page brings the room back.
   bool _scrolled(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical || _place == _Place.around || !mounted) return false;
+    if (n.metrics.axis != Axis.vertical || _place == _Place.around || _index || !mounted) return false;
     final dragging = switch (n) { ScrollUpdateNotification(:final dragDetails) => dragDetails != null, OverscrollNotification(:final dragDetails) => dragDetails != null, _ => false };
     if (!dragging) return false;
     if (n is ScrollUpdateNotification) {
@@ -393,6 +438,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   void _lower() {
+    if (_index) return setState(() => _index = false);
     if (_lifted) return setState(() => _lifted = false);
     if (_writing) return FocusScope.of(context).unfocus();
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
@@ -489,6 +535,87 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   // ------------------------------------------------------------- the page
 
+  /// A pinned page's name on its tab, short enough to read beside the others.
+  String _short(AppLocalizations l10n, SectionDef s) {
+    final key = 'short_${s.id}', word = l10n.get(key, her: ref.read(speaksToHerProvider));
+    if (word != key) return word;
+    return s.title.length <= 8 ? s.title : s.title.split(' ').first;
+  }
+
+  /// The top row as the user has it, the tabs put away in their places too.
+  List<String> _row(List<String> all) {
+    final mine = ref.read(tabLayoutProvider).order['top'] ?? const <String>[];
+    int at(String id) => id == 'day' ? -1 : (mine.contains(id) ? mine.indexOf(id) : mine.length + all.indexOf(id));
+    return [...all]..sort((a, b) => at(a).compareTo(at(b)));
+  }
+
+  static const _tabsInOrder = [RoomNook.rug, RoomNook.mat, RoomNook.seat, RoomNook.counter, RoomNook.desk, RoomNook.shelves, RoomNook.middle];
+
+  void _pin(String page) {
+    final sections = _sections(), pins = ref.read(tabLayoutProvider).pins;
+    final all = ['day', for (final n in _tabsInOrder) if (sections.any((s) => RoomNook.of(s.id) == n)) n.name, for (final p in pins) TabLayout.pinId(p)];
+    ref.read(tabLayoutProvider.notifier).pin(page, _row(all));
+  }
+
+  /// The contents page: every corner with its pages.
+  Widget _contentsPage(List<PageTab> all, List<SectionDef> sections, TabLayout layout, double below) {
+    final notes = ref.read(tabLayoutProvider.notifier), hidden = layout.hidden['top'] ?? const <String>{};
+    final row = _row([for (final t in all) t.id]), corners = [for (final t in all) if (!t.pinned) t.id];
+    List<PageTab> pages(String id) {
+      final n = RoomNook.values.asNameMap()[id];
+      if (n == null) return const [];
+      final here = [for (final s in sections) if (RoomNook.of(s.id) == n) s]..sort((a, b) => n.pages.indexOf(a.id).compareTo(n.pages.indexOf(b.id)));
+      final mine = layout.order['side_$id'] ?? const <String>[];
+      final order = [for (final m in mine) ...here.where((s) => s.id == m), for (final s in here) if (!mine.contains(s.id)) s];
+      return [for (final s in order) PageTab(s.id, s.title, Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!)];
+    }
+
+    final shape = layout.shape(corners);
+    return IndexPage(
+      key: const ValueKey('index'),
+      entries: [
+        for (final id in row)
+          for (final t in all.where((t) => t.id == id)) IndexEntry(t.id, t.label, t.color, pages(t.id), pinned: t.pinned, rest: layout.hidden['side_$id'] ?? const {}),
+      ],
+      away: hidden,
+      pins: layout.pins.toSet(),
+      pinsFull: layout.pins.length >= TabLayout.mostPins,
+      fixed: const {'day'},
+      shape: shape,
+      her: ref.watch(speaksToHerProvider),
+      onToggle: (id) {
+        // a pinned page goes back to its corner
+        if (TabLayout.pageOf(id) case final page?) return notes.unpin(page);
+        notes.save('top', row, hidden.contains(id) ? ({...hidden}..remove(id)) : {...hidden, id});
+      },
+      onOrder: (ids) => notes.save('top', ids, hidden),
+      onOpen: _tab,
+      onPage: (_, page) => _go(RoomNook.of(page), page),
+      onRest: (corner, page) {
+        final group = 'side_$corner', rest = layout.hidden[group] ?? const <String>{}, every = [for (final t in pages(corner)) t.id];
+        // the last one in its corner stays
+        if (!rest.contains(page) && every.every((x) => x == page || rest.contains(x))) return;
+        notes.save(group, every, rest.contains(page) ? ({...rest}..remove(page)) : {...rest, page});
+      },
+      onPin: (page) => layout.pins.contains(page) ? notes.unpin(page) : notes.pin(page, row),
+      onShape: (to) => notes.use(to, corners),
+      onMine: shape != TabShape.mine && notes.canReturn ? notes.giveBack : null,
+      below: below,
+    );
+  }
+
+  /// Counts a page as opened today, for [pinIdeaProvider]; not one that its
+  /// own corner's tab opens anyway.
+  void _count(SectionDef? open, List<SectionDef> shown, TabLayout layout) {
+    final page = _place == _Place.corner && !_index && open != null && (open != shown.firstOrNull || layout.isHidden('top', _at!.name)) ? open.id : null;
+    if (page == _seen) return;
+    _seen = page;
+    if (page == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(pinIdeaProvider.notifier).opened(page, ref.read(timeProvider));
+    });
+  }
+
   static const _colors = {
     RoomNook.rug: Color(0xFFA9CDB6),
     RoomNook.shelves: Color(0xFFE7A79B),
@@ -511,6 +638,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final order = layout.order[group] ?? [for (final t in all) t.id], hidden = {...?layout.hidden[group]};
     // the last one in its row stays
     if (all.where((t) => !hidden.contains(t.id) && t.id != id).isEmpty) return;
+    if (TabLayout.pageOf(id) case final page?) return notes.unpin(page);
     notes.save(group, order, {...hidden, id});
     final l10n = AppLocalizations.of(context), label = all.firstWhere((t) => t.id == id).label;
     ScaffoldMessenger.of(context)
@@ -542,15 +670,17 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     // the corner's pages as the user arranged them, without the ones put away
     final layout = ref.watch(tabLayoutProvider);
     final sideGroup = 'side_${_at?.name}';
-    final shownHere = [for (final id in layout.arrange(sideGroup, [for (final s in here) s.id])) here.firstWhere((s) => s.id == id)];
+    final ranged = layout.arrange(sideGroup, [for (final s in here) s.id]);
+    final shownHere = [for (final id in [...ranged, if (!ranged.contains(_page) && here.any((s) => s.id == _page)) _page!]) here.firstWhere((s) => s.id == id)];
     final open = shownHere.where((s) => s.id == _page).firstOrNull ?? shownHere.firstOrNull;
+    _count(open, shownHere, layout);
     final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
     final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
     final long = _place == _Place.window && period != Period.day;
     final journal = _place == _Place.corner && _with == null && open?.id == 'journal', journaling = journal && ref.watch(journalWritingProvider) != null;
     final large = MediaQuery.textScalerOf(context).scale(1);
     return PopScope(
-      canPop: _place == _Place.around,
+      canPop: _place == _Place.around && !_index,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
       child: QuietPlace(on: _place == _Place.corner && const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(_with?.page ?? open?.id), child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
@@ -561,6 +691,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             : _writing && _place == _Place.window || journaling
                 ? math.max(base, size.height - top - 110)
                 : switch (_place) {
+                    _ when _index => size.height - top - RoomDoor.size.height - RoomDoor.clear - 2,
                     _Place.around => 58.0 + below,
                     // slid up by the page's own scroll: the door and the tabs stay at the top
                     _ when _lifted => math.max(base, size.height - top - RoomDoor.size.height - RoomDoor.clear - 2),
@@ -570,19 +701,26 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         final room = _room(context, data, sections, around, open?.id);
         final allTabs = [
           PageTab('day', l10n.get('deskDay'), const Color(0xFFF3C766)),
-          for (final n in [for (final o in const [RoomNook.rug, RoomNook.mat, RoomNook.seat, RoomNook.counter, RoomNook.desk, RoomNook.shelves, RoomNook.middle]) if (nooks.contains(o)) o]) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
+          for (final n in [for (final o in _tabsInOrder) if (nooks.contains(o)) o]) PageTab(n.name, n == RoomNook.rug && around.resting ? l10n.get('rukhsahTitle') : l10n.get('deskNook_${n.name}'), _colors[n]!, next: next != null && RoomNook.of(next) == n),
+          for (final id in layout.pins)
+            for (final s in sections) if (s.id == id) PageTab(TabLayout.pinId(id), _short(l10n, s), Color.lerp(s.color, const Color(0xFFFFF8E6), 0.66)!, pinned: true),
         ];
+        final atPin = open == null ? null : allTabs.where((t) => t.id == TabLayout.pinId(open.id)).firstOrNull?.id;
         // in the user's order, without the ones put away; the day stays first
         final shownTabs = layout.arrange('top', [for (final t in allTabs) t.id], fixed: const {'day'});
-        final tabs = [for (final id in shownTabs) allTabs.firstWhere((t) => t.id == id)];
-        final page = _content(context, l10n, shownHere, open, around, long, below);
+        final tabs = [
+          for (final id in shownTabs) allTabs.firstWhere((t) => t.id == id),
+          // put away, and open from the room: it stands at the end while it's open
+          if (_place == _Place.corner && !_index && atPin == null && !shownTabs.contains(_at!.name)) allTabs.firstWhere((t) => t.id == _at!.name),
+        ];
+        final page = _content(context, l10n, shownHere, open, around, long, below, _index ? _contentsPage(allTabs, sections, layout, below) : null);
         // the corner's pages, as dividers under the open one
         final allSide = <PageTab>[
-          if (_place == _Place.corner && open != null && _with == null && here.length > 1)
+          if (_place == _Place.corner && !_index && open != null && _with == null && here.length > 1)
             for (final s in here)
               PageTab(s.id, s.title, Color.lerp(s.color, const Color(0xFFFFF8E6), 0.45)!),
         ];
-        final side = [for (final id in layout.arrange(sideGroup, [for (final t in allSide) t.id])) allSide.firstWhere((t) => t.id == id)];
+        final side = [if (allSide.isNotEmpty) for (final s in shownHere) allSide.firstWhere((t) => t.id == s.id)];
         return ClipRect(
           child: TweenAnimationBuilder(
             tween: Tween(end: high),
@@ -593,7 +731,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               // under the room, by the side tabs, the floor goes on down to the bottom
               if (_place == _Place.corner) Positioned(left: 0, right: 0, top: size.height - base - 2, bottom: 0, child: const ColoredBox(color: Color(0xFFE8C79A))),
               // slid up by scrolling, the notebook covers the room, which stays where it was
-              _scenes(context, size, size.height - (_lifted || (_place != _Place.around && !long && !_wide) ? math.min(up, math.max(base, 0.0)) : up), top, around, room, nooks, sections, next),
+              _scenes(context, size, size.height - (_lifted || _index || (_place != _Place.around && !long && !_wide) ? math.min(up, math.max(base, 0.0)) : up), top, around, room, nooks, sections, next),
               Positioned(
                 left: 0,
                 right: 0,
@@ -602,13 +740,14 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 child: _Sheet(
                   OpenNotebook(
                     tabs: tabs,
-                    open: switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => _at!.name },
+                    onIndex: _contents,
+                    open: _index ? 'index' : switch (_place) { _Place.window => 'day', _Place.around => 'room', _ => atPin ?? _at!.name },
                     onTab: _tab,
                     side: side,
                     sideOpen: open?.id,
                     onSide: (id) => setState(() => _page = id),
                     fixed: const {'day'},
-                    onArrangeTabs: () => arrangeTabs(context, group: 'top', tabs: allTabs, fixed: const {'day'}),
+                    onArrangeTabs: _contents,
                     onArrangeSide: allSide.isEmpty ? null : () => arrangeTabs(context, group: sideGroup, tabs: allSide),
                     onMoveTabs: (ids) => _moveTabs('top', ids),
                     onMoveSide: (ids) => _moveTabs(sideGroup, ids),
@@ -616,12 +755,12 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     onHideSide: (id) => _hideTab(sideGroup, id, allSide),
                     onUp: _raise,
                     onDown: _lower,
-                    wide: _place == _Place.corner && _wide && !journal || long,
-                    sunny: _place == _Place.window && around.light.sun != null,
+                    wide: !_index && (_place == _Place.corner && _wide && !journal || long),
+                    sunny: !_index && _place == _Place.window && around.light.sun != null,
                     child: AnimatedOpacity(
-                      opacity: _place == _Place.around ? 0 : 1,
+                      opacity: _place == _Place.around && !_index ? 0 : 1,
                       duration: AppMotion.medium,
-                      child: ExcludeSemantics(excluding: _place == _Place.around, child: NotificationListener<ScrollNotification>(onNotification: _scrolled, child: page)),
+                      child: ExcludeSemantics(excluding: _place == _Place.around && !_index, child: NotificationListener<ScrollNotification>(onNotification: _scrolled, child: page)),
                     ),
                   ),
                 ),
@@ -633,10 +772,10 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                   right: 16,
                   top: size.height - up - RoomDoor.size.height - RoomDoor.clear, // over the tabs, never on them: the open one stands taller, and the row curves up on the right
                   child: AnimatedOpacity(
-                    opacity: _place == _Place.around ? 0 : 1,
+                    opacity: _place == _Place.around && !_index ? 0 : 1,
                     duration: AppMotion.medium,
                     child: IgnorePointer(
-                      ignoring: _place == _Place.around,
+                      ignoring: _place == _Place.around && !_index,
                       child: RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around)),
                     ),
                   ),
@@ -651,9 +790,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   /// What the notebook is open on.
-  Widget _content(BuildContext context, AppLocalizations l10n, List<SectionDef> here, SectionDef? open, Ambience around, bool long, double below) {
+  Widget _content(BuildContext context, AppLocalizations l10n, List<SectionDef> here, SectionDef? open, Ambience around, bool long, double below, Widget? index) {
     final Widget page;
-    if (_with case final deed? when _place == _Place.corner) {
+    if (index != null) {
+      page = index;
+    } else if (_with case final deed? when _place == _Place.corner) {
       page = KeyedSubtree(key: const ValueKey('together'), child: _together(context, deed, below));
         } else if (_place == _Place.corner && open != null) {
       page = NookCard(
@@ -745,7 +886,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                           }),
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
-                    if (_place == _Place.around) ...[
+                    if (_place == _Place.around && !_index) ...[
                       for (final n in nooks) _name(size, at + n.tag * z, around.resting && n == RoomNook.rug ? AppLocalizations.of(context).get('rukhsahTitle') : AppLocalizations.of(context).get('deskNook_${n.name}'), () => _go(n), next: next != null && RoomNook.of(next) == n),
                       _name(size, at + const Offset(332, 95) * z, AppLocalizations.of(context).get('roomWall'), _draw),
                       if (sections.any((s) => s.id == 'knowledge') && sections.any((s) => s.id == 'quran')) _name(size, at + RoomNook.books * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
