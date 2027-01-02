@@ -1,7 +1,10 @@
+import 'dart:ui' show Color;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
+import 'light_day.dart';
+import 'rest_days.dart';
 
 /// The five obligatory prayers, in order.
 const fardPrayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -16,6 +19,7 @@ bool isHabitKey(String key) => key.startsWith('habit:');
 
 bool isCustomTodoKey(String key) =>
     !isHabitKey(key) &&
+    !key.startsWith('kid:') &&
     !_parentsKeys.contains(key) &&
     !householdKeys.contains(key) &&
     !kidActivityKeys.contains(key) &&
@@ -28,6 +32,8 @@ bool isCustomTodoKey(String key) =>
 class DayScore {
   final int completed;
   final int total;
+  /// Only tells whether the day grew or shrank. Never shown: reward is God's
+  /// to count.
   final int hasanat;
   final int fardDone;
   final int stars; // kids
@@ -42,6 +48,11 @@ class DayScore {
 
   double get progress => total == 0 ? 0 : (completed / total).clamp(0.0, 1.0);
   int get percent => (progress * 100).round();
+
+  /// A good day: 60 percent is enough, and the day turns green. A whole day is
+  /// a rare treat, never the bar.
+  bool get green => greenDay(progress);
+  bool get whole => progress >= 1;
 
   static const empty = DayScore(completed: 0, total: 1, hasanat: 0, fardDone: 0, stars: 0);
 
@@ -74,15 +85,17 @@ class DayScore {
       }
     }
 
-    // prayer (always tracked)
+    // prayer (always tracked), but nothing is missing from a day of rest
+    final rested = role == UserRole.adultFemale && HistoryRepo.rested(d);
     for (final p in d.prayerStatus.values) {
+      if (rested && !p.fard) continue;
       item(p.fard, 10);
       if (p.sunnahBefore) hasanat += 5;
       if (p.sunnahAfter) hasanat += 5;
       if (p.fard && p.onTime) hasanat += 5;
     }
     if (on('quran')) {
-      item(d.quranRead, 20);
+      if (d.quranRead || !rested) item(d.quranRead, 20);
       item(d.azkar['morning'] == true, 10);
       item(d.azkar['evening'] == true, 10);
     }
@@ -99,6 +112,8 @@ class DayScore {
     if (on('knowledge')) item(d.knowledgeCompleted, 10);
 
     d.roleSpecificTasks.forEach((key, done) {
+      // a good deed nobody saw is never counted: its reward is God's to know
+      if (key.startsWith('hidden_')) return;
       if (isHabitKey(key)) {
         // helps the day when it's done, and never holds it back
         if (done) item(true, 5);
@@ -124,6 +139,17 @@ class DayScore {
       if (on(area)) item(done, 5);
     });
 
+    // a light day asks for the five and two small things; whatever else was
+    // done still brings its hasanat
+    if (LightDays.covers(d)) {
+      return DayScore(
+        completed: fardDone + (LightDays.azkarDone(d) ? 1 : 0) + (LightDays.secondDone(d) ? 1 : 0),
+        total: fardPrayers.length + 2,
+        hasanat: hasanat,
+        fardDone: fardDone,
+        stars: 0,
+      );
+    }
     return DayScore(completed: completed, total: total, hasanat: hasanat, fardDone: fardDone, stars: 0);
   }
 }
@@ -153,6 +179,12 @@ class HistoryRepo {
     return null;
   }
 
+  /// Whether [e] is the page of a day of rest from prayer.
+  static bool rested(DailyEntry e) {
+    final day = dateOf(e);
+    return day != null && belongsTo(e, UserRole.adultFemale) && RestDays.saved().touches(day);
+  }
+
   static DateTime? dateOf(DailyEntry e) {
     try {
       return DateTime.parse(e.id.split('_').first);
@@ -161,3 +193,10 @@ class HistoryRepo {
     }
   }
 }
+
+/// 60 percent of a day is a good day.
+bool greenDay(double progress) => progress >= 0.6;
+
+/// The colour a day is drawn in: its ink, green from 60 percent, gold when
+/// whole. Never red.
+Color dayColor(double progress, Color ink) => progress >= 1 ? const Color(0xFFD9A441) : (greenDay(progress) ? const Color(0xFF4F8F6E) : ink);

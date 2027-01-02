@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../providers/companion_provider.dart' show speaksToHerProvider;
 import '../../logic/day_score.dart';
 import '../../logic/khatma.dart';
 import '../../models/daily_entry.dart';
@@ -415,7 +416,8 @@ class _SalawatCounterState extends ConsumerState<SalawatCounter> with SingleTick
               const SizedBox(height: 8),
               _ScaleBar(count: count, color: c),
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                runSpacing: 6,
                 children: [
                   for (final n in const [10, 33])
                     Padding(
@@ -540,11 +542,31 @@ class ReflectionCard extends ConsumerWidget {
             ),
             onChanged: ref.read(dailyEntryProvider.notifier).updateReflection,
           ),
+          const SizedBox(height: 14),
+          // what nobody saw: marked for yourself, never counted or shown
+          Text(l10n.get('hiddenGoodAsk'), style: context.text.titleMedium?.copyWith(color: p.ink)),
+          const SizedBox(height: 2),
+          Text(l10n.get('hiddenGoodLine'), style: context.text.labelMedium?.copyWith(color: p.muted)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final k in hiddenGoodKeys)
+              FilterChip(
+                label: Text(l10n.get(k, her: ref.watch(speaksToHerProvider))),
+                selected: data.roleSpecificTasks[k] == true,
+                showCheckmark: false,
+                selectedColor: const Color(0xFF4F8F6E).withValues(alpha: 0.18),
+                side: BorderSide(color: data.roleSpecificTasks[k] == true ? const Color(0xFF4F8F6E) : p.border),
+                onSelected: (on) => ref.read(dailyEntryProvider.notifier).updateRoleTask(k, on),
+              ),
+          ]),
         ],
       ),
     );
   }
 }
+
+/// Good deeds no list of tasks has room for.
+const hiddenGoodKeys = ['hidden_strive', 'hidden_patient', 'hidden_cheered', 'hidden_istighfar', 'hidden_parents'];
 
 // =================================================================== Friday
 

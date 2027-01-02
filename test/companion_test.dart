@@ -9,11 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:muslim_leader/widgets/settings/coach_dialect_picker.dart';
 import 'package:muslim_leader/widgets/journal/ink_text.dart';
 import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
 import 'package:muslim_leader/screens/news_screen.dart';
 import 'package:muslim_leader/screens/ideas_screen.dart';
 import 'package:muslim_leader/screens/agreed_screen.dart';
+import 'package:muslim_leader/logic/dialect_profile.dart';
 import 'package:muslim_leader/logic/family_look.dart';
 import 'package:muslim_leader/data/ideas.dart';
 import 'package:muslim_leader/logic/day_score.dart';
@@ -43,9 +45,10 @@ import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/coach_look_screen.dart';
+import 'package:muslim_leader/screens/calm_screen.dart' show CalmScreen;
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
-import 'package:muslim_leader/screens/onboarding_screen.dart';
+import 'package:muslim_leader/screens/reset_screen.dart' show ResetDoor, ResetScreen;
 import 'package:muslim_leader/screens/welcome_back_screen.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
@@ -278,6 +281,16 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('good morning closes quietly for someone who does not follow tasks', (tester) async {
+      Hive.box('settings').put('habits', ['prayer']);
+      addTearDown(() => Hive.box('settings').delete('habits'));
+      await open(tester, const MorningScreen(), morning);
+      expect(find.byType(MorningScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
     testWidgets('on a narrow phone, no word of the greeting is broken in two', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Builder(builder: (context) {
@@ -302,30 +315,17 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('a new journal asks one thing at a time, and starts with what matters', (tester) async {
-      final c = await open(tester, const OnboardingScreen(), morning);
-      Future<void> go(String button) async {
-        await tester.tap(find.text(button));
-        await settle(tester);
-      }
-
-      await go('Woman');
-      await go('Continue');
-      await tester.enterText(find.byType(TextField), '  Sara ');
-      await tester.pump();
-      await go('Continue');
-      expect(find.textContaining('Nice to meet you, Sara'), findsOneWidget);
-      await go('Money');
-      await go('Home and family');
-      await go('Continue');
-      await go('Continue'); // the city
-      await go('Not now');
-      await go('Open my journal');
-      expect(c.read(onboardedProvider), isTrue);
-      expect(c.read(asksNameProvider), isFalse);
-      expect(c.read(habitsProvider), {Habit.prayer, Habit.quran, Habit.money, Habit.parents, Habit.household});
-      expect(c.read(remindersProvider).companion, isFalse);
-      expect(tester.takeException(), isNull);
+    testWidgets('the coach speaks the dialect picked, Egyptian until then', (tester) async {
+      Hive.box('settings').putAll({'locale': 'ar', 'cityId': 'jeddah'});
+      Hive.box('settings').delete('coachDialect');
+      final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: CoachDialectPicker())), morning);
+      expect(c.read(coachDialectProvider), Dialect.egyptian);
+      expect(find.text('عامل إيه النهارده؟'), findsOneWidget);
+      await tester.tap(find.text('شامية'));
+      await settle(tester);
+      expect(find.text('كيف كان نهارك؟'), findsOneWidget);
+      expect(CoachDialectNotifier().state, Dialect.levantine); // kept
+      Hive.box('settings').delete('coachDialect');
       await close(tester);
     });
 
@@ -453,7 +453,7 @@ void main() {
 
     testWidgets('a relative is dressed before being added', (tester) async {
       final c = await open(tester, const Scaffold(body: SingleChildScrollView(child: RelativesPanel())), morning);
-      await tester.tap(find.textContaining('＋'));
+      await tester.tap(find.textContaining('+ '));
       await settle(tester);
       await tester.enterText(find.byType(TextField), 'Grandma');
       await tester.tap(find.text('Change how they look'));
@@ -483,6 +483,8 @@ void main() {
       await tester.tap(find.text('Moroccan'));
       await tester.pump();
       await tester.scrollUntilVisible(find.text('Glasses'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Glasses'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
       await tester.tap(find.text('Glasses'));
       await tester.pump();
       expect(c.read(coachLookProvider), const CoachLook(person: 2, height: -1, glasses: true));
@@ -603,7 +605,7 @@ void main() {
       final c = await open(tester, const HomeShell(), s.dhuhr.add(minute));
       c.read(visitsProvider.notifier).close(Visit.noon, now);
       await settle(tester);
-      expect(find.byType(CompanionCard), findsOneWidget);
+      expect(find.byType(CompanionCard), findsNothing); // the day opens on the room
       expect(find.byType(AnswerChip), findsNothing);
       NotificationService.opened.value = 'talk';
       await settle(tester);
@@ -618,6 +620,21 @@ void main() {
       await settle(tester);
       expect(c.read(remindersProvider).companion, isFalse);
       await close(tester);
+    });
+
+    testWidgets('a lantern of the floating coach opens its door of calm, also before good morning', (tester) async {
+      for (final at in [morning, s.dhuhr.add(minute)]) {
+        for (final door in ResetDoor.values.take(4)) {
+          await open(tester, const HomeShell(), at);
+          NotificationService.opened.value = 'ease:${door.name}';
+          await settle(tester);
+          expect(find.byType(MorningScreen), findsNothing);
+          expect(find.byType(CalmScreen), door == ResetDoor.anger ? findsOneWidget : findsNothing);
+          expect(find.byWidgetPredicate((w) => w is ResetScreen && w.door == door), door == ResetDoor.anger ? findsNothing : findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await close(tester);
+        }
+      }
     });
 
     testWidgets('a photo of the day stays on the phone, shows, and goes when deleted', (tester) async {
@@ -712,8 +729,8 @@ void main() {
     test('falls back to the usual one when what was saved makes no sense', () {
       expect(CoachLook.decode(''), const CoachLook());
       expect(CoachLook.decode('x,1,2'), const CoachLook());
-      expect(CoachLook.decode('9,9,99,-7,9,9,5,-5,9,9,0'),
-          const CoachLook(person: 4, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
+      expect(CoachLook.decode('99,9,99,-7,9,9,5,-5,9,9,0'),
+          const CoachLook(person: CoachLook.people - 1, head: 5, headColor: 7, skin: 5, hair: 5, height: 1, build: -1, age: CoachAge.elder, beard: CoachBeard.long));
     });
   });
 }

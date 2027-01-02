@@ -8,6 +8,7 @@ import '../../data/docs/library.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/library_room_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart';
@@ -17,9 +18,15 @@ import '../illustrations/scenes.dart';
 import '../journal/decor.dart';
 import '../journal/sketch.dart';
 import '../ui/inputs.dart';
+import '../ui/cards.dart' show CheckRow;
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../ui/undo.dart';
 import '../journal/ink_text.dart';
+import '../../data/docs/plans.dart' show plansProvider;
+import '../plans/what_for.dart';
+import 'lib_cover_sheet.dart';
+import 'lib_objects.dart';
 
 /// Ink colors to tell library items apart.
 const libColors = [
@@ -32,6 +39,8 @@ IlloPainterFn libPainter(LibType t) => switch (t) {
       LibType.course => coursePainter,
       LibType.series => seriesPainter,
       LibType.podcast => podcastPainter,
+      LibType.video => videoPainter,
+      LibType.playlist => seriesPainter,
     };
 
 /// "My library": the books, courses and series being worked through.
@@ -83,10 +92,13 @@ class LibraryShelf extends ConsumerWidget {
             ),
           ),
         for (var i = 0; i < active.length; i++) ...[
-          LibraryCard(item: active[i], index: i)
-              .animate(delay: (60 * i).ms)
-              .fadeIn(duration: 300.ms)
-              .slideX(begin: 0.05),
+          _Found(
+            active[i],
+            child: LibraryCard(item: active[i], index: i)
+                .animate(delay: (60 * i).ms)
+                .fadeIn(duration: 300.ms)
+                .slideX(begin: 0.05),
+          ),
           const SizedBox(height: 12),
         ],
         if (finished.isNotEmpty) ...[
@@ -97,11 +109,44 @@ class LibraryShelf extends ConsumerWidget {
           Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: [for (final f in finished) _FinishedSpine(item: f)],
+            children: [for (final f in finished) _Found(f, child: _FinishedSpine(item: f))],
           ),
         ],
       ],
     );
+  }
+}
+
+/// Brings a card into sight when its thing is touched in the library.
+class _Found extends ConsumerStatefulWidget {
+  final LibItem item;
+  final Widget child;
+  const _Found(this.item, {required this.child});
+  @override
+  ConsumerState<_Found> createState() => _FoundState();
+}
+
+class _FoundState extends ConsumerState<_Found> {
+  void _show(String? id) {
+    final films = const {LibType.video, LibType.playlist, LibType.series, LibType.podcast};
+    final it = id == 'films' ? ref.read(libraryProvider).where((b) => films.contains(b.type)).firstOrNull?.id : id;
+    if (it != widget.item.id) return;
+    // once the page has opened
+    Future.delayed(const Duration(milliseconds: 750), () {
+      if (mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic, alignment: 0.04);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _show(ref.read(libraryPickProvider));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(libraryPickProvider, (_, id) => _show(id));
+    return widget.child;
   }
 }
 
@@ -132,12 +177,10 @@ class LibraryCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Illustration(
-                  painter: libPainter(item.type),
-                  color: color,
-                  size: 64,
-                  done: today > 0,
-                  period: const Duration(seconds: 3),
+                // the thing itself, with its cover
+                GestureDetector(
+                  onTap: () => showCoverSheet(context, ref, item),
+                  child: SizedBox(height: 74, child: Center(child: LibObject(item, height: item.type == LibType.book || item.type == LibType.course ? 74 : 54))),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -149,6 +192,7 @@ class LibraryCard extends ConsumerWidget {
                       Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleLarge),
                       if (item.author.isNotEmpty)
                         InkText('✍ ${item.author}', style: context.text.labelMedium?.copyWith(color: p.muted)),
+                      ForWhatLine(item),
                       if (cleanLink(item.url) case final link?) ...[
                         const SizedBox(height: 4),
                         LinkChip(link: link, color: color),
@@ -164,28 +208,57 @@ class LibraryCard extends ConsumerWidget {
                       n.markFinished(item.id, true);
                       Celebration.burst(context);
                     }
-                    if (v == 'delete') n.remove(item.id);
+                    if (v == 'delete') offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('removedNamed', {'what': item.title}), n.remove(item.id));
                     if (v == 'link') _editLink(context, ref, item);
+                    if (v == 'cover') showCoverSheet(context, ref, item);
+                    if (v == 'for') showWhatFor(context, ref, item);
                   },
                   itemBuilder: (_) => [
+                    PopupMenuItem(value: 'for', child: InkText('🌱 ${l10n.get('forMenu')}')),
                     PopupMenuItem(value: 'link', child: InkText('🔗 ${l10n.get(item.url.isEmpty ? 'libAddLink' : 'libEditLink')}')),
+                    PopupMenuItem(value: 'cover', child: InkText('📷 ${l10n.get('libCover')}')),
                     PopupMenuItem(value: 'finish', child: InkText('🏅 ${l10n.get('markFinished')}')),
                     PopupMenuItem(value: 'delete', child: InkText('🗑 ${l10n.get('delete')}')),
                   ],
                 ),
               ],
             ),
+            // a video is watched or not: one box, no pages to count
+            if (item.type == LibType.video)
+              CheckRow(
+                label: l10n.get('videoWatched'),
+                color: color,
+                checked: item.done >= 1,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  final seen = item.done >= 1;
+                  ref.read(libraryProvider.notifier).setUnits(item.id, day, seen ? 0 : 1);
+                  if (!seen) {
+                    ref.read(dailyEntryProvider.notifier)
+                      ..updateKnowledgeCompleted(true)
+                      ..updateRoleTask('usefulVideo', true);
+                  }
+                },
+              )
+            else ...[
             const SizedBox(height: 8),
             _ProgressStrip(progress: item.progress, color: color, segments: item.total.clamp(1, 30)),
             const SizedBox(height: 4),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${item.done} / ${item.total} $unit · ${(item.progress * 100).round()}%',
-                    style: context.text.labelLarge?.copyWith(color: p.muted),
+                  // on one line: it shrinks a little rather than wrap
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '${item.done} / ${item.total} $unit · ${(item.progress * 100).round()}%',
+                      maxLines: 1,
+                      style: context.text.labelLarge?.copyWith(color: p.muted),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text('${l10n.get('today')}:', style: context.text.titleSmall),
                 const SizedBox(width: 6),
                 NumberStepper(
@@ -201,6 +274,7 @@ class LibraryCard extends ConsumerWidget {
                 ),
               ],
             ),
+            ],
           ],
         ),
       ),
@@ -292,10 +366,13 @@ class _FinishedSpine extends ConsumerWidget {
   }
 }
 
-/// Sheet to add a book / course / series / podcast.
-Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
+/// Sheet to add a book / course / series / podcast. What it's for is asked
+/// once it's in, unless [forWhat] already says.
+Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType start = LibType.book, String forWhat = ''}) async {
+  LibItem? put;
+  final page = context;
   final l10n = AppLocalizations.of(context);
-  var type = LibType.book;
+  var type = start;
   var color = 0;
   final title = TextEditingController();
   final author = TextEditingController();
@@ -356,7 +433,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                     style: context.text.titleMedium,
                     decoration: InputDecoration(label: InkText('✍ ${l10n.get(type == LibType.book ? 'libAuthor' : 'libBy')}')),
                   ),
-                  TextField(
+                  if (type != LibType.video) TextField(
                     controller: total,
                     keyboardType: TextInputType.number,
                     style: context.text.titleMedium,
@@ -395,7 +472,7 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () {
-                      final n = int.tryParse(total.text.trim()) ?? 0;
+                      final n = type == LibType.video ? 1 : int.tryParse(total.text.trim()) ?? 0;
                       if (title.text.trim().isEmpty || n <= 0) {
                         ScaffoldMessenger.of(context)
                             .showSnackBar(SnackBar(content: Text(l10n.get('libNeedTitleTotal'))));
@@ -406,16 +483,24 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('libBadLink'))));
                         return;
                       }
-                      ref.read(libraryProvider.notifier).add(LibItem(
-                            id: newId(),
-                            type: type,
-                            title: title.text.trim(),
-                            author: author.text.trim(),
-                            total: n,
-                            color: color,
-                            createdAt: DateTime.now(),
-                            url: url.isEmpty ? '' : cleanLink(url).toString(),
-                          ));
+                      final address = url.isEmpty ? '' : cleanLink(url).toString();
+                      final added = LibItem(
+                        id: newId(),
+                        type: type,
+                        title: title.text.trim(),
+                        author: author.text.trim(),
+                        total: n,
+                        color: color,
+                        createdAt: DateTime.now(),
+                        url: address,
+                        forWhat: forWhat,
+                        // a YouTube video brings its own picture
+                        cover: type == LibType.video && youtubeVideo(address) != null ? youtubeThumb(youtubeVideo(address)!) : '',
+                      );
+                      ref.read(libraryProvider.notifier).add(added);
+                      put = added;
+                      // a playlist's picture comes from YouTube, without a key
+                      if (youtubePlaylist(address) != null) suggestPlaylistCover(ref, added);
                       Navigator.pop(context);
                     },
                     child: Text(l10n.get('addToLibrary')),
@@ -428,6 +513,8 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref) async {
       },
     ),
   );
+  // with no plan to put it under there's nothing to ask
+  if (put != null && forWhat.isEmpty && page.mounted && ref.read(plansProvider).any((p) => !p.inDrawer)) await showWhatFor(page, ref, put!);
 }
 
 

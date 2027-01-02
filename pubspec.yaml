@@ -28,12 +28,20 @@ dependencies:
   url_launcher: ^6.3.3
   # The offline coach: runs a GGUF model on the phone (llama.cpp).
   llamadart: 0.26.2
+  http: ^1.2.0
   path_provider: ^2.1.6
   # Speech to text (android/app/src/main/cpp).
   ffi: ^2.1.4
   # Photos of receipts and of the day, through the phone's own camera app: no permission.
   image_picker: ^1.2.4
+  # The user's own AI key, encrypted on the phone: no permission.
+  flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
+  archive: ^4.0.0
+  google_sign_in: ^7.2.0
+  # Invite links, and their codes to photograph. Both were already in the app, brought by supabase_flutter and pdf.
+  app_links: ^7.2.2
+  qr: ^3.0.3
 
 dev_dependencies:
   flutter_test:
@@ -47,6 +55,20 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The Quran's text from Tanzil (tanzil.net), copied verbatim, with the 604 pages of the Madani mushaf.
+    - assets/quran/
+    - assets/licenses/
+    # the family under the blanket from the app's icon, for the sign-in cover
+    - assets/logo/
+    # the leather notebook cover of the sign-in pages, and the family on it
+    - assets/cover/
+    - assets/fonts/SIL-OFL-Amiri.txt
+    - assets/fonts/SIL-OFL-ArefRuqaa.txt
+    - assets/fonts/SIL-OFL-Caveat.txt
+    - assets/fonts/SIL-OFL-Kalam.txt
+    - assets/fonts/SIL-OFL-Marhey.txt
+    - assets/fonts/SIL-OFL-PatrickHand.txt
   # Bundled handwriting fonts (SIL OFL, subset to Latin+Arabic+punctuation).
   # Replaces google_fonts runtime downloads: offline first paint, no font-swap flash.
   fonts:
@@ -107,5 +129,6 @@ flutter_launcher_icons:
   image_path: "assets/icon/icon.png"
   adaptive_icon_background: "assets/icon/icon_bg.png"
   adaptive_icon_foreground: "assets/icon/icon_fg.png"
+  adaptive_icon_monochrome: "assets/icon/icon_monochrome.png"
   remove_alpha_ios: true
   min_sdk_android: 21

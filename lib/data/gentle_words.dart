@@ -8,6 +8,27 @@ class Quote {
   String source(String lang) => lang == 'ar' ? from : fromEn;
 }
 
+/// For her care corner.
+const bodyRight = Quote('فَإِنَّ لِجَسَدِكَ عَلَيْكَ حَقًّا', 'Your body has a right over you.', 'رواه البخاري 1975', 'al-Bukhari 1975');
+
+/// Said by the Prophet ﷺ often: what holds people back, all named in one dua.
+const heldBackDua = Quote('اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْجُبْنِ وَالْبُخْلِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ',
+    'O God, I seek refuge in You from worry and grief, from incapacity and laziness, from cowardice and miserliness, from the weight of debt and from being overpowered by people.', 'رواه البخاري 6369', 'al-Bukhari 6369');
+
+/// For whoever slept through what they read at night.
+const nightQuran = Quote('مَنْ نَامَ عَنْ حِزْبِهِ أَوْ عَنْ شَىْءٍ مِنْهُ فَقَرَأَهُ فِيمَا بَيْنَ صَلاَةِ الْفَجْرِ وَصَلاَةِ الظُّهْرِ كُتِبَ لَهُ كَأَنَّمَا قَرَأَهُ مِنَ اللَّيْلِ',
+    'Whoever sleeps through his portion, or part of it, and reads it between the Fajr and the Dhuhr prayer, it is written for him as if he had read it at night.', 'رواه مسلم 747', 'Muslim 747');
+
+const nightPrayer = Quote('كَانَ إِذَا فَاتَتْهُ الصَّلاَةُ مِنَ اللَّيْلِ مِنْ وَجَعٍ أَوْ غَيْرِهِ صَلَّى مِنَ النَّهَارِ ثِنْتَىْ عَشْرَةَ رَكْعَةً',
+    'When he missed the night prayer, from pain or something else, he prayed twelve rak‘ahs in the day.', 'عن النبي صلى الله عليه وسلم، رواه مسلم 746', 'About the Prophet, peace be upon him, Muslim 746');
+
+/// For anger. The wudu narration isn't here: its chain is weak.
+const angerWord = Quote('إِنِّي لأَعْلَمُ كَلِمَةً لَوْ قَالَهَا لَذَهَبَ عَنْهُ مَا يَجِدُ لَوْ قَالَ أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ',
+    'I know a word that, if he said it, what he feels would leave him: if he said, I seek refuge in God from the accursed Satan.', 'رواه البخاري 6115', 'al-Bukhari 6115');
+
+const angerSit = Quote('إِذَا غَضِبَ أَحَدُكُمْ وَهُوَ قَائِمٌ فَلْيَجْلِسْ فَإِنْ ذَهَبَ عَنْهُ الْغَضَبُ وَإِلاَّ فَلْيَضْطَجِعْ',
+    'If one of you is angry while standing, let him sit. If the anger leaves him, good; otherwise let him lie down.', 'رواه أبو داود 4782، صحيح', 'Abu Dawud 4782, sahih');
+
 const hijabWords = [
   Quote('وَلِبَاسُ ٱلتَّقۡوَىٰ ذَٰلِكَ خَيۡرٞ', 'The clothing of mindfulness of God, that is best.', 'الأعراف 26', 'Quran 7:26', quran: true),
   Quote('الْحَيَاءُ لاَ يَأْتِي إِلاَّ بِخَيْرٍ', 'Modesty brings nothing but good.', 'رواه البخاري 6117', 'al-Bukhari 6117'),
@@ -39,4 +60,13 @@ const marriageWords = [
 
 const intentionWords = [
   Quote('إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى', 'Actions are only by intentions, and each person has what they intended.', 'رواه البخاري 1', 'al-Bukhari 1'),
+];
+
+/// One with each tree planted for a finished small step.
+const stepWords = [
+  Quote('أَحَبُّ الأعمالِ إلى اللهِ أدْومُها وإن قَلَّ', 'The deeds most loved by God are the most constant, even if they are small.', 'صحيح الجامع 163', 'Sahih al-Jami 163'),
+  Quote('فَمَن يَعۡمَلۡ مِثۡقَالَ ذَرَّةٍ خَيۡرٗا يَرَهُۥ', "Whoever does an atom's weight of good will see it.", 'الزلزلة 7', 'Quran 99:7', quran: true),
+  Quote('ما مِن مُسلِمٍ يَغرِسُ غَرسًا، أو يَزرَعُ زَرعًا، فيَأكُلُ منه طَيرٌ أو إنسانٌ أو بَهيمةٌ إلَّا كان له به صَدَقةٌ', 'No Muslim plants a tree or sows a crop, and a bird, a person or an animal eats from it, but it is charity for them.', 'رواه البخاري 2320', 'al-Bukhari 2320'),
+  Quote('أَنِّي لَآ أُضِيعُ عَمَلَ عَٰمِلٖ مِّنكُم مِّن ذَكَرٍ أَوۡ أُنثَىٰ', 'I do not let the work of any of you be lost, man or woman.', 'آل عمران 195', 'Quran 3:195', quran: true),
+  Quote('إِنَّا لَا نُضِيعُ أَجۡرَ مَنۡ أَحۡسَنَ عَمَلًا', 'We do not let the reward of those who do good be lost.', 'الكهف 30', 'Quran 18:30', quran: true),
 ];

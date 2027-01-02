@@ -17,19 +17,26 @@ import 'package:muslim_leader/logic/companion.dart' show TalkLevel;
 import 'package:muslim_leader/logic/day_story.dart';
 import 'package:muslim_leader/logic/floating_asks.dart';
 import 'package:muslim_leader/logic/floating_talk.dart';
+import 'package:muslim_leader/logic/make_up.dart';
 import 'package:muslim_leader/logic/prayer_rest.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
+import 'package:muslim_leader/logic/rest_plant.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/companion_provider.dart';
+import 'package:muslim_leader/providers/garden_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/screens/reset_screen.dart' show ResetDoor;
 import 'package:muslim_leader/services/floating_coach.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/companion/floating_acts.dart';
+import 'package:muslim_leader/widgets/companion/floating_arc.dart';
+import 'package:muslim_leader/widgets/companion/floating_life.dart';
 import 'package:muslim_leader/widgets/companion/floating_pictures.dart';
 import 'package:muslim_leader/widgets/companion/floating_questions.dart';
 import 'package:muslim_leader/widgets/companion/floating_settings.dart';
+import 'package:muslim_leader/widgets/companion/floating_things.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide UserResponse;
 
@@ -50,6 +57,48 @@ void main() {
     expect(hours.length, inInclusiveRange(20, 25));
     final s = PrayerSchedule.of(city, DateTime(2027, 2, 14));
     expect(hours.first, [s.fajr.millisecondsSinceEpoch, s.maghrib.millisecondsSinceEpoch]);
+  });
+
+  test('the coming prayers are in order, with their names', () {
+    final now = DateTime(2026, 12, 26, 12);
+    final all = comingPrayers(cities.first, now, ar);
+    expect(all, hasLength(70));
+    final times = [for (final p in all) p[0] as int];
+    expect(times, [...times]..sort());
+    expect(all.first.skip(1), ['fajr', ar.get('fajr')]);
+  });
+
+  test('the string of lanterns has the four doors, in the app’s own words', () {
+    expect(floatingDoors.keys, ResetDoor.values.take(4).map((d) => d.name));
+    for (final l10n in [en, ar]) {
+      for (final her in [false, true]) {
+        for (final door in floatingDoors.keys) {
+          expect(l10n.get('rsDoor_$door', her: her), isNot(contains('rsDoor_')));
+        }
+        expect(floatingArcWords(l10n, her: her).keys, [for (final door in floatingDoors.keys) 'door_$door', 'arc_quiet', 'good_night']);
+      }
+    }
+    expect(ar.get('floatGoodNight'), 'تصبح على خير');
+    expect(ar.get('floatGoodNight', her: true), 'تصبحي على خير');
+  });
+
+  testWidgets('a lantern lit and a lantern dark are two pictures, as big as the phone expects', (tester) async {
+    await tester.runAsync(() async {
+      final lit = await drawFloatingLantern(floatingDoors['worry']!, lit: true, ratio: 2);
+      final dark = await drawFloatingLantern(floatingDoors['worry']!, lit: false, ratio: 2);
+      expect(lit, isNot(dark));
+      expect((await decodeImageFromList(lit)).width, 120);
+    });
+  });
+
+  test('its words when held down fit him and her', () {
+    for (final key in quietWords.values) {
+      for (final l in [en, ar]) {
+        expect(quietWord(l, key, her: true), isNot(key));
+        expect(quietWord(l, key, her: false), isNot(key));
+      }
+    }
+    expect(quietWord(ar, 'quietEnd', her: true), isNot(quietWord(ar, 'quietEnd', her: false)));
   });
 
   group('the story of the day', () {
@@ -98,8 +147,8 @@ void main() {
     final city = cities.first;
     PrayerSchedule on(DateTime day) => PrayerSchedule.of(city, day);
     final morning = DateTime(2026, 12, 23, 0, 30);
-    List<FloatingAsk> plan({DateTime? now, DailyEntry? today, DailyEntry? yesterday, Set<String>? habits, TalkLevel level = TalkLevel.normal, int days = 1}) =>
-        planAsks(scheduleOf: on, now: now ?? morning, level: level, today: today, yesterday: yesterday, habits: habits, days: days);
+    List<FloatingAsk> plan({DateTime? now, DailyEntry? today, DailyEntry? yesterday, Set<String>? habits, TalkLevel level = TalkLevel.normal, int days = 1, bool late = false}) =>
+        planAsks(scheduleOf: on, now: now ?? morning, level: level, today: today, yesterday: yesterday, habits: habits, days: days, late: late);
 
     test('every prayer is asked about inside its time, more than once', () {
       final s = on(morning);
@@ -127,6 +176,20 @@ void main() {
       expect(plan(habits: const {'water'}), isEmpty);
     });
 
+    test('a prayer that went by is asked about once more, and only where that is wanted', () {
+      expect(plan().where((a) => a.about == 'late').map((a) => a.key), isNot(contains('late_dhuhr')));
+      final asks = plan(late: true), s = on(morning);
+      final late = asks.firstWhere((a) => a.key == 'late_dhuhr' && a.day.day == 23);
+      expect((late.times.length, late.after), (1, '2026-12-23 dhuhr'));
+      expect(late.times.single, s.windowOf('dhuhr')!.$2.add(const Duration(minutes: 30)));
+      expect(late.until, s.isha);
+      expect(asks.any((a) => a.key == 'late_isha'), isFalse);
+      final d = empty()..prayerStatus['dhuhr'] = PrayerDetails(fard: true);
+      expect(plan(late: true, today: d).any((a) => a.key == 'late_dhuhr' && a.day.day == 23), isFalse);
+      // It may be answered as soon as its time begins.
+      expect(asks.firstWhere((a) => a.key == 'asr' && a.day.day == 23).from, s.asr);
+    });
+
     test('last night’s Isha stays open after midnight, on its own day', () {
       final now = on(DateTime(2026, 12, 22)).isha.add(const Duration(hours: 3, minutes: 50));
       final a = plan(now: now).firstWhere((a) => a.key == 'isha');
@@ -134,7 +197,7 @@ void main() {
     });
 
     test('each question has something to encourage with, and Fajr’s hadith isn’t for Dhuhr', () {
-      for (final a in plan()) {
+      for (final a in plan().where((a) => a.about != 'late')) {
         expect(a.encouragement, isNotEmpty, reason: a.key);
       }
       expect(plan().firstWhere((a) => a.key == 'dhuhr').encouragement.map((e) => e.id), isNot(contains('bardayn')));
@@ -158,6 +221,39 @@ void main() {
       }
     }
     expect((laterReplies.length, doneReplies.length), (Tone.values.length, Tone.values.length));
+  });
+
+  test('its lines for each moment fit him and her, and leave the minutes to the phone', () {
+    for (final MapEntry(:key, value: say) in momentLines.entries) {
+      for (final (lang, her) in [('ar', false), ('ar', true), ('en', false)]) {
+        for (final name in ['', 'سارة']) {
+          final line = say.named(name).of(lang, her: her);
+          expect(line, isNot(contains('{n}')), reason: key);
+          expect(line.replaceAll(RegExp(r'\{[pqtcgm]\}'), ''), isNot(contains('{')), reason: key);
+        }
+      }
+    }
+    expect(momentLines['say_urgent_firm']!.of('ar', her: true), isNot(contains('وحش')));
+  });
+
+  test('the plant of rest only grows, and begins again when it is full', () {
+    expect([for (final n in [0, 1, 11, 12, 13, 25]) (RestPlant(n).now, RestPlant(n).grown)], [(0, 0), (1, 0), (11, 0), (0, 1), (1, 1), (1, 2)]);
+    for (var i = 1; i <= RestPlant.full; i++) {
+      expect(RestPlant.growthOf(i), greaterThan(RestPlant.growthOf(i - 1)));
+    }
+  });
+
+  test('what it says by itself is short, never blames, and fits him and her', () {
+    for (final her in [false, true]) {
+      final words = lifeWords(ar, her: her);
+      expect(words.keys.toSet(), lifeWords(en, her: her).keys.toSet());
+      for (final MapEntry(:key, :value) in words.entries) {
+        expect(value, isNot(anyOf(contains('{'), contains('life_'))), reason: key);
+        expect(value.length, lessThan(36), reason: key);
+        expect(value, isNot(anyOf(contains('كتير'), contains('ضيّع'), contains(' ليه'))), reason: key);
+      }
+    }
+    expect(lifeWords(ar, her: true)['life_search'], isNot(lifeWords(ar, her: false)['life_search']));
   });
 
   test('a rest covers its days and not the day it ends', () {
@@ -243,7 +339,7 @@ void main() {
 
     /// Lets the pictures be drawn: real time, and the fonts never come here.
     Future<void> drawn(WidgetTester tester, bool Function() done) async {
-      for (var i = 0; i < 80 && !done(); i++) {
+      for (var i = 0; i < 200 && !done(); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pump(const Duration(seconds: 1));
       }
@@ -269,6 +365,8 @@ void main() {
         expect((saved[name] as Uint8List).sublist(1, 4), 'PNG'.codeUnits, reason: name);
       }
       expect((saved['words'] as Map)['orbLabel'], en.get('floatOrb'));
+      expect((saved['words'] as Map)['quiet_hour'], en.get('quietHour'));
+      expect(jsonDecode((saved['words'] as Map)['prayers'] as String), hasLength(70));
 
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text(en.get('floatOn')));
@@ -291,7 +389,10 @@ void main() {
         {'id': id(now, 'water.1'), 'at': now.millisecondsSinceEpoch},
         {'id': id(now, 'water.2'), 'at': now.millisecondsSinceEpoch},
         {'id': id(yesterday, 'water.3'), 'at': late.millisecondsSinceEpoch},
+        {'id': id(yesterday, 'late_dhuhr'), 'at': late.millisecondsSinceEpoch},
+        {'id': id(yesterday, 'margin_asr'), 'at': late.millisecondsSinceEpoch},
       ];
+      final toMakeUp = ref.read(makeUpProvider).leftOf('asr');
       final writing = writeFloatingAnswers(ref);
       await tester.runAsync(() => writing);
       final today = ref.read(dailyEntryProvider);
@@ -299,7 +400,45 @@ void main() {
       final isha = ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['isha']!;
       expect((isha.fard, isha.onTime), (true, true));
       expect((today.waterIntake, ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.waterIntake), (2, 1));
-      expect(written, hasLength(6));
+      expect(ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['dhuhr']!.fard, isTrue);
+      expect(ref.read(dailyEntryProvider.notifier).pageOf(yesterday)!.prayerStatus['asr']?.fard, isNot(true));
+      expect(ref.read(makeUpProvider).leftOf('asr'), toMakeUp + 1);
+      expect(written, hasLength(7)); // the margin was told on its own, before
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('a leaf from outside the app grows the plant of rest, once', (tester) async {
+      await open(tester);
+      phone['isOn'] = true;
+      final now = DateTime.now();
+      phone['answers'] = [
+        {'id': '${dayKey(now)} leaf.1', 'at': now.millisecondsSinceEpoch},
+        {'id': '${dayKey(now)} leaf.2', 'at': now.millisecondsSinceEpoch},
+      ];
+      final before = ref.read(dailyEntryProvider).toJson();
+      await tester.runAsync(() => writeFloatingAnswers(ref));
+      expect(ref.read(restPlantProvider).leaves, 2);
+      expect(Hive.box('settings').get(RestPlant.key), 2);
+      expect(calls.where((c) => c == 'written'), hasLength(2));
+      expect(ref.read(dailyEntryProvider).toJson(), before, reason: 'the day and its worship are not touched');
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('how lively it is, and after how long it speaks, are the user’s to choose', (tester) async {
+      phone['isOn'] = true;
+      await open(tester);
+      await drawn(tester, () => find.text(en.get('life_lively')).evaluate().isNotEmpty);
+      for (final (label, lives, after) in [('life_calm', Liveliness.calm, 40), ('life_still', Liveliness.still, 40), ('life_lively', Liveliness.lively, 40)]) {
+        await tester.ensureVisible(find.text(en.get(label)));
+        await tester.tap(find.text(en.get(label)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect((FloatingLifePrefs.load().lives, FloatingLifePrefs.load().after), (lives, after));
+        expect(find.text(en.get('lifeAfter')), lives == Liveliness.still ? findsNothing : findsOneWidget);
+      }
+      await tester.ensureVisible(find.text('60'));
+      await tester.tap(find.text('60'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(FloatingLifePrefs.load().after, 60);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
@@ -310,7 +449,7 @@ void main() {
       expect(await tester.runAsync(() => updateFloatingAsks(ref)), isFalse);
       expect(plans.single, isNull);
       // The coach itself still moves.
-      await drawn(tester, () => art.length > 20);
+      await drawn(tester, () => FloatingAct.values.every((act) => art.any((a) => a['name'] == 'act_${act.name}')));
       final names = {for (final a in art) a['name']};
       expect(names, containsAll([for (final act in FloatingAct.values) 'act_${act.name}']));
       expect(names.any((n) => '$n'.startsWith('ask_')), isFalse);
@@ -344,15 +483,16 @@ void main() {
     testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
       await open(tester);
       phone['isOn'] = true;
-      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in ['prayer', 'azkar', 'quran']) 'sign_$s', 'tail', for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', 'peek', for (final d in floatingDoors.keys) ...['lantern_$d', 'lantern_${d}_dark'], ...floatingArcWords(en, her: false).keys, ...lifePictures(en, her: false).keys, 'asleep', 'act_cover', 'act_asleep', 'heart', for (var i = 0; i <= RestPlant.full; i++) 'pot_$i', for (final s in floatingSigns) 'sign_$s', 'sheet', 'bed', 'quick_calm', 'quick_tasbih', 'leave_me', 'next', 'better', 'go_tasbih', 'go_move', 'go_night', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;
-      final next = ((jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>()
-            ..sort((a, b) => _nextOf(a, now).compareTo(_nextOf(b, now))))
-          .first;
+      final asks = (jsonDecode((plans.single as Map)['asks'] as String) as List).cast<Map>();
+      final soonest = asks.map((a) => _nextOf(a, now)).reduce((a, b) => a < b ? a : b);
+      // two asks can fall due at the same moment: either may be drawn first
+      final next = {for (final a in asks) if (_nextOf(a, now) == soonest) 'ask_${a['key']}_0'};
       await drawn(tester, () => art.isNotEmpty);
-      expect(art.first['name'], 'ask_${next['key']}_0');
+      expect(next, contains(art.first['name']));
       await tester.runAsync(FloatingCoach.turnOff);
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));

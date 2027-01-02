@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
 import '../theme/app_palette.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/companion/coach_moment.dart';
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/figures.dart';
@@ -33,7 +34,7 @@ class NewsScreen extends ConsumerWidget {
     final her = ref.watch(speaksToHerProvider);
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -63,7 +64,7 @@ class NewsScreen extends ConsumerWidget {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

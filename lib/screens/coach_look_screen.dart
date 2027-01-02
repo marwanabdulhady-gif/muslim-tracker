@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/coach_look.dart';
 import '../providers/companion_provider.dart';
+import '../providers/rukhsah_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../widgets/companion/coach_moment.dart';
@@ -15,6 +16,7 @@ import '../widgets/illustrations/figures.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/sky/page_air.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 
@@ -86,7 +88,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                   label: '$what ${i + 1}',
                   child: TapScale(
                     onTap: () => onPick(i),
-                    child: SizedBox(height: 44, child: CustomPaint(painter: _Dab(from[i], i == chosen ? p.pen : p.border, i == chosen, i))),
+                    child: SizedBox(height: 44, child: CustomPaint(painter: ColourDab(from[i], i == chosen ? p.pen : p.border, i == chosen, i))),
                   ),
                 ),
               ),
@@ -136,10 +138,10 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
           ),
         );
 
-    final bare = !her && (look.head < 0 ? own.head : look.head) == CoachLook.heads - 1;
+    final bare = look.head == CoachLook.plaits || !her && (look.head < 0 ? own.head : look.head) == CoachLook.heads - 1;
     return Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: PaperBackground(
         child: SafeArea(
           child: Column(
             children: [
@@ -151,7 +153,10 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                     button: true,
                     label: l10n.get('lookMove', her: toHer),
                     child: TapScale(
-                      onTap: () => setState(() => _doing = CoachMood.values[(_doing.index + 1) % CoachMood.values.length]),
+                      onTap: () => setState(() {
+                        final moves = [for (final m in CoachMood.values) if (m != CoachMood.pray || !ref.read(restingProvider)) m];
+                        _doing = moves[(_doing.index + 1) % moves.length];
+                      }),
                       child: CoachPicture(CoachScene.hello, size: MediaQuery.sizeOf(context).height < 700 ? 150 : 200, doing: _doing, look: other, her: other == null ? null : her),
                     ),
                   ),
@@ -230,8 +235,9 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                               (i) => wear(look.copyWith(clothes: i - 1)))),
                       part(
                         l10n.get('lookHead', her: her),
-                        choices(her ? CoachLook.herHeads : CoachLook.heads, look.head < 0 ? own.head : look.head,
-                            (i) => l10n.get('lookHead$i', her: her), (i) => look.copyWith(head: i, headColor: -1)),
+                        // a small girl's own hair is her family's to choose
+                        choices(her ? CoachLook.herHeads + (look.age == CoachAge.kid ? 1 : 0) : CoachLook.heads, look.head == CoachLook.plaits ? CoachLook.herHeads : (look.head < 0 ? own.head : look.head),
+                            (i) => l10n.get(her && i == CoachLook.herHeads ? 'lookPlaits' : 'lookHead$i', her: her), (i) => look.copyWith(head: her && i == CoachLook.herHeads ? CoachLook.plaits : i, headColor: -1)),
                       ),
                       if (!bare)
                         part(
@@ -256,17 +262,17 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
 
 /// A dab of colour, ringed by the pen when chosen.
-class _Dab extends CustomPainter {
+class ColourDab extends CustomPainter {
   final Color color, ring;
   final bool chosen;
   final int seed;
-  const _Dab(this.color, this.ring, this.chosen, this.seed);
+  const ColourDab(this.color, this.ring, this.chosen, this.seed);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -277,5 +283,5 @@ class _Dab extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Dab old) => old.color != color || old.ring != ring || old.chosen != chosen;
+  bool shouldRepaint(ColourDab old) => old.color != color || old.ring != ring || old.chosen != chosen;
 }

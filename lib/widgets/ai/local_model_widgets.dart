@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/crayon.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/local_coach.dart';
 import '../../theme/app_palette.dart';
@@ -12,6 +13,7 @@ import '../ui/cards.dart';
 import '../ui/paper_button.dart';
 import 'ai_widgets.dart' show coachColor;
 import '../journal/ink_text.dart';
+import 'coach_api_widgets.dart';
 
 /// What the offline coach is doing now: progress, waking up, or an error.
 /// Empty when there is nothing to say.
@@ -31,11 +33,7 @@ class LocalModelStatus extends ConsumerWidget {
               '${n.model.name} · ${fraction == null ? l10n.get('lcDownloading') : l10n.fmt('lcDownloadingPct', {'p': (fraction * 100).floor()})}',
               style: context.text.bodyMedium?.copyWith(color: p.ink)),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-                value: fraction, minHeight: 8, color: coachColor, backgroundColor: coachColor.withValues(alpha: 0.15)),
-          ),
+          CrayonBar(value: fraction, color: coachColor),
           const SizedBox(height: 8),
           Align(alignment: AlignmentDirectional.centerStart, child: PaperButton(color: coachColor, label: l10n.get('cancel'), onTap: n.cancelDownload)),
         ]),
@@ -291,6 +289,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          const ApiRow(),
           Text(l10n.get('lcChoose'), style: context.text.titleLarge?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(l10n.get('lcKeepOpen'), style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.4)),

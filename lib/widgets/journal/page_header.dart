@@ -60,7 +60,10 @@ class PageRibbon extends StatelessWidget {
 class PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
-  const PageHeader({super.key, required this.title, this.subtitle});
+
+  /// The coach and the hour outside, under the cover.
+  final Widget? scene;
+  const PageHeader({super.key, required this.title, this.subtitle, this.scene});
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +75,7 @@ class PageHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const CoverStrip(),
+            if (scene != null) scene!,
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 16, AppSpace.page + 40, 16),
               child: Column(

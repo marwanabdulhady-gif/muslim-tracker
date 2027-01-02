@@ -192,6 +192,15 @@ final Map<IconData, _Draw> _glyphs = {
     p.line(const [Offset(12, 12), Offset(21, 12)]);
     p.line(const [Offset(11, 18), Offset(18, 18)]);
   },
+  Icons.chair_rounded: (p) {
+    p.line(const [Offset(6, 10.5), Offset(6, 5.5), Offset(8, 3.5), Offset(16, 3.5), Offset(18, 5.5), Offset(18, 10.5)]);
+    p.path(_box(3, 10.5, 7.5, 18));
+    p.path(_box(16.5, 10.5, 21, 18));
+    p.line(const [Offset(7.5, 13.5), Offset(16.5, 13.5)]);
+    p.line(const [Offset(7.5, 18), Offset(16.5, 18)]);
+    p.line(const [Offset(5.5, 18), Offset(5.5, 20.8)]);
+    p.line(const [Offset(18.5, 18), Offset(18.5, 20.8)]);
+  },
   Icons.edit_note_rounded: (p) {
     p.line(const [Offset(3.5, 6), Offset(13, 6)]);
     p.line(const [Offset(3.5, 10.5), Offset(13, 10.5)]);
@@ -521,6 +530,15 @@ final Map<String, _Glyph> _emojiGlyphs = {
     p.path(b);
     p.line(const [Offset(4, 13), Offset(8.5, 17.5), Offset(10.5, 18)]);
     p.line(const [Offset(20, 13), Offset(16, 16.5)]);
+  }),
+  '🌸': _Glyph(_wPink, (p, w) {
+    for (var i = 0; i < 5; i++) {
+      final a = i * math.pi * 0.4 - math.pi / 2, at = Offset(12 + math.cos(a) * 5.2, 12.4 + math.sin(a) * 5.2);
+      final petal = Path()..addOval(Rect.fromCircle(center: at, radius: 3.5));
+      _wash(p, petal, w);
+      p.path(petal);
+    }
+    p.dot(const Offset(12, 12.4), 1.7);
   }),
   '💧': _Glyph(_wBlue, (p, w) {
     _wash(p, _dropPath(), w);

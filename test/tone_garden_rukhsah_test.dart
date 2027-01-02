@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muslim_leader/logic/tone_profile.dart';
 import 'package:muslim_leader/models/user_role.dart';
-import 'package:muslim_leader/widgets/ui/garden_plot.dart';
+import 'package:muslim_leader/logic/garden.dart';
 
 void main() {
   group('ToneProfile (دليل النبرة الحوارية)', () {
@@ -62,9 +62,6 @@ void main() {
       expect(plots[5].state, GardenPlotState.light);
       expect(plots[4].state, GardenPlotState.empty);
       expect(plots[2].state, GardenPlotState.full); // 12-20
-      // The 28-day window always ends today — no future plots by design.
-      expect(plots.any((p) => p.state == GardenPlotState.future), isFalse);
-      // Future state is reserved for calendar grids that extend past today.
       final edge = buildGarden(today: today, progressByDay: progress, days: 3);
       expect(edge.length, 3);
       expect(edge.last.day, today);
@@ -73,8 +70,7 @@ void main() {
     test('missing days are empty, never "dead"', () {
       final today = DateTime(2026, 12, 24);
       final plots = buildGarden(today: today, progressByDay: const <DateTime, double>{}, days: 14);
-      expect(plots.every((p) => p.state == GardenPlotState.empty || p.state == GardenPlotState.future), isTrue);
-      expect(plots.any((p) => p.state == GardenPlotState.future), isFalse); // all past/today
+      expect(plots.every((p) => p.state == GardenPlotState.empty), isTrue);
     });
   });
 }

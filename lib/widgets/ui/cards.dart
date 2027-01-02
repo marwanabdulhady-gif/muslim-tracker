@@ -5,6 +5,7 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/paper.dart';
 import '../journal/sketch.dart';
+import 'crayon.dart';
 import 'motion.dart';
 import 'paper_motion.dart';
 import '../journal/doodle_icons.dart';
@@ -48,6 +49,18 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final done = (progress ?? 0) >= 1;
+    // a part of a page of parts: its name is already the word picked above it
+    if (InPart.of(context)) {
+      return JournalNote(
+        index: index,
+        paper: paper,
+        tint: tint,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (trailing != null) Align(alignment: AlignmentDirectional.centerEnd, child: trailing!),
+          child,
+        ]),
+      );
+    }
     return JournalNote(
       index: index,
       paper: paper,
@@ -113,37 +126,36 @@ class TitlePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final onPill = context.isDark && !p.isKid ? p.paper : Colors.white;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 3, 30, 5),
-            decoration: BoxDecoration(
-              color: context.isDark && !p.isKid ? p.ink : color,
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4, offset: const Offset(0, 2))],
-            ),
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.titleLarge?.copyWith(color: onPill, height: 1.2),
+          // written in ink, over a patch of the section's own crayon
+          child: CustomPaint(
+            painter: SwashPainter(check.withValues(alpha: context.isDark ? 0.34 : 0.26), seed: title.length + 7, rtl: Directionality.of(context) == TextDirection.rtl),
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(14, 4, progress == null || (progress! <= 0 && !done) ? 14 : 32, 6),
+              // large writing makes the title smaller, not cut
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.2),
+                ),
+              ),
             ),
           ),
         ),
-        if (progress != null)
+        // no ring until there is something in it: an empty one reads as not loaded
+        if (progress != null && (progress! > 0 || done))
           Transform.translate(
             offset: Offset(Directionality.of(context) == TextDirection.rtl ? 22 : -22, 0),
             child: Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(
-                color: p.card,
-                shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: p.shadow, blurRadius: 4)],
-              ),
+              decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -166,7 +178,10 @@ class TitlePill extends StatelessWidget {
                             boxColor: Colors.transparent,
                             size: 26,
                           )
-                        : Text(
+                        // an empty ring says it has not started; a "0%" reads as a mark against you
+                        : (progress ?? 0) <= 0
+                            ? const SizedBox(key: ValueKey(2))
+                            : Text(
                             '${((progress ?? 0) * 100).round()}%',
                             key: const ValueKey(0),
                             style: context.text.labelSmall?.copyWith(color: check, fontWeight: FontWeight.w800),
@@ -490,4 +505,13 @@ class AnimatedCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SketchCheckbox(checked: checked, color: color, boxColor: context.palette.ink.withValues(alpha: 0.7), size: size);
+}
+
+/// Marks a card shown as one part of a page that holds several, so it leaves
+/// out the title the page already shows.
+class InPart extends InheritedWidget {
+  const InPart({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InPart>() != null;
+  @override
+  bool updateShouldNotify(InPart old) => false;
 }

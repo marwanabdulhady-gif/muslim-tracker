@@ -50,6 +50,7 @@ class WellbeingScreen extends ConsumerWidget {
     final s = ref.watch(wellbeingProvider);
     final notifier = ref.read(wellbeingProvider.notifier);
     final reminders = ref.watch(remindersProvider);
+    final guide = ref.watch(guideSpeaksProvider).value ?? false; // one voice is enough
     String say(Say line) => wellSay(ref, line);
     final bed = TimeOfDay(hour: s.bedAt ~/ 60, minute: s.bedAt % 60);
 
@@ -103,15 +104,21 @@ class WellbeingScreen extends ConsumerWidget {
                     checked: s.bed,
                     onTap: () => notifier.set(s.copyWith(bed: !s.bed)),
                   ),
-                  CheckRow(
-                    emoji: '📱',
-                    label: say(WellWords.breaksOn),
-                    subtitle: say(WellWords.breaksOnSub),
-                    color: CategoryColors.water,
-                    checked: s.breaks,
-                    onTap: () => notifier.set(s.copyWith(breaks: !s.breaks)),
-                  ),
-                  if (s.breaks)
+                  if (guide)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(say(WellWords.breaksGuide), style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.5)),
+                    )
+                  else
+                    CheckRow(
+                      emoji: '📱',
+                      label: say(WellWords.breaksOn),
+                      subtitle: say(WellWords.breaksOnSub),
+                      color: CategoryColors.water,
+                      checked: s.breaks,
+                      onTap: () => notifier.set(s.copyWith(breaks: !s.breaks)),
+                    ),
+                  if (s.breaks && !guide)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 38, top: 2, bottom: 8),
                       child: Wrap(spacing: 8, runSpacing: 8, children: [

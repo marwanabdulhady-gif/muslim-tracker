@@ -49,6 +49,7 @@ object Wellbeing {
             when (call.method) {
                 "supported" -> result.success(supported)
                 "allowed" -> result.success(allowed(context))
+                "guideSpeaks" -> result.success(FloatingLife.speaksOfPhone(context))
                 "askAccess" -> {
                     askAccess(activity)
                     result.success(null)
@@ -191,11 +192,13 @@ object Wellbeing {
             // The night is for sleeping: no talk of short breaks.
             if (!plan.optBoolean("bed") || inUse < 5 * MINUTE) return
             val said = if (p.getLong("night", 0) == night.getLong(0)) p.getInt("nightSaid", 0) else 0
-            if (said >= 3 || now - p.getLong("at", 0) < 30 * MINUTE) return
+            if (said >= 3 || now - p.getLong("at", 0) < 30 * MINUTE || FloatingLife.saidWithin(context, 30 * MINUTE)) return
             p.edit().putLong("night", night.getLong(0)).putInt("nightSaid", said + 1).putLong("at", now).apply()
             return say(context, plan, "bedLines", said, now)
         }
 
+        // The coach over other apps asks about this itself: one voice is enough.
+        if (FloatingLife.speaksOfPhone(context)) return
         if (!plan.optBoolean("breaks") || inUse < plan.optInt("limit", 45) * MINUTE) return
         val today = FloatingCoach.today()
         val said = if (p.getString("day", "") == today) p.getInt("daySaid", 0) else 0
@@ -203,6 +206,9 @@ object Wellbeing {
         p.edit().putString("day", today).putInt("daySaid", said + 1).putLong("at", now).apply()
         say(context, plan, "breakLines", said, now)
     }
+
+    /** A note was shown within [span]. */
+    fun saidWithin(context: Context, span: Long): Boolean = System.currentTimeMillis() - prefs(context).getLong("at", 0) in 0 until span
 
     /** On a call: not the time to talk. */
     private fun busy(context: Context): Boolean =

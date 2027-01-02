@@ -12,6 +12,7 @@ import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/wellbeing.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/wellbeing_provider.dart';
+import 'package:muslim_leader/screens/wellbeing_screen.dart';
 import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/wellbeing/wellbeing_card.dart';
@@ -24,6 +25,7 @@ void main() {
   const channel = MethodChannel('muslim_leader/wellbeing');
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   late List<String> calls;
+  var guide = false;
 
   setUpAll(() async {
     HttpOverrides.global = TestHttpOverrides();
@@ -38,9 +40,10 @@ void main() {
     await Hive.box('settings').clear();
     await Hive.box('settings').putAll({'locale': 'en', 'userRole': UserRole.adultMale.index});
     calls = [];
+    guide = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
-      return switch (call.method) { 'supported' => true, 'allowed' => false, _ => null };
+      return switch (call.method) { 'supported' => true, 'allowed' => false, 'guideSpeaks' => guide, _ => null };
     });
   });
 
@@ -111,6 +114,25 @@ void main() {
     expect(ref.read(wellbeingProvider).nightOf(now)!.sure, isTrue);
     expect(find.text("That's right"), findsNothing);
     await close(tester);
+  });
+
+  testWidgets('leaves long phone use to the coach over other apps, when that one speaks of it', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    for (guide in [false, true]) {
+      await open(tester);
+      ref.read(wellbeingProvider.notifier).set(const WellbeingState(on: true, access: true));
+      await tester.pump(const Duration(seconds: 1));
+      WellbeingScreen.open(tester.element(find.byType(WellbeingCard)));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.scrollUntilVisible(find.text('Sleeping on time'), 200, scrollable: find.byType(Scrollable).last);
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -250));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Breaks from the phone'), guide ? findsNothing : findsOneWidget);
+      expect(find.textContaining('The coach over other apps'), guide ? findsOneWidget : findsNothing);
+      await close(tester);
+    }
+    debugDefaultTargetPlatformOverride = null;
   });
 
   test('none of it goes into the cloud backup', () {

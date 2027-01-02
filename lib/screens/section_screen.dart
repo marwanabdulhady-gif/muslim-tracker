@@ -1,3 +1,4 @@
+import '../logic/merged_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,9 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/sky/page_air.dart';
+import '../widgets/sky/coach_stage.dart';
+import '../widgets/sky/page_scene.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -53,63 +57,49 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
     super.dispose();
   }
 
+  bool _reading = false; // far enough down that the room makes way
+
+  bool _scrolled(ScrollUpdateNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.depth != 1) return false;
+    // only on pages long enough to stay scrolled once the room is lower
+    final reading = n.metrics.pixels > 60 && (_reading || n.metrics.maxScrollExtent > 220);
+    if (reading != _reading) setState(() => _reading = reading);
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? openPart(ref, widget.initialId) : null);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final role = ref.watch(userRoleProvider);
     final data = ref.watch(dailyEntryProvider);
     final defs = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     if (defs.isEmpty) return const SizedBox();
 
-    _current ??= widget.initialId;
+    _current ??= pageHome(widget.initialId); // a merged page opens on its part
     var index = defs.indexWhere((d) => d.id == _current);
     if (index < 0) index = 0;
     _pages ??= PageController(initialPage: index);
     final cur = defs[index];
     _revealTab(cur.id);
 
-    return Scaffold(
+    return QuietPlace(on: const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(cur.id), child: Scaffold(
       backgroundColor: p.paper,
-      body: PaperBackground(
+      body: Airy(child: CoachStage(
+        page: cur.id,
+        unfinished: (cur.progress ?? 1) < 1,
+        child: PaperBackground(
         kind: PaperKind.ruled,
         child: Column(
           children: [
             const CoverStrip(),
-            // ---- top bar: back to the overview + section title
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: Row(
-                children: [
-                  TapScale(
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: SketchBorder(
-                      color: p.ink.withValues(alpha: 0.7),
-                      seed: 501,
-                      fill: p.card,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
-                          const SizedBox(width: 6),
-                          Text(l10n.get('backToOverview'), style: context.text.titleSmall),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  AnimatedSwitcher(
-                    duration: AppMotion.medium,
-                    child: Text(
-                      l10n.fmt('xOfY', {'x': index + 1, 'y': defs.length}),
-                      key: ValueKey(index),
-                      style: context.text.titleMedium?.copyWith(color: p.muted),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // the coach at what the page is about, and the way back
+            PageScene(page: cur.id, small: _reading, corner: const _BackToToday()),
             // ---- section tabs
             SizedBox(
               height: 62,
@@ -156,11 +146,16 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
             Container(height: 3, color: cur.color.withValues(alpha: 0.35)),
             // ---- the sections themselves (swipe between them)
             Expanded(
+              child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: _scrolled,
               child: PageView.builder(
                 controller: _pages,
                 itemCount: defs.length,
                 onPageChanged: (i) {
-                  setState(() => _current = defs[i].id);
+                  setState(() {
+                    _current = defs[i].id;
+                    _reading = false;
+                  });
                   HapticFeedback.selectionClick();
                   PaperSounds.play(PaperSound.page);
                 },
@@ -169,8 +164,38 @@ class _SectionScreenState extends ConsumerState<SectionScreen> {
                   child: PaperIn(child: defs[i].build(context)),
                 ),
               ),
+              ),
             ),
           ],
+        ),
+      ))),
+    ));
+  }
+}
+
+class _BackToToday extends StatelessWidget {
+  const _BackToToday();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      child: TapScale(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: SketchBorder(
+          color: p.ink.withValues(alpha: 0.7),
+          seed: 501,
+          fill: p.card,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Doodle(Icons.grid_view_rounded, size: 18, color: p.ink),
+              const SizedBox(width: 6),
+              Text(AppLocalizations.of(context).get('backToOverview'), style: context.text.titleSmall),
+            ],
+          ),
         ),
       ),
     );

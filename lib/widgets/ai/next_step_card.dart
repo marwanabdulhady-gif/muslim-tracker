@@ -6,9 +6,14 @@ import '../../l10n/app_localizations.dart';
 import '../../logic/insights.dart' show CoachAction;
 import '../../data/adhkar.dart';
 import '../../screens/adhkar_screen.dart';
+import '../../screens/night_screen.dart';
+import '../../screens/together_screen.dart';
 import '../../logic/coach_tone.dart';
 import '../../logic/next_step.dart';
 import '../../logic/offline_coach.dart';
+import '../../logic/swap.dart';
+import '../../logic/together.dart';
+import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../providers/next_step_provider.dart';
@@ -18,11 +23,15 @@ import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
+import '../dashboard/light_day_view.dart' show showLightDaySheet;
+import '../rest/rest_corner.dart';
 import '../ui/paper_button.dart';
-import '../companion/companion_card.dart' show scrollHere;
+import '../ui/undo.dart';
+import '../companion/companion_card.dart' show openToday, scrollHere;
 import '../companion/coach_moment.dart';
 import '../illustrations/coach_scenes.dart';
 import 'ai_widgets.dart';
+import 'held_back_sheet.dart';
 import '../journal/ink_text.dart';
 
 /// The suggestion as a sentence, firmer when the same thing keeps being left.
@@ -82,6 +91,24 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       record((day, done) => day.updateAzkar('sleep', done));
     case StepAction.readAzkar:
       await AdhkarScreen.open(context, AdhkarTime.values.byName(action.value));
+    case StepAction.together:
+      openToday(ref);
+      await TogetherScreen.open(context, ref, Deed.values.byName(action.value));
+    case StepAction.night:
+      await NightScreen.open(context);
+    case StepAction.lightDay:
+      await showLightDaySheet(context);
+    case StepAction.swapDone:
+      final swap = ref.read(swapProvider.notifier), today = DateTime.now();
+      swap.mark(today, true);
+      PaperSounds.play(PaperSound.check);
+      offerUndo(messenger, l10n, l10n.get('nsRecorded'), () {
+        if (swap.mounted) swap.mark(today, false);
+      });
+    case StepAction.restStart:
+      startRest(context, ref);
+    case StepAction.restEnd:
+      endRest(context, ref);
     case StepAction.doHabit:
       record((day, done) => day.updateRoleTask(action.value, done));
     case StepAction.finishTask:
@@ -92,6 +119,16 @@ Future<void> runStep(BuildContext context, WidgetRef ref, NextStep step, {CoachA
       snooze.snooze(step, DateTime.now());
       messenger.showSnackBar(SnackBar(content: InkText(message)));
   }
+}
+
+final _scheduledFor = <String>{}; // one notification per day per app run
+
+/// The day's one notification from the coach, for later today.
+void scheduleCoachNote(WidgetRef ref, AppLocalizations l10n) {
+  if (!_scheduledFor.add(dayKey(DateTime.now()))) return;
+  final note = offlineNudge(currentCoachData(ref, l10n));
+  final at = note.when(DateTime.now());
+  if (at != null) NotificationService.setAiNudge(at, note.title, note.body);
 }
 
 /// One note with the most useful next step, on top of the ones after it.
@@ -106,20 +143,12 @@ class NextStepCard extends ConsumerStatefulWidget {
 }
 
 class _NextStepCardState extends ConsumerState<NextStepCard> {
-  static final _scheduledFor = <String>{}; // one notification per day per app run
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleNote());
-  }
-
-  /// The day's one notification from the coach, for later today.
-  void _scheduleNote() {
-    if (!mounted || !_scheduledFor.add(dayKey(DateTime.now()))) return;
-    final note = offlineNudge(currentCoachData(ref, AppLocalizations.of(context)));
-    final at = note.when(DateTime.now());
-    if (at != null) NotificationService.setAiNudge(at, note.title, note.body);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) scheduleCoachNote(ref, AppLocalizations.of(context));
+    });
   }
 
   @override
@@ -230,6 +259,13 @@ class _NextStepCardState extends ConsumerState<NextStepCard> {
                                     },
                                     child: Text(l10n.get(step.action == null ? 'nsOk' : 'nsLater')),
                                   ),
+                                  // left for days: ask what got in the way
+                                  if (ref.watch(userRoleProvider) != UserRole.child && ref.watch(coachToneProvider(step.id)) != CoachTone.tender)
+                                    TextButton(
+                                      style: TextButton.styleFrom(foregroundColor: soft),
+                                      onPressed: () => showHeldBack(context, ref),
+                                      child: Text(l10n.get('heldTitle')),
+                                    ),
                                 ],
                               ),
                             ],

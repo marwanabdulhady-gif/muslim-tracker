@@ -6,10 +6,14 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/ambience.dart';
+import '../../logic/day_light.dart';
 import '../../logic/day_score.dart';
 import '../../logic/period_summary.dart';
+import '../../logic/prayer_schedule.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart' show coachLookProvider;
 import '../../providers/preferences_provider.dart';
 import '../../services/journal_pdf.dart';
 import '../../data/docs/heart.dart';
@@ -150,6 +154,7 @@ class PrintPreviewScreen extends ConsumerWidget {
     final lang = ref.watch(localeProvider).languageCode;
     final habits = role == UserRole.child ? null : ref.watch(habitsProvider);
     ref.watch(dailyEntryProvider);
+    final times = PrayerSchedule.of(ref.watch(cityProvider), DateTime.now());
     final ctx = PrintContext(
       lang: lang,
       l10n: l10n,
@@ -157,6 +162,8 @@ class PrintPreviewScreen extends ConsumerWidget {
       habits: habits,
       history: HistoryRepo.forRole(role),
       heart: ref.watch(heartProvider),
+      room: role == UserRole.child ? null : ref.watch(ambienceProvider).onPaper(DayLight.at(times, times.dhuhr)),
+      coach: ref.watch(coachLookProvider),
     );
     final stamp = DateFormat('yyyy-MM-dd').format(anchor);
 

@@ -13,7 +13,7 @@ import 'habit_icons.dart' show flowerMark, heartMark, leafMark;
 const _wood = Color(0xFF9C6B3C), _gold = Color(0xFFE9B44C), _rose = Color(0xFFE58A9B), _cream = Color(0xFFFFF6E6), _sky = Color(0xFF7FB2D6);
 
 /// They all sit on a light plate, so they're drawn with dark ink at night too.
-(Canvas, IlloColors) _onLight(Canvas canvas, IlloColors c) => (
+(Canvas, IlloColors) onLight(Canvas canvas, IlloColors c) => (
       canvas is CrayonCanvas ? canvas.onLightPaper() : canvas,
       IlloColors(ink: const Color(0xFF1F2A44), accent: c.accent, paper: c.paper, soft: c.soft, kid: c.kid),
     );
@@ -21,10 +21,10 @@ const _wood = Color(0xFF9C6B3C), _gold = Color(0xFFE9B44C), _rose = Color(0xFFE5
 /// Up and back once, slow at both ends, over the part of [t] from [a] to [b].
 double _during(double t, double a, double b) => t <= a || t >= b ? 0 : math.sin((t - a) / (b - a) * math.pi);
 
-void _plate(Canvas canvas, IlloColors c) => canvas.drawCircle(const Offset(50, 52), 45, fillP(Color.lerp(c.accent, Colors.white, 0.82)!));
+void plate(Canvas canvas, IlloColors c) => canvas.drawCircle(const Offset(50, 52), 45, fillP(Color.lerp(c.accent, Colors.white, 0.82)!));
 
 /// Something drawn once, at [at], turned by [angle].
-void _placed(Canvas canvas, Offset at, double angle, void Function() draw) {
+void placed(Canvas canvas, Offset at, double angle, void Function() draw) {
   canvas.save();
   canvas.translate(at.dx, at.dy);
   canvas.rotate(angle);
@@ -34,8 +34,8 @@ void _placed(Canvas canvas, Offset at, double angle, void Function() draw) {
 
 /// Brushing teeth: a tooth, the brush going over it, and foam.
 void toothPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
-  _plate(canvas, c);
+  (canvas, c) = onLight(canvas, c);
+  plate(canvas, c);
   final tooth = Path()
     ..moveTo(50, 32)
     ..cubicTo(36, 20, 18, 28, 21, 48)
@@ -54,7 +54,7 @@ void toothPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
   }
   canvas.drawArc(Rect.fromCenter(center: const Offset(50, 63), width: 9, height: 7), 0.2, math.pi - 0.4, false, strokeP(c.ink, 2));
   final go = 9 * wave(t, 4);
-  _placed(canvas, Offset(47 + go, 38), -0.32, () {
+  placed(canvas, Offset(47 + go, 38), -0.32, () {
     final handle = RRect.fromRectAndRadius(const Rect.fromLTRB(-14, -9, 50, -2.5), const Radius.circular(3.2));
     canvas.drawRRect(handle, fillP(c.accent));
     canvas.drawRRect(handle, strokeP(c.ink, 1.8));
@@ -72,9 +72,9 @@ void toothPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
 
 /// The bed, made: the cover is pulled smooth.
 void bedPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
+  (canvas, c) = onLight(canvas, c);
   final pull = math.max(ease(pingPong(t)), done);
-  _plate(canvas, c);
+  plate(canvas, c);
   final board = RRect.fromRectAndRadius(const Rect.fromLTRB(12, 26, 24, 88), const Radius.circular(5));
   canvas.drawRRect(board, fillP(_wood));
   canvas.drawRRect(board, strokeP(c.ink, 2.2));
@@ -108,12 +108,12 @@ void bedPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
 
 /// An early night: the moon in its cap, breathing.
 void earlyNightPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
+  (canvas, c) = onLight(canvas, c);
   canvas.drawCircle(const Offset(50, 52), 45, fillP(const Color(0xFF3F4E7C)));
   for (final (i, at) in const [Offset(24, 30), Offset(78, 38), Offset(74, 76), Offset(28, 80)].indexed) {
     canvas.drawCircle(at, 1.5 + 0.9 * wave(t, 2, i / 4).abs(), fillP(const Color(0xFFFFF0B8)));
   }
-  _placed(canvas, const Offset(48, 56), -0.12 + 0.07 * wave(t, 1), () {
+  placed(canvas, const Offset(48, 56), -0.12 + 0.07 * wave(t, 1), () {
     final moon = Path()
       ..addArc(const Rect.fromLTRB(-25, -25, 25, 25), -math.pi * 0.36, -math.pi * 1.28)
       ..quadraticBezierTo(-10, 0, 7.8, -23.4)
@@ -149,10 +149,10 @@ void earlyNightPainter(Canvas canvas, Size s, double t, double done, IlloColors 
 
 /// A walk: a shoe stepping, and the way passing under it.
 void walkPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
-  _plate(canvas, c);
+  (canvas, c) = onLight(canvas, c);
+  plate(canvas, c);
   final step = (t * 2) % 1, up = _during(step, 0, 0.6);
-  _placed(canvas, Offset(50, 60 - 11 * up), -0.26 * up, () {
+  placed(canvas, Offset(50, 60 - 11 * up), -0.26 * up, () {
     final shoe = Path()
       ..moveTo(-30, -20)
       ..quadraticBezierTo(-20, -14, -8, -22)
@@ -183,8 +183,8 @@ IlloPainterFn stretchPainter({required bool her}) =>
 
 /// Food that's good for you: an apple with a leaf, and a bite gone.
 void applePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
-  _plate(canvas, c);
+  (canvas, c) = onLight(canvas, c);
+  plate(canvas, c);
   final squeeze = 0.03 * wave(t, 2);
   canvas.save();
   canvas.translate(50, 88);
@@ -218,7 +218,7 @@ void applePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
 
 /// The medicine on time: a capsule, and a clock's hand going round to it.
 void capsulePainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
+  (canvas, c) = onLight(canvas, c);
   canvas.drawCircle(const Offset(50, 52), 41, fillP(Colors.white));
   canvas.drawCircle(const Offset(50, 52), 41, strokeP(c.ink, 2.6));
   for (var i = 0; i < 12; i++) {
@@ -227,7 +227,7 @@ void capsulePainter(Canvas canvas, Size s, double t, double done, IlloColors c) 
   }
   canvas.drawArc(const Rect.fromLTRB(16, 18, 84, 86), -math.pi / 2, 2 * math.pi * math.max(ease(t), done), false,
       strokeP(c.accent.withValues(alpha: 0.35), 5));
-  _placed(canvas, Offset(50, 52 + 1.5 * wave(t, 2)), -0.6 + 0.16 * wave(t, 2), () {
+  placed(canvas, Offset(50, 52 + 1.5 * wave(t, 2)), -0.6 + 0.16 * wave(t, 2), () {
     final body = RRect.fromRectAndRadius(const Rect.fromLTRB(-24, -10, 24, 10), const Radius.circular(10));
     canvas.save();
     canvas.clipPath(Path()..addRRect(body));
@@ -243,10 +243,10 @@ void capsulePainter(Canvas canvas, Size s, double t, double done, IlloColors c) 
 
 /// Away from the phone: it's put to bed in a drawer, and dims.
 void phoneAwayPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
+  (canvas, c) = onLight(canvas, c);
   final down = math.max(ease(pingPong(t)), done);
-  _plate(canvas, c);
-  _placed(canvas, Offset(50, 40 + 20 * down), 0.05 * wave(t, 2) * (1 - down), () {
+  plate(canvas, c);
+  placed(canvas, Offset(50, 40 + 20 * down), 0.05 * wave(t, 2) * (1 - down), () {
     final body = RRect.fromRectAndRadius(const Rect.fromLTRB(-15, -30, 15, 28), const Radius.circular(5));
     canvas.drawRRect(body, fillP(const Color(0xFF3D4654)));
     canvas.drawRRect(body, strokeP(c.ink, 2.2));
@@ -268,8 +268,8 @@ void phoneAwayPainter(Canvas canvas, Size s, double t, double done, IlloColors c
 
 /// Giving: a coin drops into the box, and a heart comes out of it.
 void givingPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
-  _plate(canvas, c);
+  (canvas, c) = onLight(canvas, c);
+  plate(canvas, c);
   final fall = (t / 0.42).clamp(0.0, 1.0), out = ((t - 0.46) / 0.5).clamp(0.0, 1.0);
   if (fall < 1) {
     final at = Offset(50, 14 + 40 * fall * fall);
@@ -291,9 +291,9 @@ void givingPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
 
 /// A plant that's looked after: watered, it stands up and flowers.
 void plantPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
+  (canvas, c) = onLight(canvas, c);
   final well = math.max(ease(pingPong(t)), done);
-  _plate(canvas, c);
+  plate(canvas, c);
   for (var i = 0; i < 4; i++) {
     final k = (t * 3 + i / 4) % 1;
     canvas.drawLine(Offset(30 + i * 13.0, 12 + 44 * k), Offset(29 + i * 13.0, 17 + 44 * k), strokeP(_sky.withValues(alpha: math.sin(k * math.pi) * (1 - done)), 2.6));
@@ -323,8 +323,8 @@ void plantPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
 
 /// Caring for the skin: a jar of cream, a swirl, and a small shine.
 void creamPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
-  _plate(canvas, c);
+  (canvas, c) = onLight(canvas, c);
+  plate(canvas, c);
   final swirl = Path()
     ..moveTo(26, 52)
     ..quadraticBezierTo(24, 40, 40, 39)
@@ -354,8 +354,8 @@ void creamPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
 
 /// A day without smoking: two lungs breathing, green again.
 void breathPainter(Canvas canvas, Size s, double t, double done, IlloColors c) {
-  (canvas, c) = _onLight(canvas, c);
-  _plate(canvas, c);
+  (canvas, c) = onLight(canvas, c);
+  plate(canvas, c);
   final air = 0.5 - 0.5 * math.cos(t * 2 * math.pi * 2);
   canvas.drawPath(
       Path()

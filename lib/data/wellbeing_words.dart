@@ -11,9 +11,9 @@ abstract final class WellWords {
 
   static const askTitle = Say('محتاج إذن واحد', 'One permission is needed', 'محتاجة إذن واحد');
   static const ask = Say(
-      'هتفتح صفحة في إعدادات الموبايل. اختار كُرّاستي وشغّل السماح.\n\nأنا باخد منها مواعيد فتح الموبايل وقفله بس، مش بشوف فاتح إيه. والمواعيد دي بتفضل على موبايلك.',
-      "A page of your phone's settings will open. Choose Korrasti and allow it.\n\nI only take when the phone was opened and closed, not what you opened. It stays on your phone.",
-      'هتفتح صفحة في إعدادات الموبايل. اختاري كُرّاستي وشغّلي السماح.\n\nأنا باخد منها مواعيد فتح الموبايل وقفله بس، مش بشوف فاتحة إيه. والمواعيد دي بتفضل على موبايلك.');
+      'هتفتح صفحة في إعدادات الموبايل. اختار «ونس» وشغّل السماح.\n\nأنا باخد منها مواعيد فتح الموبايل وقفله بس، مش بشوف فاتح إيه. والمواعيد دي بتفضل على موبايلك.',
+      "A page of your phone's settings will open. Choose ونس and allow it.\n\nI only take when the phone was opened and closed, not what you opened. It stays on your phone.",
+      'هتفتح صفحة في إعدادات الموبايل. اختاري «ونس» وشغّلي السماح.\n\nأنا باخد منها مواعيد فتح الموبايل وقفله بس، مش بشوف فاتحة إيه. والمواعيد دي بتفضل على موبايلك.');
   static const askGo = Say('افتح الصفحة', 'Open the page', 'افتحي الصفحة');
 
   static const noAccess = Say('الإذن لسه مقفول، فمش هعرف وقت الموبايل ولا أحسب نومك لوحدي. تقدر تكتب نومك بإيدك.',
@@ -52,6 +52,8 @@ abstract final class WellWords {
   static const bedAt = Say('عايز أنام الساعة', 'I want to sleep at', 'عايزة أنام الساعة');
   static const breaksOn = Say('تسيب الموبايل شوية', 'Breaks from the phone', 'تسيبي الموبايل شوية');
   static const breaksOnSub = Say('لو قعدت عليه من غير ما تسيبه', "If you've been on it without a break", 'لو قعدتي عليه من غير ما تسيبيه');
+  static const breaksGuide = Say('المرشد اللي فوق التطبيقات هو اللي هيقولك، في المعاد اللي اخترته في إعداداته.',
+      'The coach over other apps will tell you, at the time you chose in its settings.', 'المرشدة اللي فوق التطبيقات هي اللي هتقولك، في المعاد اللي اخترتيه في إعداداتها.');
   static const minutes = Say('{m} دقيقة', '{m} min');
   static const moveOn = Say('تتحرك شوية', 'Moving a little', 'تتحركي شوية');
   static const moveOnSub = Say('مرة في اليوم، لو ما سجّلتش حركة', "Once a day, if you haven't logged any", 'مرة في اليوم، لو ما سجّلتيش حركة');

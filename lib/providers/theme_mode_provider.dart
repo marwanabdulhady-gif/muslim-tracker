@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../logic/day_light.dart';
 import '../theme/app_palette.dart';
+import 'rukhsah_provider.dart';
 
 /// The paper the user writes on. [day] follows the hours: the light on the
 /// paper changes from Fajr to Maghrib, and it's night paper after Isha.
@@ -34,5 +35,7 @@ final themeModeProvider = Provider<ThemeMode>((ref) => switch (ref.watch(paperLo
 final paperTintProvider = Provider<PaperTint?>((ref) {
   if (ref.watch(paperLookProvider) != PaperLook.day) return null;
   final (color, amount) = ref.watch(dayLightProvider.select((l) => (l.tint, l.tintAmount)));
+  // a day of rest warms the paper a little
+  if (ref.watch(restingProvider)) return PaperTint(Color.lerp(color, const Color(0xFFF9DDDA), 0.45)!, amount);
   return PaperTint(color, amount);
 });

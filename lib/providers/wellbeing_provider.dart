@@ -174,6 +174,9 @@ final wellbeingProvider = StateNotifierProvider<WellbeingNotifier, WellbeingStat
 /// Whether this phone can tell when it was in use.
 final wellbeingSupportedProvider = FutureProvider<bool>((ref) => Wellbeing.supported());
 
+/// Whether the coach over other apps already speaks of long phone use.
+final guideSpeaksProvider = FutureProvider.autoDispose<bool>((ref) => Wellbeing.guideSpeaks());
+
 /// What the coach has to say about it now.
 final wellTopicProvider = Provider<WellTopic>((ref) {
   final now = ref.watch(timeProvider);

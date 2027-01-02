@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_leader/screens/room_home.dart' show roomPageProvider;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:muslim_leader/data/cities.dart';
@@ -191,15 +192,23 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('the coach stays in its circle on every tab and speaks up when the next step changes', (tester) async {
+    testWidgets('the coach is at hand on every tab and speaks up when the next step changes', (tester) async {
       final c = await open(tester, const HomeShell());
-      expect(find.byType(CoachOrb), findsOneWidget);
-      // on Today the note itself is in view
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500)); // the cover turns
+      }
+      // it opens on the room; the day's page has the coach at hand
+      c.read(roomPageProvider.notifier).state = 'book';
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      // on Today the coach says it in its room
       c.read(steps.notifier).state = [relative];
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CoachBubble), findsNothing);
 
-      await tester.tap(find.text('Insights'));
+      expect(find.bySemanticsLabel('Coach'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('My stats'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CoachOrb), findsOneWidget);
       c.read(steps.notifier).state = [water];

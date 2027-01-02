@@ -29,16 +29,14 @@ class _IslamicPatternState extends State<IslamicPattern> with FlipbookState {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return IgnorePointer(
       child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: page,
-          builder: (context, _) => CustomPaint(
-            painter: _StarPainter(
-              color: widget.color.withValues(alpha: widget.opacity),
-              tile: widget.tile,
-              shift: reduceMotion || !widget.animate ? 0 : page.value % _pages / _pages,
-            ),
-            size: Size.infinite,
+        child: FlipPaint(
+          page: page,
+          painter: () => _StarPainter(
+            color: widget.color.withValues(alpha: widget.opacity),
+            tile: widget.tile,
+            shift: reduceMotion || !widget.animate ? 0 : page.value % _pages / _pages,
           ),
+          size: Size.infinite,
         ),
       ),
     );

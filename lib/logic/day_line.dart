@@ -38,25 +38,30 @@ DayLine layDay({
   required Set<String> habits,
   List<Moment> moments = const [],
   List<Meeting> meetings = const [],
+  bool Function(DateTime t)? resting,
 }) {
   final today = DateTime(now.year, now.month, now.day) == schedule.day;
   final gone = !today && schedule.day.isBefore(now);
   final current = today ? schedule.currentFard(now) : null;
-  final prayer = current != null && entry.prayerStatus[current]?.fard != true ? current : null;
+  // Nothing is asked for, or shown as left, in days of rest from prayer.
+  bool rests(DateTime t) => resting?.call(t) ?? false;
+  bool excused(String k) => entry.prayerStatus[k]?.fard != true && rests(schedule.windowOf(k)!.$2.subtract(const Duration(minutes: 1)));
+  final prayer = current != null && entry.prayerStatus[current]?.fard != true && !rests(now) ? current : null;
 
   final morning = entry.azkar['morning'] == true, evening = entry.azkar['evening'] == true;
   final sleep = entry.azkar['sleep'] == true;
   final task = entry.mainTask.trim().isNotEmpty && habits.contains('tasks');
   final stops = [
     for (final k in fardPrayers)
-      if (k != prayer) DayStop(StopKind.prayer, k, at: schedule.timeOf(k), done: entry.prayerStatus[k]?.fard == true),
+      if (k != prayer && !excused(k)) DayStop(StopKind.prayer, k, at: schedule.timeOf(k), done: entry.prayerStatus[k]?.fard == true),
     if (habits.contains('quran')) ...[
       if (morning || now.isBefore(schedule.dhuhr))
         DayStop(StopKind.azkar, 'morning', at: schedule.fajr.add(const Duration(minutes: 30)), done: morning),
       if (evening || now.isBefore(schedule.nextFajr))
         DayStop(StopKind.azkar, 'evening', at: schedule.asr.add(const Duration(minutes: 30)), done: evening),
       if (sleep || now.isBefore(schedule.nextFajr)) DayStop(StopKind.azkar, 'sleep', at: schedule.bedtime, done: sleep),
-      DayStop(StopKind.quran, 'quran', at: schedule.maghrib.add(const Duration(minutes: 30)), done: entry.quranRead),
+      if (entry.quranRead || !rests(schedule.maghrib.add(const Duration(minutes: 30))))
+        DayStop(StopKind.quran, 'quran', at: schedule.maghrib.add(const Duration(minutes: 30)), done: entry.quranRead),
     ],
     for (final m in meetings)
       if (DateTime(m.at.year, m.at.month, m.at.day) == schedule.day) DayStop(StopKind.meeting, m.id, at: m.at, done: !m.at.isAfter(now), meeting: m),

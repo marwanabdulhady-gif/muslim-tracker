@@ -3,8 +3,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/data/cities.dart';
+import 'package:muslim_leader/logic/ambience.dart';
+import 'package:muslim_leader/logic/day_light.dart';
 import 'package:muslim_leader/logic/day_score.dart';
 import 'package:muslim_leader/logic/period_summary.dart';
+import 'package:muslim_leader/logic/prayer_schedule.dart';
+import 'package:muslim_leader/logic/room_look.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/services/journal_pdf.dart';
@@ -69,7 +74,7 @@ void main() {
     expect(s.fitnessMinutes, 60);
     expect(s.tasksSet, 2);
     expect(s.tasksDone, 1);
-    expect(s.fullPrayerStreak, 1);
+    expect(s.fullPrayerDays, 2);
     expect(s.reflections.single.value, 'good day');
     expect(s.bestDay, isNotNull);
     final prayers = habitRows(UserRole.adultMale).firstWhere((r) => r.key == 'prayers');
@@ -101,6 +106,8 @@ void main() {
         for (final period in Period.values) {
           for (final blank in [false, true]) {
             testWidgets('${role.name} $lang ${period.name} ${blank ? 'blank' : 'filled'} fits the sheet', (tester) async {
+              final sun = PrayerSchedule.of(cityById(null), anchor);
+              final room = role == UserRole.child ? null : Ambience(light: DayLight.at(sun, sun.dhuhr), look: RoomLook.values[period.index]);
               tester.view.physicalSize = printPageSize * 2;
               tester.view.devicePixelRatio = 2;
               addTearDown(tester.view.reset);
@@ -110,6 +117,7 @@ void main() {
                 role: role,
                 history: role == UserRole.adultMale ? history : const [],
                 heart: heart,
+                room: room,
               );
               final data = PrintData(
                 l10n: ctx.l10n,
@@ -119,6 +127,7 @@ void main() {
                 heart: heart,
                 anchor: anchor,
                 blank: blank,
+                room: ctx.room,
               );
               for (final page in printPages(period, data)) {
                 await tester.pumpWidget(MediaQuery(

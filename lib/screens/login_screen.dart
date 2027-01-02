@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
+import '../widgets/auth/google_way_in.dart';
 import '../widgets/journal/cover.dart';
 import 'signup_screen.dart';
 import '../widgets/journal/doodle_icons.dart';
@@ -95,6 +96,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 24),
             InkButton(label: l10n.get('signIn'), loading: _isLoading, onPressed: _login),
+            GoogleWayIn(enabled: !_isLoading),
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.center,

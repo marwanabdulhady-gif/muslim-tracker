@@ -3,6 +3,7 @@ import '../logic/seasonal_resolver.dart';
 import '../models/user_role.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
+import '../widgets/ui/crayon.dart';
 import '../widgets/ui/page_curl.dart';
 import 'seasonal_palettes.dart';
 
@@ -62,7 +63,7 @@ class AppThemes {
     ruled: Color(0xFFCADAE6),
     margin: Color(0xFFE59A9A),
     ink: Color(0xFF22324A),
-    muted: Color(0xFF7D8696),
+    muted: Color(0xFF5F6878), // 5:1 on the paper, so grey writing still reads
     pen: Color(0xFF1E6B57),
     highlighter: Color(0x66FFE066),
     card: Color(0xFFFFFDF7),
@@ -100,7 +101,7 @@ class AppThemes {
     ruled: Color(0xFFE6CFD6),
     margin: Color(0xFFE59AAE),
     ink: Color(0xFF3B2233),
-    muted: Color(0xFF8E7884),
+    muted: Color(0xFF72606A),
     pen: Color(0xFF9E3F68),
     highlighter: Color(0x66FFB3CF),
     card: Color(0xFFFFFBF8),
@@ -138,7 +139,7 @@ class AppThemes {
     ruled: Color(0xFFBFDDF2),
     margin: Color(0xFFFF9C9C),
     ink: Color(0xFF263159),
-    muted: Color(0xFF7A82A3),
+    muted: Color(0xFF5E6686),
     pen: Color(0xFF2BA84A),
     highlighter: Color(0x77FFE45C),
     card: Color(0xFFFFFFFF),
@@ -273,7 +274,7 @@ class AppThemes {
           // Grandmother test: every filled button ≥48dp tall.
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+          shape: const HandCut(),
           textStyle: textTheme.titleMedium,
         ),
       ),
@@ -283,6 +284,7 @@ class AppThemes {
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           side: BorderSide(color: p.border),
+          shape: const HandCut(),
           textStyle: textTheme.titleSmall,
         ),
       ),

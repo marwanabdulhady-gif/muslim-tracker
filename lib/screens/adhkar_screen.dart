@@ -6,8 +6,11 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../widgets/illustrations/figures.dart';
 import '../data/adhkar.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
+import '../data/quran/quran_text.dart' show openTanween;
 import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
+import '../providers/companion_provider.dart';
+import '../logic/room_map.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -16,7 +19,10 @@ import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
+import '../widgets/journal/cover.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/revelation/mint_note.dart';
+import '../widgets/revelation/room_round.dart';
 import '../widgets/sky/sky_strip.dart';
 import '../widgets/ui/motion.dart';
 
@@ -74,7 +80,6 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     Hive.box('settings').put(_key, {'for': '$_day $_part', ..._said});
     if (_isDone(d)) {
       HapticFeedback.mediumImpact();
-      PaperSounds.play(PaperSound.check);
       if (_list.every(_isDone)) _record();
       final page = _page;
       Future.delayed(const Duration(milliseconds: 650), () {
@@ -82,7 +87,6 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
       });
     } else {
       HapticFeedback.selectionClick();
-      PaperSounds.play(PaperSound.write);
     }
   }
 
@@ -90,7 +94,6 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     // A page skipped on the way comes back before the end.
     final open = _list.indexWhere((d) => !_isDone(d), _page + 1);
     final to = open >= 0 ? open : (_firstOpen >= 0 && _page == _list.length - 1 ? _firstOpen : (_firstOpen < 0 ? _list.length : _page + 1));
-    PaperSounds.play(PaperSound.page);
     _pages.animateToPage(to, duration: const Duration(milliseconds: 480), curve: Curves.easeInOutCubic);
   }
 
@@ -102,12 +105,52 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
     if (ref.read(dailyEntryProvider).azkar[_part] != true) ref.read(dailyEntryProvider.notifier).updateAzkar(_part, true);
   }
 
+  /// Before sleep it is quieter: one dhikr on its note, and one button.
+  Widget _sleep(BuildContext context, AppLocalizations l10n, AppPalette p) {
+    final open = _page < _list.length ? _list[_page] : null, left = open == null ? 0 : open.times - _count(open);
+    return QuietPlace(
+      child: Scaffold(
+        backgroundColor: p.paper,
+        body: PaperBackground(
+          child: SafeArea(
+            child: Column(children: [
+              Row(children: [
+                const BackButton(),
+                Expanded(child: Text(l10n.get('sleepAzkar'), textAlign: TextAlign.center, style: bigTitle(context, size: 24))),
+                const SizedBox(width: 48),
+              ]),
+              Expanded(
+                child: PageView.builder(
+                  controller: _pages,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemCount: _list.length + (_list.every(_isDone) ? 1 : 0),
+                  itemBuilder: (context, i) => i == _list.length ? _Finished(widget.time) : _SleepPage(dhikr: _list[i], said: _count(_list[i]), onTap: _tap),
+                ),
+              ),
+              if (open != null) ...[
+                Text(
+                  [l10n.fmt('slOf', {'n': _page + 1, 'm': _list.length}), if (open.times > 1 && left > 0) l10n.fmt('slLeft', {'n': left})].join(' · '),
+                  style: context.text.titleMedium?.copyWith(color: p.muted),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 22),
+                  child: InkButton(label: '${left == 0 ? '✓ ' : ''}${l10n.get('calmSaid')}', onPressed: _tap),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final done = _list.where(_isDone).length;
-    return Scaffold(
+    if (widget.time == AdhkarTime.sleep) return _sleep(context, l10n, p);
+    return QuietPlace(child: Scaffold(
       backgroundColor: p.paper,
       body: PaperBackground(
         margin: false,
@@ -146,6 +189,46 @@ class _AdhkarScreenState extends ConsumerState<AdhkarScreen> {
           ],
         ),
       ),
+    ));
+  }
+}
+
+/// A sleep dhikr: the guide in the room at this hour, and the words on a note.
+class _SleepPage extends ConsumerWidget {
+  final Dhikr dhikr;
+  final int said;
+  final VoidCallback onTap;
+  const _SleepPage({required this.dhikr, required this.said, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context), lang = ref.watch(localeProvider).languageCode, high = MediaQuery.sizeOf(context).height;
+    final length = dhikr.text.length, long = length > 220;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(28, 8, 28, 12),
+          child: Column(children: [
+            RoomRound(RoomNook.seat, dhikr.quran ? CoachMood.care : CoachMood.dua, size: (high * (long ? 0.17 : 0.25)).clamp(104.0, 216.0)),
+            const SizedBox(height: 16),
+            MintNote(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(l10n.get('rsSeek', her: ref.watch(speaksToHerProvider)), textAlign: TextAlign.center, style: noteHand(context, size: 17)),
+                Text(
+                  dhikr.quran ? openTanween(dhikr.text) : dhikr.text,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(color: noteInk, fontFamily: dhikr.quran ? 'Amiri Quran' : 'Amiri', fontSize: long ? 20 : (length > 110 ? 23 : 26), height: dhikr.quran ? 2.0 : 1.85),
+                ),
+                const SizedBox(height: 2),
+                Text(dhikr.source(lang), textAlign: TextAlign.center, style: noteHand(context)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -179,7 +262,7 @@ class _DhikrPage extends ConsumerWidget {
                   child: Column(
                     children: [
                       Text(
-                        dhikr.text,
+                        dhikr.quran ? openTanween(dhikr.text) : dhikr.text,
                         textAlign: TextAlign.center,
                         textDirection: TextDirection.rtl,
                         style: base.copyWith(fontFamily: dhikr.quran ? 'Amiri Quran' : 'Amiri'),

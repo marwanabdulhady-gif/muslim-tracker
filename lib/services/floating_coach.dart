@@ -70,9 +70,9 @@ class FloatingCoach {
   static Future<String?> opens() => _ask<String>('opens');
 
   /// What to ask in the coming days; null stops the asking.
-  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, List<String> rest = const []}) async {
+  static Future<void> plan(List<Map<String, Object>>? asks, {bool notices = false, bool gentle = false, bool wordless = false, List<String> rest = const []}) async {
     if (asks == null) _drawing = null;
-    await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle, if (rest.isNotEmpty) 'rest': jsonEncode(rest)});
+    await _ask<void>('plan', asks == null ? null : {'asks': jsonEncode(asks), 'notices': notices, 'gentle': gentle, 'wordless': wordless, if (rest.isNotEmpty) 'rest': jsonEncode(rest)});
   }
 
   static String? _drawing;

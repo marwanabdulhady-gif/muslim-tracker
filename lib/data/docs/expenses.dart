@@ -206,7 +206,16 @@ class ExpensesNotifier extends SyncedDocNotifier<ExpensesDoc> {
 
   void update(Expense e) => save(state.copyWith(items: [for (final x in state.items) x.id == e.id ? e : x]));
 
-  void remove(String id) => save(state.copyWith(items: state.items.where((e) => e.id != id).toList()));
+  /// What comes back undoes it.
+  void Function() remove(String id) {
+    final at = state.items.indexWhere((e) => e.id == id);
+    if (at < 0) return () {};
+    final gone = state.items[at];
+    save(state.copyWith(items: state.items.where((e) => e.id != id).toList()));
+    return () {
+      if (mounted && state.items.every((e) => e.id != id)) save(state.copyWith(items: putAt(state.items, at, gone)));
+    };
+  }
 
   void setCurrency(String c) => save(state.copyWith(currency: c));
 

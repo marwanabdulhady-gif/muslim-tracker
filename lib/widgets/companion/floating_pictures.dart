@@ -5,28 +5,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import 'floating_paper.dart';
+import 'floating_things.dart';
 import '../../data/cities.dart';
 import '../../data/docs/moments.dart';
 import '../../data/docs/synced_doc.dart' show dayKey;
 import '../../l10n/app_localizations.dart';
+import '../../logic/day_score.dart' show fardPrayers;
 import '../../logic/day_story.dart';
+import '../../logic/sport_day.dart';
+import '../../logic/floating_talk.dart';
 import '../../logic/period_summary.dart' show westernDigits;
 import '../../logic/prayer_schedule.dart';
+import '../../logic/light_day.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart' show restPlantProvider;
+import '../../providers/next_step_provider.dart' show lightOfferProvider;
 import '../../providers/preferences_provider.dart';
+import '../../providers/rukhsah_provider.dart';
+import '../../providers/seasonal_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../services/offscreen.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_themes.dart';
 import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
-import '../journal/paper.dart';
-import '../journal/sketch.dart';
 import 'companion_card.dart' show momentText;
 import 'floating_acts.dart';
+import 'floating_arc.dart' show floatingDoors;
+import 'floating_life.dart';
+import '../../services/paper_sounds.dart' show PaperSounds;
 
 /// Draws what the floating coach shows (itself standing still, today's page and the two
 /// buttons) and hands it to the phone. Does nothing while it is off.
@@ -60,7 +71,20 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final page = FloatingPage(title: _title(l10n, story.isEmpty, name), date: date, lines: story);
   final blank = FloatingPage(title: _title(l10n, true, name), date: '', lines: const []);
   final habits = ref.read(habitsProvider);
-  final key = [if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final her = role == UserRole.adultFemale;
+  final dry = jsonEncode(ref.read(restingProvider) ? const <int>[] : fastingHours(ref.read(cityProvider), today, offsetDays: ref.read(hijriOffsetProvider)));
+  final prayers = ref.read(restingProvider) ? '[]' : jsonEncode(comingPrayers(ref.read(cityProvider), today, l10n));
+  final entry = ref.read(dailyEntryProvider);
+  final done = [for (final k in fardPrayers) if (entry.prayerStatus[k]?.fard == true) k].join(',');
+  final light = ref.read(lightOfferProvider) || ref.read(lightDaysProvider).contains(dayKey(today)) ? '1' : '';
+  final move = habits.contains(Habit.fitness) ? ref.read(floatingMoveProvider) : null;
+  final sport = move == null ? '' : jsonEncode({'from': move.from.millisecondsSinceEpoch, 'until': move.until.millisecondsSinceEpoch, 'line': move.line.named(name).of(lang, her: her)});
+  final life = FloatingLifePrefs.load(), leaves = ref.read(restPlantProvider).leaves;
+  // Something the user wrote for yesterday and didn't tick. Only that there is one goes out of the app, never what.
+  final before = ref.read(dailyEntryProvider.notifier).pageOf(DateTime(today.year, today.month, today.day - 1));
+  final step = before != null && before.mainTask.trim().isNotEmpty && !before.mainTaskCompleted ? dayKey(today) : '';
+  String gendered(String key) => quietWord(l10n, key, her: role == UserRole.adultFemale);
+  final key = [life.lives.name, life.after, leaves, step, dry, prayers, done, light, sport, if (ref.read(restingProvider)) 'rest', if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, PaperSounds.enabled, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
@@ -68,8 +92,8 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
       'orb': await drawStill(her: role == UserRole.adultFemale, look: look, ratio: ratio),
       'day': await draw(page, const Size(FloatingPage.width, 4000)),
       'new_day': await draw(blank, const Size(FloatingPage.width, 4000)),
-      'open': await draw(FloatingButtonLabel(l10n.get('floatOpen'), filled: true), const Size(200, 48)),
-      'hide': await draw(FloatingButtonLabel(l10n.get('floatHide')), const Size(200, 48)),
+      'open': await draw(FloatingSlip(l10n.get('floatOpen'), color: floatingTint('prayer')), FloatingSlip.most),
+      'hide': await draw(FloatingSlip(l10n.get('floatHide')), FloatingSlip.most),
       'words': {
         'date': dayKey(today),
         'dayWords': page.words,
@@ -81,21 +105,79 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'noteTitle': l10n.get('floatNote'),
         'hidden': l10n.get('floatHidden'),
         'cups': '${ref.read(dailyEntryProvider).waterIntake}',
+        // whose voice hums while the coach sits idle; nothing when sounds are off
+        'hum': PaperSounds.enabled ? (role == UserRole.adultFemale ? 'woman' : 'man') : '',
         'quick': [if (habits.contains(Habit.water)) 'water', 'azkar', 'talk'].join(','),
         'quick_water': l10n.get('quickWater'),
         'quick_azkar': l10n.get('quickAzkar'),
         'quick_talk': l10n.get('quickTalk'),
-        'dry': jsonEncode(fastingHours(ref.read(cityProvider), today)),
+        'more': l10n.get('floatDay'),
+        for (final MapEntry(key: name, value: say) in momentLines.entries) name: say.named(ref.read(companionPrefsProvider).name).of(lang, her: her),
+        'done': done,
+        'light': light,
+        'move': sport,
+        'resting': ref.read(restingProvider) ? '1' : '',
+        'sunrise': l10n.get('sunrise'),
+        'leave_me': l10n.get('floatQuiet', her: her),
+        'next': l10n.get('stepNext'),
+        'better': l10n.get('stepDone'),
+        'go_tasbih': l10n.get('tasbihGo'),
+        'go_move': l10n.get('moveGo'),
+        'go_night': l10n.get('nightGo'),
+        'margin': l10n.get('lateMargin', her: her),
+        'bed': l10n.get('floatSleep'),
+        for (final door in floatingDoors.keys) 'door_$door': l10n.get('rsDoor_$door', her: her),
+        'arc_quiet': l10n.get('floatQuiet', her: her),
+        'good_night': l10n.get('floatGoodNight', her: her),
+        ...lifeWords(l10n, her: her),
+        'liveliness': life.lives.name,
+        'asksAfter': '${life.after}',
+        'leaves': '$leaves',
+        'stepFor': step,
+        'quick_calm': l10n.get('quickCalm', her: her),
+        'quick_tasbih': l10n.get('quickTasbih'),
+        'now_water': l10n.get('nowWater'),
+        'now_azkar': l10n.get('nowAzkar'),
+        'now_talk': l10n.get('nowTalk'),
+        'dry': dry,
+        'prayers': prayers,
+        'comingUp': l10n.get('comingUp'),
+        'locale': lang == 'ar' ? 'ar-EG-u-nu-latn' : lang,
+        'undo': l10n.get('floatUndo'),
+        for (final MapEntry(key: name, value: word) in quietWords.entries) name: gendered(word),
       },
     };
   });
 }
 
+/// What the coach says when it is held down, by the names the phone knows them by.
+const quietWords = {
+  'quiet': 'quietAsk',
+  'quiet_hour': 'quietHour',
+  'quiet_day': 'quietDay',
+  'quiet_prayer': 'quietPrayer',
+  'quiet_ok': 'quietOk',
+  'quiet_still': 'quietStill',
+  'quiet_end': 'quietEnd',
+};
+
+String quietWord(AppLocalizations l10n, String key, {required bool her}) =>
+    her && l10n.locale.languageCode == 'ar' && const {'quietOk', 'quietStill', 'quietEnd'}.contains(key) ? l10n.get('${key}_her') : l10n.get(key);
+
+/// The prayers of the next two weeks: when, which, and its name.
+List<List<Object>> comingPrayers(City city, DateTime now, AppLocalizations l10n) => [
+      for (var i = 0; i < 14; i++)
+        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s)
+          for (final (key, at) in [('fajr', s.fajr), ('dhuhr', s.dhuhr), ('asr', s.asr), ('maghrib', s.maghrib), ('isha', s.isha)])
+            [at.millisecondsSinceEpoch, key, l10n.get(key)],
+    ];
+
 /// Ramadan's days in the coming weeks, from Fajr to Maghrib: the coach neither
 /// drinks nor offers a drink then.
-List<List<int>> fastingHours(City city, DateTime now) => [
+List<List<int>> fastingHours(City city, DateTime now, {int offsetDays = 0}) => [
       for (var i = 0; i < 40; i++)
-        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s when SeasonalResolver.resolve(now: s.dhuhr).phase.hijriMonth == 9)
+        if (PrayerSchedule.of(city, DateTime(now.year, now.month, now.day + i)) case final s
+            when SeasonalResolver.isFastingTime(s.dhuhr, fajr: s.fajr, maghrib: s.maghrib, offsetDays: offsetDays))
           [s.fajr.millisecondsSinceEpoch, s.maghrib.millisecondsSinceEpoch],
     ];
 
@@ -119,7 +201,7 @@ Widget _themed(Widget child, UserRole role, String lang) => Theme(
 
 /// The page that opens from the button: what was done today.
 class FloatingPage extends StatelessWidget {
-  static const width = 330.0;
+  static const width = 306.0; // inside the sheet the phone draws
   final String title, date;
   final List<({String emoji, String text})> lines;
   const FloatingPage({super.key, required this.title, required this.date, required this.lines});
@@ -132,65 +214,26 @@ class FloatingPage extends StatelessWidget {
     final p = context.palette;
     return SizedBox(
       width: width,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: PaperBackground(
-          margin: false,
-          spacing: 34,
-          child: SketchBorder(
-            color: p.border,
-            width: 1.6,
-            seed: 52,
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // The coach stands on the page itself (see FloatingCoach.kt).
-                Text(title, textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.pen, height: 1.3)),
-                if (date.isNotEmpty) Text(date, textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
-                if (lines.isNotEmpty) const SizedBox(height: 10),
-                for (final l in lines)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      EmojiGlyph(l.emoji, size: 24, color: p.ink),
-                      const SizedBox(width: 10),
-                      Expanded(child: InkText(l.text, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.35))),
-                    ]),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The face of a button under the page. The phone makes it work.
-class FloatingButtonLabel extends StatelessWidget {
-  final String label;
-  final bool filled;
-  const FloatingButtonLabel(this.label, {super.key, this.filled = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return SizedBox(
-      height: 48,
       child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: SketchBorder(
-          color: filled ? p.pen : p.border,
-          width: 1.8,
-          seed: label.length + 60,
-          fill: filled ? p.pen : p.card,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Center(
-            widthFactor: 1,
-            child: Text(label, maxLines: 1, style: context.text.titleSmall?.copyWith(color: filled ? Colors.white : p.ink, fontWeight: FontWeight.w800, height: 1.25)),
-          ),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 6, 4), // clear of the red margin
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The coach stands on the page itself (see FloatingCoach.kt).
+            Text(title, textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.pen, height: 1.3)),
+            if (date.isNotEmpty) Text(date, textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
+            if (lines.isNotEmpty) const SizedBox(height: 10),
+            for (final l in lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  EmojiGlyph(l.emoji, size: 24, color: p.ink),
+                  const SizedBox(width: 10),
+                  Expanded(child: InkText(l.text, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.35))),
+                ]),
+              ),
+          ],
         ),
       ),
     );

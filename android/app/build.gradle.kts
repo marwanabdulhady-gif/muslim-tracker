@@ -1,3 +1,6 @@
+// Base64 by its own name: inside android { } a bare "java" is Gradle's java extension, not the package
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -25,6 +28,13 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Where invite links live: ونس's own invite page (lib/logic/door_link.dart),
+        // or what --dart-define=INVITE_HOST=… says. Given empty, a name that can
+        // never exist, so no web link is claimed.
+        val defines = (project.findProperty("dart-defines") as String?)?.split(",").orEmpty()
+            .map { String(Base64.getDecoder().decode(it)) }
+        val given = defines.firstOrNull { it.startsWith("INVITE_HOST=") }?.substringAfter("=")
+        manifestPlaceholders["inviteHost"] = when { given == null -> "wanas-connect.vercel.app"; given.isBlank() -> "invite.invalid"; else -> given }
         externalNativeBuild {
             cmake {
                 // The phones the offline coach runs on too.
@@ -62,6 +72,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // The coach's voices don't run on 32-bit phones.
+            excludes += "lib/armeabi-v7a/libonnxruntime*.so"
+            // The phone test build leaves out the emulator's half of the libraries.
+            if (project.hasProperty("armOnly")) excludes += "lib/x86_64/**"
         }
     }
 
@@ -92,5 +106,7 @@ flutter {
 }
 
 dependencies {
+    implementation(project(":hear"))
+    implementation(project(":voice"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -28,6 +28,9 @@ class Wellbeing {
   /// The user allowed "usage access".
   static Future<bool> allowed() async => await _ask<bool>('allowed') ?? false;
 
+  /// The coach over other apps already speaks of long phone use, so no note is sent for it.
+  static Future<bool> guideSpeaks() async => await _ask<bool>('guideSpeaks') ?? false;
+
   /// Opens the phone's page where that is allowed.
   static Future<void> askAccess() => _ask<void>('askAccess');
 

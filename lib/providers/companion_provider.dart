@@ -4,16 +4,20 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/moments.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
+import '../logic/light_day.dart';
 import '../logic/coach_look.dart';
 import '../logic/coach_tone.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
 import '../logic/prayer_rest.dart';
 import '../logic/prayer_schedule.dart';
+import '../logic/room_look.dart';
 import '../models/user_role.dart';
 import '../services/floating_coach.dart';
 import 'app_providers.dart';
 import 'preferences_provider.dart';
+import '../logic/dialect_profile.dart';
+import '../logic/prayer_settings.dart';
 
 /// How the coach keeps the user company.
 class CompanionPrefs {
@@ -68,8 +72,10 @@ final toldEarlierProvider = Provider<Told?>((ref) {
 /// Whether [slot]'s mood on [day] was a low one.
 bool wasLow(HeartDoc heart, DateTime day, String slot) => moodScore(heart.moodsOn(dayKey(day))[slot] ?? '') == 1;
 
-/// Whether today, or last night, was hard on the user: the coach is only kind.
+/// Whether today, or last night, was hard on the user, or they asked for a
+/// light day: the coach is only kind.
 final gentleProvider = Provider<bool>((ref) {
+  if (ref.watch(lightLeftProvider) > 0) return true;
   final now = ref.watch(timeProvider);
   final heart = ref.watch(heartProvider);
   return wasLow(heart, now, 'morning') || wasLow(heart, now, 'night') || wasLow(heart, DateTime(now.year, now.month, now.day - 1), 'night');
@@ -127,7 +133,7 @@ final visitProvider = Provider<Visit?>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child) return null;
   final now = ref.watch(timeProvider);
   ref.watch(visitsProvider);
-  final visit = visitAt(PrayerSchedule.of(ref.watch(cityProvider), now), now);
+  final visit = visitAt(PrayerSchedule.of(ref.watch(cityProvider), now, rules: ref.watch(prayerRulesProvider)), now);
   return visit == null || ref.read(visitsProvider.notifier).met(visit, now) ? null : visit;
 });
 
@@ -172,15 +178,37 @@ final showNoteProvider = StateProvider<int>((ref) => 0);
 
 /// How the user dressed the coach.
 class CoachLookNotifier extends StateNotifier<CoachLook> {
-  CoachLookNotifier() : super(CoachLook.decode(Hive.box('settings').get('coachLook', defaultValue: '') as String));
+  /// A child dresses the coach for themselves, and the grown-up's own stays as
+  /// it was; until they do, it is the same one.
+  final bool child;
+  CoachLookNotifier([RoomLook room = RoomLook.korrasti, this.child = false]) : super(_load(room, child));
+
+  /// Until the user dresses the coach, it wears what goes with the room.
+  static CoachLook _load(RoomLook room, bool child) => switch ((child ? Hive.box('settings').get('kidCoachLook') : null) ?? Hive.box('settings').get('coachLook')) {
+        final String saved => CoachLook.decode(saved),
+        // a white thobe, and the turban with yellow needlework
+        _ => room.roshan ? const CoachLook(person: 0, head: 1, headColor: 1) : const CoachLook(),
+      };
 
   void set(CoachLook look) {
     state = look;
-    Hive.box('settings').put('coachLook', look.encode());
+    Hive.box('settings').put(child ? 'kidCoachLook' : 'coachLook', look.encode());
   }
 }
 
-final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier());
+final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier(ref.watch(roomLookProvider), ref.watch(userRoleProvider) == UserRole.child));
+
+/// How the coach speaks Arabic: Egyptian until the user picks another.
+class CoachDialectNotifier extends StateNotifier<Dialect> {
+  CoachDialectNotifier() : super(Dialect.values.asNameMap()[Hive.box('settings').get('coachDialect')] ?? Dialect.egyptian);
+
+  void set(Dialect dialect) {
+    state = dialect;
+    Hive.box('settings').put('coachDialect', dialect.name);
+  }
+}
+
+final coachDialectProvider = StateNotifierProvider<CoachDialectNotifier, Dialect>((ref) => CoachDialectNotifier());
 
 /// Notes that the journal was opened now, and tells whether the user was away
 /// long enough to be welcomed back. Kept on this phone.
