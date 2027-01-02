@@ -11,7 +11,7 @@ import 'together.dart';
 enum RoomNook {
   rug('🕌', ['prayer', 'quran', 'hifz', 'niyyah', 'selfCare', 'habit:charity'], 2.6, 7.2, Offset(98, 237), Offset(120, 184), Rect.fromLTRB(40, 185, 150, 290)),
   shelves('📖', ['knowledge'], 2.45, 4.45, Offset(144, 91), Offset(150, 166), Rect.fromLTRB(88, 60, 165, 185)),
-  desk('🎯', ['tasks', 'habits', 'money'], 3.0, 2.85, Offset(182, 152), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), up: 1.05),
+  desk('🎯', ['tasks', 'plans', 'habits', 'money'], 3.0, 2.85, Offset(182, 152), Offset(202, 156), Rect.fromLTRB(168, 80, 240, 180), up: 1.05),
   counter('💧', ['parents', 'family', 'friends', 'gamiya', 'us', 'household', 'habit:bed', 'habit:plant', 'bayti'], 6.0, 2.9, Offset(275, 126), Offset(238, 180), Rect.fromLTRB(240, 100, 310, 225), stands: true),
   seat('🙂', ['mood', 'ease', 'journal', 'voice', 'reflection', 'moments', 'habit:phone'], 8.7, 1.5, Offset(306, 178), Offset(278, 186), Rect.fromLTRB(300, 165, 356, 275), up: 0.9),
   mat('🏃', ['fitness', 'water', 'care', 'habit:walk', 'habit:stretch', 'habit:sleep', 'habit:food', 'habit:teeth', 'habit:skin', 'habit:medicine', 'habit:smoke'], 7.5, 7.5, Offset(154, 292), Offset(180, 226), Rect.fromLTRB(110, 272, 250, 330), stands: true),

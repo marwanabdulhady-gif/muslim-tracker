@@ -50,6 +50,10 @@ const pageLines = <String, List<Say>>{
     Say('الحاجات الصغيرة هي اللي بتفضل.', 'It is the small things that last.'),
     Say('واحدة بس دلوقتي{n}؟', 'Just one now{n}?'),
   ],
+  'plans': [
+    Say('زرعة أو اتنين كفاية، والباقي ليه وقته.', 'One or two in hand is enough. The rest have their time.'),
+    Say('خطوة صغيرة النهارده بتطلّع ورقة.', 'A small step today grows a leaf.'),
+  ],
   'us': [
     Say('كلمة حلوة تكفي النهارده.', 'One kind word is enough today.'),
   ],

@@ -34,6 +34,7 @@ import '../periods/period_views.dart';
 import '../periods/print_sheet.dart' show showPrintSheet;
 import '../ui/motion.dart';
 import '../voice/speech_widgets.dart';
+import '../plans/plan_pages.dart' show DaySteps;
 import 'notebook.dart';
 import 'view_switch.dart' show showDayLooks;
 import 'page_marks.dart';
@@ -192,6 +193,7 @@ class _DayPageState extends ConsumerState<DayPage> {
           const InboxCard(),
           if (water) const DayGlasses(),
           const AtharLine(),
+          const DaySteps(),
           const DayVerseCard(),
           const IdeaDoor(inPage: true),
           if (says != null) ...[

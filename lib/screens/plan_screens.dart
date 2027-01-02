@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../data/docs/library.dart' show newId;
 import '../data/docs/plans.dart';
@@ -22,15 +21,16 @@ import '../widgets/journal/ink_text.dart';
 import '../widgets/journal/page_header.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
-import '../widgets/ui/cards.dart';
 import '../widgets/ui/inputs.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/plans/plan_pages.dart';
 import '../widgets/ui/paper_button.dart';
 
 void openPlans(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlansScreen()));
 
-void openPlanMaker(BuildContext context, {String idea = ''}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlanMakerScreen(idea: idea)));
+/// [hold]: the new plan is taken in hand at once, if there's a pot for it.
+void openPlanMaker(BuildContext context, {String idea = '', bool hold = false}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlanMakerScreen(idea: idea, hold: hold)));
 
 /// Puts a step on today's to-do list, whichever day is open. False if it's gone.
 bool sendStepToToday(WidgetRef ref, String planId, String stepId) {
@@ -44,16 +44,12 @@ bool sendStepToToday(WidgetRef ref, String planId, String stepId) {
   return true;
 }
 
-/// "23 March", with the same digits as the rest of the app.
-String _day(BuildContext context, DateTime d) => '${d.day} ${DateFormat.MMMM(Localizations.localeOf(context).languageCode).format(d)}';
-
 /// Notebook page with a back button, shared by the three plan pages.
 class _PlanPage extends StatelessWidget {
   final String title;
   final String? subtitle;
-  final Widget? action;
   final List<Widget> children;
-  const _PlanPage({required this.title, required this.children, this.subtitle, this.action});
+  const _PlanPage({required this.title, required this.children, this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +84,6 @@ class _PlanPage extends StatelessWidget {
                   if (subtitle != null) Text(subtitle!, style: context.text.bodyMedium?.copyWith(color: p.muted)),
                 ]),
               ),
-              if (action != null) action!,
             ]),
           ),
           Expanded(
@@ -124,60 +119,30 @@ class _Bar extends StatelessWidget {
 
 // ---------------------------------------------------------------- list
 
+/// «خططي» as a page of its own, for where there is no notebook under it.
 class PlansScreen extends ConsumerWidget {
   const PlansScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    final plans = ref.watch(plansProvider);
-    final add = PaperButton(label: '+ ${l10n.get('plNew')}', color: coachColor, filled: true, onTap: () => openPlanMaker(context));
-
+    void to(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return _PlanPage(
       title: l10n.get('plTitle'),
       subtitle: l10n.get('plSub'),
-      children: [
-        if (plans.isEmpty) ...[
-          const SizedBox(height: 24),
-          const Center(child: CoachAvatar(size: 110, mood: CoachMood.wave)),
-          const SizedBox(height: 12),
-          Text(l10n.get('plNone'), textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.ink, height: 1.5)),
-          const SizedBox(height: 18),
-          Center(child: add),
-        ] else ...[
-          Align(alignment: AlignmentDirectional.centerStart, child: add),
-          const SizedBox(height: 14),
-          for (final plan in plans)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: TapScale(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlanScreen(plan.id))),
-                child: SketchBorder(
-                  color: coachColor,
-                  seed: plan.id.hashCode & 0xff,
-                  fill: p.card,
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    InkText('${plan.kind == PlanKind.goal ? '🎯' : '🧩'} ${plan.title}',
-                        style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
-                    _Bar(plan.progress),
-                    const SizedBox(height: 6),
-                    InkText(
-                      plan.next == null
-                          ? l10n.get(plan.finished ? 'plFinished' : 'plAddStep')
-                          : l10n.fmt('plNext', {'t': plan.next!.text}),
-                      style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-        ],
-      ],
+      children: [PlansHome(onPlan: (id) => to(PlanScreen(id)), onDrawer: () => to(const PlanDrawerScreen()))],
     );
   }
+}
+
+class PlanDrawerScreen extends StatelessWidget {
+  const PlanDrawerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _PlanPage(
+        title: AppLocalizations.of(context).get('ppDrawer'),
+        children: [DrawerPapers(onPlan: (id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlanScreen(id))))],
+      );
 }
 
 // ---------------------------------------------------------------- one plan
@@ -186,124 +151,10 @@ class PlanScreen extends ConsumerWidget {
   final String id;
   const PlanScreen(this.id, {super.key});
 
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l10n.get('plDelete')),
-        content: Text(l10n.get('plDeleteSub')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.get('cancel'))),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.get('delete'))),
-        ],
-      ),
-    );
-    if (yes != true || !context.mounted) return;
-    Navigator.of(context).pop();
-    ref.read(plansProvider.notifier).remove(id);
-  }
-
-  /// Ticks a step here, and on today's list if it is there.
-  void _toggle(WidgetRef ref, PlanStep s) {
-    HapticFeedback.selectionClick();
-    final day = ref.read(dailyEntryProvider);
-    final open = DateUtils.isSameDay(ref.read(currentDateProvider), DateTime.now());
-    ref.read(plansProvider.notifier).setDone(id, s.id, !s.done);
-    if (open && s.sentOn.isNotEmpty && day.roleSpecificTasks.containsKey(s.text)) {
-      ref.read(dailyEntryProvider.notifier).updateRoleTask(s.text, !s.done);
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final plan = ref.watch(plansProvider).where((x) => x.id == id).firstOrNull;
-    if (plan == null) return const _PlanPage(title: '', children: []);
-    final today = dayKey(DateTime.now());
-    final next = plan.next;
-
-    return _PlanPage(
-      title: plan.title,
-      subtitle: [
-        l10n.fmt('plProgress', {'n': plan.doneCount, 't': plan.total}),
-        if (plan.due != null) l10n.fmt('plUntil', {'d': _day(context, plan.due!)}),
-      ].join(' · '),
-      action: IconButton(
-        tooltip: l10n.get('delete'),
-        icon: const Doodle(Icons.delete_outline_rounded),
-        onPressed: () => _delete(context, ref),
-      ),
-      children: [
-        _Bar(plan.progress),
-        const SizedBox(height: 18),
-        if (plan.finished)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const CoachAvatar(size: 64, mood: CoachMood.cheer, react: true),
-              const SizedBox(width: 10),
-              InkText(l10n.get('plFinished'), style: context.text.titleLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
-            ]),
-          ),
-        for (final (i, g) in plan.stages.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 22),
-            child: SectionCard(
-              index: i,
-              title: g.title,
-              subtitle: g.due == null ? null : l10n.fmt('plUntil', {'d': _day(context, g.due!)}),
-              illustration: Center(
-                child: Text('${i + 1}', style: context.text.headlineSmall?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
-              ),
-              color: coachColor,
-              progress: g.steps.isEmpty ? null : g.doneCount / g.steps.length,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final s in g.steps) ...[
-                  TodoTile(
-                    key: ValueKey(s.id),
-                    label: s.text,
-                    done: s.done,
-                    color: coachColor,
-                    onToggle: () => _toggle(ref, s),
-                    onDelete: () => ref.read(plansProvider.notifier).removeStep(id, s.id),
-                  ),
-                  // Only the next step offers itself, so there is one thing to do.
-                  if (s.id == next?.id)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: s.sentOn == today
-                            ? InkText('✓ ${l10n.get('plOnToday')}', style: context.text.titleSmall?.copyWith(color: coachColor))
-                            : PaperButton(
-                                label: l10n.get('plToday'),
-                                color: coachColor,
-                                filled: true,
-                                onTap: () {
-                                  if (!sendStepToToday(ref, id, s.id)) return;
-                                  PaperSounds.play(PaperSound.check);
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(SnackBar(content: Text(l10n.get('plSentToday'))));
-                                },
-                              ),
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 6),
-                AddItemField(
-                  hint: l10n.get('plAddStep'),
-                  color: coachColor,
-                  onSubmitted: (t) => ref.read(plansProvider.notifier).addStep(id, g.id, t),
-                ),
-              ]),
-            ),
-          ),
-        if (next == null && !plan.finished) Text(l10n.get('plAddStep'), style: context.text.bodyMedium?.copyWith(color: p.muted)),
-      ],
-    );
+    return _PlanPage(title: plan?.title ?? '', children: [if (plan != null) PlanPapers(id, named: false)]);
   }
 }
 
@@ -312,7 +163,8 @@ class PlanScreen extends ConsumerWidget {
 /// A few questions, a draft the user can change, then save.
 class PlanMakerScreen extends ConsumerStatefulWidget {
   final String idea;
-  const PlanMakerScreen({super.key, this.idea = ''});
+  final bool hold;
+  const PlanMakerScreen({super.key, this.idea = '', this.hold = false});
 
   @override
   ConsumerState<PlanMakerScreen> createState() => _PlanMakerScreenState();
@@ -458,7 +310,8 @@ class _PlanMakerScreenState extends ConsumerState<PlanMakerScreen> {
     ];
     if (stages.isEmpty) return;
     final plan = Plan(id: newId(), kind: _request!.kind, title: d.title, createdAt: now, due: due, stages: spreadDates(stages, now, due));
-    ref.read(plansProvider.notifier).add(plan);
+    final plans = ref.read(plansProvider.notifier)..add(plan);
+    if (widget.hold) plans.hold(plan.id, dayKey(now));
     PaperSounds.play(PaperSound.check);
     HapticFeedback.mediumImpact();
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PlanScreen(plan.id)));

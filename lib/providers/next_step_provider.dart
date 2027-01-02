@@ -124,7 +124,8 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     offerLight: ref.watch(lightOfferProvider),
     swap: ref.watch(swapDueProvider)?.to.label.of(ref.watch(localeProvider).languageCode),
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),
-    plan: activePlan(ref.watch(plansProvider)),
+    // what is in hand has its own line on the day's page
+    plan: ref.watch(plansProvider).any((p) => p.inHand) ? null : activePlan(ref.watch(plansProvider)),
     mine: role == UserRole.child ? const [] : ref.watch(habitTimesProvider),
     insights: findInsights(
       history: history,

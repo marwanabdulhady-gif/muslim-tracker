@@ -196,7 +196,7 @@ void main() {
         ));
         await tester.pump(const Duration(seconds: 1));
         final c = ProviderScope.containerOf(tester.element(find.byType(PlansScreen)));
-        await tester.tap(find.text('+ ${l10n.get('plNew')}'));
+        await tester.tap(find.bySemanticsLabel(l10n.get('plNew')));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         await tester.tap(find.text(l10n.get('plGo')));
@@ -223,6 +223,12 @@ void main() {
         expect(plan.stages.last.due, plan.due);
         expect(tester.takeException(), isNull);
 
+        // it waits in its packet; its papers put a step on today's list
+        final packet = find.bySemanticsLabel(plan.title);
+        await tester.ensureVisible(packet.first);
+        await tester.tap(packet.first);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
         await tester.tap(find.text(l10n.get('plToday')));
         await tester.pump(const Duration(seconds: 1));
         final text = plan.next!.text;

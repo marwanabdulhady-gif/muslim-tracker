@@ -22,6 +22,8 @@ import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../ui/undo.dart';
 import '../journal/ink_text.dart';
+import '../../data/docs/plans.dart' show plansProvider;
+import '../plans/what_for.dart';
 import 'lib_cover_sheet.dart';
 import 'lib_objects.dart';
 
@@ -153,6 +155,7 @@ class LibraryCard extends ConsumerWidget {
                       Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleLarge),
                       if (item.author.isNotEmpty)
                         InkText('✍ ${item.author}', style: context.text.labelMedium?.copyWith(color: p.muted)),
+                      ForWhatLine(item),
                       if (cleanLink(item.url) case final link?) ...[
                         const SizedBox(height: 4),
                         LinkChip(link: link, color: color),
@@ -171,8 +174,10 @@ class LibraryCard extends ConsumerWidget {
                     if (v == 'delete') offerUndo(ScaffoldMessenger.of(context), l10n, l10n.fmt('removedNamed', {'what': item.title}), n.remove(item.id));
                     if (v == 'link') _editLink(context, ref, item);
                     if (v == 'cover') showCoverSheet(context, ref, item);
+                    if (v == 'for') showWhatFor(context, ref, item);
                   },
                   itemBuilder: (_) => [
+                    PopupMenuItem(value: 'for', child: InkText('🌱 ${l10n.get('forMenu')}')),
                     PopupMenuItem(value: 'link', child: InkText('🔗 ${l10n.get(item.url.isEmpty ? 'libAddLink' : 'libEditLink')}')),
                     PopupMenuItem(value: 'cover', child: InkText('📷 ${l10n.get('libCover')}')),
                     PopupMenuItem(value: 'finish', child: InkText('🏅 ${l10n.get('markFinished')}')),
@@ -324,8 +329,11 @@ class _FinishedSpine extends ConsumerWidget {
   }
 }
 
-/// Sheet to add a book / course / series / podcast.
-Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType start = LibType.book}) async {
+/// Sheet to add a book / course / series / podcast. What it's for is asked
+/// once it's in, unless [forWhat] already says.
+Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType start = LibType.book, String forWhat = ''}) async {
+  LibItem? put;
+  final page = context;
   final l10n = AppLocalizations.of(context);
   var type = start;
   var color = 0;
@@ -448,10 +456,12 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType s
                         color: color,
                         createdAt: DateTime.now(),
                         url: address,
+                        forWhat: forWhat,
                         // a YouTube video brings its own picture
                         cover: type == LibType.video && youtubeVideo(address) != null ? youtubeThumb(youtubeVideo(address)!) : '',
                       );
                       ref.read(libraryProvider.notifier).add(added);
+                      put = added;
                       // a playlist's picture comes from YouTube, without a key
                       if (youtubePlaylist(address) != null) suggestPlaylistCover(ref, added);
                       Navigator.pop(context);
@@ -466,6 +476,8 @@ Future<void> showAddLibrarySheet(BuildContext context, WidgetRef ref, {LibType s
       },
     ),
   );
+  // with no plan to put it under there's nothing to ask
+  if (put != null && forWhat.isEmpty && page.mounted && ref.read(plansProvider).any((p) => !p.inDrawer)) await showWhatFor(page, ref, put!);
 }
 
 

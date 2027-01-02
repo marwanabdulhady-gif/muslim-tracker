@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +22,7 @@ import '../illustrations/pack_icons.dart' show walkPainter;
 import '../journal/sketch.dart';
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
+import 'plan_plants.dart';
 
 const gardenColor = Color(0xFF4C8250);
 
@@ -39,7 +42,7 @@ class GardenView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final plots = ref.watch(gardenProvider), steps = ref.watch(smallStepsProvider);
+    final plots = ref.watch(gardenProvider);
     return Semantics(
       image: true,
       label: '${gardenCount(l10n, plots)} ${l10n.get('gardenHint')}',
@@ -50,7 +53,7 @@ class GardenView extends ConsumerWidget {
             painter: GardenPainter(
               hand: (c) => CrayonCanvas(c, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0),
               plots: plots,
-              trees: [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i)],
+              trees: ref.watch(gardenTreesProvider),
               shown: shown,
               rtl: Directionality.of(context) == TextDirection.rtl,
             ),
@@ -155,7 +158,8 @@ class StepStrip extends ConsumerWidget {
           fill: Color.alphaBlend(color.withValues(alpha: ready ? 0.2 : 0.09), p.card),
           padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 12, 7),
           child: Row(children: [
-            Illustration(painter: painter, color: color, size: 46, period: const Duration(seconds: 5)),
+            // under way, it grows in a pot as a plan does
+            if (step == null) Illustration(painter: painter, color: color, size: 46, period: const Duration(seconds: 5)) else Pot(clay: Color.lerp(color, const Color(0xFFFFF3D9), 0.12)!, growth: math.max(0.08, done / step.goal), size: const Size(46, 54), wide: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

@@ -14,6 +14,9 @@ import '../widgets/illustrations/habit_icons.dart';
 import '../widgets/illustrations/pack_icons.dart';
 import '../data/docs/journal.dart';
 import '../data/docs/moments.dart';
+import '../data/docs/plans.dart' show plansProvider;
+import '../widgets/garden/plan_plants.dart' show potPainter;
+import '../widgets/plans/plan_pages.dart' show PlansPage;
 import '../widgets/room/journal_page.dart';
 import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
@@ -243,6 +246,14 @@ class AdultFactory implements SectionFactory {
           summary: '💸 ${money(spend.totalOn(day))} ${l10n.get('cur_${spend.currency}')}',
           build: (c) => _money(c, ref, 0),
         ),
+      SectionDef(
+        id: 'plans',
+        title: l10n.get('plTitle'),
+        color: const Color(0xFF6BAA8A),
+        painter: potPainter,
+        summary: [for (final p in ref.watch(plansProvider)) if (p.inHand) p.title].take(2).join(' · '),
+        build: (c) => const PlansPage(),
+      ),
       SectionDef(
         id: 'habits',
         title: l10n.get('myPack'),

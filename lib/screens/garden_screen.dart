@@ -61,6 +61,7 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context), p = context.palette;
     final her = ref.watch(speaksToHerProvider), steps = ref.watch(smallStepsProvider);
+    final planTrees = ref.watch(planTreesProvider);
     Text line(String text) => Text(text, textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: p.muted, height: 1.5));
     Text head(String key) => Text(l10n.get(key, her: her), textAlign: TextAlign.center, style: context.text.headlineSmall?.copyWith(color: p.ink));
 
@@ -100,7 +101,7 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
                 const SizedBox(height: 12),
                 if (steps.now != null && !_choosing) ..._underWay(steps, line) else ..._choices(steps, line),
               ],
-              if (steps.planted.isNotEmpty) ...[
+              if (steps.planted.isNotEmpty || planTrees.isNotEmpty) ...[
                 const SizedBox(height: 34),
                 head('gardenTrees'),
                 const SizedBox(height: 12),
@@ -113,6 +114,16 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
                         const SizedBox(height: 6),
                         Text(l10n.get('step_${kind.name}'), textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: p.ink, height: 1.25)),
                         Text(l10n.fmt(goal > 10 ? 'stepDaysMany' : 'stepDays', {'n': '$goal'}), style: context.text.labelMedium?.copyWith(color: p.muted)),
+                      ]),
+                    ),
+                  // and the plans that were finished
+                  for (final (plan, tree) in planTrees)
+                    SizedBox(
+                      width: 100,
+                      child: Column(children: [
+                        Illustration(painter: gardenTreePainter(tree), color: gardenColor, size: 84, period: const Duration(seconds: 6)),
+                        const SizedBox(height: 6),
+                        Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: context.text.titleSmall?.copyWith(color: p.ink, height: 1.25)),
                       ]),
                     ),
                 ]),

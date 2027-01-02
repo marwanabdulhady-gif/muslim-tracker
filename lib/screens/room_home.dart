@@ -20,6 +20,7 @@ import '../logic/day_talk.dart' show TalkLine;
 import '../logic/next_step.dart';
 import '../logic/period_summary.dart' show Period;
 import '../logic/prayer_schedule.dart';
+import '../logic/month_page.dart' show planOpenProvider;
 import '../logic/room_map.dart';
 import '../logic/room_own.dart';
 import '../logic/season_life.dart';
@@ -438,6 +439,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_index) return setState(() => _index = false);
     if (_with != null) return _leave();
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
+    // from one plan's papers, or the drawer, to all of them
+    if (_place == _Place.corner && _at == RoomNook.desk && _page == 'plans' && ref.read(planOpenProvider) != null) return ref.read(planOpenProvider.notifier).state = null;
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
     if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
     // the room is home: back from any page goes there
@@ -776,7 +779,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     onTab: _tab,
                     side: side,
                     sideOpen: open?.id,
-                    onSide: (id) => setState(() => _page = id),
+                    onSide: (id) {
+                      // its own tab, from the papers of one plan, goes back to all of them
+                      if (id == 'plans') ref.read(planOpenProvider.notifier).state = null;
+                      setState(() => _page = id);
+                    },
                     fixed: const {'day'},
                     onArrangeTabs: _contents,
                     onArrangeSide: allSide.isEmpty ? null : () => arrangeTabs(context, group: sideGroup, tabs: allSide),
@@ -834,7 +841,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         sections: here,
         open: open,
         whole: _wide,
-        says: _says ?? _about(ref.watch(pagePartProvider(open.id)) ?? open.id, around),
+        // a plan's own papers have enough on them
+        says: open.id == 'plans' && ref.watch(planOpenProvider) != null ? null : _says ?? _about(ref.watch(pagePartProvider(open.id)) ?? open.id, around),
         below: below,
         onSection: (id) => setState(() => _page = id),
         onDeed: _begin,

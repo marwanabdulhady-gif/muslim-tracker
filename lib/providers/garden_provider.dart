@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/docs/plans.dart';
 import '../logic/day_score.dart';
 import '../logic/garden.dart';
 import '../logic/light_day.dart';
@@ -59,9 +60,21 @@ final stepChoicesProvider = Provider<List<StepKind>>((ref) {
   ];
 });
 
+/// The plans that are finished, each with the tree that stands for it, in the
+/// order they went in. A plan's tree is its own, whatever else comes or goes.
+final planTreesProvider = Provider<List<(Plan, GardenTree)>>((ref) {
+  final done = [for (final p in ref.watch(plansProvider)) if (p.hasTree) p]..sort((a, b) => a.finishedOn.compareTo(b.finishedOn));
+  return [for (final p in done) (p, GardenTree.values[p.id.codeUnits.fold(0, (a, c) => a + c) % GardenTree.values.length])];
+});
+
+/// Every tree of the garden: the small steps' first, then the plans'.
+final gardenTreesProvider = Provider<List<GardenTree>>((ref) {
+  final steps = ref.watch(smallStepsProvider);
+  return [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i), for (final (_, tree) in ref.watch(planTreesProvider)) tree];
+});
+
 /// What the room's window looks out on; null for children, who have no garden.
 final gardenGlimpseProvider = Provider<GardenGlimpse?>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child) return null;
-  final steps = ref.watch(smallStepsProvider);
-  return GardenGlimpse.of(ref.watch(gardenProvider), [for (var i = 0; i < steps.planted.length; i++) steps.treeAt(i)]);
+  return GardenGlimpse.of(ref.watch(gardenProvider), ref.watch(gardenTreesProvider));
 });
