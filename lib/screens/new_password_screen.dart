@@ -7,6 +7,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/change_password_sheet.dart' show passwordProblem;
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// Shown after the reset link opens the app. Saving the password makes
 /// AuthWrapper open the journal; the back button signs out.
@@ -64,7 +65,6 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return JournalCover(
-      title: l10n.get('appTitle'),
       subtitle: l10n.get('resetTitle'),
       leading: IconButton(
         icon: const BackButtonIcon(),
@@ -81,7 +81,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
             obscureText: true,
             autofillHints: const [AutofillHints.newPassword],
             style: context.text.titleMedium,
-            decoration: InputDecoration(labelText: '🔒 ${l10n.get('newPassword')}'),
+            decoration: InputDecoration(label: InkText('🔒 ${l10n.get('newPassword')}')),
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -89,7 +89,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
             obscureText: true,
             style: context.text.titleMedium,
             onFieldSubmitted: (_) => _busy ? null : _save(),
-            decoration: InputDecoration(labelText: '🔒 ${l10n.get('confirmNewPassword')}'),
+            decoration: InputDecoration(label: InkText('🔒 ${l10n.get('confirmNewPassword')}')),
           ),
           const SizedBox(height: 6),
           Text(l10n.get('pwTooShort'), style: context.text.labelMedium?.copyWith(color: p.muted)),

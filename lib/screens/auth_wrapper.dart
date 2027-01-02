@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
 import '../widgets/backup_gate.dart';
+import '../widgets/companion/coach_moment.dart';
+import '../widgets/illustrations/coach_scenes.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 import 'new_password_screen.dart';
@@ -77,7 +80,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+        body: Center(child: const CoachPicture(CoachScene.desk).animate().fadeIn(delay: 300.ms)),
       );
     }
     final session = _session;

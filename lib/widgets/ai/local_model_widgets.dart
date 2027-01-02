@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/crayon.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/local_coach.dart';
 import '../../theme/app_palette.dart';
@@ -8,19 +9,10 @@ import '../../theme/app_tokens.dart';
 import '../journal/decor.dart';
 import '../journal/doodle_icons.dart';
 import '../journal/sketch.dart';
-import '../ui/motion.dart';
+import '../ui/cards.dart';
+import '../ui/paper_button.dart';
 import 'ai_widgets.dart' show coachColor;
-
-Widget _pencilButton(BuildContext context, String label, VoidCallback onTap) => TapScale(
-      onTap: onTap,
-      child: SketchBorder(
-        color: coachColor,
-        seed: 41,
-        fill: coachColor.withValues(alpha: 0.1),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        child: Text(label, style: context.text.labelLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
-      ),
-    );
+import '../journal/ink_text.dart';
 
 /// What the offline coach is doing now: progress, waking up, or an error.
 /// Empty when there is nothing to say.
@@ -40,13 +32,9 @@ class LocalModelStatus extends ConsumerWidget {
               '${n.model.name} · ${fraction == null ? l10n.get('lcDownloading') : l10n.fmt('lcDownloadingPct', {'p': (fraction * 100).floor()})}',
               style: context.text.bodyMedium?.copyWith(color: p.ink)),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-                value: fraction, minHeight: 8, color: coachColor, backgroundColor: coachColor.withValues(alpha: 0.15)),
-          ),
+          CrayonBar(value: fraction, color: coachColor),
           const SizedBox(height: 8),
-          Align(alignment: AlignmentDirectional.centerStart, child: _pencilButton(context, l10n.get('cancel'), n.cancelDownload)),
+          Align(alignment: AlignmentDirectional.centerStart, child: PaperButton(color: coachColor, label: l10n.get('cancel'), onTap: n.cancelDownload)),
         ]),
       LocalStage.loading => Row(children: [
           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: coachColor)),
@@ -56,7 +44,7 @@ class LocalModelStatus extends ConsumerWidget {
       LocalStage.error => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(l10n.get('lcError'), style: context.text.bodyMedium?.copyWith(color: p.margin)),
           const SizedBox(height: 8),
-          Align(alignment: AlignmentDirectional.centerStart, child: _pencilButton(context, l10n.get('lcRetry'), n.download)),
+          Align(alignment: AlignmentDirectional.centerStart, child: PaperButton(color: coachColor, label: l10n.get('lcRetry'), onTap: n.download)),
         ]),
       _ => const SizedBox.shrink(),
     };
@@ -85,7 +73,7 @@ class LocalModelCard extends ConsumerWidget {
                       style: context.text.titleMedium?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
-                _pencilButton(context, l10n.get('lcDownloadAny'), () => showLocalModels(context)),
+                PaperButton(color: coachColor, label: l10n.get('lcDownloadAny'), onTap: () => showLocalModels(context)),
               ])
             : const LocalModelStatus(),
       ),
@@ -120,18 +108,13 @@ class _LocalModelsSettingsCardState extends ConsumerState<LocalModelsSettingsCar
     final stage = ref.watch(localCoachProvider.select((s) => s.stage));
     final onPhone = stage == LocalStage.idle || stage == LocalStage.ready || stage == LocalStage.loading;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 20, 0, AppSpace.page, 26),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: coachColor.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: coachColor.withValues(alpha: 0.4)),
-        ),
+      padding: const EdgeInsets.only(bottom: 26),
+      child: SectionCard(
+        index: 3,
+        title: l10n.get('lcTitle'),
+        emoji: '📱',
+        color: coachColor,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(l10n.get('lcTitle'),
-              style: context.text.titleLarge?.copyWith(color: coachColor, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
           Text(l10n.get('lcPitch'), style: context.text.bodyMedium?.copyWith(color: p.ink, height: 1.45)),
           const SizedBox(height: 10),
           const LocalModelStatus(),
@@ -140,7 +123,7 @@ class _LocalModelsSettingsCardState extends ConsumerState<LocalModelsSettingsCar
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: _pencilButton(context, l10n.get(onPhone ? 'lcManage' : 'lcChoose'), () => showLocalModels(context)),
+                child: PaperButton(color: coachColor, label: l10n.get(onPhone ? 'lcManage' : 'lcChoose'), onTap: () => showLocalModels(context)),
               ),
             ),
         ]),
@@ -216,7 +199,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
       await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          content: Text(text),
+          content: InkText(text),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text(AppLocalizations.of(c).get('cancel'))),
             TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
@@ -257,7 +240,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
                       Text(m.name, style: context.text.titleSmall?.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
                       Text(l10n.get(m.custom ? 'lcCustom' : m.noteKey), style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.35)),
                       if (bytes != null)
-                        Text(l10n.fmt('lcOnPhone', {'gb': (bytes / 1e9).toStringAsFixed(1)}),
+                        InkText(l10n.fmt('lcOnPhone', {'gb': (bytes / 1e9).toStringAsFixed(1)}),
                             style: context.text.labelMedium?.copyWith(color: CategoryColors.prayer)),
                     ]),
                   ),
@@ -286,7 +269,7 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
             const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _pencilButton(context, m.gb > 0 ? l10n.fmt('lcDownload', {'gb': m.gb}) : l10n.get('lcDownloadAny'), () => _download(m)),
+              child: PaperButton(color: coachColor, label: m.gb > 0 ? l10n.fmt('lcDownload', {'gb': m.gb}) : l10n.get('lcDownloadAny'), onTap: () => _download(m)),
             ),
           ],
         ]),
@@ -327,17 +310,17 @@ class _LocalModelsSheetState extends ConsumerState<LocalModelsSheet> {
                   isDense: true,
                   filled: true,
                   fillColor: p.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            _pencilButton(context, l10n.get('lcAdd'), _add),
+            PaperButton(color: coachColor, label: l10n.get('lcAdd'), onTap: _add),
           ]),
           const SizedBox(height: 6),
           Text(l10n.get('lcAddWarn'), style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35)),
           const SizedBox(height: 6),
-          Text('🔒 ${l10n.get('lcPrivacy')}', style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35)),
+          InkText('🔒 ${l10n.get('lcPrivacy')}', style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.35)),
         ]),
       ),
     );

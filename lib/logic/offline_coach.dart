@@ -11,6 +11,7 @@ import 'day_score.dart';
 import 'dialect_profile.dart';
 import 'insights.dart';
 import 'period_summary.dart';
+import 'screen_time.dart';
 
 /// Verified texts the offline coach quotes (same list the AI coach may use).
 const coachQuotes = [
@@ -23,7 +24,7 @@ const coachQuotes = [
 ];
 
 /// The questions the coach answers without AI, from the user's own numbers.
-const coachPresets = ['week', 'busy', 'fajr', 'today', 'quran', 'down', 'family'];
+const coachPresets = ['week', 'busy', 'fajr', 'today', 'quran', 'down', 'family', 'screen'];
 
 /// Everything the offline coach looks at.
 class CoachData {
@@ -34,6 +35,10 @@ class CoachData {
   final HeartDoc heart;
   final RelativesDoc relatives;
   final AppLocalizations l10n;
+
+  /// Today's on-device screen time, when Android has granted access.
+  final ScreenTimeSnapshot? screenTime;
+  final int screenTimeLimitMinutes;
 
   /// Spoken register from the user's city (خريطة/مدينة → لهجة المرشد).
   final DialectProfile? dialect;
@@ -46,6 +51,8 @@ class CoachData {
     this.habits,
     this.heart = const HeartDoc(),
     this.relatives = const RelativesDoc(),
+    this.screenTime,
+    this.screenTimeLimitMinutes = 240,
     this.dialect,
   });
 
@@ -53,7 +60,22 @@ class CoachData {
   DateTime get today => DateUtils.dateOnly(now);
   DailyEntry? get todayEntry => HistoryRepo.onDay(history, today);
   PeriodSummary get last7 => PeriodSummary.of([for (var i = 7; i >= 1; i--) today.subtract(Duration(days: i))], history, role, habits: habits);
-  List<Insight> get insights => findInsights(history: history, now: now, heart: heart, relatives: relatives);
+  String screenDuration(Duration d) =>
+      formatScreenDuration(d, arabic: l10n.locale.languageCode == 'ar');
+  List<Insight> get insights {
+    final snap = screenTime;
+    return findInsights(
+      history: history,
+      now: now,
+      heart: heart,
+      relatives: relatives,
+      screenTime: snap,
+      screenTimeLimitMinutes: screenTimeLimitMinutes,
+      screenTimeText: snap == null ? null : screenDuration(snap.total),
+      screenLimitText: screenDuration(Duration(minutes: screenTimeLimitMinutes)),
+      screenTopText: snap?.topApp == null ? null : screenDuration(snap!.topApp!.foreground),
+    );
+  }
   int pick(int n) => n == 0 ? 0 : today.difference(DateTime(today.year)).inDays % n; // changes daily
 }
 
@@ -121,6 +143,28 @@ CoachReply answerPreset(String id, CoachData d) {
       return CoachReply(d.t('ocFamily', {'name': who.name}), [
         CoachAction('plan_relative', d.t('insActPlanToday'), who.id),
       ]);
+    case 'screen':
+      final snap = d.screenTime;
+      if (snap == null || !snap.isReady) {
+        return CoachReply(d.t('ocScreenNoAccess'), [
+          CoachAction('open_usage_settings', d.t('screenTimeAllow'), ''),
+        ]);
+      }
+      final t = d.screenDuration(snap.total);
+      final limit = d.screenDuration(Duration(minutes: d.screenTimeLimitMinutes));
+      if (!snap.isOverLimit(d.screenTimeLimitMinutes)) {
+        return CoachReply(d.t('ocScreenOk', {'t': t, 'limit': limit}), const []);
+      }
+      final top = snap.topApp;
+      return CoachReply(
+        d.t('ocScreenMuch', {
+          't': t,
+          'limit': limit,
+          'app': top?.displayName ?? '',
+          'at': top == null ? '' : d.screenDuration(top.foreground),
+        }),
+        [CoachAction('open_section', d.t('ocScreenWalk'), 'fitness')],
+      );
     default:
       return CoachReply(d.t('ocUnknown'), const []);
   }
@@ -186,7 +230,7 @@ WeeklyReview offlineReview(CoachData d, DateTime weekStartDay) {
     d.t('orFard', {'f': s.fardDone, 'fp': s.fardPossible}),
     if (rated.isNotEmpty && rated.first.$2 > 0) d.t('orBest', {'h': d.t(rated.first.$1.key), 'p': (rated.first.$2 * 100).round()}),
     if (s.quranPages > 0) d.t('orQuran', {'n': s.quranPages}),
-    if (s.fullPrayerStreak >= 2) d.t('orStreak', {'n': s.fullPrayerStreak}),
+    if (s.fullPrayerDays >= 2) d.t('orStreak', {'n': s.fullPrayerDays}),
   ].take(3).toList();
   final weak = rated.reversed.where((r) => r.$2 < 0.6).take(2).toList();
   final focus = [for (final w in weak) d.t('orFocus', {'h': d.t(w.$1.key), 'p': (w.$2 * 100).round()})];

@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
+import '../widgets/auth/google_sign_in_button.dart';
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/ink_text.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -20,6 +22,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
+  bool _googleLoading = false;
 
   @override
   void dispose() {
@@ -42,7 +45,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('✅'),
+            title: const InkText('✅'),
             content: Text(l10n.get('accountCreated')),
             actions: [
               TextButton(
@@ -67,12 +70,30 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     }
   }
 
+  Future<void> _googleLogin() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _googleLoading = true);
+    try {
+      final launched = await ref.read(authServiceProvider).signInWithGoogle();
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('googleSignInFailed'))));
+      }
+    } on AuthException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.get('googleSignInFailed'))));
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return JournalCover(
-      title: l10n.get('appTitle'),
       subtitle: l10n.get('signUpSub'),
       leading: IconButton(
         icon: const BackButtonIcon(),
@@ -90,7 +111,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
+              decoration: InputDecoration(label: InkText('✉ ${l10n.get('email')}')),
               validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterEmail') : null,
             ),
             const SizedBox(height: 8),
@@ -98,7 +119,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               controller: _passwordController,
               obscureText: true,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '🔒 ${l10n.get('password')}'),
+              decoration: InputDecoration(label: InkText('🔒 ${l10n.get('password')}')),
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.get('enterPassword');
                 if (v.length < 6) return l10n.get('passwordShort');
@@ -110,11 +131,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               controller: _confirmPasswordController,
               obscureText: true,
               style: context.text.titleMedium,
-              decoration: InputDecoration(labelText: '🔒 ${l10n.get('confirmPassword')}'),
+              decoration: InputDecoration(label: InkText('🔒 ${l10n.get('confirmPassword')}')),
               validator: (v) => v != _passwordController.text ? l10n.get('passwordsDontMatch') : null,
             ),
             const SizedBox(height: 24),
-            InkButton(label: l10n.get('signUp'), loading: _isLoading, onPressed: _signUp),
+            InkButton(label: l10n.get('signUp'), loading: _isLoading, onPressed: _googleLoading ? null : _signUp),
+            const SizedBox(height: 16),
+            AuthDivider(text: l10n.get('orBetween')),
+            const SizedBox(height: 12),
+            GoogleSignInButton(
+              label: l10n.get('continueWithGoogle'),
+              loading: _googleLoading,
+              onPressed: _isLoading ? null : _googleLogin,
+            ),
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.center,

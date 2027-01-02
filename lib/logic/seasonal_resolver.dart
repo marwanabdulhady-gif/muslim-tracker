@@ -140,16 +140,20 @@ class SeasonalResolver {
     return DateTime(now.year, now.month, now.day + (after ? 1 : 0));
   }
 
-  static SeasonalResolution resolve({
-    required DateTime now,
-    DateTime? maghrib,
-    int offsetDays = 0,
-  }) {
-    final cut = maghrib ?? DateTime(now.year, now.month, now.day, fallbackMaghribHour);
-    final after = !now.isBefore(cut);
+  /// Whether [t] is between Fajr and Maghrib of a day in Ramadan.
+  static bool isFastingTime(DateTime t, {required DateTime fajr, required DateTime maghrib, int offsetDays = 0}) {
+    if (t.isBefore(fajr) || !t.isBefore(maghrib)) return false;
+    final event = resolve(now: t, maghrib: maghrib, offsetDays: offsetDays).event;
+    return event == SeasonalEvent.ramadan || event == SeasonalEvent.lastTenNights;
+  }
+
+  static bool inRamadan(DateTime day, [int offsetDays = 0]) => HijriCalendar.fromDate(DateTime(day.year, day.month, day.day + offsetDays, 12)).hMonth == 9;
+
+  /// The Hijri date at [now], shifted by the moon-sighting offset, and how many
+  /// days its month has.
+  static ({int year, int month, int day, int monthDays}) hijri(DateTime now, {DateTime? maghrib, int offsetDays = 0}) {
     final h = HijriCalendar.fromDate(effectiveDay(now, maghrib: maghrib));
-    // Moon-sighting offset: shift the Hijri date by ±offsetDays with
-    // month/year rollover (the hijri package has no day-add helper).
+    // the hijri package can't add days, so roll the month and the year here
     var y = h.hYear;
     var m = h.hMonth;
     var d = h.hDay + offsetDays;
@@ -169,8 +173,17 @@ class SeasonalResolver {
       }
       d += h.getDaysInMonth(y, m);
     }
-    final month = m;
-    final day = d;
+    return (year: y, month: m, day: d, monthDays: h.getDaysInMonth(y, m));
+  }
+
+  static SeasonalResolution resolve({
+    required DateTime now,
+    DateTime? maghrib,
+    int offsetDays = 0,
+  }) {
+    final cut = maghrib ?? DateTime(now.year, now.month, now.day, fallbackMaghribHour);
+    final after = !now.isBefore(cut);
+    final (:year, :month, :day, monthDays: _) = hijri(now, maghrib: maghrib, offsetDays: offsetDays);
 
     SeasonalEvent event = SeasonalEvent.none;
     if (month == 9) {
@@ -192,7 +205,7 @@ class SeasonalResolver {
     }
 
     final phase = SeasonalPhase(
-      hijriYear: y,
+      hijriYear: year,
       hijriMonth: month,
       hijriDay: day,
       afterMaghrib: after,

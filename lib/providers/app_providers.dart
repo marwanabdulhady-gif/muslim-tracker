@@ -5,12 +5,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/docs/synced_doc.dart' show putAt;
 import '../logic/day_score.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_backup.dart';
-import 'gamification_provider.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<AuthService>((ref) {
@@ -89,7 +89,7 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   final DateTime date;
   final UserRole role; // Add role dependency
   final String userId; 
-  final Ref ref; // Add ref for gamification
+  final Ref ref;
   late Box<DailyEntry> _box;
   Timer? _debounce;
   final _client = Supabase.instance.client;
@@ -207,24 +207,41 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     await _save(sync: false);
   }
 
-  /// Moves today's task of the day to tomorrow (and clears it here).
-  Future<void> moveMainTaskToTomorrow() async {
+  /// Moves today's task of the day to tomorrow (and clears it here). What
+  /// comes back undoes it.
+  Future<void Function()> moveMainTaskToTomorrow() async {
     final text = state.mainTask.trim();
-    if (text.isEmpty) return;
-    await _sendToTomorrow(main: text);
+    if (text.isEmpty) return () {};
+    final back = await _sendToTomorrow(main: text);
     state = state.copyWith(mainTask: '', mainTaskCompleted: false);
     _save();
+    return () {
+      if (!mounted) return;
+      back();
+      // Something else was written meanwhile? Then the old one joins the list.
+      if (state.mainTask.trim().isEmpty) {
+        state = state.copyWith(mainTask: text);
+      } else {
+        state = state.copyWith(roleSpecificTasks: {...state.roleSpecificTasks, text: false});
+      }
+      _save();
+    };
   }
 
-  /// Moves a to-do to tomorrow (and removes it here).
-  Future<void> moveTodoToTomorrow(String key) async {
-    await _sendToTomorrow(todos: [key]);
-    final t = Map<String, bool>.from(state.roleSpecificTasks)..remove(key);
-    state = state.copyWith(roleSpecificTasks: t);
-    _save();
+  /// Moves a to-do to tomorrow (and removes it here). What comes back undoes it.
+  Future<void Function()> moveTodoToTomorrow(String key) async {
+    final back = await _sendToTomorrow(todos: [key]);
+    final here = removeRoleTask(key);
+    return () {
+      if (!mounted) return;
+      back();
+      here();
+    };
   }
 
-  Future<void> _sendToTomorrow({String main = '', List<String> todos = const []}) async {
+  /// What comes back leaves tomorrow as it was. Only while today is open:
+  /// tomorrow's page can't have changed until then.
+  Future<void Function()> _sendToTomorrow({String main = '', List<String> todos = const []}) async {
     final tomorrowId = _generateId(date.add(const Duration(days: 1)), role, userId);
     final existing = _box.get(tomorrowId);
     if (existing != null) {
@@ -242,7 +259,10 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
       }
       await _box.put(tomorrowId, existing.copyWith(mainTask: m, roleSpecificTasks: t));
       await UnsyncedDays.add(tomorrowId);
-      return;
+      return () {
+        _box.put(tomorrowId, existing.copyWith());
+        UnsyncedDays.add(tomorrowId);
+      };
     }
     final settings = Hive.box('settings');
     final cur = settings.get('carry_$tomorrowId');
@@ -257,13 +277,15 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     }
     map['todos'] = [...(map['todos'] as List? ?? const []), ...todos];
     await settings.put('carry_$tomorrowId', map);
+    return () => cur == null ? settings.delete('carry_$tomorrowId') : settings.put('carry_$tomorrowId', cur);
   }
 
   Future<void> _save({bool sync = true}) async {
-    await _box.put(state.id, state);
-    if (sync) await UnsyncedDays.add(state.id);
+    final entry = state; // another day may be opened before this is written
+    await _box.put(entry.id, entry);
+    if (sync) await UnsyncedDays.add(entry.id);
 
-    if (sync && _client.auth.currentUser != null) {
+    if (sync && mounted && _client.auth.currentUser != null) {
       if (_debounce?.isActive ?? false) _debounce!.cancel();
       _debounce = Timer(const Duration(seconds: 2), _syncToSupabase);
     }
@@ -289,29 +311,16 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateQuranRead(bool value) {
-    if (value && !state.quranRead) {
-      ref.read(gamificationProvider.notifier).awardQuranComplete();
-    }
     state = state.copyWith(quranRead: value);
     _save();
   }
 
   void updateQuranPages(int pages) {
-    if (pages > state.quranPages) {
-      final diff = pages - state.quranPages;
-      for (int i = 0; i < diff; i++) {
-        ref.read(gamificationProvider.notifier).awardQuranPage();
-      }
-    }
     state = state.copyWith(quranPages: pages);
     _save();
   }
 
   void updatePrayer(String prayer, PrayerDetails details) {
-    // Award XP when Fard is completed
-    if (details.fard && !(state.prayerStatus[prayer]?.fard ?? false)) {
-      ref.read(gamificationProvider.notifier).awardPrayer();
-    }
     final newStatus = Map<String, PrayerDetails>.from(state.prayerStatus);
     newStatus[prayer] = details;
     state = state.copyWith(prayerStatus: newStatus);
@@ -319,10 +328,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateAzkar(String type, bool value) {
-    // Award XP when Azkar completed
-    if (value && !(state.azkar[type] ?? false)) {
-      ref.read(gamificationProvider.notifier).awardAzkar();
-    }
     final newAzkar = Map<String, bool>.from(state.azkar);
     newAzkar[type] = value;
     state = state.copyWith(azkar: newAzkar);
@@ -335,10 +340,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateKnowledgeCompleted(bool value) {
-    // Award XP when knowledge is completed
-    if (value && !state.knowledgeCompleted) {
-      ref.read(gamificationProvider.notifier).awardKnowledge();
-    }
     state = state.copyWith(knowledgeCompleted: value);
     _save();
   }
@@ -359,10 +360,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateMainTaskCompleted(bool value) {
-    // Award XP when main task is completed
-    if (value && !state.mainTaskCompleted) {
-      ref.read(gamificationProvider.notifier).awardMainTask();
-    }
     state = state.copyWith(mainTaskCompleted: value);
     _save();
   }
@@ -379,11 +376,17 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     _save();
   }
 
-  void removeRoleTask(String task) {
+  /// What comes back puts it back in its place.
+  void Function() removeRoleTask(String task) {
     final newTasks = Map<String, bool>.from(state.roleSpecificTasks);
-    newTasks.remove(task);
+    final at = newTasks.keys.toList().indexOf(task), done = newTasks.remove(task);
     state = state.copyWith(roleSpecificTasks: newTasks);
     _save();
+    return () {
+      if (!mounted || done == null || state.roleSpecificTasks.containsKey(task)) return;
+      state = state.copyWith(roleSpecificTasks: Map.fromEntries(putAt(state.roleSpecificTasks.entries, at, MapEntry(task, done))));
+      _save();
+    };
   }
 
   void updateWaterIntake(int cups) {

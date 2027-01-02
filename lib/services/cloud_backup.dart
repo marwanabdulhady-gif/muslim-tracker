@@ -307,8 +307,8 @@ class CloudBackup {
   // ---------------------------------------------------------------- settings
 
   static const _settingKeys = {
-    'khatma', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'onboarded', //
-    'cityId', 'customLat', 'customLng', 'period', 'overviewMode',
+    'khatma', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
+    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'coachLook2', 'roomLook', 'coachDialect', 'smallSteps', 'myHabits', 'asrMadhab', 'calculationMethod',
   };
 
   static bool isBackedUp(Object? key) =>

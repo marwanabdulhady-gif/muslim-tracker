@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/journal/cover.dart';
+import '../widgets/journal/ink_text.dart';
 
 /// Asks for the account's email and sends the password reset link to it.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -56,7 +57,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     return JournalCover(
-      title: l10n.get('appTitle'),
       subtitle: l10n.get('resetTitle'),
       leading: IconButton(
         icon: const BackButtonIcon(),
@@ -79,7 +79,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 autofillHints: const [AutofillHints.email],
                 style: context.text.titleMedium,
                 onFieldSubmitted: (_) => _busy ? null : _send(),
-                decoration: InputDecoration(labelText: '✉ ${l10n.get('email')}'),
+                decoration: InputDecoration(label: InkText('✉ ${l10n.get('email')}')),
                 validator: (v) => (v == null || v.trim().isEmpty) ? l10n.get('enterEmail') : null,
               ),
               if (_error != null)

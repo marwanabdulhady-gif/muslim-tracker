@@ -1,28 +1,34 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/prayer_schedule.dart' show currentTime;
+import '../../logic/light_day.dart';
+import '../../logic/day_light.dart';
 import '../../logic/day_score.dart';
+import '../../logic/garden.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
-import '../../providers/gamification_provider.dart';
-import '../../providers/reward_term_provider.dart';
 import '../../providers/seasonal_provider.dart';
-import '../../logic/deed_metaphor.dart';
-import '../../logic/dialect_profile.dart';
 import '../../logic/seasonal_resolver.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../../theme/seasonal_palettes.dart';
-import '../journal/decor.dart';
+import '../garden/garden_card.dart';
+import '../journal/page_header.dart';
 import '../journal/sketch.dart';
+import '../sky/sky_strip.dart';
 import '../ui/motion.dart';
+import '../ui/paper_motion.dart';
 import '../ui/seasonal_ornament.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
+import '../illustrations/flipbook.dart';
 
 String formatGregorian(DateTime date, String lang) =>
     DateFormat(lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM', lang).format(date);
@@ -33,12 +39,11 @@ String formatHijri(DateTime date, String lang) {
   return '${h.hDay} ${h.longMonthName} ${h.hYear}';
 }
 
-String greetingKey(DateTime now) {
-  final hr = now.hour;
-  if (hr < 12) return 'greetingMorning';
-  if (hr < 17) return 'greetingAfternoon';
-  return 'greetingEvening';
-}
+String greetingKey(DayPart part) => switch (part) {
+      DayPart.fajr || DayPart.duha => 'greetingMorning',
+      DayPart.dhuhr || DayPart.asr => 'greetingAfternoon',
+      DayPart.maghrib || DayPart.isha || DayPart.night => 'greetingEvening',
+    };
 
 String encouragementKey(double p) {
   if (p >= 1) return 'encourage4';
@@ -60,15 +65,12 @@ class HeroHeader extends ConsumerWidget {
     final data = ref.watch(dailyEntryProvider);
     final date = ref.watch(currentDateProvider);
     final lang = ref.watch(localeProvider).languageCode;
-    final city = ref.watch(cityProvider);
-    final dialect = DialectProfile.fromCity(city);
-    final stats = ref.watch(gamificationProvider);
-    final gamification = ref.read(gamificationProvider.notifier);
-    final streakGrace = gamification.streakGrace;
     final seasonal = ref.watch(seasonalProvider);
-    final rewardTerm = ref.watch(rewardTermProvider);
+    ref.watch(lightDaysProvider); // the score asks for less on a light day
     final score = DayScore.of(data, role, habits: ref.watch(habitsProvider));
     final kid = role == UserRole.child;
+    final light = ref.watch(lightLeftProvider) > 0 && DateUtils.isSameDay(date, currentTime(ref));
+    final words = light ? 'lightEncourage' : encouragementKey(score.progress);
     final seasonText = (!kid && !seasonal.isNone)
         ? (seasonal.phase.hasDate
             ? seasonalGreeting(seasonal, lang)
@@ -90,33 +92,34 @@ class HeroHeader extends ConsumerWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SeasonalOrnamentLayer(
-              progress: score.progress,
-              child: const _CoverStrip(),
-            ),
+            SeasonalOrnamentLayer(progress: score.progress, child: const CoverStrip()),
+            const SkyStrip(),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 30, 14, AppSpace.page + 30, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    kid ? l10n.get('appTitleKids') : dialect.greetingFor(DateTime.now(), lang),
+                  InkText(
+                    kid ? l10n.get('appTitleKids') : l10n.get(greetingKey(ref.watch(dayLightProvider).part)),
                     style: context.text.titleMedium?.copyWith(color: p.muted),
                   ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Flexible(
-                        child: Text(
-                          formatGregorian(date, lang),
-                          style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                        child: InkWrite(
+                          key: ValueKey(DateUtils.dateOnly(date)),
+                          child: Text(
+                            formatGregorian(date, lang),
+                            style: context.text.displaySmall?.copyWith(color: p.ink, fontSize: 34, height: 1.1),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       _DateButton(date: date),
                     ],
                   ),
-                  Text(
+                  InkText(
                     '☾ ${formatHijri(date, lang)}',
                     style: context.text.titleMedium?.copyWith(color: p.pen),
                   ),
@@ -135,7 +138,7 @@ class HeroHeader extends ConsumerWidget {
                             border: Border.all(color: p.accent.withValues(alpha: 0.7)),
                           ),
                           child: Text(
-                            '✦ $seasonText',
+                            seasonText,
                             style: context.text.labelMedium?.copyWith(
                               color: p.pen,
                               fontWeight: FontWeight.w700,
@@ -158,11 +161,7 @@ class HeroHeader extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _ScoreRing(
-                    score: score,
-                    kid: kid,
-                    label: kid ? l10n.get('stars') : l10n.get(rewardTerm.l10nKey),
-                  ),
+                  if (kid) _StarRing(score: score) else DayPlant(growth: score.progress),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -171,133 +170,46 @@ class HeroHeader extends ConsumerWidget {
                         AnimatedSwitcher(
                           duration: AppMotion.medium,
                           child: Text(
-                            '“${l10n.get(encouragementKey(score.progress))}”',
-                            key: ValueKey(encouragementKey(score.progress)),
+                            '“${l10n.get(words)}”',
+                            key: ValueKey(words),
                             style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.3),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        _XpBar(progress: stats.levelProgress, remaining: stats.xpForNextLevel),
-                        // Growth metaphor under the XP bar (texts-based gamification).
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            stageCaption(stageForLevel(stats.level), lang),
-                            style: context.text.labelSmall?.copyWith(color: p.muted, height: 1.3),
+                        if (!kid) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            l10n.get(PlantStage.of(score.progress).line, her: ref.watch(speaksToHerProvider)),
+                            style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.3),
                           ),
-                        ),
+                        ],
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Column(
-                    children: [
-                      InkStamp(
-                        center: '${stats.level}',
-                        ring: l10n.get('level'),
-                        color: p.accent,
-                        size: 74,
-                      ).animate().scale(
-                            begin: const Offset(1.6, 1.6),
-                            duration: 450.ms,
-                            curve: Curves.easeOutBack,
-                          ).fadeIn(duration: 200.ms),
-                      if (stats.currentStreak > 0) ...[
-                        const SizedBox(height: 8),
-                        StickyNote(
-                          angle: 0.06,
-                          edge: NoteEdge.torn,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          child: Text(
-                            '🔥 ${stats.currentStreak}\n${l10n.get('dayStreak')}',
-                            textAlign: TextAlign.center,
-                            style: context.text.labelMedium?.copyWith(color: const Color(0xFF3B3320), height: 1.1),
-                          ),
-                        ),
-                      ],
-                      // Never Miss Twice: one miss keeps the streak — soft
-                      // self-compassion note instead of a broken-chain screen.
-                      if (streakGrace && stats.currentStreak > 0) ...[
-                        const SizedBox(height: 6),
-                        Tooltip(
-                          message: l10n.get('streak66Note'),
-                          child: GestureDetector(
-                            onTap: () => gamification.acknowledgeStreakGrace(),
-                            child: Text(
-                              l10n.get('streakGraceNote'),
-                              textAlign: TextAlign.center,
-                              style: context.text.labelSmall?.copyWith(
-                                color: p.accent,
-                                height: 1.2,
-                                decoration: TextDecoration.underline,
-                                decorationColor: p.accent.withValues(alpha: 0.4),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
                   ),
                 ],
               ),
             ),
+            if (!kid)
+              const Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.page + 24, 12, AppSpace.page, 0),
+                child: StepStrip(),
+              ),
           ],
         ),
         // Ribbon bookmark hanging from the cover.
         PositionedDirectional(
           top: 0,
           end: 26,
-          child: RibbonBookmark(color: kid ? const Color(0xFFFF6B8B) : p.margin, height: 96)
-              .animate()
-              .slideY(begin: -1, end: 0, duration: 600.ms, curve: Curves.easeOutBack),
+          child: PageRibbon(color: kid ? const Color(0xFFFF6B8B) : null),
         ),
       ],
     );
   }
 }
 
-/// Kraft / leather cover band with stitching, like the top of a planner.
-class _CoverStrip extends StatelessWidget {
-  const _CoverStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final top = MediaQuery.paddingOf(context).top;
-    final isSeasonal = Theme.of(context).extension<SeasonalDecor>()?.isSeasonal ?? false;
-    return Container(
-      height: top + (isSeasonal ? 52 : 30),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: p.heroGradient),
-        boxShadow: [BoxShadow(color: p.shadow, blurRadius: 8, offset: const Offset(0, 3))],
-      ),
-      child: CustomPaint(painter: _StitchPainter(Colors.white.withValues(alpha: 0.45))),
-    );
-  }
-}
-
-class _StitchPainter extends CustomPainter {
-  final Color color;
-  _StitchPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Sketch.pen(color, width: 1.3);
-    final y = size.height - 8;
-    for (double x = 6; x < size.width; x += 12) {
-      canvas.drawLine(Offset(x, y), Offset(x + 6, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StitchPainter old) => false;
-}
-
-class _ScoreRing extends StatelessWidget {
+/// A child's stars today.
+class _StarRing extends StatelessWidget {
   final DayScore score;
-  final bool kid;
-  final String label;
-  const _ScoreRing({required this.score, required this.kid, required this.label});
+  const _StarRing({required this.score});
 
   @override
   Widget build(BuildContext context) {
@@ -313,75 +225,21 @@ class _ScoreRing extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedCount(
-            value: kid ? score.stars : score.hasanat,
+            value: score.stars,
             style: context.text.displaySmall?.copyWith(color: p.ink, height: 1, fontSize: 34),
           ),
-          Text(label, style: context.text.labelMedium?.copyWith(color: p.muted)),
+          Text(AppLocalizations.of(context).get('stars'), style: context.text.labelMedium?.copyWith(color: p.muted)),
         ],
       ),
     );
     if (score.progress >= 1) {
-      ring = ring
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .rotate(begin: -0.01, end: 0.01, duration: 900.ms, curve: Curves.easeInOut);
+      ring = FlipMove(
+        move: (page) => Matrix4.rotationZ(0.063 * math.sin(page / 9 * math.pi)),
+        child: ring,
+      );
     }
     return ring;
   }
-}
-
-/// Hand-drawn bar filled with marker hatching.
-class _XpBar extends StatelessWidget {
-  final double progress;
-  final int remaining;
-  const _XpBar({required this.progress, required this.remaining});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(end: progress.clamp(0.0, 1.0)),
-          duration: AppMotion.ring,
-          curve: AppMotion.emphasized,
-          builder: (context, v, _) => CustomPaint(
-            size: const Size(double.infinity, 14),
-            painter: _HatchBarPainter(v, p.accent, p.ink.withValues(alpha: 0.6),
-                Directionality.of(context) == TextDirection.rtl),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text('$remaining ${l10n.get('xpToNext')}', style: context.text.labelSmall?.copyWith(color: p.muted)),
-      ],
-    );
-  }
-}
-
-class _HatchBarPainter extends CustomPainter {
-  final double v;
-  final Color fill, outline;
-  final bool rtl;
-  _HatchBarPainter(this.v, this.fill, this.outline, this.rtl);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = (Offset.zero & size).deflate(2);
-    final w = r.width * v;
-    final fillRect = rtl ? Rect.fromLTRB(r.right - w, r.top, r.right, r.bottom) : Rect.fromLTWH(r.left, r.top, w, r.height);
-    canvas.save();
-    canvas.clipRect(fillRect);
-    final hatch = Sketch.pen(fill, width: 2.4);
-    for (double x = r.left - r.height; x < r.right; x += 5) {
-      canvas.drawLine(Offset(x, r.bottom), Offset(x + r.height, r.top), hatch);
-    }
-    canvas.restore();
-    canvas.drawPath(Sketch.rect(r, 61, amp: 0.6), Sketch.pen(outline, width: 1.4));
-  }
-
-  @override
-  bool shouldRepaint(_HatchBarPainter old) => old.v != v;
 }
 
 class _DateButton extends ConsumerWidget {

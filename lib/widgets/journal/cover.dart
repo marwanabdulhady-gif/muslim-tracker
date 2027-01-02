@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../theme/app_palette.dart';
 import '../ui/islamic_pattern.dart';
+import '../ui/motion.dart';
 import 'decor.dart';
 import 'paper.dart';
 import 'sketch.dart';
 
 /// The notebook cover used by sign-in / sign-up: a leather-like cover with
-/// stitching, an embossed title stamp, and a paper page with the form.
+/// stitching, the ونس illustration on it, and a paper page with the form.
 class JournalCover extends StatelessWidget {
-  final String title;
   final String subtitle;
   final Widget form;
   final Widget? leading;
 
-  const JournalCover({super.key, required this.title, required this.subtitle, required this.form, this.leading});
+  const JournalCover({super.key, required this.subtitle, required this.form, this.leading});
 
   @override
   Widget build(BuildContext context) {
@@ -57,17 +57,18 @@ class JournalCover extends StatelessWidget {
                       children: [
                         if (leading != null) Align(alignment: AlignmentDirectional.centerStart, child: leading!),
                         Center(
-                          child: InkStamp(center: '☾', ring: title, color: p.accent, size: 112, angle: -0.1)
+                          // The illustration's own background is removed and
+                          // its blanket is coloured like this cover, so the
+                          // family sits straight on the leather.
+                          child: Image.asset(
+                            'assets/logo/wanas-blanket.png',
+                            width: 275,
+                          )
                               .animate()
                               .scale(begin: const Offset(2, 2), duration: 600.ms, curve: Curves.easeOutBack)
                               .fadeIn(),
                         ),
-                        const SizedBox(height: 18),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: context.text.displaySmall?.copyWith(color: const Color(0xFFF6E7C8)),
-                        ).animate().fadeIn(delay: 200.ms),
+                        const SizedBox(height: 14),
                         Text(
                           subtitle,
                           textAlign: TextAlign.center,
@@ -155,8 +156,9 @@ class InkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return GestureDetector(
+    return TapScale(
       onTap: loading ? null : onPressed,
+      scale: 0.97,
       child: SketchBorder(
         color: p.ink,
         width: 2,

@@ -102,7 +102,11 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(() => HttpOverrides.global = TestHttpOverrides());
+  setUpAll(() async {
+    HttpOverrides.global = TestHttpOverrides();
+    // The coach shown while the session loads is dressed from the settings.
+    await openTestBoxes();
+  });
 
   test('asks the server for a reset link that opens the app, then changes the password', () async {
     final requests = <http.Request>[];

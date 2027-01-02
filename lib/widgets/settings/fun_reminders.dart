@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../logic/habit_reminders.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/companion_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_palette.dart';
@@ -17,6 +20,7 @@ import '../journal/sketch.dart';
 import '../ui/cards.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 class _Kind {
   final Nudge nudge;
@@ -61,7 +65,7 @@ class FunRemindersCard extends ConsumerWidget {
                   .fadeIn(duration: 350.ms)
                   .slideX(begin: i.isEven ? -0.08 : 0.08, curve: Curves.easeOutBack),
             ),
-          Text(l10n.get('funRemindersNote'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
+          InkText(l10n.get('funRemindersNote'), textAlign: TextAlign.center, style: context.text.labelMedium?.copyWith(color: p.muted)),
         ],
       ),
     );
@@ -107,6 +111,7 @@ class _NudgeTile extends ConsumerWidget {
     final r = ref.watch(remindersProvider);
     final on = _on(r);
     final lang = ref.watch(localeProvider).languageCode;
+    final her = ref.watch(speaksToHerProvider);
     final sample = pickNudge(kind.nudge, DateTime.now(), salt: index);
 
     return AnimatedContainer(
@@ -170,9 +175,9 @@ class _NudgeTile extends ConsumerWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(sample.title(lang),
+                                      Text(sample.title(lang, her: her),
                                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF2B2B2B), fontWeight: FontWeight.w800)),
-                                      Text(sample.body(lang), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
+                                      Text(sample.body(lang, her: her), style: context.text.bodySmall?.copyWith(color: const Color(0xFF4A4A4A))),
                                     ],
                                   ),
                                 ),
@@ -181,14 +186,14 @@ class _NudgeTile extends ConsumerWidget {
                                   onTap: () {
                                     final t = pickNudge(kind.nudge, DateTime.now(), salt: DateTime.now().second);
                                     showNudgeBubble(context, kind.emoji, t.title(lang), t.body(lang), kind.color);
-                                    NotificationService.showNow(kind.nudge, t, lang);
+                                    NotificationService.showNow(kind.nudge, t, lang, her: ref.read(speaksToHerProvider));
                                   },
                                   child: SketchBorder(
                                     color: kind.color,
                                     seed: index + 70,
                                     fill: kind.color.withValues(alpha: 0.12),
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    child: Text('👀 ${l10n.get('tryIt')}',
+                                    child: InkText('👀 ${l10n.get('tryIt')}',
                                         style: context.text.labelLarge?.copyWith(color: kind.color, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
@@ -297,7 +302,7 @@ class _MoodToggle extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: AppMotion.fast,
                   transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                  child: Text(on ? '😄' : '😴', key: ValueKey(on), style: const TextStyle(fontSize: 17)),
+                  child: InkText(on ? '😄' : '😴', key: ValueKey(on), style: const TextStyle(fontSize: 17)),
                 ),
               ),
             ),
@@ -327,7 +332,7 @@ class _Pill extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: color.withValues(alpha: selected ? 1 : 0.4)),
         ),
-        child: Text(label,
+        child: InkText(label,
             style: context.text.labelLarge?.copyWith(color: selected ? Colors.white : const Color(0xFF2B2B2B), fontWeight: FontWeight.w700)),
       ),
     );
@@ -373,15 +378,35 @@ class _TimePill extends StatelessWidget {
   }
 }
 
+OverlayEntry? _activeNudgeBubble;
+
 /// A pretend notification that drops in from the top of the screen.
+///
+/// Only one bubble exists at a time: tapping “try it” repeatedly used to
+/// stack identical bubbles, so dismissing the top one revealed another —
+/// the popup felt stuck until every copy was tapped.
 void showNudgeBubble(BuildContext context, String emoji, String title, String body, Color color) {
   final overlay = Overlay.maybeOf(context);
   if (overlay == null) return;
   HapticFeedback.lightImpact();
+
+  final previous = _activeNudgeBubble;
+  if (previous != null && previous.mounted) previous.remove();
+  _activeNudgeBubble = null;
+
   late OverlayEntry entry;
+  var removed = false;
+  void removeOnce() {
+    if (removed) return;
+    removed = true;
+    if (identical(_activeNudgeBubble, entry)) _activeNudgeBubble = null;
+    if (entry.mounted) entry.remove();
+  }
+
   entry = OverlayEntry(
-    builder: (ctx) => _Bubble(emoji: emoji, title: title, body: body, color: color, onDone: () => entry.remove()),
+    builder: (ctx) => _Bubble(emoji: emoji, title: title, body: body, color: color, onDone: removeOnce),
   );
+  _activeNudgeBubble = entry;
   overlay.insert(entry);
 }
 
@@ -397,20 +422,41 @@ class _Bubble extends StatefulWidget {
 
 class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+  Timer? _autoDismiss;
+  Timer? _forceDismiss;
+  bool _dismissing = false;
+
+  /// Single-flight dismissal. The hard fallback guarantees removal even if
+  /// the reverse animation's future never completes (muted ticker), and
+  /// [dispose] cancels both timers so nothing fires after the entry is gone.
+  Future<void> _dismiss() async {
+    if (_dismissing || !mounted) return;
+    _dismissing = true;
+    _autoDismiss?.cancel();
+    _forceDismiss = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) widget.onDone();
+    });
+    try {
+      await _c.reverse();
+    } catch (_) {
+      // Disposed by the fallback above; removal already happened.
+    } finally {
+      _forceDismiss?.cancel();
+    }
+    if (mounted) widget.onDone();
+  }
 
   @override
   void initState() {
     super.initState();
     _c.forward();
-    Future.delayed(const Duration(milliseconds: 3600), () async {
-      if (!mounted) return;
-      await _c.reverse();
-      widget.onDone();
-    });
+    _autoDismiss = Timer(const Duration(milliseconds: 3600), _dismiss);
   }
 
   @override
   void dispose() {
+    _autoDismiss?.cancel();
+    _forceDismiss?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -428,10 +474,7 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
         child: Material(
           color: Colors.transparent,
           child: GestureDetector(
-            onTap: () async {
-              await _c.reverse();
-              widget.onDone();
-            },
+            onTap: _dismiss,
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(

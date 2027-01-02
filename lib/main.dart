@@ -16,6 +16,7 @@ import 'providers/text_scale_provider.dart';
 import 'package:muslim_leader/config/supabase_config.dart';
 import 'package:muslim_leader/screens/auth_wrapper.dart';
 import 'package:muslim_leader/services/notification_service.dart';
+import 'package:muslim_leader/services/paper_sounds.dart';
 import 'package:muslim_leader/services/local_coach.dart';
 import 'package:muslim_leader/widgets/money/money_widgets.dart';
 
@@ -62,14 +63,10 @@ class MuslimLeaderApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Korrasti',
       debugShowCheckedModeBanner: false,
-      // Grandmother test: honor the OS font size AND the in-app «أكبر» switch.
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: composeTextScaler(context, appScale)),
-        child: child ?? const SizedBox.shrink(),
-      ),
       theme: AppThemes.getTheme(
         userRole,
         lang: lang,
+        light: ref.watch(paperTintProvider),
         season: seasonal.event,
         phase: seasonal.phase,
       ),
@@ -81,7 +78,13 @@ class MuslimLeaderApp extends ConsumerWidget {
         phase: seasonal.phase,
       ),
       themeMode: themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 450),
+      themeAnimationDuration: const Duration(milliseconds: 900),
+      navigatorObservers: [paperRoutes],
+      // Honours the phone's text size and the app's own switch.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: composeTextScaler(context, appScale)),
+        child: WritingSounds(child: child!),
+      ),
       locale: locale,
       supportedLocales: const [
         Locale('en'),

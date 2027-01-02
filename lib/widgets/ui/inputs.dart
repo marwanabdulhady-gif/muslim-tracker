@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../journal/sketch.dart';
 import 'motion.dart';
 import '../journal/doodle_icons.dart';
+import '../journal/ink_text.dart';
 
 /// "Write a new line" field: text on a ruled line with a pen "+" button.
 class AddItemField extends StatefulWidget {
@@ -25,6 +27,7 @@ class _AddItemFieldState extends State<AddItemField> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     HapticFeedback.selectionClick();
+    PaperSounds.play(PaperSound.check);
     widget.onSubmitted(text);
     _controller.clear();
   }
@@ -39,7 +42,7 @@ class _AddItemFieldState extends State<AddItemField> {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text('✎ ', style: TextStyle(color: widget.color, fontSize: 18)),
+        InkText('✎ ', style: TextStyle(color: widget.color, fontSize: 18)),
         Expanded(
           child: TextField(
             controller: _controller,
@@ -99,7 +102,10 @@ class TodoTile extends StatelessWidget {
         child: Doodle(Icons.delete_outline_rounded, color: p.margin),
       ),
       child: TapScale(
-        onTap: onToggle,
+        onTap: () {
+          if (!done) PaperSounds.play(PaperSound.check);
+          onToggle();
+        },
         scale: 0.98,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -132,7 +138,7 @@ class TodoTile extends StatelessWidget {
               if (carried)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('↪', style: TextStyle(color: p.margin, fontWeight: FontWeight.w900)),
+                  child: InkText('↪', style: TextStyle(color: p.margin, fontWeight: FontWeight.w900)),
                 ),
               if (onMove != null)
                 IconButton(
