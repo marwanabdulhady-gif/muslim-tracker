@@ -38,7 +38,7 @@ final countryParts = <CountryPart>[
   }),
   const CountryPart('far', Rect.fromLTRB(-70, 150, 460, 420), _outFar),
   const CountryPart('mosque', Rect.fromLTRB(-90, -180, 90, 20), _outMosque, frames: 2),
-  const CountryPart('yard', Rect.fromLTWH(-70, 226, 530, 544), _outYard),
+  const CountryPart('yard', Rect.fromLTWH(-70, 226, 530, 644), _outYard),
   const CountryPart('tower', Rect.fromLTRB(-34, -148, 34, 8), _outTower),
   CountryPart('palm', const Rect.fromLTRB(-64, -214, 72, 8), (p, c, t) => countryPalm(c, Offset.zero, 150, 1.05, lean: 10, dates: true)),
   CountryPart('palmlow', const Rect.fromLTRB(-58, -150, 60, 8), (p, c, t) => countryPalm(c, Offset.zero, 96, 0.9, lean: -7, dates: true)),
@@ -73,6 +73,7 @@ final countryParts = <CountryPart>[
   const CountryPart('pigeon', Rect.fromLTRB(-14, -14, 14, 12), _outPigeon, frames: 4),
   const CountryPart('reeds', Rect.fromLTRB(-34, -60, 34, 6), _outReeds),
   const CountryPart('lit', Rect.fromLTRB(-20, 20, 410, 400), _outLit, frames: 2),
+  ...farmParts,
 ];
 
 
@@ -227,28 +228,28 @@ void _outYard(Canvas plain, CrayonCanvas c, double t) {
         ..moveTo(-70, 300)
         ..cubicTo(0, 262, 70, 236, 190, 238)
         ..cubicTo(320, 238, 380, 262, 460, 292)
-        ..lineTo(460, 770)
-        ..lineTo(-70, 770)
+        ..lineTo(460, 880)
+        ..lineTo(-70, 880)
         ..close(),
       fillP(const Color(0xFFE9C48C)));
-  // the canal comes past the wall
+  // the canal comes past the wall, and on between the land and the lane
   c.drawPath(
-      _swoop(const Offset(-70, 316), [(const Offset(-10, 310), const Offset(30, 332)), (const Offset(96, 372), const Offset(150, 410)), (const Offset(210, 452), const Offset(222, 520)), (const Offset(232, 620), const Offset(214, 780)), (const Offset(120, 780), const Offset(70, 780)), (const Offset(96, 640), const Offset(84, 540)), (const Offset(66, 450), const Offset(10, 412)), (const Offset(-30, 390), const Offset(-70, 386))], close: true),
+      _swoop(const Offset(-70, 316), [(const Offset(-10, 310), const Offset(30, 332)), (const Offset(96, 372), const Offset(150, 410)), (const Offset(222, 458), const Offset(240, 528)), (const Offset(256, 640), const Offset(246, 880)), (const Offset(220, 880), const Offset(208, 880)), (const Offset(222, 640), const Offset(204, 544)), (const Offset(184, 494), const Offset(112, 456)), (const Offset(60, 432), const Offset(10, 412)), (const Offset(-30, 390), const Offset(-70, 386))], close: true),
       fillP(const Color(0xFF8CC6DC)));
-  for (final (x, y, w) in const [(-30.0, 344.0, 26.0), (18.0, 378.0, 22.0), (118.0, 440.0, 24.0), (150.0, 476.0, 30.0), (110.0, 520.0, 22.0), (160.0, 560.0, 26.0), (120.0, 610.0, 24.0)]) {
+  for (final (x, y, w) in const [(-30.0, 344.0, 26.0), (18.0, 378.0, 22.0), (118.0, 428.0, 22.0), (200.0, 508.0, 18.0), (218.0, 626.0, 16.0), (222.0, 716.0, 16.0)]) {
     c.drawPath(_swoop(Offset(x, y), [(Offset(x + w * 0.5, y - 4), Offset(x + w, y))]), strokeP(Colors.white.withValues(alpha: 0.75), 1.5));
   }
-  // the green of this bank
-  c.drawPath(_swoop(const Offset(-70, 398), [(const Offset(20, 410), const Offset(60, 470)), (const Offset(88, 540), const Offset(64, 780)), (const Offset(-20, 780), const Offset(-70, 780))], close: true), fillP(const Color(0xFF9CC878)));
-  for (var i = 0; i < 9; i++) {
-    final y = 440.0 + i * 36;
-    c.drawPath(_swoop(Offset(-70, y), [(Offset(-20, y - 8), Offset(44.0 + (i < 3 ? i * 6 : 18), y + 12))]), strokeP(const Color(0xFF7BAF5C), 1.5));
+  // the land of this bank: what is planted on it is the user's own
+  c.drawPath(_swoop(const Offset(-70, 396), [(const Offset(-20, 404), const Offset(8, 422)), (const Offset(60, 444), const Offset(108, 466)), (const Offset(176, 502), const Offset(194, 550)), (const Offset(212, 640), const Offset(198, 880)), (const Offset(0, 880), const Offset(-70, 880))], close: true), fillP(const Color(0xFF9CC878)));
+  for (var i = 0; i < 12; i++) {
+    final y = 430.0 + i * 33;
+    c.drawPath(_swoop(Offset(-70, y), [(Offset(20, y + 26), Offset(i < 3 ? 92.0 + i * 36 : 190, y + (i < 3 ? 66 + i * 16 : 104)))]), strokeP(const Color(0x8C7BAF5C), 1.3));
   }
   // the lane, trodden to the gate
-  _blush(plain, _swoop(const Offset(262, 332), [(const Offset(300, 380), const Offset(262, 470)), (const Offset(230, 600), const Offset(260, 780)), (const Offset(360, 780), const Offset(380, 780)), (const Offset(330, 600), const Offset(352, 480)), (const Offset(372, 380), const Offset(292, 322))], close: true), const Color(0xFFF8E3B8), 0.8);
+  _blush(plain, _swoop(const Offset(262, 332), [(const Offset(300, 380), const Offset(276, 470)), (const Offset(262, 600), const Offset(274, 880)), (const Offset(360, 880), const Offset(384, 880)), (const Offset(340, 600), const Offset(356, 480)), (const Offset(372, 380), const Offset(292, 322))], close: true), const Color(0xFFF8E3B8), 0.8);
   final r = math.Random(9);
   for (var i = 0; i < 46; i++) {
-    final o = Offset(240 + r.nextDouble() * 210, 350 + r.nextDouble() * 400);
+    final o = Offset(258 + r.nextDouble() * 192, 350 + r.nextDouble() * 500);
     plain.drawOval(Rect.fromCenter(center: o, width: 3 + r.nextDouble() * 3, height: 1.8), Paint()..color = const Color(0x44A0703C));
   }
   void tuft(double x, double y) {
@@ -257,7 +258,7 @@ void _outYard(Canvas plain, CrayonCanvas c, double t) {
     }
   }
 
-  for (final (x, y) in const [(206.0, 408.0), (238.0, 520.0), (372.0, 420.0), (356.0, 560.0), (62.0, 342.0), (120.0, 380.0), (236.0, 640.0)]) {
+  for (final (x, y) in const [(256.0, 548.0), (366.0, 404.0), (262.0, 700.0), (62.0, 342.0), (120.0, 380.0)]) {
     tuft(x, y);
   }
 }

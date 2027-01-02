@@ -11,7 +11,9 @@ import '../../logic/ambience.dart';
 import '../../logic/customs.dart';
 import '../../logic/day_light.dart';
 import '../../logic/doodle.dart';
+import '../../logic/farm.dart';
 import '../../logic/garden.dart';
+import '../../logic/small_step.dart' show GardenTree;
 import '../../logic/ink.dart';
 import '../../logic/room_look.dart';
 import '../../logic/room_own.dart';
@@ -34,6 +36,7 @@ part 'room_majlis.dart';
 part 'room_mosque.dart';
 part 'room_house.dart';
 part 'room_outside.dart';
+part 'room_farm.dart';
 part 'room_hara.dart';
 part 'room_family.dart';
 
@@ -109,7 +112,10 @@ class RoomPainter extends CustomPainter {
   final bool hands;
   /// The window's glass is left clear, for [RoomWindowView] to be seen through.
   final bool clear;
-  const RoomPainter({this.clear = false, required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false, this.hands = true});
+  /// The radio is on the bookcase, in the look that has one; otherwise
+  /// [RadioPainter] has it, as a step brings it.
+  final bool radio;
+  const RoomPainter({this.radio = true, this.clear = false, required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false, this.hands = true});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -251,7 +257,7 @@ class RoomPainter extends CustomPainter {
         y += wide + 0.03;
       }
     }
-    if (_reef) _wireless(c);
+    if (_reef && radio) _wireless(c);
     if (mine) return _books(c, x, y0, y1);
     if (_reef) return;
     _box(c, 0.3, 3.3, high, 1.0, 4.1, high + 0.25, _red);
@@ -1020,7 +1026,7 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile || old.clear != clear || old.hands != hands;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.radio != radio || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile || old.clear != clear || old.hands != hands;
 }
 
 /// The hands of the room's clock, over a [RoomPainter] drawn without them.

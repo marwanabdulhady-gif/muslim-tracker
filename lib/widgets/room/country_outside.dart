@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../logic/farm.dart';
 import '../illustrations/crayon_canvas.dart';
 import '../illustrations/room.dart';
 
@@ -25,6 +26,8 @@ class CountryArt {
     picture.dispose();
     return image;
   }
+
+  Rect boxOf(String name) => _parts[name]!.box;
 
   /// Puts [name] with its foot at [at], on its page [frame].
   void put(Canvas g, String name, Offset at, {int frame = 0, double k = 1, bool flip = false, double turn = 0, Color? light, double alpha = 1}) {
@@ -61,6 +64,7 @@ enum CountryLayer {
   yard(1), // the ground, the back of the house and what isn't a room in it
   upper(1), // the floor of the room upstairs
   house(1), // over the rooms: the cut walls, and the walls and roofs that go
+  farm(1), // the beds and the trees of the land
   lane(1),
   near(1.1);
 
@@ -71,6 +75,16 @@ enum CountryLayer {
 /// What was touched outside, and the page it was touched on.
 typedef Touched = Map<String, int>;
 
+/// Something new on the land as it comes: the last step's tree, and [thing]
+/// with it, over [t] from 0 to 1.
+@immutable
+class FarmArrival {
+  final FarmThing? thing;
+  final double t;
+  const FarmArrival(this.t, [this.thing]);
+  double part(double from, double to) => Curves.easeOutBack.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
+}
+
 /// One layer of the country house from outside.
 class CountryOutside extends CustomPainter {
   final CountryArt art;
@@ -79,7 +93,10 @@ class CountryOutside extends CustomPainter {
   final int page; // ten a second
   final bool calm; // nothing moves
   final Touched touched;
-  const CountryOutside({required this.art, required this.layer, required this.night, required this.page, this.open = 0, this.calm = false, this.touched = const {}});
+  final Farm? farm; // the land; null and it's only grass
+  final FarmArrival? arrival;
+  final bool rtl;
+  const CountryOutside({this.farm, this.arrival, this.rtl = true, required this.art, required this.layer, required this.night, required this.page, this.open = 0, this.calm = false, this.touched = const {}});
 
   /// Whether anything in [layer] moves by itself.
   static bool lives(CountryLayer layer) => layer == CountryLayer.house || layer == CountryLayer.lane || layer == CountryLayer.near;
@@ -153,6 +170,8 @@ class CountryOutside extends CustomPainter {
         _smoke(g, outAt(2.4, 10.9, 1.25) - const Offset(0, 28), 0.1);
         _smoke(g, outAt(8.2, 9.6, 0.9) - const Offset(0, 18), 0.5);
         if (night > 0.1) art.put(g, 'lit', Offset.zero, frame: open > 0.4 ? 1 : 0, alpha: night);
+      case CountryLayer.farm:
+        _land(put);
       case CountryLayer.lane:
         put('wheelbed', wheel);
         // an eighth of a turn in six pages, faster for a moment when it's touched
@@ -163,11 +182,69 @@ class CountryOutside extends CustomPainter {
         put('duck', ducks + Offset(-20 + sway, -8), frame: (_bump('ducks', 14) * 2).round(), k: 0.95);
         put('duck', ducks + Offset(16 + sway * 0.7, 12), frame: (_bump('ducks', 22) * 2).round(), k: 0.85);
         put('donkey', donkey, frame: _since('donkey', 12) != null ? (_bump('donkey', 12) * 2).round() : (_loop(52, 14) == 9 ? 1 : 0));
+        _things(g, put);
       case CountryLayer.near:
         put('reeds', const Offset(20, 420), turn: calm ? 0 : math.sin(page / 23) * 0.02);
         _flock(put);
     }
     g.restore();
+  }
+
+  /// The days' beds, and the trees in their places.
+  void _land(void Function(String, Offset, {int frame, double k, bool flip, double turn, double alpha}) put) {
+    final f = farm;
+    if (f == null) return;
+    for (final d in f.days) {
+      final at = FarmPlaces.bed(d.week, d.day, rtl), grown = d.grown;
+      if (grown == null) {
+        put('fallow', at);
+        continue;
+      }
+      put('bed', at);
+      put('day', at, frame: FarmPlaces.stage(grown), k: const [0.9, 0.94, 1.0, 0.95][(d.week * 7 + d.day) % 4]);
+    }
+    final coming = arrival, last = f.trees.length - 1;
+    final all = [
+      for (final (i, tree) in f.trees.indexed) (FarmPlaces.tree(i), 'tree_${tree.name}', coming != null && i == last),
+      for (final (i, tree) in f.plans.indexed) (FarmPlaces.tree(i, plan: true), 'tree_${tree.name}', false),
+      if (f.step != null) (FarmPlaces.tree(f.trees.length), 'step', false),
+    ]..sort((a, b) => a.$1.$1.dy.compareTo(b.$1.$1.dy));
+    for (final ((at, k), name, fresh) in all) {
+      if (name == 'step') {
+        put('stepbed', at, k: k);
+        put('step', at, frame: f.ready ? 3 : (f.grown * 3).floor().clamp(f.done > 0 ? 1 : 0, 2), k: k);
+      } else if (fresh) {
+        // the bed is there, and the tree comes up out of it
+        put('stepbed', at, k: k);
+        final up = coming!.part(0, 0.42);
+        if (up > 0.02) put(name, at, k: k * up);
+      } else {
+        put(name, at, k: k);
+      }
+    }
+  }
+
+  /// What the steps brought, in colour, and the next one in pencil.
+  void _things(Canvas g, void Function(String, Offset, {int frame, double k, bool flip, double turn, double alpha}) put) {
+    final f = farm;
+    if (f == null) return;
+    final next = f.next;
+    for (final t in const [FarmThing.pots, FarmThing.hens, FarmThing.goat, FarmThing.scarecrow, FarmThing.bridge, FarmThing.hives, FarmThing.boat]) {
+      final at = FarmPlaces.thing(t) + (t == FarmThing.boat && !calm ? Offset(math.sin(page / 17) * 2, math.sin(page / 11) * 0.8) : Offset.zero);
+      if (arrival?.thing == t) {
+        final on = ((arrival!.t - 0.45) / 0.4).clamp(0.0, 1.0), box = art.boxOf('thing_${t.name}').shift(at);
+        if (on < 1) put('pencil_${t.name}', at);
+        g
+          ..save()
+          ..clipRect(Rect.fromLTRB(box.left, box.bottom - box.height * Curves.easeInOut.transform(on), box.right, box.bottom));
+        put('thing_${t.name}', at);
+        g.restore();
+      } else if (f.has(t)) {
+        put('thing_${t.name}', at);
+      } else if (next == t) {
+        put('pencil_${t.name}', at);
+      }
+    }
   }
 
   void _smoke(Canvas g, Offset at, double by) {
@@ -199,5 +276,32 @@ class CountryOutside extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CountryOutside old) => old.art != art || old.layer != layer || old.night != night || old.open != open || (lives(layer) && (old.page != page || old.calm != calm));
+  bool shouldRepaint(CountryOutside old) => old.art != art || old.layer != layer || old.night != night || old.open != open || old.farm != farm || old.arrival != arrival || old.rtl != rtl || (lives(layer) && (old.page != page || old.calm != calm));
+}
+
+/// As much of the country and its land as [crop] of it, standing still.
+class FarmStill extends CustomPainter {
+  final Farm farm;
+  final Rect crop;
+  final double night;
+  final bool rtl;
+  const FarmStill(this.farm, this.crop, {this.night = 0, this.rtl = true});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / crop.width, art = CountryArt(3);
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size)
+      ..scale(k)
+      ..translate(-crop.left, -crop.top);
+    for (final layer in CountryLayer.values) {
+      CountryOutside(art: art, layer: layer, night: night, page: 0, calm: true, farm: farm, rtl: rtl).paint(canvas, outSize);
+    }
+    canvas.restore();
+    art.dispose();
+  }
+
+  @override
+  bool shouldRepaint(FarmStill old) => old.farm != farm || old.crop != crop || old.night != night || old.rtl != rtl;
 }

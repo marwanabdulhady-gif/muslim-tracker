@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/gentle_words.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/prayer_schedule.dart' show timeProvider;
+import '../logic/farm.dart';
 import '../logic/rest_plant.dart';
 import '../logic/small_step.dart';
 import '../providers/app_providers.dart';
@@ -20,6 +21,7 @@ import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart' show CoachMood;
 import '../widgets/illustrations/coach_scenes.dart';
 import '../widgets/illustrations/garden_plants.dart';
+import '../widgets/illustrations/room.dart' show FarmThingPainter;
 import '../widgets/journal/paper.dart';
 import '../widgets/sky/page_air.dart';
 import '../widgets/ui/paper_button.dart';
@@ -56,7 +58,7 @@ class RestPot extends ConsumerWidget {
   }
 }
 
-/// «بستانك»: what the days have grown, the small step under way, and the
+/// «مزرعتك»: what the days have grown, the small step under way, and the
 /// trees of the steps that are finished.
 class GardenScreen extends ConsumerStatefulWidget {
   /// A tree that has just gone in; the page then opens on it.
@@ -76,6 +78,15 @@ class GardenScreen extends ConsumerStatefulWidget {
 class _GardenScreenState extends ConsumerState<GardenScreen> {
   late StepKind? _planted = widget.planted;
   bool _choosing = false;
+
+  // with nothing under way, what there is to choose from is in sight
+  late final _scroll = ScrollController(initialScrollOffset: widget.planted == null && !widget.fromRoom && ref.read(smallStepsProvider).now == null ? GardenScene.heightFor(MediaQuery.sizeOf(context).width) - 40 : 0);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   void _begin(StepKind k) {
     HapticFeedback.selectionClick();
@@ -112,6 +123,7 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
             )
           : AppBar(title: Text(l10n.get('gardenTitle'))),
       body: Airy(child: SingleChildScrollView(
+        controller: _scroll,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!justPlanted) const GardenScene(),
           PaperBackground(
@@ -195,7 +207,7 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
             seed: k.index,
             size: 84,
             label: l10n.get('step_${k.name}'),
-            line: _days(l10n, steps.now?.kind == k ? steps.now!.goal : steps.sizeFor(k)),
+            line: _then(l10n, k, _days(l10n, steps.now?.kind == k ? steps.now!.goal : steps.sizeFor(k))),
             on: steps.now?.kind == k,
             // the one under way goes on from where it is
             onTap: () => steps.now?.kind == k ? setState(() => _choosing = false) : _begin(k),
@@ -230,6 +242,13 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
       Text(l10n.get('tree_${steps.treeAt(i).name}'), textAlign: TextAlign.center, style: bigTitle(context)),
       const SizedBox(height: 6),
       line(l10n.get('treeStays')),
+      // and what came to the house with it
+      if (Farm.broughtBy(steps, i) case final thing?) ...[
+        const SizedBox(height: 14),
+        Center(child: SizedBox(width: 128, height: 92, child: CustomPaint(painter: FarmThingPainter(thing, pencil: false)))),
+        const SizedBox(height: 4),
+        Text(l10n.get('farmCame_${thing.name}'), textAlign: TextAlign.center, style: context.text.titleMedium?.copyWith(color: context.palette.ink, height: 1.4)),
+      ],
       const SizedBox(height: 18),
       QuoteCard(stepWords[i % stepWords.length], color: gardenColor, lang: ref.watch(localeProvider).languageCode),
       const SizedBox(height: 24),
@@ -241,6 +260,12 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
       const SizedBox(height: 10),
       Center(child: PaperButton(label: l10n.get('stepEnough'), color: context.palette.muted, onTap: () => Navigator.of(context).pop())),
     ];
+  }
+
+  /// The days of a step, and what it will bring, if it brings anything.
+  String _then(AppLocalizations l10n, StepKind k, String days) {
+    final next = k.brings ? ref.watch(farmProvider)?.next : null;
+    return next == null ? days : l10n.fmt('farmThen_${next.name}', {'days': days});
   }
 
   static String _days(AppLocalizations l10n, int n) => l10n.fmt(n > 10 ? 'stepDaysMany' : 'stepDays', {'n': '$n'});

@@ -6,12 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../logic/farm.dart';
 import '../../logic/ambience.dart';
 import '../../providers/companion_provider.dart' show speaksToHerProvider;
+import '../../providers/garden_provider.dart';
 import '../../providers/majlis_provider.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../../providers/door_provider.dart';
 import '../family/door_parts.dart' show DoorWords;
+import '../garden/farm_card.dart';
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
 import '../sky/page_scene.dart' show RoomStill;
@@ -90,7 +94,9 @@ class WholeHouse extends ConsumerStatefulWidget {
   final ValueChanged<HousePlace> onEnter;
   final HousePlace from; // where the eye steps back from
   final bool open; // seen open from the start
-  const WholeHouse({super.key, required this.size, required this.edge, required this.top, required this.around, required this.still, required this.eye, required this.views, required this.inside, required this.onEnter, this.library = true, this.from = HousePlace.room, this.open = false});
+  final bool field; // come out to through the window: the land is what's seen first
+  final VoidCallback? onFarm; // the land, touched
+  const WholeHouse({super.key, this.field = false, this.onFarm, required this.size, required this.edge, required this.top, required this.around, required this.still, required this.eye, required this.views, required this.inside, required this.onEnter, this.library = true, this.from = HousePlace.room, this.open = false});
 
   @override
   ConsumerState<WholeHouse> createState() => WholeHouseState();
@@ -98,14 +104,22 @@ class WholeHouse extends ConsumerStatefulWidget {
 
 class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderStateMixin, FlipbookState {
   // 1 inside the place, 0 far enough to see all of it
-  late final _near = AnimationController(vsync: this, duration: const Duration(milliseconds: 950), value: widget.still ? 0 : 1);
+  late final _near = AnimationController(vsync: this, duration: const Duration(milliseconds: 950), value: widget.still || widget.field ? 0 : 1);
   // the house: 0 shut, 1 open in front
-  late final _front = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000), value: widget.still && !widget.open ? 0 : 1);
+  late final _front = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000), value: (widget.still || widget.field) && !widget.open ? 0 : 1);
+  // something new on the land, as it comes
+  late final _come = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000), value: 1);
+  FarmThing? _new;
+  String? _came; // what has just come, in words
+  Timer? _quiet;
+  late bool _field = widget.field;
   late final _eye = CalmEye(this)
     ..nearest = 2
     ..reach = (zoom) {
       final s = widget.size, out = zoom - 1;
-      return Rect.fromLTRB(-s.width / 2 * out - _slack, -widget.edge / 2 * out - _slack, s.width / 2 * out + _slack, widget.edge / 2 * out + _slack);
+      // down the land as far as it goes, past the edge of the notebook
+      final down = (_at.dy + 850 * _scale - widget.edge / 2) * zoom - widget.edge / 2;
+      return Rect.fromLTRB(-s.width / 2 * out - _slack, -math.max(down, widget.edge / 2 * out + _slack), s.width / 2 * out + _slack, widget.edge / 2 * out + _slack);
     };
   static const _slack = 20.0; // how far the whole picture itself gives; it is drawn that much past the screen
   late HousePlace _to = widget.from;
@@ -118,14 +132,33 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
   @override
   void initState() {
     super.initState();
+    if (_field) {
+      _eye.rest = _land;
+      _eye.reset();
+      if (widget.still) return;
+      // through the glass, and then back until the land is all in sight
+      _eye
+        ..zoom = _eye.zoom * 1.5
+        ..homing = 3.4
+        ..goHome();
+      return;
+    }
     if (widget.still) return;
     _near.reverse();
     if (!widget.open) _shuts = Timer(const Duration(milliseconds: 620), () => mounted && !_going ? _front.reverse() : null);
   }
 
   @override
+  void didUpdateWidget(WholeHouse old) {
+    super.didUpdateWidget(old);
+    if (_field && (old.edge != widget.edge || old.size != widget.size)) _eye.keep();
+  }
+
+  @override
   void dispose() {
     _shuts?.cancel();
+    _quiet?.cancel();
+    _come.dispose();
     _near.dispose();
     _front.dispose();
     _eye.dispose();
@@ -142,6 +175,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
       _to = to;
     });
     if (widget.still) return widget.onEnter(to);
+    _whole();
     _eye.goHome();
     final shut = widget.views[to] != null && _front.value < 1;
     if (shut) _front.animateTo(1, duration: const Duration(milliseconds: 520));
@@ -154,9 +188,80 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
     if (_going) return;
     _shuts?.cancel();
     HapticFeedback.selectionClick();
+    _whole();
     _eye.goHome(still: widget.still);
     if (widget.still) return setState(() => _front.value = open ? 1 : 0);
     open ? _front.forward() : _front.reverse();
+  }
+
+  /// The eye rests on all of it again, and not on the land.
+  void _whole() {
+    _field = false;
+    _eye.rest = null;
+  }
+
+  /// Where the eye goes for the place [o] of the picture to be in the middle
+  /// of what's free, at [zoom].
+  (Offset, double) _over(Offset o, double zoom) {
+    final w = Offset(widget.size.width / 2, (widget.top + widget.edge - 84) / 2), middle = Offset(widget.size.width / 2, widget.edge / 2);
+    final r = _eye.reach(zoom), at = w - middle * (1 - zoom) - _on(o) * zoom;
+    return (Offset(at.dx.clamp(r.left, r.right), at.dy.clamp(r.top, r.bottom)), zoom);
+  }
+
+  /// The land down to the first of its trees, and over it as much of the house
+  /// as there is room for.
+  (Offset, double) _land() => _over(Offset(146, 704 - (widget.edge - 84 - widget.top) / 2 / (_scale * 1.28)), 1.28);
+
+  /// A narrow screen, or large writing: the slip stands over the board.
+  bool _narrow(BuildContext context) => widget.size.width - 24 < 300 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3);
+
+  Widget _foot(BuildContext context, List<Widget> what) => what.length == 1
+      ? Center(child: what.single)
+      : _narrow(context)
+          ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Align(alignment: Alignment.centerLeft, child: what.first),
+              const SizedBox(height: 6),
+              Align(alignment: Alignment.centerRight, child: what.last),
+            ])
+          : Row(crossAxisAlignment: CrossAxisAlignment.end, textDirection: TextDirection.ltr, children: [
+              Expanded(child: Align(alignment: Alignment.bottomLeft, child: what.first)),
+              const SizedBox(width: 10),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: (widget.size.width - 24) * 0.46), child: FittedBox(fit: BoxFit.scaleDown, child: what.last)),
+            ]);
+
+  void _goTo((Offset, double) Function() to) {
+    _eye
+      ..rest = to
+      ..homing = 3.2
+      ..goHome(still: widget.still);
+  }
+
+  /// The step's tree is planted: it comes up in its bed, and what the step
+  /// brought is coloured in, with the eye going along to see it.
+  void plant() {
+    final done = plantStep(ref);
+    if (done == null) return;
+    HapticFeedback.mediumImpact();
+    PaperSounds.play(PaperSound.check);
+    final l10n = AppLocalizations.of(context), thing = done.thing, i = ref.read(farmProvider)!.trees.length - 1;
+    setState(() {
+      _new = thing;
+      _came = l10n.get(thing == null ? 'farmCame' : 'farmCame_${thing.name}');
+    });
+    _quiet?.cancel();
+    _quiet = Timer(const Duration(milliseconds: 9000), () => mounted ? setState(() => _came = null) : null);
+    if (_front.value > 0) _front.reverse();
+    final tree = FarmPlaces.tree(i).$1;
+    _field = true;
+    if (widget.still) return _goTo(_land);
+    _come.forward(from: 0);
+    _goTo(() => _over(Offset(tree.dx.clamp(100, 300), tree.dy - 130), 1.45));
+    final at = switch (thing) { null || FarmThing.radio => null, FarmThing.pots => const Offset(150, 250), final t => FarmPlaces.thing(t) };
+    _shuts = Timer(const Duration(milliseconds: 1250), () {
+      if (!mounted || _going) return;
+      if (at != null) _goTo(() => _over(at, 1.6));
+      _shuts = Timer(Duration(milliseconds: at == null ? 1400 : 3200), () => mounted && !_going && _field ? _goTo(_land) : null);
+    });
   }
 
   /// How large the house's picture is on the screen, and where it starts.
@@ -165,7 +270,8 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
     return math.max(math.min(w / outSize.width, (widget.edge - widget.top - 20) / 520), (w + 2 * _slack + 24) / 530);
   }
 
-  Offset get _at => Offset(widget.size.width / 2 - 195 * _scale, widget.top * 0.5 + (widget.edge - widget.top * 0.5) * 0.5 - 226 * _scale);
+  /// As high as the minaret lets it, so that the land is seen too.
+  Offset get _at => Offset(widget.size.width / 2 - 195 * _scale, math.min(widget.top * 0.5 + (widget.edge - widget.top * 0.5) * 0.5 - 226 * _scale, widget.top + 58 - 6 * _scale));
 
   /// A place of the picture, on the screen before the eye moves.
   Offset _on(Offset o) => _at + o * _scale;
@@ -237,8 +343,13 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
       return true;
     }
     // down the lane from the gate
-    if (ref.read(haraProvider).shown && const Rect.fromLTRB(236, 436, 400, 780).contains(q)) {
+    if (ref.read(haraProvider).shown && const Rect.fromLTRB(254, 470, 366, 860).contains(q)) {
       enter(HousePlace.hara);
+      return true;
+    }
+    if (widget.onFarm case final open? when ref.read(farmProvider) != null && (FarmPlaces.land.contains(q) || const Rect.fromLTRB(366, 470, 460, 860).contains(q))) {
+      HapticFeedback.selectionClick();
+      open();
       return true;
     }
     return false;
@@ -259,6 +370,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
             : m.fresh
                 ? l10n.get('majFresh')
                 : null;
+    final farm = ref.watch(farmProvider), rtl = Directionality.of(context) == TextDirection.rtl;
     final sharp = (dots * s * 1.5).clamp(1.5, 5.0);
     if (_art?.scale != sharp) {
       _art?.dispose();
@@ -314,7 +426,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
           child: IgnorePointer(
             child: FlipPaint(
               page: CountryOutside.lives(layer) ? page : const AlwaysStoppedAnimation(0),
-              painter: () => CountryOutside(art: _art!, layer: layer, night: night, page: page.value, open: _front.value, calm: widget.still, touched: _touched),
+              painter: () => CountryOutside(art: _art!, layer: layer, night: night, page: page.value, open: _front.value, calm: widget.still, touched: _touched, farm: farm, rtl: rtl, arrival: _come.value < 1 ? FarmArrival(_come.value, _new) : null),
             ),
           ),
         );
@@ -330,7 +442,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
         _eye.free(d.velocity.pixelsPerSecond, still: widget.still);
       },
       child: AnimatedBuilder(
-        animation: Listenable.merge([_near, _front, _eye]),
+        animation: Listenable.merge([_near, _front, _eye, _come]),
         builder: (context, _) {
           final t = Curves.easeInOutCubic.transform(_near.value), front = _front.value;
           // from where it's all seen to the place itself: into a room, the eye
@@ -360,6 +472,7 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
                 country(CountryLayer.yard),
                 if (front > 0) ...[library, majlis, country(CountryLayer.upper), own],
                 country(CountryLayer.house),
+                if (farm != null) country(CountryLayer.farm),
                 country(CountryLayer.lane),
               ]),
               deep(CountryLayer.near.depth, [country(CountryLayer.near)]),
@@ -373,15 +486,25 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
               if (closed > 0)
                 names(closed, [
                   if (waits != null) name(HousePlace.majlis, const Offset(304, 366), null, under: waits),
+                  // come out through the window, the way back in is on the door
+                  if (_field) name(HousePlace.room, const Offset(232, 236), roomDoorName(l10n, ref).replaceAll('\n', ' ')),
                   if (hara) name(HousePlace.hara, Offset(306, math.min(470, (widget.edge - 112 - _at.dy) / s)), l10n.get('hara'), under: outside == null ? null : words.about('knocking', outside.who.avatar, {'name': outside.who.name})),
                 ]),
-              // the one thing that opens it, and shuts it
+              // the one thing that opens it, and shuts it; and while it's shut,
+              // what comes next on the land
               if (named > 0)
                 Positioned(
-                  left: 0,
-                  right: 0,
-                  top: widget.edge - 86,
-                  child: Center(child: Opacity(opacity: named, child: HouseLatch(open: front > 0.5, says: l10n.get(front > 0.5 ? 'houseShut' : 'houseOpen', her: her), onTap: () => turn(front <= 0.5)))),
+                  left: 12,
+                  right: 12,
+                  bottom: size.height - widget.edge + 30,
+                  child: Opacity(
+                    opacity: named,
+                    child: _foot(context, [
+                      if (farm != null && front <= 0.5)
+                        Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: FarmCard(farm: farm, came: _came, onPlant: plant, onOpen: widget.onFarm, onRoom: _came != null && _new == FarmThing.radio ? () => enter(HousePlace.room) : null)),
+                      HouseLatch(open: front > 0.5, says: l10n.get(front > 0.5 ? 'houseShut' : 'houseOpen', her: her), onTap: () => turn(front <= 0.5)),
+                    ]),
+                  ),
                 ),
             ]),
           );

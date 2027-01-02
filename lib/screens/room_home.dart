@@ -59,7 +59,10 @@ import '../widgets/money/tile_view.dart' show tileBack;
 import '../data/docs/library.dart' show libraryProvider;
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
-import '../widgets/garden/window_route.dart';
+import '../logic/farm.dart';
+import '../widgets/garden/farm_card.dart';
+import '../widgets/garden/garden_card.dart' show StepDots, gardenColor;
+import 'garden_screen.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
 import '../widgets/illustrations/room.dart';
@@ -184,6 +187,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   late final _hand = CalmEye(this)..reach = _reach;
   (Offset, DateTime) _tap = (Offset.zero, DateTime(0));
   Timer? _once; // a touch from close by, waiting for a second one
+  bool _farField = false; // come out through the window, on to the land
+  late final _out = AnimationController(vsync: this, duration: const Duration(milliseconds: 560)); // to the glass
+  late final _radio = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000), value: 1); // the radio, as it comes
   bool _farOpen = false; // stepped back with two fingers: the country house is still open
 
   /// How far a finger may move the eye in the room it is in.
@@ -271,7 +277,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       t?.cancel();
     }
     _hand.dispose();
-    for (final c in [_cover, _turn, _cam, _walk, _fly, _cross, _tile]) {
+    for (final c in [_cover, _turn, _cam, _walk, _fly, _cross, _tile, _out, _radio]) {
       c.dispose();
     }
     super.dispose();
@@ -758,7 +764,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_with != null) return;
     if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
     if ((at - roomTile).distance < 15 && sections.any((s) => s.id == 'money')) return _go(RoomNook.desk, 'tile');
-    if (_window.contains(at)) return _sit();
+    if (_radioSeen && RadioPainter.place.deflate(26).contains(at)) return _radioTouched();
+    if (_window.contains(at)) return _throughWindow();
     final jar = roomJar(ref.read(ambienceProvider), ref.read(roomOwnProvider));
     if (Rect.fromCenter(center: jar - const Offset(0, 8), width: 22, height: 24).contains(at) && sections.any((s) => s.id == 'family')) {
       if (ref.read(roomOwnProvider).season != null) ref.read(jarViewProvider.notifier).state = JarView(page: JarPageOf.ideas, day: dayKey(ref.read(timeProvider)));
@@ -1055,6 +1062,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                           from: _lib ? HousePlace.library : _sitting ? HousePlace.majlis : HousePlace.room,
                           open: _farOpen,
                           onEnter: _enter,
+                          field: _farField,
+                          onFarm: () => GardenScreen.open(context),
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -1111,8 +1120,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                         ? !grown
                             ? const SizedBox.shrink()
                             : AnimatedBuilder(
-                                animation: _cam,
-                                builder: (context, _) => IgnorePointer(ignoring: _far, child: SmallHouse(night: around.light.stars, first: !ref.watch(houseProvider.select((h) => h.walked)), onTap: _seeHouse, fit: _underTheCat(size, up))),
+                                animation: Listenable.merge([_cam, _out]),
+                                builder: (context, _) => _out.value > 0 ? const SizedBox.shrink() : IgnorePointer(ignoring: _far, child: SmallHouse(night: around.light.stars, first: !ref.watch(houseProvider.select((h) => h.walked)), onTap: _seeHouse, fit: _underTheCat(size, up))),
                               )
                         : IgnorePointer(ignoring: _far, child: RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around, hall: _Hall.room))),
                   ),
@@ -1139,7 +1148,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   /// Steps back from the room until the whole house is in sight.
-  void _seeHouse({bool open = false}) {
+  void _seeHouse({bool open = false, bool field = false}) {
     HapticFeedback.selectionClick();
     PaperSounds.play(PaperSound.page);
     ref.read(hallOpenProvider.notifier).state = 'house';
@@ -1147,8 +1156,124 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     setState(() {
       _far = true;
       _farOpen = open;
+      _farField = field;
       _says = _now = null;
     });
+  }
+
+  /// Out through the window to the land round the house: the glass comes closer,
+  /// and then there's only what was behind it. The seat under the window keeps
+  /// its own tab.
+  void _throughWindow() {
+    if (ref.read(farmProvider) == null) return _sit();
+    if (_far || _out.isAnimating) return;
+    _then?.cancel();
+    if (_with != null) _leave();
+    final seat = _place == _Place.window;
+    void out() {
+      if (!mounted) return;
+      _seeHouse(field: true);
+      if (seat) setState(() => _place = _Place.around);
+      // once it's covered, the room behind is as it always is
+      _then = Timer(const Duration(milliseconds: 420), () {
+        if (!mounted) return;
+        _out.value = 0;
+        _hand.reset();
+        setState(() {
+          _turn.value = 1;
+          _in = _Hall.room;
+          _arrive(null, feet: _spot);
+          _lookFrom = _lookTo;
+          _zoomFrom = _zoomTo;
+          _cam.duration = const Duration(milliseconds: 950);
+          _cam.value = _walk.value = 1;
+        });
+        // after the room has said that it's the one that is open
+        WidgetsBinding.instance.addPostFrameCallback((_) => mounted && _far ? ref.read(hallOpenProvider.notifier).state = 'house' : null);
+      });
+    }
+
+    if (_still) return out();
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    if (seat) {
+      _out.forward(from: 0);
+    } else {
+      final look = _look, zoom = _zoom;
+      _hand.reset();
+      setState(() {
+        _says = _now = null;
+        _lookFrom = look;
+        _zoomFrom = zoom;
+        _lookTo = _window.center;
+        _zoomTo = 5.4;
+      });
+      _cam.duration = const Duration(milliseconds: 760);
+      _cam.forward(from: 0);
+      _out.duration = const Duration(milliseconds: 760);
+      _out.forward(from: 0);
+    }
+    _then = Timer(_out.duration! * 0.72, out);
+  }
+
+  // ------------------------------------------------------------- the radio
+
+  /// It stands on the bookcase, or its pencil line does, for whoever has steps
+  /// that bring something.
+  bool get _radioSeen {
+    final farm = ref.read(farmProvider);
+    return farm != null && (farm.has(FarmThing.radio) || farm.next == FarmThing.radio);
+  }
+
+  void _radioTouched() {
+    final farm = ref.read(farmProvider)!, l10n = AppLocalizations.of(context), her = ref.read(speaksToHerProvider);
+    HapticFeedback.lightImpact();
+    if (farm.has(FarmThing.radio)) {
+      _radio.forward(from: 0.62);
+      return _say(null, CoachMood.happy, hold: const Duration(seconds: 3));
+    }
+    if (farm.coming != FarmThing.radio) return _say(l10n.get('farmRadio', her: her), CoachMood.think);
+    if (!farm.ready) return _say(farmSays(l10n, farm, her: her), CoachMood.happy);
+    plantStep(ref);
+    HapticFeedback.mediumImpact();
+    PaperSounds.play(PaperSound.check);
+    _radioComes();
+    _say(l10n.get('farmCame_radio'), CoachMood.happy);
+  }
+
+  /// Coloured in, and on for a moment.
+  void _radioComes() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? ref.read(radioNewProvider.notifier).state = false : null);
+    _still ? _radio.value = 1 : _radio.forward(from: 0);
+  }
+
+  /// On it while it's on its way: a leaf for each day, or the word that brings it.
+  Widget? _radioTag(Size size, Offset at, double z) {
+    final farm = ref.watch(farmProvider);
+    if (farm == null || farm.coming != FarmThing.radio) return null;
+    final l10n = AppLocalizations.of(context), her = ref.watch(speaksToHerProvider), o = at + const Offset(119, 86) * z;
+    return Positioned(
+      left: (o.dx - 90).clamp(-60.0, size.width),
+      top: o.dy - 40,
+      width: 180,
+      height: 40,
+      child: Center(
+        child: farm.ready
+            ? _Name(l10n.get('stepPlant', her: her), next: true, onTap: _radioTouched)
+            : Semantics(
+                button: true,
+                label: farmSays(l10n, farm, her: her),
+                excludeSemantics: true,
+                child: TapScale(
+                  onTap: _radioTouched,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: const Color(0xFFFFFBF0), borderRadius: BorderRadius.circular(8), boxShadow: const [BoxShadow(color: Color(0x40352A20), blurRadius: 3, offset: Offset(0, 1.5))]),
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4), child: StepDots(done: farm.done, goal: farm.goal, color: gardenColor, size: farm.goal > 5 ? 10 : 15)),
+                  ),
+                ),
+              ),
+      ),
+    );
   }
 
   /// Walks into a place of the house that was touched from outside. The eye is
@@ -1175,6 +1300,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       _zoomFrom = _zoomTo;
     });
     _cam.value = 1;
+    if (_in == _Hall.room && ref.read(radioNewProvider)) _radioComes();
     if (_still || _in == _Hall.room) {
       _walk.value = 1;
     } else {
@@ -1274,18 +1400,29 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       seen: edge + 6,
       garden: garden,
       windowLabel: AppLocalizations.of(context).get(garden == null ? 'deskRoom' : 'gardenOpen'),
-      onWindow: (seat) => garden == null ? _move(_Place.around) : openGardenThrough(seat, WindowSeat.pane, home: true),
+      onWindow: (_) => garden == null ? _move(_Place.around) : _throughWindow(),
       onCoach: _greet,
       word: _dress && _says != null ? _Name(wearChange.of(ref.read(localeProvider).languageCode), next: false, onTap: _wardrobe) : null,
       coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
-      animation: Listenable.merge([_turn, _cam, _cross, _tile, _hand]),
+      animation: Listenable.merge([_turn, _cam, _cross, _tile, _hand, _out]),
       builder: (context, _) {
         final v = Curves.easeInOutCubic.transform(_turn.value), w = size.width + 46;
         final (at, z) = _eye(size, edge, top);
         return Stack(clipBehavior: Clip.none, children: [
-          if (v < 1) Positioned(left: -rtl * w * v, top: 0, width: size.width, height: size.height, child: window),
+          if (v < 1)
+            Positioned(
+              left: -rtl * w * v,
+              top: 0,
+              width: size.width,
+              height: size.height,
+              child: AnimatedBuilder(
+                animation: _out,
+                builder: (context, seat) => _out.value == 0 ? seat! : Transform.scale(scale: 1 + Curves.easeInCubic.transform(_out.value) * 1.5, alignment: Alignment((WindowSeat.pane[0].dx + WindowSeat.pane[2].dx) / 390 - 1, edge * 0.5 / size.height * 2 - 1), child: seat),
+                child: window,
+              ),
+            ),
           if (v > 0)
             Positioned(
               left: rtl * w * (1 - v),
@@ -1316,11 +1453,12 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                       _clothesWord(size, at, z),
                     ],
                     if (_place == _Place.around && _sitting && _crossed && !_index) ..._majlisWords(size, at, z),
-                    if (_place == _Place.around && _in == _Hall.room && _crossed && !_index) ...[
+                    if (_place == _Place.around && _in == _Hall.room && _crossed && !_index && _out.value == 0) ...[
                       for (final n in nooks) _name(size, at + n.tag * z, around.resting && n == RoomNook.rug ? AppLocalizations.of(context).get('rukhsahTitle') : AppLocalizations.of(context).get('deskNook_${n.name}'), () => _go(n), next: next != null && RoomNook.of(next) == n),
                       _name(size, at + const Offset(332, 95) * z, AppLocalizations.of(context).get('roomWall'), _draw),
                       if (sections.any((s) => s.id == 'knowledge') && sections.any((s) => s.id == 'quran')) _name(size, at + RoomNook.books * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
-                      _name(size, at + _window.center * z, AppLocalizations.of(context).get('deskWindow'), _sit),
+                      _name(size, at + _window.center * z, AppLocalizations.of(context).get('deskWindow'), _throughWindow),
+                      if (_radioTag(size, at, z) case final tag?) tag,
                       _speech(size, at, z, top),
                       _clothesWord(size, at, z),
                     ],
@@ -1433,8 +1571,22 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         own: ref.watch(roomOwnProvider),
         laptopOut: laptop,
         tile: ref.watch(userRoleProvider) != UserRole.child && _sections().any((s) => s.id == 'money'),
+        radio: ref.watch(farmProvider.select((f) => f == null || f.next == null && !f.has(FarmThing.radio))),
       ),
     ))),
+      if (ref.watch(farmProvider.select((f) => f == null ? null : f.has(FarmThing.radio) ? true : f.next == FarmThing.radio ? false : null)) case final here?)
+        Positioned.fromRect(
+          rect: RadioPainter.place,
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _radio,
+                // come while the room wasn't seen, it waits in pencil until it is
+                builder: (context, _) => CustomPaint(painter: RadioPainter(!here || ref.watch(radioNewProvider) && !_radio.isAnimating ? 0 : _radio.value, night: around.light.stars)),
+              ),
+            ),
+          ),
+        ),
     ]),
   );
 

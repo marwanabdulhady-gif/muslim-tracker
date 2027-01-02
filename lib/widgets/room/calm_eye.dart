@@ -21,7 +21,13 @@ class CalmEye extends ChangeNotifier {
   /// How far it may go at this [zoom], and how near.
   Rect Function(double zoom) reach = (_) => Rect.zero;
   double nearest = 1.6;
+  double homing = 7; // how fast it goes back
   static const _farthest = 0.72; // pinched away from: it's let go of there
+
+  /// Where it rests, and comes back to: unmoved, unless it's told otherwise.
+  (Offset, double) Function()? rest;
+  (Offset, double) get _rest => rest?.call() ?? (Offset.zero, 1.0);
+  bool _moved = false; // by a finger, since it was last at rest
 
   Offset _speed = Offset.zero;
   double _from = 1;
@@ -29,13 +35,27 @@ class CalmEye extends ChangeNotifier {
   bool _homing = false;
   /// Pinched away from where it already saw the whole of it.
   bool get away => zoom < 0.86 && _from < 1.08;
-  bool get isHome => at == Offset.zero && zoom == 1;
+  bool get isHome => (at, zoom) == _rest;
+
+  void _home() {
+    final (home, near) = _rest;
+    at = home;
+    zoom = near;
+  }
+
+  /// What it looks at has changed its size: resting, it stays on it.
+  void keep() {
+    if (_moved || _run.isActive) return;
+    _home();
+    notifyListeners();
+  }
 
   void hold() {
     _run.stop();
     _homing = false;
     _speed = Offset.zero;
     _from = zoom;
+    _moved = true;
   }
 
   /// [by] in the eye's own steps, and [pinch] since the fingers came down.
@@ -64,15 +84,17 @@ class CalmEye extends ChangeNotifier {
   /// At once, when something else takes the eye over from here.
   void reset() {
     _run.stop();
-    at = Offset.zero;
-    zoom = 1;
+    _home();
+    _moved = false;
     _speed = Offset.zero;
   }
 
   void _settle() {
     _run.stop();
-    zoom = _homing ? 1 : zoom.clamp(1.0, nearest);
-    at = _homing ? Offset.zero : _inside(at);
+    if (_homing) _moved = false;
+    final (home, near) = _rest;
+    zoom = _homing ? near : zoom.clamp(1.0, nearest);
+    at = _homing ? home : _inside(at);
     notifyListeners();
   }
 
@@ -90,8 +112,9 @@ class CalmEye extends ChangeNotifier {
     final left = math.exp(-dt * ease);
     at += _speed * ((1 - left) / ease);
     _speed *= left;
-    final to = _homing ? Offset.zero : _inside(at), z = _homing ? 1.0 : zoom.clamp(1.0, nearest);
-    final pull = 1 - math.exp(-dt * (_homing ? 7 : 9));
+    final (home, near) = _rest;
+    final to = _homing ? home : _inside(at), z = _homing ? near : zoom.clamp(1.0, nearest);
+    final pull = 1 - math.exp(-dt * (_homing ? homing : 9));
     if (to != at) _speed *= math.exp(-dt * 10);
     at += (to - at) * pull;
     zoom += (z - zoom) * pull;

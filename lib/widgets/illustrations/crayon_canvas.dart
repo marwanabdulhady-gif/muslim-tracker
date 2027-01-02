@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show ClipOp;
+import 'dart:ui' show ClipOp, PictureRecorder;
 
 import 'package:flutter/material.dart';
 
@@ -213,4 +213,48 @@ class CrayonCanvas implements Canvas {
   /// Illustrations only use the calls above; add a new one here if needed.
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('CrayonCanvas: ${invocation.memberName}');
+}
+
+/// The same drawings before they are coloured in: a pencil's line on the
+/// page's own paper, for what is still to come.
+class PencilCanvas extends CrayonCanvas {
+  PencilCanvas(super.c, {this.lead = const Color(0xFF6A655E), this.sheet = const Color(0xFFFFFBF0)}) : super(paper: sheet, ink: lead, hand: 0);
+  final Color lead, sheet;
+  static final nowhere = Canvas(PictureRecorder());
+
+  /// Light and shadow have no place in it.
+  @override
+  Canvas get plain => nowhere;
+
+  @override
+  void drawPath(Path path, Paint paint) {
+    _n++;
+    if (paint.shader != null || paint.color.a < 0.5) return;
+    final box = path.getBounds(), dark = paint.color.computeLuminance() < 0.24;
+    if (paint.style == PaintingStyle.fill) {
+      if (box.isEmpty) return;
+      _c.drawPath(path, Paint()..color = sheet);
+      if (dark && box.shortestSide > 4) {
+        _c
+          ..save()
+          ..clipPath(path);
+        for (var x = box.left - box.height; x < box.right; x += 2.4) {
+          _c.drawLine(Offset(x, box.bottom), Offset(x + box.height, box.top), Paint()
+            ..color = lead.withValues(alpha: 0.42)
+            ..strokeWidth = 0.8);
+        }
+        _c.restore();
+      }
+      return _ribbon(path, lead, box.shortestSide < 6 ? 0.8 : 1.1);
+    }
+    if (paint.strokeWidth < 3) return _ribbon(path, lead.withValues(alpha: paint.strokeWidth < 1.4 ? 0.7 : 1), 0.9);
+    Paint pen(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = paint.strokeCap;
+    _c
+      ..drawPath(path, pen(lead, paint.strokeWidth))
+      ..drawPath(path, pen(sheet, paint.strokeWidth - 1.8));
+  }
 }

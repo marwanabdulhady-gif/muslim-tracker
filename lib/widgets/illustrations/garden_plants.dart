@@ -7,7 +7,7 @@ import '../../logic/small_step.dart';
 import 'base.dart';
 
 const _soil = Color(0xFF9A6B45), _soilDark = Color(0xFF7A5134), _leaf = Color(0xFF6FA25A), _deep = Color(0xFF4C8250), _young = Color(0xFF9CC46A);
-const _trunk = Color(0xFFA9774A), _trunkDark = Color(0xFF7F5636), _date = Color(0xFFB5622E), _grass = Color(0xFFBFD39A);
+const _trunk = Color(0xFFA9774A), _trunkDark = Color(0xFF7F5636), _date = Color(0xFFB5622E);
 
 /// What the night leaves of the garden's colours.
 const gardenNight = Color(0xFF7C9AB8);
@@ -170,67 +170,3 @@ IlloPainterFn gardenTreePainter(GardenTree tree) => (canvas, s, t, done, c) {
       drawBed(canvas, const Offset(50, 91), 50);
       drawGardenTree(canvas, const Offset(50, 91), 86, tree, sway: wave(t));
     };
-
-/// The whole garden: a bed for each of the last four weeks' days, the newest
-/// nearest, and behind them the trees that stay.
-class GardenPainter extends CustomPainter {
-  static const size = Size(360, 302);
-  static const most = 5; // of the trees; the rest are listed under it
-  static const _back = 78.0;
-
-  final Canvas Function(Canvas) hand;
-  final List<GardenPlotData> plots;
-  final List<GardenTree> trees;
-  final bool rtl;
-  final int shown; // of the trees; the place of any fewer than [most] stays free
-  const GardenPainter({required this.hand, required this.plots, required this.trees, required this.rtl, this.shown = most});
-
-  /// Where the bed of plot [i] is, and how big things are there.
-  static (Offset, double) bed(int i, int count, bool rtl) {
-    final row = i ~/ 7, col = i % 7, rows = (count / 7).ceil(), near = rows < 2 ? 1.0 : row / (rows - 1);
-    final scale = 0.78 + near * 0.22, x = (col - 3) * 48.0 * scale;
-    return (Offset(180 + (rtl ? -x : x), _back + 46 + row * 50.0 * (0.86 + near * 0.14)), scale);
-  }
-
-  @override
-  void paint(Canvas canvas, Size to) {
-    canvas.save();
-    canvas.scale(to.width / size.width);
-    final c = hand(canvas);
-    // the ground, with a low hedge at the back
-    c.drawPath(
-        Path()
-          ..moveTo(34, _back)
-          ..quadraticBezierTo(180, _back - 16, 326, _back)
-          ..quadraticBezierTo(350, 176, 357, 284)
-          ..quadraticBezierTo(180, 306, 3, 284)
-          ..quadraticBezierTo(10, 176, 34, _back)
-          ..close(),
-        fillP(_grass));
-    for (var i = 0; i < 12; i++) {
-      final x = 42.0 + i * 25;
-      c.drawOval(Rect.fromCenter(center: Offset(x, _back - 3 - 6 * math.sin(math.pi * i / 11)), width: 30, height: 17), fillP(i.isEven ? _leaf : _young));
-    }
-    final last = trees.length > shown ? trees.sublist(trees.length - shown) : trees;
-    for (var i = 0; i < last.length; i++) {
-      final x = 180 + ((i - (last.length - 1) / 2) - (most - shown) / 2) * 62 * (rtl ? -1 : 1);
-      drawGardenTree(c, Offset(x, _back + 6), 78, last[i]);
-    }
-    for (var i = 0; i < plots.length; i++) {
-      final (at, scale) = bed(i, plots.length, rtl);
-      drawBed(c, at, 36 * scale);
-      if (plots[i].grown) {
-        drawDayPlant(c, at, 58 * scale, plots[i].growth);
-      } else {
-        // an empty bed: a little grass, and it waits
-        for (final dx in const [-3.0, 0.0, 3.0]) {
-          c.drawLine(at + Offset(dx * scale, 0), at + Offset(dx * 1.7 * scale, -5 * scale), strokeP(_young, 1.4));
-        }
-      }
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(GardenPainter old) => old.rtl != rtl || !identical(old.plots, plots) || old.trees.length != trees.length;
-}

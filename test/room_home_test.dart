@@ -33,6 +33,9 @@ import 'package:muslim_leader/widgets/periods/period_views.dart';
 import 'package:muslim_leader/widgets/room/day_page.dart';
 import 'package:muslim_leader/widgets/room/nook_card.dart';
 import 'package:muslim_leader/widgets/room/notebook.dart';
+import 'package:muslim_leader/providers/library_room_provider.dart' show hallOpenProvider;
+import 'package:muslim_leader/widgets/garden/farm_card.dart';
+import 'package:muslim_leader/widgets/room/whole_house.dart';
 import 'package:muslim_leader/widgets/room/window_seat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -237,19 +240,43 @@ void main() {
     });
 
     for (final (size, text) in [(const Size(390, 844), 1.0), (const Size(320, 568), 1.6)]) {
-      testWidgets('out through the window to the garden, and back to the room, $size', (tester) async {
-        await open(tester, size: size, text: text);
+      testWidgets('one touch on the window: the farm round the house, and back to the room, $size', (tester) async {
+        final c = await open(tester, size: size, text: text, room: true);
         final l10n = AppLocalizations(const Locale('en'));
-        await to(tester, l10n.get('gardenOpen'));
+        expect(find.byType(WholeHouse), findsNothing);
+        await tester.tap(find.text(l10n.get('deskWindow')).last, warnIfMissed: false);
+        await wait(tester);
+        expect(find.byType(WholeHouse), findsOneWidget);
+        expect(c.read(hallOpenProvider), 'house');
+        expect(find.text(l10n.get('stepBegin')), findsOneWidget, reason: 'the one thing to do first');
+        // the farm's own page is over it, and comes back to it
+        await tester.tap(find.byType(FarmCard));
+        await wait(tester);
         expect(find.byType(GardenScreen), findsOneWidget);
-        await tester.tap(find.text(l10n.get('roomBack')));
+        await tester.binding.handlePopRoute();
         await wait(tester);
         expect(find.byType(GardenScreen), findsNothing);
-        expect(find.byType(RoomHome), findsOneWidget);
-        expect(find.bySemanticsLabel(l10n.get('gardenOpen')), findsOneWidget, reason: 'beside the window again');
+        await tester.binding.handlePopRoute();
+        await wait(tester);
+        expect(find.byType(WholeHouse), findsNothing);
+        expect(c.read(hallOpenProvider), 'room');
         await close(tester);
       });
     }
+
+    testWidgets('the seat by the window keeps its tab, and its glass leads to the same farm', (tester) async {
+      await open(tester);
+      final l10n = AppLocalizations(const Locale('en'));
+      expect(find.byType(WindowSeat), findsOneWidget);
+      await to(tester, l10n.get('gardenOpen'));
+      expect(find.byType(WholeHouse), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await wait(tester);
+      expect(find.text(l10n.get('deskWindow')), findsWidgets, reason: 'in the room, and not beside the window');
+      await to(tester, '^${l10n.get('deskDay')}');
+      expect(find.byType(WindowSeat), findsOneWidget);
+      await close(tester);
+    });
 
     testWidgets('children have no way to a garden', (tester) async {
       await open(tester, role: UserRole.child);

@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/plans.dart';
 import '../logic/day_score.dart';
+import '../logic/farm.dart';
 import '../logic/garden.dart';
 import '../logic/light_day.dart';
 import '../logic/prayer_schedule.dart' show timeProvider;
@@ -78,6 +79,18 @@ final gardenTreesProvider = Provider<List<GardenTree>>((ref) {
 final gardenGlimpseProvider = Provider<GardenGlimpse?>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child) return null;
   return GardenGlimpse.of(ref.watch(gardenProvider), ref.watch(gardenTreesProvider));
+});
+
+/// The land round the house; null for children, who have no garden.
+final farmProvider = Provider<Farm?>((ref) {
+  if (ref.watch(userRoleProvider) == UserRole.child) return null;
+  return Farm.of(
+    plots: ref.watch(gardenProvider),
+    steps: ref.watch(smallStepsProvider),
+    plans: [for (final (_, tree) in ref.watch(planTreesProvider)) tree],
+    done: ref.watch(stepDoneProvider),
+    brings: ref.watch(stepChoicesProvider).any((k) => k.brings),
+  );
 });
 
 /// The plant of rest, as it is in the garden.
