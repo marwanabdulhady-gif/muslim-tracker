@@ -4,11 +4,14 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/heart.dart';
 import '../data/docs/relatives.dart';
-import '../logic/coach_tone.dart' show mayBeExcused;
 import '../logic/day_score.dart';
 import '../logic/insights.dart';
+import '../logic/coach_tone.dart';
 import '../logic/next_step.dart';
+import '../logic/ambience.dart';
 import '../logic/prayer_schedule.dart';
+import '../logic/rest_days.dart';
+import '../logic/seasonal_resolver.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import 'app_providers.dart';
@@ -54,6 +57,23 @@ class StepSnoozeNotifier extends StateNotifier<Map<String, DateTime>> {
 /// The suggestion a tapped message was about: it goes first.
 final pinnedStepProvider = StateProvider<String?>((ref) => null);
 
+/// What her days of rest have to say, before anything else: is she back; it may
+/// begin soon, if she asked to be told; a day to make up, the evening before
+/// the days many fast. The words name nothing.
+List<NextStep> restSteps(RestDays rest, DateTime now, {required bool evening, int offset = 0, bool feast = false, bool ramadan = false}) {
+  if (rest.asksBack(now)) {
+    return const [NextStep('rest_back', '🌸', 'restBackAsk', action: CoachAction(StepAction.restEnd, 'restBackYes', ''), weight: 95, isInsight: true)];
+  }
+  if (rest.open != null) return const [];
+  final owed = rest.owed(now, offset: offset);
+  return [
+    if (rest.daysToNext(now) case final n? when n <= 2)
+      const NextStep('rest_soon', '🌸', 'restSoon', action: CoachAction(StepAction.restStart, 'restStart', ''), weight: 79, isInsight: true),
+    if (owed > 0 && evening && !feast && !ramadan && (now.weekday == DateTime.sunday || now.weekday == DateTime.wednesday))
+      NextStep('rest_makeup', '🌙', 'restMakeUpAsk', args: {'n': owed}, weight: 77, isInsight: true),
+  ];
+}
+
 /// What to suggest now, most useful first. Always about today, whichever day
 /// is open, and refreshed as the day goes on.
 final nextStepsProvider = Provider<List<NextStep>>((ref) {
@@ -85,6 +105,9 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
   );
   final pinned = ref.watch(pinnedStepProvider);
   final resting = ref.watch(restingProvider);
+  final rest = role == UserRole.adultFemale ? ref.watch(restDaysProvider) : const RestDays();
+  final offset = ref.watch(hijriOffsetProvider);
+  steps.insertAll(0, restSteps(rest, now, evening: !now.isBefore(PrayerSchedule.of(ref.watch(cityProvider), now).asr), offset: offset, feast: ref.watch(ambienceProvider).eid, ramadan: SeasonalResolver.inRamadan(now, offset)));
   final waiting = [
     for (final s in steps)
       if (!(snoozed[s.id]?.isAfter(now) ?? false) && !(resting && mayBeExcused(s.id))) s,

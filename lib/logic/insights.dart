@@ -54,7 +54,7 @@ List<Insight> findInsights({
   String? worst;
   var worstMissed = 0;
   for (final k in fardPrayers) {
-    final missed = logged.where((e) => e.prayerStatus[k]?.fard != true).length;
+    final missed = logged.where((e) => e.prayerStatus[k]?.fard != true && !HistoryRepo.rested(e)).length;
     if (missed > worstMissed) {
       worstMissed = missed;
       worst = k;
@@ -81,7 +81,7 @@ List<Insight> findInsights({
   var noQuran = 0;
   for (final d in last7) {
     final e = entries[d];
-    if (e != null && !e.quranRead) {
+    if (e != null && !e.quranRead && !HistoryRepo.rested(e)) {
       noQuran++;
     } else {
       break;

@@ -82,6 +82,10 @@ const pageLines = <String, List<Say>>{
 /// Said when nothing above fits the page.
 const anyPageLines = [Say('أنا هنا معاك{n}.', 'I am here with you{n}.', 'أنا هنا معاكِ{n}.')];
 
+/// The coach holds up its hand, and what it says when it's tapped then.
+const highFiveAsks = [Say('كفّك{n}!', 'High five{n}!')];
+const highFiveLines = [Say('أيوه كده{n}!', 'That is it{n}!')];
+
 /// Right after something is recorded.
 const recordedLines = [
   Say('عاش{n}!', 'Well done{n}!'),

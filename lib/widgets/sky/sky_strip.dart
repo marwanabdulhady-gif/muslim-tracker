@@ -27,6 +27,7 @@ import '../illustrations/figures.dart';
 import '../journal/ink_text.dart';
 import '../ui/motion.dart';
 import '../illustrations/flipbook.dart';
+import '../illustrations/sheep_pet.dart';
 
 /// The hour outside, in layers of cut paper: the sky in sheets around the sun
 /// or tonight's moon, a city, and in front the coach's roof.
@@ -55,6 +56,7 @@ class SkyStrip extends ConsumerWidget {
           lanterns: [for (final k in fardPrayers) prayers[k]?.fard == true],
           water: water,
           season: around.season,
+          sheep: around.sheep ? around : null,
           resting: around.resting,
           coach: coachFigure(ref),
           mood: moodForToday(ref),
@@ -170,6 +172,9 @@ class Roof {
   /// Paper flowers on the rope instead of lanterns waiting to be lit.
   final bool resting;
 
+  /// The Eid sheep beside the coach, while it's here.
+  final Ambience? sheep;
+
   /// Where the coach and the plant are, across the picture; no plant if null.
   final double coachAt;
   final double? plantAt;
@@ -182,6 +187,7 @@ class Roof {
     this.look = const CoachLook(),
     this.season = SeasonalEvent.none,
     this.resting = false,
+    this.sheep,
     this.coachAt = 0.78,
     this.plantAt = 0.10,
   });
@@ -269,6 +275,12 @@ class _SkyPictureState extends State<SkyPicture> with FlipbookState {
                     ),
                   ),
                 ),
+                if (roof.sheep case final around?)
+                  Positioned(
+                    left: box.maxWidth * roof.coachAt + 48 - SheepPet.box.width * 0.45,
+                    top: height * _wallTop - SheepPet.box.height * 0.8 + 6,
+                    child: SheepPet(around: around, scale: 0.8, hops: _greeted),
+                  ),
                 IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _RoofPainter(light, paper)))),
                 IgnorePointer(child: moving((f) => _LanternsPainter(light, roof, Map.of(_litAt), rtl, f))),
               ],

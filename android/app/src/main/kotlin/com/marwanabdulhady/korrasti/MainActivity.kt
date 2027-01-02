@@ -38,6 +38,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         SharedText.attach(flutterEngine.dartExecutor.binaryMessenger)
+        FloatingCoach.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasPermission" -> result.success(granted())
@@ -73,7 +74,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        FloatingCoachService.appInFront = true
+        FloatingCoach.start(this) // in case the phone had closed it
+    }
+
+    override fun onStop() {
+        FloatingCoachService.appInFront = false
+        super.onStop()
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        FloatingCoach.detach()
         sounds?.release()
         sounds = null
         voice?.release()

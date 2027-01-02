@@ -522,6 +522,15 @@ final Map<String, _Glyph> _emojiGlyphs = {
     p.line(const [Offset(4, 13), Offset(8.5, 17.5), Offset(10.5, 18)]);
     p.line(const [Offset(20, 13), Offset(16, 16.5)]);
   }),
+  '🌸': _Glyph(_wPink, (p, w) {
+    for (var i = 0; i < 5; i++) {
+      final a = i * math.pi * 0.4 - math.pi / 2, at = Offset(12 + math.cos(a) * 5.2, 12.4 + math.sin(a) * 5.2);
+      final petal = Path()..addOval(Rect.fromCircle(center: at, radius: 3.5));
+      _wash(p, petal, w);
+      p.path(petal);
+    }
+    p.dot(const Offset(12, 12.4), 1.7);
+  }),
   '💧': _Glyph(_wBlue, (p, w) {
     _wash(p, _dropPath(), w);
     p.path(_dropPath());

@@ -134,10 +134,40 @@ enum CoachMood {
   brush(poseBrush),
 
   /// "Oh no."
-  oops(poseOops);
+  oops(poseOops),
+
+  /// Before dawn in Ramadan: beating a small drum to wake the street.
+  drum(poseDrum),
+
+  /// Breaking the fast with a date.
+  iftar(poseIftar),
+
+  /// Sugar on the Eid biscuits.
+  kahk(poseKahk),
+
+  /// Eid money in an envelope, for you.
+  eidi(poseEidi),
+
+  /// Feeding the little sheep.
+  clover(poseClover),
+
+  /// Holding on to balloons.
+  balloons(poseBalloons),
+
+  /// A hand up, waiting for yours.
+  highFive(poseHighFive),
+
+  /// The cat in its arms.
+  cat(poseCat),
+
+  /// Praying on its rug, seen from the side when the whole coach is drawn.
+  pray(posePray);
 
   final CoachPose Function(double t) pose;
   const CoachMood(this.pose);
+
+  /// How long one loop of it takes.
+  Duration get loop => switch (this) { pray => prayLoop, walk => coachLoop * 0.6, _ => coachLoop };
 }
 
 /// The moment of the loop that says the most, when nothing may move.
@@ -165,7 +195,7 @@ class CrayonPage {
 /// The coach on its disc of light. [sky] is that light when it follows the
 /// time of day; without colour there is no disc. [close] shows head and
 /// shoulders, for small sizes; [full] the whole coach, down to the shoes, and [sits] has it sit on the floor or stand in a pose it
-/// usually does the other way. Meant for a loop of [coachLoop].
+/// usually does the other way. [slope]: see [CoachPose.slope]. Meant for a loop of [coachLoop].
 IlloPainterFn coachPainter(
   FigureStyle style, {
   CoachMood mood = CoachMood.calm,
@@ -174,6 +204,7 @@ IlloPainterFn coachPainter(
   bool close = false,
   bool full = false,
   bool? sits,
+  double slope = 0,
 }) {
   final her = style == FigureStyle.woman;
   final light = sky ?? (her ? const Color(0xFFF1E3E1) : const Color(0xFFDDE8E4));
@@ -201,6 +232,7 @@ IlloPainterFn coachPainter(
     }
     final pose = mood.pose(t);
     if (sits != null) pose.sits = sits;
+    pose.slope = slope;
     paintCoach(plain, pose, look, her: her, full: full);
     plain.restore();
     _sign(plain, mood, t, light, c);
@@ -211,7 +243,7 @@ IlloPainterFn coachPainter(
 /// A small sign beside the coach, where the body alone doesn't say it.
 void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
   switch (mood) {
-    case CoachMood.cheer || CoachMood.clap || CoachMood.proud || CoachMood.jump || CoachMood.strong || CoachMood.thumb:
+    case CoachMood.cheer || CoachMood.clap || CoachMood.proud || CoachMood.jump || CoachMood.strong || CoachMood.thumb || CoachMood.balloons:
       final on = (1 - (t - 0.4).abs() * 2.6).clamp(0.0, 1.0);
       for (var i = 0; i < 5; i++) {
         if (i == 2) continue; // not over the head
@@ -219,7 +251,7 @@ void _sign(Canvas canvas, CoachMood mood, double t, Color light, IlloColors c) {
         sparkle(canvas, Offset(10.0 + i * 20, 22 + (i.isEven ? 6 : -8) - p * 12), 3.6 * math.sin(p * math.pi) * on,
             [c.accent, const Color(0xFFE8B04B), const Color(0xFFD9797F)][i % 3]);
       }
-    case CoachMood.hug || CoachMood.care || CoachMood.happy || CoachMood.gift || CoachMood.flower:
+    case CoachMood.hug || CoachMood.care || CoachMood.happy || CoachMood.gift || CoachMood.flower || CoachMood.eidi || CoachMood.cat:
       // a heart or two let go
       for (var i = 0; i < 2; i++) {
         final p = ((t - 0.36 - i * 0.16) * 2.6).clamp(0.0, 1.0);
