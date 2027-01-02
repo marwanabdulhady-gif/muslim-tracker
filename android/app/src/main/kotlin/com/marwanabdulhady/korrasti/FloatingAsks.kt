@@ -301,6 +301,16 @@ object FloatingAsks {
         setAlarm(context)
     }
 
+    /** Said good night: not only quiet but gone, until [until]. 0 once it is back. */
+    fun sayGoodNight(context: Context, until: Long) {
+        prefs(context).edit().putLong("goneUntil", until).apply()
+        quiet(context, until)
+    }
+
+    fun goneUntil(context: Context) = prefs(context).getLong("goneUntil", 0)
+
+    fun isGone(context: Context) = goneUntil(context) > System.currentTimeMillis()
+
     /** The next prayer: its time and its name. None during a rest. */
     fun nextPrayer(context: Context): Pair<Long, String>? = coming(context).firstOrNull()?.let { it.first to it.third }
 

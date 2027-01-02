@@ -56,7 +56,13 @@ enum FloatingAct {
   /// Light days: it sits on a cushion and is in no hurry.
   rest(poseBreathe, 0, 1, _paintCushion),
   wudu(poseWudu),
-  cheer(poseCheer, 0.02, 0.92);
+  cheer(poseCheer, 0.02, 0.92),
+
+  /// These four look to one side; the phone mirrors them at the other edge.
+  show(poseShow), // the lanterns hang beside it
+  peek(posePeek), // from behind the edge
+  carry(poseCarry), // with its lantern, at night and back at dawn
+  out(posePutOut, 0, 0.999); // good night
 
   final CoachPose Function(double t) pose;
   final double from, to; // the part of the loop that is shown
@@ -189,6 +195,9 @@ Future<Uint8List> drawAct(FloatingAct act, {required bool her, required CoachLoo
 /// The coach standing still, for when nothing may move.
 Future<Uint8List> drawStill({required bool her, required CoachLook look, required double ratio}) => _draw(const [0], poseCalm, 1, her, look, ratio);
 
+/// It leaning out from behind the edge, still.
+Future<Uint8List> drawPeek({required bool her, required CoachLook look, required double ratio}) => _draw(const [0], posePeek, 1, her, look, ratio);
+
 Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, int columns, bool her, CoachLook look, double ratio, [void Function(Canvas canvas)? under]) async {
   // Whole pixels, or a frame would show the edge of the next.
   final w = (floatingActSize.width * ratio).round(), h = (floatingActSize.height * ratio).round();
@@ -220,20 +229,26 @@ Future<Uint8List> _draw(List<double> times, CoachPose Function(double t) pose, i
       canvas.restore();
     }
   });
-  final sticker = await paint((canvas) {
-    void around(double by, Color color, [Offset off = Offset.zero, double blur = 0]) {
-      final paint = Paint()..colorFilter = ColorFilter.matrix([0, 0, 0, 0, color.r * 255, 0, 0, 0, 0, color.g * 255, 0, 0, 0, 0, color.b * 255, 0, 0, 0, color.a * 3, 0]);
-      if (blur > 0) paint.imageFilter = ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur);
-      for (var i = 0; i < 16; i++) {
-        canvas.drawImage(people, off + Offset.fromDirection(i * math.pi / 8, by), paint);
-      }
-    }
+  return cutOut(people, ratio);
+}
 
-    around(2.9 * ratio, const Color(0xFF8C8272));
-    around(2.3 * ratio, const Color(0xFFFFFDF6));
-    canvas.drawImage(people, Offset.zero, Paint());
-  });
-  people.dispose();
+/// [drawing] cut out of paper with a white edge, so that it reads over any app.
+Future<Uint8List> cutOut(ui.Image drawing, double ratio, {double edge = 2.3}) async {
+  final recorder = ui.PictureRecorder(), canvas = Canvas(recorder);
+  void around(double by, Color color) {
+    final paint = Paint()..colorFilter = ColorFilter.matrix([0, 0, 0, 0, color.r * 255, 0, 0, 0, 0, color.g * 255, 0, 0, 0, 0, color.b * 255, 0, 0, 0, color.a * 3, 0]);
+    for (var i = 0; i < 16; i++) {
+      canvas.drawImage(drawing, Offset.fromDirection(i * math.pi / 8, by), paint);
+    }
+  }
+
+  around((edge + 0.6) * ratio, const Color(0xFF8C8272));
+  around(edge * ratio, const Color(0xFFFFFDF6));
+  canvas.drawImage(drawing, Offset.zero, Paint());
+  final picture = recorder.endRecording();
+  final sticker = await picture.toImage(drawing.width, drawing.height);
+  picture.dispose();
+  drawing.dispose();
   final bytes = await sticker.toByteData(format: ui.ImageByteFormat.png);
   sticker.dispose();
   return bytes!.buffer.asUint8List();

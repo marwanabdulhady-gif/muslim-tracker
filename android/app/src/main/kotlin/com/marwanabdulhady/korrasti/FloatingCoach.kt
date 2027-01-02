@@ -103,6 +103,8 @@ object FloatingCoach {
 
     fun picture(context: Context, name: String): Bitmap? = BitmapFactory.decodeFile(file(context, name).path)
 
+    fun has(context: Context, name: String) = file(context, name).exists()
+
     fun orb(context: Context) = picture(context, ORB)
     fun openLabel(context: Context) = picture(context, OPEN)
     fun hideLabel(context: Context) = picture(context, HIDE)
@@ -238,6 +240,8 @@ object FloatingCoach {
                 }
                 "turnOn" -> {
                     prefs(context).edit().putBoolean("on", true).apply()
+                    // Asked for again, it doesn't sleep on until fajr.
+                    if (FloatingAsks.isGone(context)) FloatingAsks.sayGoodNight(context, 0)
                     start(context)
                     result.success(isOn(context))
                 }
@@ -295,6 +299,7 @@ class FloatingCoachService : Service() {
         private const val NOTE_ID = 7301
         private const val OVER = 15f
         private const val FOLD = 200L // how long something takes to close
+        private const val NIGHT = 14_000L // how long «good night» is offered
         private const val LIFE = 25_000L // between the small things the coach does by itself
     }
 
@@ -309,6 +314,14 @@ class FloatingCoachService : Service() {
     private var caught: View? = null // the bed or the ✕ it is held over
     private var before: String? = null // the moment it was in when last looked
     private var counting: (() -> Unit)? = null // every tap is one more, while the user counts dhikr
+    private var arc: FloatingArc? = null // the string of lanterns, while it hangs
+    private var glow: View? = null // the light of the lantern it carries
+    private var leaving = false // it is saying good night
+    private val morning = Runnable {
+        // Back from its good night, and only to somebody who is there.
+        if (orb == null && !appInFront && !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked) refresh()
+    }
+    private val arcOver = Runnable { arc?.close() }
     private var badge = false // only the card in its hand is there, above the keyboard
     private var gliding: ValueAnimator? = null
 
@@ -343,11 +356,14 @@ class FloatingCoachService : Service() {
                     main.removeCallbacks(onTime)
                     main.removeCallbacks(live)
                     orb?.actor?.rest()
+                    if (leaving) removeOrb() // gone already
                     FloatingActs.forget()
                 }
                 else -> {
                     closeCard()
                     closeQuestion()
+                    main.removeCallbacks(morning)
+                    morning.run()
                     liveIn(4000)
                     lookForQuestion(3000)
                     waitForQuestion()
@@ -404,6 +420,7 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(onTime)
         closeQuestion(quickly = true)
         closeCard()
+        main.removeCallbacks(morning)
         flying.toList().forEach(::land)
         removeOrb()
         removeTarget()
@@ -464,7 +481,7 @@ class FloatingCoachService : Service() {
     /** Asks beside the coach, without covering or stopping what the user is doing. */
     private fun askNow(force: Boolean = false) {
         FloatingAsks.setAlarm(this)
-        if (appInFront || card != null || question != null || orb == null) return
+        if (appInFront || card != null || arc != null || leaving || question != null || orb == null) return
         if (!(getSystemService(POWER_SERVICE) as PowerManager).isInteractive ||
             (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         ) {
@@ -527,12 +544,17 @@ class FloatingCoachService : Service() {
         dropTag()
         val name = if (FloatingMoment.isFresh(ask)) "tag_${ask.key}_called" else "tag_${ask.key}"
         val picture = FloatingCoach.picture(this, name) ?: FloatingCoach.picture(this, "tag_${ask.key}") ?: return
+        putTag(picture, ask.words.firstOrNull() ?: "", 90_000) { onTap() }
+    }
+
+    /** A slip of paper beside the coach, for [ms]. */
+    private fun putTag(picture: Bitmap, words: String, ms: Long, tapped: () -> Unit): View? {
         val high = dp(40)
         val wide = high * picture.width / picture.height
         val view = ImageView(this).apply {
             setImageBitmap(picture)
-            contentDescription = ask.words.firstOrNull() ?: ""
-            setOnClickListener { onTap() }
+            contentDescription = words
+            setOnClickListener { tapped() }
         }
         val at = WindowManager.LayoutParams(
             wide, high, overlayType(),
@@ -544,13 +566,14 @@ class FloatingCoachService : Service() {
             x = if (atLeft) orbWide else resources.displayMetrics.widthPixels - orbWide - wide
             y = home() + dp(16)
         }
-        if (!add(view, at)) return
+        if (!add(view, at)) return null
         tag = view
         view.alpha = 0f
         view.translationX = dp(if (atLeft) -12 else 12).toFloat()
         view.animate().alpha(1f).translationX(0f).setDuration(260).start()
         // It goes by itself; the card in the coach's hand stays.
-        main.postDelayed({ if (tag === view) dropTag() }, slow(90_000))
+        main.postDelayed({ if (tag === view) dropTag() }, slow(ms))
+        return view
     }
 
     private fun dropTag() {
@@ -1017,13 +1040,158 @@ class FloatingCoachService : Service() {
 
     /** A tap: what waits is asked now, with its answers; with nothing waiting, three things for now. */
     private fun onTap() {
+        if (leaving) return
+        val offered = tag != null && tag === goodNight
         dropTag()
+        if (offered) {
+            main.removeCallbacks(putAway)
+            shine(false)
+            orb?.actor?.rest()
+        }
         if (FloatingAsks.isQuiet(this)) return offerQuiet()
+        // Late, with nothing left to ask: good night, and its usual things on the next tap.
+        if (!offered && !badge && question == null && FloatingMoment.now(this).id == "night" && offerGoodNight()) return
         if (question == null && FloatingAsks.open(this).isNotEmpty()) {
             askNow(force = true)
             if (question != null) return
         }
         offerMenu()
+    }
+
+    // ------------------------------------------------------------ good night
+
+    private var goodNight: View? = null // the slip that says it
+
+    /** It takes out its lantern, with «تصبح على خير» beside it. Only ever after a tap. */
+    private fun offerGoodNight(): Boolean {
+        val slip = FloatingCoach.picture(this, "good_night") ?: return false
+        val body = orb ?: return false
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        comeOut()
+        body.sign.visibility = View.GONE
+        goodNight = putTag(slip, FloatingCoach.word(this, "good_night"), NIGHT) { sayGoodNight() } ?: return false
+        body.actor.play("carry", 1000)
+        shine(true)
+        main.postDelayed(putAway, slow(NIGHT))
+        return true
+    }
+
+    /** Nobody said it: the lantern goes away again. */
+    private val putAway = Runnable {
+        shine(false)
+        if (leaving || card != null || arc != null) return@Runnable
+        orb?.actor?.rest()
+        showSign()
+        rested()
+    }
+
+    /** It sets its lantern down, the flame goes out, and it is gone until fajr. */
+    private fun sayGoodNight() {
+        val body = orb ?: return
+        leaving = true
+        dropTag()
+        main.removeCallbacks(putAway)
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        FloatingAsks.sayGoodNight(this, FloatingAsks.nextFajr(this))
+        main.postDelayed({ shine(false) }, slow(1700))
+        body.actor.play("out", stay = true) {
+            body.animate().alpha(0f).setDuration(1200).withEndAction {
+                removeOrb()
+                waitForMorning()
+            }.start()
+        }
+    }
+
+    /** While the phone is in use; otherwise the screen coming on brings it back. */
+    private fun waitForMorning() {
+        main.removeCallbacks(morning)
+        main.postDelayed(morning, (FloatingAsks.goneUntil(this) - System.currentTimeMillis()).coerceAtLeast(0) + 1500)
+    }
+
+    /** The light of its lantern on what is around it. Nothing under it stops being touched. */
+    private fun shine(on: Boolean) {
+        glow?.let { old ->
+            glow = null
+            old.animate().alpha(0f).setDuration(500).withEndAction { try { windows.removeView(old) } catch (_: Exception) {} }.start()
+        }
+        if (!on) return
+        val side = dp(170)
+        val view = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = side / 2f
+                colors = intArrayOf(Color.argb(120, 255, 207, 115), Color.argb(42, 255, 207, 115), Color.argb(0, 255, 207, 115))
+            }
+            alpha = 0f
+        }
+        val lamp = if (atLeft) dp(60) else resources.displayMetrics.widthPixels - dp(60)
+        val at = WindowManager.LayoutParams(
+            side, side, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = lamp - side / 2
+            y = home() + dp(74) - side / 2
+        }
+        if (!add(view, at)) return
+        glow = view
+        view.animate().alpha(1f).setDuration(600).start()
+    }
+
+    // ------------------------------------------------------------ held down
+
+    /** Held down: the four doors of «خفّف عنك» as lanterns around it, and the way to be left in quiet. */
+    private fun openArc() {
+        if (card != null || arc != null || leaving) return
+        val body = orb ?: return
+        // Asleep, or only its card above the keyboard: as before. So too until the app has drawn the lanterns.
+        if (badge || FloatingAsks.isQuiet(this) || !FloatingArc.ready(this)) return offerQuiet()
+        closeQuestion(quickly = true)
+        dropTag()
+        main.removeCallbacks(putAway)
+        shine(false)
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        gliding?.cancel()
+        val spot = IntArray(2).also(body::getLocationOnScreen)
+        val view = FloatingArc(
+            this, atLeft, PointF(spot[0] + orbWide / 2f, spot[1] + orbHigh / 2f),
+            pick = { goTo("ease:$it") },
+            quiet = { offerQuiet() },
+            away = ::arcGone,
+        )
+        val at = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+        if (!add(view, at)) return offerQuiet()
+        arc = view
+        view.requestFocus()
+        main.postDelayed({ if (arc === view) body.visibility = View.INVISIBLE }, 60)
+        main.postDelayed(arcOver, slow(30_000))
+    }
+
+    private fun arcGone() {
+        val view = arc ?: return
+        arc = null
+        main.removeCallbacks(arcOver)
+        orb?.visibility = View.VISIBLE
+        try { windows.removeView(view) } catch (_: Exception) {}
+        if (full) return stepAside()
+        comeOut()
+        rested()
     }
 
     /** Three things it can do with the user wherever they are, and the way to the day. */
@@ -1353,17 +1521,22 @@ class FloatingCoachService : Service() {
 
     private fun showOrb() {
         if (FloatingCoach.orb(this) == null) return
+        if (FloatingAsks.isGone(this)) {
+            if (!leaving) removeOrb()
+            return waitForMorning()
+        }
         orb?.let {
             it.actor.redraw()
             showQuiet()
             return
         }
         val view = Body(this, dp(62), dp(94), dp(27)).apply {
+            actor.mirrored = { !atLeft }
             contentDescription = FloatingCoach.word(this@FloatingCoachService, "orbLabel")
             setOnClickListener { onTap() }
-            // Held down: «leave me», for an hour, until the next prayer or until fajr.
+            // Held down: the lanterns of «خفّف عنك», and «leave me» under its feet.
             setOnLongClickListener {
-                offerQuiet()
+                openArc()
                 true
             }
             // It rests on the edge, where a swipe would otherwise mean "back".
@@ -1390,7 +1563,16 @@ class FloatingCoachService : Service() {
         showSign()
         // Walks in and says hello.
         comeOut()
-        if (!FloatingAsks.isQuiet(this)) view.actor.play("wave")
+        if (FloatingAsks.goneUntil(this) > 0) {
+            // Fajr: back as it left, its lantern lit again.
+            FloatingAsks.sayGoodNight(this, 0)
+            shine(true)
+            view.sign.visibility = View.GONE
+            view.actor.play("carry", 1000)
+            main.postDelayed(putAway, slow(6500))
+        } else if (!FloatingAsks.isQuiet(this)) {
+            view.actor.play("wave")
+        }
         showQuiet()
         rested()
     }
@@ -1459,7 +1641,7 @@ class FloatingCoachService : Service() {
         if (whole == full && keys == keysTop) return
         full = whole
         keysTop = keys
-        if (card != null) return // its own window, not another app's
+        if (card != null || arc != null) return // its own window, not another app's
         // Not from inside the measuring of a window.
         main.post { stepAside() }
     }
@@ -1467,7 +1649,12 @@ class FloatingCoachService : Service() {
     /** Behind the edge while something has the whole screen, above the keyboard while there is one. */
     private fun stepAside() {
         val body = orb ?: return
-        if (full || keysTop > 0) closeQuestion(quickly = true)
+        if (full || keysTop > 0) {
+            closeQuestion(quickly = true)
+            if (tag != null && tag === goodNight) dropTag()
+            if (!leaving) main.removeCallbacks(putAway)
+            shine(false)
+        }
         main.removeCallbacks(tuck)
         main.removeCallbacks(live)
         beBadge(!full && keysTop > 0)
@@ -1487,6 +1674,7 @@ class FloatingCoachService : Service() {
     private fun peek() {
         val body = orb ?: return
         showSign()
+        straighten(0)
         glide(edge(atLeft, true), home(), 420, 0f)
         body.actor.play("hurry")
         main.postDelayed({ if (full && card == null) stepAside() }, slow(5000))
@@ -1548,6 +1736,7 @@ class FloatingCoachService : Service() {
     /** Fainter while it sleeps, and with nothing in its hand. */
     private fun showQuiet() {
         val body = orb ?: return
+        if (leaving) return
         val to = if (FloatingAsks.isQuiet(this)) 0.55f else 1f
         if (body.actor.alpha != to) body.actor.animate().alpha(to).setDuration(300).start()
         showSign()
@@ -1556,6 +1745,7 @@ class FloatingCoachService : Service() {
     /** What the coach is about now, as a card in its hand. When that changes it steps out and shows it. */
     private fun showSign() {
         val body = orb ?: return
+        if (leaving || glow != null) return // its lantern is in that hand
         val moment = FloatingMoment.now(this)
         val changed = before != null && before != moment.id
         before = moment.id
@@ -1577,7 +1767,7 @@ class FloatingCoachService : Service() {
         }
     }
 
-    private fun isFree() = question == null && card == null && !full && keysTop == 0 && target == null
+    private fun isFree() = arc == null && !leaving && glow == null && question == null && card == null && !full && keysTop == 0 && target == null
 
     private fun stepOut(moment: Moment) {
         if (orb == null || !isFree() || !(getSystemService(POWER_SERVICE) as PowerManager).isInteractive) return
@@ -1588,7 +1778,8 @@ class FloatingCoachService : Service() {
     /** Does something; what needs a mat or a cushion is done all the way out, with nothing in front. */
     private fun act(name: String) {
         val body = orb ?: return
-        if (name !in listOf("pray", "mat", "rug", "rest", "sport", "cheer")) return body.actor.play(name)
+        val whole = name in listOf("pray", "mat", "rug", "rest", "sport", "cheer") || body.actor.leaning != null && name != "peek"
+        if (!whole) return body.actor.play(name)
         comeOut()
         body.sign.visibility = View.GONE
         body.actor.play(name) {
@@ -1641,21 +1832,32 @@ class FloatingCoachService : Service() {
     /** Steps out from behind the edge. */
     private fun comeOut() {
         main.removeCallbacks(tuck)
-        orb?.actor?.animate()?.rotation(0f)?.translationX(0f)?.setDuration(260)?.start()
+        straighten(260)
         glide(edge(atLeft, false), home(), 360, 1.6f)
     }
 
-    /** Out of the way when nobody needs it: half behind the edge, leaning in to look. */
+    private fun straighten(ms: Long) {
+        val actor = orb?.actor ?: return
+        actor.leaning = null
+        actor.animate().rotation(0f).translationX(0f).setDuration(ms).start()
+    }
+
+    /** Out of the way when nobody needs it: behind the edge, a hand on it, leaning out to look. */
     private fun tuckAway() {
-        if (question != null || card != null || full) return
+        if (question != null || card != null || arc != null || leaving || glow != null || full) return
         if (badge) return
         val body = orb ?: return
         // The call to prayer and its last minutes are not whispered from behind the edge.
         if (FloatingMoment.now(this).out) return comeOut()
         body.actor.pivotX = body.actor.width / 2f
         body.actor.pivotY = body.actor.height.toFloat()
-        // Half of it behind the edge, while 48 dp of the window stays there to be touched.
-        body.actor.animate().rotation(if (atLeft) 9f else -9f).translationX(dp(if (atLeft) -14 else 14).toFloat()).setDuration(320).start()
+        // Most of it behind the edge, while 48 dp of the window stays there to be touched.
+        // Asleep, or before the app has drawn it leaning, it stands half behind it.
+        val lean = if (FloatingAsks.isQuiet(this)) null else FloatingCoach.picture(this, "peek")
+        body.actor.rest()
+        body.actor.leaning = lean
+        body.actor.animate().rotation((if (lean == null) 9f else 27f) * if (atLeft) 1 else -1)
+            .translationX(dp(if (lean == null) 14 else 28).toFloat() * if (atLeft) -1 else 1).setDuration(320).start()
         glide(edge(atLeft, true), home(), 380, 0f)
     }
 
@@ -1684,10 +1886,10 @@ class FloatingCoachService : Service() {
         val moment = FloatingMoment.now(this)
         // Half behind the edge it keeps still, so it is calm to see and costs no battery:
         // only now and then a breath. It steps out only when it has something.
-        val name = if (moment.out) moment.acts.random() else "calm"
+        val name = if (moment.out) moment.acts.random() else if (body.actor.leaning != null) "peek" else "calm"
         act(name)
         // Sitting with nothing to do, it hums to itself now and then.
-        if (moment.id in listOf("idle", "rest", "light", "all") && name in listOf("calm", "tea", "read", "stretch", "watch", "rest")) hum.maybe()
+        if (moment.id in listOf("idle", "rest", "light", "all") && name in listOf("calm", "peek", "tea", "read", "stretch", "watch", "rest")) hum.maybe()
         if (moment.id == "urgent") {
             // Its lantern flickers.
             body.sign.animate().alpha(0.35f).setDuration(300).withEndAction { body.sign.animate().alpha(1f).setDuration(300).start() }.start()
@@ -1706,6 +1908,9 @@ class FloatingCoachService : Service() {
     }
 
     private fun removeOrb() {
+        leaving = false
+        main.removeCallbacks(putAway)
+        shine(false)
         main.removeCallbacks(tuck)
         main.removeCallbacks(live)
         gliding?.cancel()
@@ -1782,6 +1987,9 @@ class FloatingCoachService : Service() {
                         v.tick()
                         v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
                         view.actor.animate().cancel()
+                        view.actor.leaning = null
+                        main.removeCallbacks(putAway)
+                        shine(false)
                         view.actor.pivotX = view.actor.width / 2f
                         view.actor.pivotY = view.actor.height * 0.12f
                         view.actor.rotation = 0f
@@ -2304,6 +2512,7 @@ class FloatingCoachService : Service() {
     }
 
     private fun closeCard() {
+        arcGone()
         val open = card ?: return
         card = null
         val actor = hero ?: return

@@ -43,9 +43,11 @@ import '../widgets/companion/photos.dart';
 import '../data/docs/moments.dart';
 import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
+import 'calm_screen.dart' show CalmScreen;
 import 'doodle_screen.dart';
 import 'kid_room.dart';
 import 'morning_screen.dart';
+import 'reset_screen.dart' show ResetDoor, ResetScreen;
 import 'section_screen.dart';
 import 'news_screen.dart';
 import 'room_home.dart';
@@ -218,7 +220,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('corner:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('corner:') && !about.startsWith('ease:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
@@ -226,6 +228,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'coach':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
+      // ease:whispers, ...: a door of «خفّف عنك», from the coach's string of lanterns
+      case _ when about.startsWith('ease:') && ResetDoor.values.asNameMap().containsKey(about.substring(5)):
+        openToday(ref);
+        final door = ResetDoor.values.byName(about.substring(5));
+        door == ResetDoor.anger ? CalmScreen.open(context) : ResetScreen.open(context, door);
       // together_prayer, together_quran, ...: straight to doing it
       case _ when about.startsWith('together_') && Deed.values.asNameMap().containsKey(about.substring(9)):
         openToday(ref);

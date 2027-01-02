@@ -45,8 +45,10 @@ import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/adhkar_screen.dart';
 import 'package:muslim_leader/screens/coach_look_screen.dart';
+import 'package:muslim_leader/screens/calm_screen.dart' show CalmScreen;
 import 'package:muslim_leader/screens/home_shell.dart';
 import 'package:muslim_leader/screens/morning_screen.dart';
+import 'package:muslim_leader/screens/reset_screen.dart' show ResetDoor, ResetScreen;
 import 'package:muslim_leader/screens/welcome_back_screen.dart';
 import 'package:muslim_leader/services/notification_service.dart';
 import 'package:muslim_leader/services/paper_sounds.dart';
@@ -618,6 +620,21 @@ void main() {
       await settle(tester);
       expect(c.read(remindersProvider).companion, isFalse);
       await close(tester);
+    });
+
+    testWidgets('a lantern of the floating coach opens its door of calm, also before good morning', (tester) async {
+      for (final at in [morning, s.dhuhr.add(minute)]) {
+        for (final door in ResetDoor.values.take(4)) {
+          await open(tester, const HomeShell(), at);
+          NotificationService.opened.value = 'ease:${door.name}';
+          await settle(tester);
+          expect(find.byType(MorningScreen), findsNothing);
+          expect(find.byType(CalmScreen), door == ResetDoor.anger ? findsOneWidget : findsNothing);
+          expect(find.byWidgetPredicate((w) => w is ResetScreen && w.door == door), door == ResetDoor.anger ? findsNothing : findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await close(tester);
+        }
+      }
     });
 
     testWidgets('a photo of the day stays on the phone, shows, and goes when deleted', (tester) async {

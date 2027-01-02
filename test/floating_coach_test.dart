@@ -25,9 +25,11 @@ import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/companion_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/screens/reset_screen.dart' show ResetDoor;
 import 'package:muslim_leader/services/floating_coach.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/companion/floating_acts.dart';
+import 'package:muslim_leader/widgets/companion/floating_arc.dart';
 import 'package:muslim_leader/widgets/companion/floating_pictures.dart';
 import 'package:muslim_leader/widgets/companion/floating_questions.dart';
 import 'package:muslim_leader/widgets/companion/floating_settings.dart';
@@ -61,6 +63,29 @@ void main() {
     final times = [for (final p in all) p[0] as int];
     expect(times, [...times]..sort());
     expect(all.first.skip(1), ['fajr', ar.get('fajr')]);
+  });
+
+  test('the string of lanterns has the four doors, in the app’s own words', () {
+    expect(floatingDoors.keys, ResetDoor.values.take(4).map((d) => d.name));
+    for (final l10n in [en, ar]) {
+      for (final her in [false, true]) {
+        for (final door in floatingDoors.keys) {
+          expect(l10n.get('rsDoor_$door', her: her), isNot(contains('rsDoor_')));
+        }
+        expect(floatingArcWords(l10n, her: her).keys, [for (final door in floatingDoors.keys) 'door_$door', 'arc_quiet', 'good_night']);
+      }
+    }
+    expect(ar.get('floatGoodNight'), 'تصبح على خير');
+    expect(ar.get('floatGoodNight', her: true), 'تصبحي على خير');
+  });
+
+  testWidgets('a lantern lit and a lantern dark are two pictures, as big as the phone expects', (tester) async {
+    await tester.runAsync(() async {
+      final lit = await drawFloatingLantern(floatingDoors['worry']!, lit: true, ratio: 2);
+      final dark = await drawFloatingLantern(floatingDoors['worry']!, lit: false, ratio: 2);
+      expect(lit, isNot(dark));
+      expect((await decodeImageFromList(lit)).width, 120);
+    });
   });
 
   test('its words when held down fit him and her', () {
@@ -400,7 +425,7 @@ void main() {
     testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
       await open(tester);
       phone['isOn'] = true;
-      final have = [for (final a in FloatingAct.values) 'act_${a.name}', for (final s in floatingSigns) 'sign_$s', 'sheet', 'bed', 'quick_calm', 'quick_tasbih', 'leave_me', 'next', 'better', 'go_tasbih', 'go_move', 'go_night', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', 'peek', for (final d in floatingDoors.keys) ...['lantern_$d', 'lantern_${d}_dark'], ...floatingArcWords(en, her: false).keys, for (final s in floatingSigns) 'sign_$s', 'sheet', 'bed', 'quick_calm', 'quick_tasbih', 'leave_me', 'next', 'better', 'go_tasbih', 'go_move', 'go_night', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;

@@ -39,11 +39,15 @@ object FloatingActs {
 
     fun forget() = kept.clear()
 
+    /** These look to the right as drawn, into the screen from its left edge. */
+    val sided = setOf("show", "peek", "carry", "out")
+
     /** How long a frame stays. */
     fun hold(act: String): Long = when (act) {
-        "calm", "read", "sleepy", "dua", "pray", "tasbih", "rest", "write", "mat" -> 200
+        "calm", "read", "sleepy", "dua", "pray", "tasbih", "rest", "write", "mat", "peek", "carry" -> 200
         "rug", "wudu" -> 130
         "held" -> 60
+        "show" -> 120
         else -> 85
     }
 
@@ -67,10 +71,23 @@ class Actor(context: Context) : View(context) {
     private var rounds = 1
     private var then: (() -> Unit)? = null
     private val turn = Runnable { next() }
+    private var stays = false // on the act's last frame
 
-    /** Does [act] this many times, then [then], or stands still. */
-    fun play(act: String, times: Int = 1, then: (() -> Unit)? = null) {
+    /** Stands at the right edge, so what looks to one side looks the other way. */
+    var mirrored: () -> Boolean = { false }
+
+    /** Leaning out from behind the edge, instead of standing still. */
+    var leaning: Bitmap? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            invalidate()
+        }
+
+    /** Does [act] this many times, then [then], or stands still; [stay] keeps its last frame. */
+    fun play(act: String, times: Int = 1, stay: Boolean = false, then: (() -> Unit)? = null) {
         removeCallbacks(turn)
+        stays = stay
         this.act = act
         if (!FloatingActs.mayMove(context)) {
             rest()
@@ -120,6 +137,12 @@ class Actor(context: Context) : View(context) {
             rounds--
             if (rounds == 0) {
                 val after = then
+                if (stays) {
+                    frame = FloatingActs.FRAMES - 1
+                    then = null
+                    after?.invoke()
+                    return
+                }
                 rest()
                 after?.invoke()
                 return
@@ -152,8 +175,10 @@ class Actor(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         to.set(0, 0, width, height)
         val s = sheet
+        val flip = if (s == null) leaning != null else act in FloatingActs.sided
+        if (flip && mirrored()) canvas.scale(-1f, 1f, width / 2f, 0f)
         if (s == null) {
-            still?.let { canvas.drawBitmap(it, null, to, paint) }
+            (leaning ?: still)?.let { canvas.drawBitmap(it, null, to, paint) }
             return
         }
         val w = s.width / FloatingActs.COLUMNS

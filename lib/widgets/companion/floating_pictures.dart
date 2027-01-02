@@ -34,6 +34,7 @@ import '../journal/ink_text.dart';
 import '../journal/doodle_icons.dart';
 import 'companion_card.dart' show momentText;
 import 'floating_acts.dart';
+import 'floating_arc.dart' show floatingDoors;
 import '../../services/paper_sounds.dart' show PaperSounds;
 
 /// Draws what the floating coach shows (itself standing still, today's page and the two
@@ -119,6 +120,9 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         'go_night': l10n.get('nightGo'),
         'margin': l10n.get('lateMargin', her: her),
         'bed': l10n.get('floatSleep'),
+        for (final door in floatingDoors.keys) 'door_$door': l10n.get('rsDoor_$door', her: her),
+        'arc_quiet': l10n.get('floatQuiet', her: her),
+        'good_night': l10n.get('floatGoodNight', her: her),
         'quick_calm': l10n.get('quickCalm', her: her),
         'quick_tasbih': l10n.get('quickTasbih'),
         'now_water': l10n.get('nowWater'),

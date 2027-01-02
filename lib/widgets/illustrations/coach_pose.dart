@@ -57,7 +57,10 @@ enum Held {
   dumbbells,
 
   /// A laptop on the knees, its lid towards whoever looks.
-  laptop;
+  laptop,
+
+  /// A lantern hanging from the right fist, its flame as high as [CoachPose.light].
+  carried(behind: true);
 
   final bool behind; // the hands close over it
   const Held({this.behind = false});
@@ -78,6 +81,7 @@ class CoachPose {
   Held held = Held.nothing;
   double full = 1; // the glass
   double act = 0; // what the held thing does: tipping, or how far the pen got
+  double light = 1; // the carried lantern's flame
 
   // Only seen when the whole coach is drawn.
   bool sits = false; // cross-legged on the floor
@@ -641,6 +645,58 @@ CoachPose poseLantern(double t) {
     ..turn = 0.2 + look * 0.8
     ..tilt = p.tilt + 0.04
     ..lean = p.lean - look * 0.02;
+}
+
+/// Carries its lantern by its side, lit, and looks at who is there.
+CoachPose poseCarry(double t) => _carry(_alive(t), 0, 1, _sin(t, 2, -0.1));
+
+/// Sets the lantern down with a bow of the head, and its flame goes out:
+/// good night. Plays once.
+CoachPose posePutOut(double t) => _carry(_alive(t * 0.5), _ease(t, 0.06, 0.5), 1 - _ease(t, 0.62, 0.92), 0);
+
+CoachPose _carry(CoachPose p, double down, double light, double swing) => p
+  ..held = Held.carried
+  ..light = light
+  ..act = swing * 0.05
+  ..rightOver = true
+  ..rightElbow = _mix(const Offset(79, 88), const Offset(81, 85), down)
+  ..right = _mix(const Offset(82.5, 79), const Offset(82, 104), down)
+  ..rightHand = _lerp(0.5, math.pi / 2 - 0.25, down)
+  ..rightShape = Hand.grip
+  ..left = const Offset(45, 88)
+  ..leftHand = 0.15
+  ..turn = _lerp(p.turn * 0.5 + 0.3, 0.7, down)
+  ..tilt = _lerp(p.tilt * 0.6 + 0.04, 0.2, down)
+  ..nod = _lerp(p.nod, 2.6, down)
+  ..lean = _lerp(p.lean, 0.1, down);
+
+/// An open hand towards what hangs beside it: "which one?"
+CoachPose poseShow(double t) {
+  final p = _alive(t);
+  return p
+    ..rightElbow = const Offset(81.5, 80)
+    ..right = Offset(87 + p.turn, 61)
+    ..rightHand = 3 * math.pi / 2 + 0.25 + _sin(t, 2, 0.1) * 0.06
+    ..rightShape = Hand.open
+    ..left = const Offset(43, 89.6)
+    ..turn = 0.85 + p.turn * 0.2
+    ..tilt = 0.08 + p.tilt * 0.5;
+}
+
+/// Leaning out from behind the edge of the screen, a hand on it. The phone
+/// turns the whole picture (see tuckAway in FloatingCoach.kt).
+CoachPose posePeek(double t) {
+  final p = _alive(t);
+  return p
+    ..rightElbow = const Offset(81, 86)
+    ..right = const Offset(59, 71)
+    ..rightHand = math.pi + 0.12
+    ..leftElbow = const Offset(16, 86)
+    ..left = const Offset(20, 104)
+    ..leftHand = math.pi / 2
+    ..turn = 0.85 + p.turn * 0.25
+    ..tilt = -0.16 + p.tilt * 0.5
+    ..nod = 0.4 + p.nod;
 }
 
 /// The left hand on the hip, by [up].
@@ -1518,6 +1574,8 @@ void paintHeld(Canvas canvas, CoachPose p) {
       canvas.drawPath(Path()..addPolygon(const [Offset(-4.6, 11), Offset(0, 5.6), Offset(4.6, 11)], true), _pen(ink, 0.6));
       canvas.drawLine(const Offset(-4.4, 24), const Offset(4.4, 24), _pen(brass, 2));
       canvas.restore();
+    case Held.carried:
+      _carriedLantern(canvas, p.right + Offset.fromDirection(p.rightHand, 6.5), p.act - p.lean, p.light);
     case Held.rug:
       canvas.save();
       canvas.translate(p.left.dx - 6, p.left.dy - 6);
@@ -1666,4 +1724,56 @@ void paintHeld(Canvas canvas, CoachPose p) {
       }
       canvas.restore();
   }
+}
+
+/// The lantern [Held.carried]: brass and amber glass, like those on the room's wall.
+void _carriedLantern(Canvas canvas, Offset at, double swing, double light) {
+  const brass = Color(0xFFD49A3A), ink = Color(0xFF5E4017);
+  Path poly(List<Offset> points) => Path()..addPolygon(points, true);
+  void coloured(Path path, Color c) {
+    final box = path.getBounds(), strokes = Path();
+    canvas.drawPath(path, _fill(Color.lerp(c, Colors.white, 0.25)!));
+    for (var x = box.left - box.height; x < box.right; x += 2.1) {
+      strokes
+        ..moveTo(x, box.bottom)
+        ..lineTo(x + box.height * 0.8, box.top);
+    }
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawPath(strokes, _pen(c, 1.3));
+    canvas.restore();
+    canvas.drawPath(path, _pen(ink, 0.75));
+  }
+
+  canvas.save();
+  canvas.translate(at.dx, at.dy);
+  canvas.rotate(swing);
+  canvas.scale(1.25);
+  canvas.drawLine(Offset.zero, const Offset(0, 5), _pen(ink, 1));
+  canvas.drawCircle(const Offset(0, 6), 1.5, _pen(ink, 0.9));
+  coloured(
+      Path()
+        ..moveTo(-6, 13)
+        ..quadraticBezierTo(-5, 8.4, 0, 7)
+        ..quadraticBezierTo(5, 8.4, 6, 13)
+        ..close(),
+      brass);
+  coloured(poly(const [Offset(-7, 13.4), Offset(7, 13.4), Offset(9, 20), Offset(6, 28), Offset(-6, 28), Offset(-9, 20)]), Color.lerp(const Color(0xFF9A927F), const Color(0xFFF2B84B), light)!);
+  final pane = poly(const [Offset(-2.8, 14.4), Offset(2.8, 14.4), Offset(4.2, 20), Offset(2.6, 27), Offset(-2.6, 27), Offset(-4.2, 20)]);
+  canvas.drawPath(pane, _fill(Color.lerp(const Color(0xFFCFC8BA), const Color(0xFFFFF1B8), light)!));
+  canvas.drawPath(pane, _pen(const Color(0xFF8C6420), 0.6));
+  if (light > 0.05) {
+    for (final (k, c) in const [(1.0, Color(0xFFF08A3C)), (0.55, Color(0xFFFFE27A))]) {
+      final u = k * light;
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, 25)
+            ..quadraticBezierTo(-3 * u, 21.5, 0, 25 - 7.5 * u)
+            ..quadraticBezierTo(3 * u, 21.5, 0, 25)
+            ..close(),
+          _fill(c));
+    }
+  }
+  coloured(Path()..addRRect(RRect.fromLTRBR(-6.6, 28, 6.6, 31, const Radius.circular(1))), brass);
+  canvas.restore();
 }
