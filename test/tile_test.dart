@@ -522,7 +522,8 @@ void main() {
     });
 
     testWidgets('on a feast, with the low table by it, it opens without going through the table', (t) async {
-      final c = await open(t, still: false, at: DateTime(2027, 3, 10, 12));
+      // the afternoon: before dhuhr the morning page covers the room, and 12:00 was past dhuhr only on a UTC clock
+      final c = await open(t, still: false, at: DateTime(2027, 3, 10, 15));
       expect(roomTileClear(c.read(ambienceProvider)), isFalse);
       c.read(roomPageProvider.notifier).state = 'tile';
       await t.pump();

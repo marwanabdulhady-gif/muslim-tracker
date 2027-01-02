@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:muslim_leader/data/cities.dart' show cityById;
 import 'package:muslim_leader/data/docs/fitness.dart';
 import 'package:muslim_leader/data/docs/synced_doc.dart' show dayKey;
 import 'package:muslim_leader/data/sport_moves.dart';
@@ -10,6 +11,7 @@ import 'package:muslim_leader/data/sport_plans.dart';
 import 'package:muslim_leader/data/training_plans.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/companion.dart' show Say;
+import 'package:muslim_leader/logic/prayer_schedule.dart';
 import 'package:muslim_leader/logic/sport_day.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -290,7 +292,9 @@ void main() {
     });
 
     testWidgets('after a prayer: a small move, for whoever asked for it', (tester) async {
-      final c = await open(tester, at: DateTime(2026, 12, 26, 13), first: (c) => c.read(fitnessProvider.notifier).setAfterPrayers(true));
+      // twenty minutes into asr where the phone is, whatever its clock's zone (13:00 was asr only on a UTC clock)
+      final asr = PrayerSchedule.of(cityById(null), DateTime(2026, 12, 26)).asr.toLocal().add(const Duration(minutes: 20));
+      final c = await open(tester, at: asr, first: (c) => c.read(fitnessProvider.notifier).setAfterPrayers(true));
       expect(c.read(afterPrayerMoveProvider), isNull, reason: 'the prayer comes first');
       final prayer = c.read(dailyEntryProvider.notifier);
       prayer.updatePrayer('asr', PrayerDetails(fard: true));
