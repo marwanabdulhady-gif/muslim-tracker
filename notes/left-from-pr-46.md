@@ -33,3 +33,16 @@ line below can be brought back later, one at a time, if he wants it.
   release marked latest. Our workflow builds on a push to main and publishes
   nothing; test APKs come from the test branch.
 - Temporary screenshot and test workflows: added and removed within #46.
+
+# Our pages kept off main for now (Jan 2, 2027)
+
+GitHub may publish the docs/ folder from main as a website. So main's docs/ is
+kept exactly as it was at 26f0f37, and our newer pages wait in the history at
+**b8f37ba** (test 366). Putting them online is a separate question for Marwan:
+- docs/privacy.html: the newer privacy policy (assistant links, your own AI key,
+  voice answers made on the phone, sharing one message for spending).
+- docs/oauth/consent.html: the page where an assistant such as Claude asks to
+  connect to ونس. To be seen on a preview link before it goes live.
+- docs/ai-assistant-mcp.md: the newer guide to connecting an assistant.
+- docs/signing-keys.md: how to move the signing key into Secrets.
+To bring one back: `git checkout b8f37ba -- docs/<file>`.
