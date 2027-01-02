@@ -330,9 +330,11 @@ void main() {
     });
 
     test('stays on this phone', () {
-      for (final k in [BaytiNotifier.keyFor('x'), 'verseAct', 'sleepSteps', 'wakeSaid']) {
+      for (final k in ['verseAct', 'sleepSteps', 'wakeSaid']) {
         expect(CloudBackup.isBackedUp(k), isFalse, reason: k);
       }
+      // «بيتي» goes up with the account's backup, only the account's own (cloud_backup_test)
+      expect(CloudBackup.isBackedUp(BaytiNotifier.keyFor('x')), isFalse);
     });
   });
 

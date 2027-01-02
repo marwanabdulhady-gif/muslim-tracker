@@ -12,6 +12,7 @@ import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/gamification_stats.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
+import 'package:muslim_leader/providers/bayti_provider.dart';
 import 'package:muslim_leader/services/cloud_backup.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/models/user_role.dart';
@@ -138,6 +139,62 @@ void main() {
     expect(days.get(id('2026-12-02'))!.waterIntake, 7);
     expect(jsonDecode(docs.get('${uid}_expenses') as String)['data'], {'items': [1]});
     expect(docs.containsKey('${uid}_settings'), isFalse);
+  });
+
+  group('the tab order and «بيتي»', () {
+    const order = {'top': {'order': ['day', 'pin:quran', 'worship'], 'hidden': ['money']}, 'pins': {'order': ['quran'], 'hidden': []}};
+    const mine = {'on': true, 'asked': true, 'day': '2027-01-02', 'picked': [1, 2], 'ayah': 142, 'begun': true, 'finished': false};
+
+    test('come back after a reinstall, only the account\'s own «بيتي»', () async {
+      await settings.putAll({
+        'onboarded': true,
+        'tabLayout': order,
+        BaytiNotifier.keyFor(uid): mine,
+        BaytiNotifier.keyFor('guest'): {'on': true, 'ayah': 9},
+        BaytiNotifier.keyFor('someone-else'): {'on': true, 'ayah': 77},
+      });
+      await CloudBackup(uid, cloud).sync();
+      final sent = cloud.docRows['settings']!.content;
+      expect(sent['tabLayout'], order);
+      expect(sent[CloudBackup.baytiName], mine);
+      expect(sent.keys.where((k) => k.startsWith('baytiCorner_')), isEmpty, reason: 'no phone key, no one else\'s');
+      expect(jsonEncode(sent), isNot(contains('"ayah":9')));
+      expect(jsonEncode(sent), isNot(contains('"ayah":77')));
+
+      await wipePhone();
+      expect(await CloudBackup(uid, cloud).sync(), isTrue);
+      expect(settings.get('tabLayout'), order);
+      expect(settings.get(BaytiNotifier.keyFor(uid)), mine);
+      expect(settings.containsKey(BaytiNotifier.keyFor('guest')), isFalse);
+    });
+
+    test('a phone that already has its own tab order keeps it', () async {
+      await settings.putAll({'onboarded': true, 'tabLayout': order});
+      await CloudBackup(uid, cloud).sync();
+      // another phone of the same account, already set up with its own order
+      await wipePhone();
+      const other = {'top': {'order': ['day', 'tasks'], 'hidden': []}};
+      await settings.putAll({'onboarded': true, 'tabLayout': other, 'backupReady_$uid': true});
+      await CloudBackup(uid, cloud).sync();
+      expect(settings.get('tabLayout'), other);
+    });
+
+    test('a settings document from an older version, with neither, still restores', () async {
+      cloud.docRows['settings'] = (content: {'onboarded': true, 'cityId': 'jeddah'}, updatedAt: DateTime(2026, 12, 1));
+      expect(await CloudBackup(uid, cloud).sync(), isTrue);
+      expect(settings.get('cityId'), 'jeddah');
+      expect(settings.containsKey('tabLayout'), isFalse);
+      expect(settings.containsKey(BaytiNotifier.keyFor(uid)), isFalse);
+    });
+
+    test('«بيتي» changes are sent when they happen', () async {
+      await settings.put('onboarded', true);
+      final b = CloudBackup(uid, cloud);
+      await b.sync();
+      await settings.put(BaytiNotifier.keyFor(uid), mine);
+      await b.pushSettings();
+      expect(cloud.docRows['settings']!.content[CloudBackup.baytiName], mine);
+    });
   });
 
   test('days saved before the account existed are uploaded too', () async {

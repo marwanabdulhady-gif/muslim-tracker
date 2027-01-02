@@ -33,6 +33,8 @@ import 'companion/coach_moment.dart';
 import 'illustrations/coach_scenes.dart';
 import 'illustrations/figures.dart';
 import '../logic/prayer_settings.dart';
+import '../logic/tab_layout.dart' show tabLayoutProvider;
+import '../providers/bayti_provider.dart' show baytiProvider;
 
 /// The signed-in user's backup.
 final cloudBackupProvider = Provider.family<CloudBackup, String>((ref, uid) {
@@ -66,6 +68,8 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(expensesProvider);
   ref.invalidate(journalProvider);
   ref.invalidate(aiDocProvider);
+  ref.invalidate(tabLayoutProvider);
+  ref.invalidate(baytiProvider);
   // A new install has to ask again before reminders can show.
   if (ref.read(remindersProvider).any) unawaited(NotificationService.requestPermission());
 }

@@ -311,21 +311,31 @@ class CloudBackup {
   static const _settingKeys = {
     'khatma', 'mushafPage', 'mushafRibbons', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
     'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'roomLook', 'coachDialect', 'smallSteps', 'journalCopy', 'myHabits', 'asrMadhab', 'calculationMethod',
+    'tabLayout', // the top row's order, what is put away, and the pins
   };
+
+  /// Where this account stands in al-Baqarah in «بيتي». The phone keeps one
+  /// for each account that uses it (`BaytiNotifier.keyFor`); only this
+  /// account's own goes up, under one name, so it never reaches another.
+  static const baytiName = 'bayti';
+  String get _baytiKey => 'baytiCorner_$uid';
 
   static bool isBackedUp(Object? key) =>
       key is String && (_settingKeys.contains(key) || key.startsWith('remind') || key.startsWith('carry_'));
 
-  static Map<String, dynamic> _currentSettings() {
+  Map<String, dynamic> _currentSettings() {
     final keys = _settings.keys.where(isBackedUp).cast<String>().toList()..sort();
-    return {for (final k in keys) k: _settings.get(k)};
+    final bayti = _settings.get(_baytiKey);
+    return {for (final k in keys) k: _settings.get(k), if (bayti is Map) baytiName: bayti};
   }
 
   Future<void> _restoreSettings(CloudDoc? doc) async {
     if (doc == null) return;
+    final bayti = doc.content[baytiName];
     await _settings.putAll({
       for (final e in doc.content.entries)
         if (isBackedUp(e.key)) e.key: e.value,
+      if (bayti is Map) _baytiKey: bayti,
     });
   }
 
@@ -344,7 +354,7 @@ class CloudBackup {
 
   /// Sends settings a few seconds after they change.
   void watchSettings() {
-    _changes ??= _settings.watch().where((e) => isBackedUp(e.key)).listen((_) {
+    _changes ??= _settings.watch().where((e) => isBackedUp(e.key) || e.key == _baytiKey).listen((_) {
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 3), () {
         pushSettings().catchError((Object e) => debugPrint('backup: settings not sent: $e'));
