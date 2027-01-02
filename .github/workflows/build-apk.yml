@@ -257,7 +257,9 @@ jobs:
           unzip -l app-release.apk | grep -E 'voice\.zip|chaquopy' | awk '{s+=$1} END {printf "voices and Python inside: %d MB\n", s/1e6}'
         } | tee -a "$GITHUB_STEP_SUMMARY"
 
+    # Pull requests are built without the key (see above), so there is none to check.
     - name: Check the test APK has the release key
+      if: github.event_name != 'pull_request'
       run: |
         TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
         cd build/app/outputs/flutter-apk
