@@ -43,6 +43,9 @@ abstract class BackupRemote {
   Future<Map<String, Map<String, dynamic>>> days();
   Future<void> putDays(Map<String, Map<String, dynamic>> days);
   Future<Map<String, CloudDoc>> docs();
+
+  /// When each document was last saved, without reading what is in it.
+  Future<Map<String, DateTime>> docDates();
   Future<void> putDoc(String key, CloudDoc doc);
   Future<int?> totalXp();
   Future<void> putStats(Map<String, dynamic> stats);
@@ -97,6 +100,12 @@ class SupabaseBackupRemote implements BackupRemote {
             content: Map<String, dynamic>.from(r['content'] as Map),
             updatedAt: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
           ),
+      };
+
+  @override
+  Future<Map<String, DateTime>> docDates() async => {
+        for (final r in await client.from('user_docs').select('key, updated_at').eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%'))
+          r['key'] as String: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
       };
 
   @override
@@ -184,7 +193,11 @@ class CloudBackup {
     final first = !ready;
     await _adoptOldIds();
     final count = await _syncDays(full: first, combine: restorePending);
-    final cloudDocs = await remote.docs();
+    // Once the phone has everything, only the dates are needed to see what to
+    // send: reading every document again on each start would waste the data plan.
+    final cloudDocs = first || restorePending
+        ? await remote.docs()
+        : {for (final e in (await remote.docDates()).entries) e.key: (content: const <String, dynamic>{}, updatedAt: e.value)};
     await _syncDocs(cloudDocs, download: first, combine: restorePending);
     await _syncStats();
     final restored = first && freshInstall;

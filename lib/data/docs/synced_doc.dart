@@ -62,13 +62,19 @@ abstract class SyncedDocNotifier<T> extends StateNotifier<T> {
     // CloudBackup will combine the two copies; don't let one replace the other.
     if (CloudBackup.restorePending && _box.containsKey(_localKey)) return;
     try {
-      final row = await client.from('user_docs').select().eq('user_id', uid).eq('key', key).maybeSingle();
-      if (row == null) {
+      // The date first: most days the phone already has the latest copy.
+      final date = await client.from('user_docs').select('updated_at').eq('user_id', uid).eq('key', key).maybeSingle();
+      if (date == null) {
         if (_box.containsKey(_localKey)) await _push();
         return;
       }
-      final remoteAt = DateTime.tryParse(row['updated_at'] as String? ?? '') ?? DateTime(1970);
+      var remoteAt = DateTime.tryParse(date['updated_at'] as String? ?? '') ?? DateTime(1970);
       if (remoteAt.isAfter(_localUpdatedAt)) {
+        final row = await client.from('user_docs').select('content, updated_at').eq('user_id', uid).eq('key', key).maybeSingle();
+        if (row == null || !mounted) return;
+        remoteAt = DateTime.tryParse(row['updated_at'] as String? ?? '') ?? remoteAt;
+        // changed here while we were asking: what is on the phone is newer
+        if (!remoteAt.isAfter(_localUpdatedAt)) return;
         state = decode(Map<String, dynamic>.from(row['content'] as Map));
         _writeLocal(remoteAt);
       } else if (_localUpdatedAt.isAfter(remoteAt)) {
