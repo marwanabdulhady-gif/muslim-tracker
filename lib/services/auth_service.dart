@@ -7,6 +7,7 @@ import '../data/family/doors.dart';
 import 'account_deletion.dart';
 import 'knock_watch.dart';
 import 'floating_coach.dart';
+import 'wellbeing.dart';
 import 'photos/photo_store_stub.dart' if (dart.library.io) 'photos/photo_store_io.dart';
 import 'voice/voice_files_stub.dart' if (dart.library.io) 'voice/voice_files_io.dart';
 
@@ -106,6 +107,7 @@ class AuthService {
       } catch (_) {}
     }
     await FloatingCoach.clear(); // the day must not stay on screen for the next person
+    await Wellbeing.stop();
   }
 
   /// Checks the current password, then sets a new one.
@@ -149,5 +151,6 @@ class AuthService {
     await createVoiceFiles().wipe(user.id);
     await createPhotoStore().wipe(user.id);
     await FloatingCoach.clear();
+    await Wellbeing.stop();
   }
 }

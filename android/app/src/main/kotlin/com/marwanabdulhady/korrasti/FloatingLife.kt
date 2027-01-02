@@ -136,10 +136,17 @@ object FloatingLife {
         return left(context) > kept
     }
 
-    /** It is time to speak of it: once in a sitting. */
+    /** Whether long use of the phone is the coach's to speak of, over the other apps. */
+    fun speaksOfPhone(context: Context): Boolean =
+        FloatingCoach.isOn(context) && asksAfter(context) > 0 && liveliness(context) != "still" && !FloatingAsks.wordless(context)
+
+    /** It said something by itself within [span]. */
+    fun saidWithin(context: Context, span: Long): Boolean = clock() - prefs(context).getLong("saidAt", 0) in 0 until span
+
+    /** It is time to speak of it: once in a sitting, and not right after the note about bedtime. */
     fun isLong(context: Context): Boolean {
         val after = asksAfter(context)
-        return after > 0 && used(context) >= after * MINUTE && mayTalk(context, aboutPhone = true)
+        return after > 0 && !Wellbeing.saidWithin(context, 30 * MINUTE) && used(context) >= after * MINUTE && mayTalk(context, aboutPhone = true)
     }
 
     /** It said something. In this sitting it says nothing more by itself, but for worship. */

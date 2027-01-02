@@ -58,6 +58,7 @@ class MainActivity : FlutterActivity() {
         }
         SharedText.attach(flutterEngine.dartExecutor.binaryMessenger)
         FloatingCoach.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        Wellbeing.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         Knocks.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {

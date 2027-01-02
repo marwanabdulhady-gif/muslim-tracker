@@ -27,6 +27,7 @@ import '../widgets/periods/period_views.dart';
 import '../widgets/ai/ai_widgets.dart';
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart';
+import '../widgets/wellbeing/wellbeing_card.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/room/view_switch.dart';
@@ -108,6 +109,7 @@ class DashboardScreen extends ConsumerWidget {
                             PaperIn(index: i, child: top[i]),
                           if (DateUtils.isSameDay(date, DateTime.now())) ...[
                             if (!own) const CompanionCard(),
+                            if (!own) const WellbeingCard(),
                             if (!own) PaperIn(index: top.length, child: const NextStepCard()),
                             if (date.weekday == DateTime.friday) WeeklyReviewCard(weekStart: weekStart(date)),
                           ],
@@ -115,6 +117,7 @@ class DashboardScreen extends ConsumerWidget {
                           if (mode == 'line') ...[
                             const DayLineView(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const CompanionCard(),
+                            if (DateUtils.isSameDay(date, DateTime.now())) const WellbeingCard(),
                             if (DateUtils.isSameDay(date, DateTime.now())) const IdeaDoor(),
                             SectionDoors(sections: defs),
                           ] else if (mode == 'room') ...[
@@ -123,6 +126,7 @@ class DashboardScreen extends ConsumerWidget {
                               const SizedBox(height: 24),
                               const NextPrayerCard(),
                               const CompanionCard(),
+                              const WellbeingCard(),
                               const NextStepCard(),
                             ],
                           ] else if (mode == 'cards')
