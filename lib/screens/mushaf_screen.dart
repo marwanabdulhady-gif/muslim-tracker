@@ -281,13 +281,14 @@ class _Page extends StatelessWidget {
             child: Text('سورة ${q.name(r.surah)}', textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: context.coachInk)),
           ),
         ));
-        // the basmala opens every surah but al-Tawbah; in al-Fatiha it is its first ayah
+        // the basmala opens every surah but al-Tawbah; in al-Fatiha it is its first ayah.
+        // Tanzil's text has it at the front of the first ayah, so it isn't shown there again.
         if (r.surah != 1 && r.surah != 9) parts.add(Text(q.ayah(1, 1), textAlign: TextAlign.center, style: verse));
       }
       parts.add(Text.rich(
         TextSpan(children: [
           for (var a = r.from; a <= r.to; a++) ...[
-            TextSpan(text: q.ayah(r.surah, a)),
+            TextSpan(text: a == 1 && r.surah != 1 ? q.ayah(r.surah, a).replaceFirst('${q.ayah(1, 1)} ', '') : q.ayah(r.surah, a)),
             TextSpan(text: ' \uFD3F${arabicDigits(a)}\uFD3E ', style: mark),
           ],
         ]),

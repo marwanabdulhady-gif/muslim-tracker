@@ -27,6 +27,38 @@ void main() {
     await Supabase.initialize(url: 'http://localhost:1', anonKey: 'x', debug: false);
   });
 
+  // Tanzil's text has the basmala at the front of each surah's first ayah.
+  testWidgets('the basmala shows once at the start of a surah, apart from its first ayah', (tester) async {
+    late QuranText q;
+    await tester.runAsync(() async {
+      await openTestBoxes();
+      q = await QuranText.load();
+    });
+    Hive.box('settings').put('halaqaOn', false);
+    for (final surah in [1, 2, 9, 97, 114]) {
+      await tester.pumpWidget(ProviderScope(
+        key: ValueKey(surah),
+        overrides: [halaqaBackendProvider.overrideWithValue(MemoryHalaqa())],
+        child: MaterialApp(
+          theme: AppThemes.getTheme(UserRole.adultMale, lang: 'ar'),
+          locale: const Locale('ar'),
+          localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: const [Locale('en'), Locale('ar')],
+          home: MushafScreen(surah: surah),
+        ),
+      ));
+      for (var i = 0; i < 20 && find.byType(PageView).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final shown = tester.widgetList<RichText>(find.byType(RichText, skipOffstage: false)).map((t) => t.text.toPlainText()).join('\n');
+      final starts = q.pages[q.pageOf(surah) - 1].where((r) => r.from == 1 && r.surah != 9).length;
+      expect(q.ayah(1, 1).allMatches(shown).length, starts, reason: 'surah $surah');
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('a page read in the mushaf counts toward today, once', (tester) async {
     await tester.runAsync(() async {
       await openTestBoxes();
