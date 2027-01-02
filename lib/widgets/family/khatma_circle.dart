@@ -10,6 +10,9 @@ import '../quran/halaqa_room.dart';
 
 const _read = Color(0xFF4F8F6E);
 
+// the labels are cream paper by night too, so their ink stays the day's
+const _ink = Color(0xFF2A3350), _pencil = Color(0xFF6B5F4E);
+
 /// The khatma as a halaqa in the room: the family or the friends sitting on
 /// the rug round the mushaf, each reading, with their name and part on a
 /// small paper label. You sit at the front. A free place is a quiet cushion
@@ -22,7 +25,6 @@ class KhatmaCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final p = context.palette;
     final me = state.myId;
     final people = [...state.members.where((m) => m.userId == me), ...state.members.where((m) => m.userId != me)];
     // an odd number of places, so nobody sits right in front of another
@@ -39,18 +41,18 @@ class KhatmaCircle extends StatelessWidget {
           final (style, look) = figureOfAvatar(m.avatar, m.userId.hashCode + k);
           final name = m.userId == me ? l10n.get('khatmaSeatYou') : m.name;
           final what = reading.isNotEmpty
-              ? Text(l10n.fmt('khatmaSeatReading', {'n': num(reading.first)}), style: small?.copyWith(color: p.muted))
+              ? Text(l10n.fmt('khatmaSeatReading', {'n': num(reading.first)}), style: small?.copyWith(color: _pencil))
               : done > 0
                   ? Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.check_rounded, size: 11, color: _read), Text(num(done), style: small?.copyWith(color: _read, fontWeight: FontWeight.w700))])
-                  : Text(l10n.get('khatmaSeatNone'), style: small?.copyWith(color: p.muted));
+                  : Text(l10n.get('khatmaSeatNone'), style: small?.copyWith(color: _pencil));
           return HalaqaPerson(
             style: style,
             look: look,
             you: m.userId == me,
             lit: reading.isNotEmpty,
             label: _Tag(children: [
-              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: small?.copyWith(color: p.ink, fontWeight: FontWeight.w700))),
-              Text(' · ', style: small?.copyWith(color: p.muted)),
+              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: small?.copyWith(color: _ink, fontWeight: FontWeight.w700))),
+              Text(' · ', style: small?.copyWith(color: _pencil)),
               what,
             ]),
           );
