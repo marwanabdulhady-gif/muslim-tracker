@@ -1,3 +1,6 @@
+// Base64 by its own name: inside android { } a bare "java" is Gradle's java extension, not the package
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,7 +32,7 @@ android {
         // or what --dart-define=INVITE_HOST=… says. Given empty, a name that can
         // never exist, so no web link is claimed.
         val defines = (project.findProperty("dart-defines") as String?)?.split(",").orEmpty()
-            .map { String(java.util.Base64.getDecoder().decode(it)) }
+            .map { String(Base64.getDecoder().decode(it)) }
         val given = defines.firstOrNull { it.startsWith("INVITE_HOST=") }?.substringAfter("=")
         manifestPlaceholders["inviteHost"] = when { given == null -> "wanas-connect.vercel.app"; given.isBlank() -> "invite.invalid"; else -> given }
         externalNativeBuild {
