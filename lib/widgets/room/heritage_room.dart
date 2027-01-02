@@ -27,16 +27,16 @@ import '../ui/motion.dart';
 /// is put down with that same point on that same place, as large as fits in the
 /// box, so the coach stands on the picture's floor wherever the room puts it.
 Rect heritageRect(HeritageRoom room) {
-  final near = roomAt(10, 10);
+  final at = roomAt(10, 10), near = room.near;
   final k = [
     roomSize.width / room.width,
     roomSize.height / room.height,
-    near.dy / (room.nearY * room.height),
-    (roomSize.width - near.dx) / ((1 - room.nearX) * room.width),
-    near.dx / (room.nearX * room.width),
+    at.dy / (near.dy * room.height),
+    (roomSize.width - at.dx) / ((1 - near.dx) * room.width),
+    at.dx / (near.dx * room.width),
   ].reduce((a, b) => a < b ? a : b);
   final w = room.width * k, h = room.height * k;
-  return Rect.fromLTWH(near.dx - room.nearX * w, near.dy - room.nearY * h, w, h);
+  return Rect.fromLTWH(at.dx - near.dx * w, at.dy - near.dy * h, w, h);
 }
 
 /// The atlas room as a picture in the room's box, over whatever the app's own
