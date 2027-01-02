@@ -6,7 +6,7 @@ enum CoachBeard { none, light, full, long }
 /// and five for a woman, and what the user changed about them. Kept as a short
 /// string.
 class CoachLook {
-  final int person; // 0 to 4: clothes, headwear and skin that go together
+  final int person; // 0 to 15: clothes, headwear and skin that go together
   final int head; // headwear; -1 keeps the person's own
   final int headColor; // -1 keeps its own
   final int clothes; // colour; -1 keeps its own
@@ -31,7 +31,8 @@ class CoachLook {
     this.glasses = false,
   });
 
-  static const people = 5, heads = 6, herHeads = 2, colours = 8, skins = 6, hairs = 6;
+  /// [home] are the first five, the ones drawn on the welcome clothesline.
+  static const people = 16, home = 5, heads = 6, herHeads = 2, colours = 8, skins = 6, hairs = 6;
 
   CoachLook copyWith({
     int? person,

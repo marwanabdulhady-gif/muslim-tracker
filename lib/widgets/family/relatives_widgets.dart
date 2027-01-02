@@ -297,6 +297,9 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
   var passed = existing?.passedAway ?? false;
   // drawn as they will be saved
   var draft = existing ?? Relative(id: '', name: '', relation: relation);
+  // Save asks for the name when it's empty, instead of doing nothing
+  var nameMissing = false;
+  final nameFocus = FocusNode();
 
   await showModalBottomSheet(
     context: context,
@@ -362,7 +365,18 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                   ]),
                   const SizedBox(height: 8),
                 ],
-                TextField(controller: name, autofocus: false, decoration: InputDecoration(labelText: l10n.get('relativeName'))),
+                TextField(
+                  controller: name,
+                  focusNode: nameFocus,
+                  autofocus: false,
+                  onChanged: (_) {
+                    if (nameMissing) setState(() => nameMissing = false);
+                  },
+                  decoration: InputDecoration(
+                    labelText: l10n.get('relativeName'),
+                    errorText: nameMissing ? l10n.get('relativeNameNeeded', her: isHer(draft)) : null,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Text(l10n.get('relation'), style: ctx.text.titleSmall),
                 const SizedBox(height: 6),
@@ -405,7 +419,12 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: _c, padding: const EdgeInsets.symmetric(vertical: 14)),
                   onPressed: () {
-                    if (name.text.trim().isEmpty) return;
+                    if (name.text.trim().isEmpty) {
+                      HapticFeedback.lightImpact();
+                      setState(() => nameMissing = true);
+                      nameFocus.requestFocus();
+                      return;
+                    }
                     final n = ref.read(relativesProvider.notifier);
                     if (existing == null) {
                       n.add(name.text, relation, passedAway: passed, look: draft.look, ink: draft.ink, her: draft.her);

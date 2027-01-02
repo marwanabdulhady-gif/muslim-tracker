@@ -26,7 +26,7 @@ class HalaqaPerson {
 /// Who an avatar stands for, as far as it says: a woman, a child or an older
 /// man; anyone else is drawn as a man. [seed] varies the clothes.
 (FigureStyle, CoachLook) figureOfAvatar(String avatar, int seed) {
-  final person = seed.abs() % CoachLook.people;
+  final person = seed.abs() % CoachLook.home;
   const women = {'🧕', '👩', '👵'};
   const kids = {'👦', '👧', '🧒', '👶'};
   if (kids.contains(avatar)) return (FigureStyle.kid, CoachLook(person: person, age: CoachAge.kid));
@@ -244,7 +244,7 @@ class _HalaqaWorldSceneState extends ConsumerState<HalaqaWorldScene> with Ticker
           for (var k = 1; k <= others && k < places; k++)
             HalaqaPerson(
               style: k % 3 == 1 ? FigureStyle.woman : FigureStyle.man,
-              look: CoachLook(person: (k * 3) % CoachLook.people, age: k % 4 == 3 ? CoachAge.elder : CoachAge.grown, beard: k.isEven ? CoachBeard.full : CoachBeard.light),
+              look: CoachLook(person: (k * 3) % CoachLook.home, age: k % 4 == 3 ? CoachAge.elder : CoachAge.grown, beard: k.isEven ? CoachBeard.full : CoachBeard.light),
               country: k - 1 < widget.countries.length ? widget.countries[k - 1] : null,
               walking: k > _from ? _arrive.value : null,
             ),

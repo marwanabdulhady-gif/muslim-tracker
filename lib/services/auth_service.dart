@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'account_deletion.dart';
@@ -31,8 +34,73 @@ class AuthService {
     );
   }
 
+  /// ونس's web client in Google Cloud (project Wanas). Google puts it in the ID
+  /// token it gives the phone, and Supabase's Google provider accepts only
+  /// tokens meant for it. An identifier, not a secret.
+  static const googleWebClientId = '506003936857-afeh4os9ld1qiaj81navmma2756kitb3.apps.googleusercontent.com';
+  static Future<void>? _googleReady;
+
+  /// Signs in with the Google account the person picks on the phone.
+  /// Returns null when they close the picker; throws on any other failure.
+  Future<AuthResponse?> signInWithGoogle() async {
+    final idToken = await _googleIdToken();
+    if (idToken == null) return null;
+    return _client.auth.signInWithIdToken(provider: OAuthProvider.google, idToken: idToken);
+  }
+
+  /// The Google picker; null when the person closes it.
+  Future<String?> _googleIdToken() async {
+    final google = GoogleSignIn.instance;
+    await (_googleReady ??= google.initialize(serverClientId: googleWebClientId));
+    final GoogleSignInAccount account;
+    try {
+      account = await google.authenticate();
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) return null;
+      rethrow;
+    }
+    final idToken = account.authentication.idToken;
+    if (idToken == null) throw const AuthException('Google gave no sign-in token');
+    return idToken;
+  }
+
+  /// Google's own id for the person in an ID token (its `sub`).
+  static String? googleSubject(String idToken) {
+    try {
+      final part = idToken.split('.')[1];
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(part)))) as Map<String, dynamic>;
+      return claims['sub'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether the signed-in account has a password of its own, or came in
+  /// only through Google and so has nothing to type.
+  bool get hasPassword {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final providers = [for (final i in user.identities ?? const <UserIdentity>[]) i.provider];
+    if (providers.isEmpty) return (user.appMetadata['provider'] ?? 'email') == 'email';
+    return providers.contains('email');
+  }
+
+  /// Signed in with Google and no password to type, so the password steps don't apply.
+  bool get googleOnly => usesGoogle && !hasPassword;
+
+  bool get usesGoogle {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    return [for (final i in user.identities ?? const <UserIdentity>[]) i.provider].contains('google') || user.appMetadata['provider'] == 'google';
+  }
+
   Future<void> signOut() async {
     await _client.auth.signOut();
+    if (_googleReady != null) {
+      try {
+        await GoogleSignIn.instance.signOut(); // so the next person picks their own account
+      } catch (_) {}
+    }
     await FloatingCoach.clear(); // the day must not stay on screen for the next person
   }
 
@@ -49,11 +117,22 @@ class AuthService {
   /// then signs out and clears this phone.
   /// Throws, leaving everything as it was, if the password is wrong or the
   /// server could not delete the account.
-  Future<void> deleteAccount({required String password}) async {
+  /// With no password (a Google account), the person confirms by picking the
+  /// same Google account again; it must be the one signed in.
+  Future<void> deleteAccount({String? password}) async {
     final user = _client.auth.currentUser;
     final email = user?.email;
     if (user == null || email == null) throw const AuthException('not signed in');
-    await _client.auth.signInWithPassword(email: email, password: password);
+    if (password != null) {
+      await _client.auth.signInWithPassword(email: email, password: password);
+    } else {
+      // Checked before signing in with it, so a different account can't take this one's place.
+      final idToken = await _googleIdToken();
+      if (idToken == null) throw const AuthException('cancelled');
+      final mine = [for (final i in user.identities ?? const <UserIdentity>[]) if (i.provider == 'google') i.id];
+      if (!mine.contains(googleSubject(idToken))) throw const AuthException('a different Google account');
+      await _client.auth.signInWithIdToken(provider: OAuthProvider.google, idToken: idToken);
+    }
     await _client.rpc('delete_my_account');
     try {
       await _client.auth.signOut(scope: SignOutScope.local);

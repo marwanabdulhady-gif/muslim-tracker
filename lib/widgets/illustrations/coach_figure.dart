@@ -14,7 +14,7 @@ part 'coach_side.dart';
 
 // ------------------------------------------------------------------- people
 
-enum _Cut { thobe, galabeya, djellaba, waistcoat, jalabiya, abaya, embroidered, caftan, kurung, boubou }
+enum _Cut { thobe, galabeya, djellaba, waistcoat, jalabiya, abaya, embroidered, caftan, kurung, boubou, vest, kimono, hanbok, guayabera, italian }
 
 enum _Wear { shemagh, turban, fez, cap, ghutra, bare, hijab, khimar }
 
@@ -27,20 +27,45 @@ class _Person {
   const _Person(this.cut, this.cloth, this.second, this.trim, this.head, this.headCloth, this.skin);
 }
 
+/// The men: the first five are the ones ونس had from the start, kept in their
+/// place so a saved look stays the same country; the atlas's eleven come after.
 const _men = [
-  _Person(_Cut.thobe, Color(0xFFF7F8FA), Color(0xFFF7F8FA), Color(0xFFD5DBE2), _Wear.shemagh, Color(0xFFC94F55), 2),
-  _Person(_Cut.galabeya, Color(0xFFD8CBB8), Color(0xFFD8CBB8), Color(0xFFB39C7E), _Wear.turban, Color(0xFFF8F6F1), 2),
-  _Person(_Cut.djellaba, Color(0xFFD9A862), Color(0xFFF6EBD5), Color(0xFFEBCB92), _Wear.fez, Color(0xFF8E2136), 2),
-  _Person(_Cut.waistcoat, Color(0xFF28607F), Color(0xFF4A4A50), Color(0xFF7D7D85), _Wear.cap, Color(0xFF4A4A50), 2),
-  _Person(_Cut.jalabiya, Color(0xFFF7F8FA), Color(0xFFF3E6C4), Color(0xFFD9BE7C), _Wear.turban, Color(0xFFFAFAFA), 4),
+  _Person(_Cut.thobe, Color(0xFFF7F8FA), Color(0xFFF7F8FA), Color(0xFFD5DBE2), _Wear.shemagh, Color(0xFFC94F55), 2), // Saudi
+  _Person(_Cut.galabeya, Color(0xFFD8CBB8), Color(0xFFD8CBB8), Color(0xFFB39C7E), _Wear.turban, Color(0xFFF8F6F1), 2), // Egypt
+  _Person(_Cut.djellaba, Color(0xFFD9A862), Color(0xFFF6EBD5), Color(0xFFEBCB92), _Wear.fez, Color(0xFF8E2136), 2), // Morocco
+  _Person(_Cut.waistcoat, Color(0xFF28607F), Color(0xFF4A4A50), Color(0xFF7D7D85), _Wear.cap, Color(0xFF4A4A50), 2), // Pakistan
+  _Person(_Cut.jalabiya, Color(0xFFF7F8FA), Color(0xFFF3E6C4), Color(0xFFD9BE7C), _Wear.turban, Color(0xFFFAFAFA), 4), // Sudan
+  _Person(_Cut.waistcoat, Color(0xFFF3EDE0), Color(0xFF3A3238), Color(0xFFC7A368), _Wear.turban, Color(0xFFF8F6F1), 1), // Syria
+  _Person(_Cut.vest, Color(0xFFF7F8FA), Color(0xFF6E4A33), Color(0xFFC7A368), _Wear.cap, Color(0xFFF5F0E4), 2), // Iraq
+  _Person(_Cut.jalabiya, Color(0xFFF4EAD3), Color(0xFFB8564B), Color(0xFFC7A368), _Wear.turban, Color(0xFFF8F6F1), 3), // Yemen
+  _Person(_Cut.embroidered, Color(0xFFEFE3CE), Color(0xFFEFE3CE), Color(0xFF3A3238), _Wear.shemagh, Color(0xFF4A4A4E), 2), // Palestine
+  _Person(_Cut.caftan, Color(0xFFA23E40), Color(0xFFA23E40), Color(0xFFD9BE7C), _Wear.fez, Color(0xFF8E2136), 1), // Tunisia
+  _Person(_Cut.kimono, Color(0xFF34508C), Color(0xFFE8E4DA), Color(0xFFB99A5B), _Wear.bare, Color(0xFF35281F), 0), // Japan
+  _Person(_Cut.hanbok, Color(0xFF7A9E9F), Color(0xFFF1ECE2), Color(0xFFB8564B), _Wear.bare, Color(0xFF35281F), 0), // Korea
+  _Person(_Cut.vest, Color(0xFFF5EFDF), Color(0xFFA23E40), Color(0xFFD9BE7C), _Wear.fez, Color(0xFF8E2136), 1), // Turkey
+  _Person(_Cut.italian, Color(0xFFF3EDE0), Color(0xFFF3EDE0), Color(0xFF8FA58A), _Wear.bare, Color(0xFF35281F), 1), // Italy
+  _Person(_Cut.jalabiya, Color(0xFFF3E6C4), Color(0xFFA23E40), Color(0xFFD9BE7C), _Wear.turban, Color(0xFFFAFAFA), 3), // India
+  _Person(_Cut.guayabera, Color(0xFFF7F3E8), Color(0xFFF7F3E8), Color(0xFFC96F4A), _Wear.bare, Color(0xFF35281F), 2), // Mexico
 ];
 
+/// The women, in the same order, each covered in her country's own wrap.
 const _women = [
-  _Person(_Cut.abaya, Color(0xFF2F3035), Color(0xFF2B3A63), Color(0xFFB99A5B), _Wear.hijab, Color(0xFF6C6B71), 2),
-  _Person(_Cut.embroidered, Color(0xFFA23E40), Color(0xFFA23E40), Color(0xFFF0C9A6), _Wear.hijab, Color(0xFFF7E9D2), 2),
-  _Person(_Cut.caftan, Color(0xFF1F7553), Color(0xFF1F7553), Color(0xFFD8B35C), _Wear.hijab, Color(0xFFF3EADC), 2),
-  _Person(_Cut.kurung, Color(0xFFABBF98), Color(0xFFABBF98), Color(0xFF8BA47A), _Wear.hijab, Color(0xFFF9EBC6), 0),
-  _Person(_Cut.boubou, Color(0xFFF3E2C5), Color(0xFF34508C), Color(0xFFC1923F), _Wear.hijab, Color(0xFF34509A), 4),
+  _Person(_Cut.abaya, Color(0xFF2F3035), Color(0xFF2B3A63), Color(0xFFB99A5B), _Wear.hijab, Color(0xFF6C6B71), 2), // Saudi
+  _Person(_Cut.embroidered, Color(0xFFA23E40), Color(0xFFA23E40), Color(0xFFF0C9A6), _Wear.hijab, Color(0xFFF7E9D2), 2), // Egypt
+  _Person(_Cut.caftan, Color(0xFF1F7553), Color(0xFF1F7553), Color(0xFFD8B35C), _Wear.hijab, Color(0xFFF3EADC), 2), // Morocco
+  _Person(_Cut.kurung, Color(0xFFABBF98), Color(0xFFABBF98), Color(0xFF8BA47A), _Wear.hijab, Color(0xFFF9EBC6), 0), // Indonesia
+  _Person(_Cut.boubou, Color(0xFFF3E2C5), Color(0xFF34508C), Color(0xFFC1923F), _Wear.hijab, Color(0xFF34509A), 4), // Nigeria
+  _Person(_Cut.embroidered, Color(0xFFA98BA6), Color(0xFFA98BA6), Color(0xFFE8D9C4), _Wear.hijab, Color(0xFFE7C9C4), 1), // Syria
+  _Person(_Cut.embroidered, Color(0xFF2F4066), Color(0xFF2F4066), Color(0xFF4FA3A5), _Wear.hijab, Color(0xFF34508C), 2), // Iraq
+  _Person(_Cut.embroidered, Color(0xFF7A3B44), Color(0xFF7A3B44), Color(0xFFC7CDD6), _Wear.hijab, Color(0xFF6E2A35), 3), // Yemen
+  _Person(_Cut.embroidered, Color(0xFF33323A), Color(0xFF33323A), Color(0xFFC4574B), _Wear.hijab, Color(0xFFF1ECE2), 2), // Palestine
+  _Person(_Cut.embroidered, Color(0xFFF6F1E6), Color(0xFFF6F1E6), Color(0xFF5B7FA6), _Wear.hijab, Color(0xFFF8F6F1), 1), // Tunisia
+  _Person(_Cut.kimono, Color(0xFF34508C), Color(0xFFF2E8DC), Color(0xFFD9797F), _Wear.hijab, Color(0xFFE8B4BC), 0), // Japan
+  _Person(_Cut.hanbok, Color(0xFFE8B4A0), Color(0xFFA8C4A2), Color(0xFFD9797F), _Wear.hijab, Color(0xFFF4E3C0), 0), // Korea
+  _Person(_Cut.caftan, Color(0xFF8E2136), Color(0xFF8E2136), Color(0xFFE8D9C4), _Wear.hijab, Color(0xFFB8564B), 1), // Turkey
+  _Person(_Cut.embroidered, Color(0xFFB9B98A), Color(0xFFB9B98A), Color(0xFF7C9A5C), _Wear.hijab, Color(0xFFF3EDE0), 1), // Italy
+  _Person(_Cut.caftan, Color(0xFF2F7E86), Color(0xFF2F7E86), Color(0xFFD9A441), _Wear.hijab, Color(0xFFD9A441), 3), // India
+  _Person(_Cut.embroidered, Color(0xFF34509A), Color(0xFF34509A), Color(0xFFC96F4A), _Wear.hijab, Color(0xFF34509A), 2), // Mexico
 ];
 
 const coachSkins = [
@@ -102,7 +127,17 @@ class _Style {
   double get tall => switch (look.age) { CoachAge.kid => 0.84, CoachAge.elder => 0.97, _ => 1.0 } * (1 + look.height * 0.06);
   double get headSize => switch (look.age) { CoachAge.kid => 1.36, CoachAge.young => 1.2, _ => 1.16 } * (1 - look.height * 0.03);
 
-  bool get wide => switch (cut) { _Cut.thobe || _Cut.waistcoat || _Cut.kurung => false, _ => true };
+  /// The cuts that end at the hip in trousers instead of a robe's hem.
+  bool get trousers => switch (cut) { _Cut.waistcoat || _Cut.hanbok || _Cut.guayabera || _Cut.italian => true, _ => false };
+
+  /// What the trousers are drawn in: the suit's own cloth, or what's under
+  /// the hanbok's short jacket.
+  Color get legColor => cut == _Cut.hanbok ? second : cloth;
+
+  bool get wide => switch (cut) {
+        _Cut.thobe || _Cut.waistcoat || _Cut.kurung || _Cut.hanbok || _Cut.guayabera || _Cut.italian => false,
+        _ => true
+      };
 }
 
 // ------------------------------------------------------------------- paint
@@ -761,6 +796,35 @@ void _garment(Canvas canvas, _Style s, Path body, double up, double end) {
         }
       }
       canvas.drawLine(const Offset(50, 70), const Offset(50, 92), thread);
+    case _Cut.vest:
+      break; // the robe stays plain; the jacket goes over it
+    case _Cut.kimono:
+      // the collar crossing over, and the obi around the middle
+      canvas.drawPath(_curve([44, 56, 49, 64, 49, 76]), _pen(_line(s.second), 1.9));
+      canvas.drawPath(_curve([56, 56, 51, 64, 51, 76]), _pen(_line(s.second), 1.9));
+      canvas.drawRect(Rect.fromLTRB(42.4, 76, 57.6, 82), _fill(s.trim));
+      canvas.drawPath(Path()..addRect(Rect.fromLTRB(42.4, 76, 57.6, 82)), _pen(_line(s.trim), 0.6));
+      canvas.drawPath(_curve([42.4, 79, 50, 80.6, 57.6, 79]), _pen(_shade(s.trim), 0.5));
+    case _Cut.hanbok:
+      canvas.drawRect(Rect.fromLTRB(41, 66, 59, 72), _fill(Color.lerp(s.cloth, _ink, 0.14)!));
+      canvas.drawPath(Path()..addRect(Rect.fromLTRB(41, 66, 59, 72)), _pen(_line(s.cloth), 0.5));
+      canvas.drawPath(_curve([50, 72, 49.4, 76, 50.6, 78]), _pen(s.trim, 1.4));
+      canvas.drawCircle(const Offset(50, 79.6), 1.5, _fill(s.trim));
+    case _Cut.guayabera:
+      for (final side in const [-1.0, 1.0]) {
+        for (final x in const [4.5, 8.5]) {
+          canvas.drawLine(Offset(50 + side * x, 58), Offset(50 + side * x, end - 4), _pen(Color.lerp(c, _ink, 0.16)!, 0.7));
+        }
+      }
+      canvas.drawLine(Offset(50, 58), Offset(50, 74), _pen(Color.lerp(c, _ink, 0.16)!, 0.6));
+      for (var y = 62.0; y < 74; y += 3) {
+        canvas.drawCircle(Offset(50, y), 0.6, _fill(s.trim));
+      }
+    case _Cut.italian:
+      canvas.drawLine(Offset(50, 58), Offset(50, 80), _pen(Color.lerp(c, _ink, 0.2)!, 0.7));
+      for (var y = 63.0; y < 80; y += 4.2) {
+        canvas.drawCircle(Offset(50, y), 0.75, _fill(s.trim));
+      }
     case _Cut.boubou:
       canvas.drawPath(Path()..moveTo(39, 58)..lineTo(41, 84)..quadraticBezierTo(50, 101, 59, 84)..lineTo(61, 58)..close(), _fill(s.second));
       canvas.drawPath(Path()..moveTo(39, 58)..lineTo(41, 84)..quadraticBezierTo(50, 101, 59, 84)..lineTo(61, 58), _pen(s.trim, 1.1));
@@ -831,6 +895,54 @@ void _over(Canvas canvas, CoachPose p, _Style s, double up, double waist) {
       canvas.drawPath(_curve([61.4, 55, 62.6, 74, 61.8 + swing, 95]), _pen(_line(s.second), 0.4));
       canvas.drawPath(_curve([65, 57, 66, 76, 65.8 + swing, 95]), _pen(_line(s.second), 0.4));
       canvas.drawLine(Offset(58.2 + swing, 91.6), Offset(69.4 + swing, 90.8), _pen(s.trim, 1.2));
+    case _Cut.vest:
+      // the jacket over the robe, closed with one row of buttons
+      for (final side in const [-1.0, 1.0]) {
+        final half = Path()
+          ..moveTo(50 + side * 5.4, 51.4)
+          ..cubicTo(50 + side * 12, 55, 50 + side * 16.6, 57, 50 + side * 17.8, 60)
+          ..cubicTo(50 + side * 16.4, 68, 50 + side * 16.8, 78, 50 + side * 18, 86)
+          ..lineTo(50 + side * 5.4, 88.6)
+          ..lineTo(50 + side * 5.4, 64)
+          ..close();
+        _shape(canvas, half, s.second, shade: side > 0 ? 1.8 : 0.9);
+        _fold(canvas, s.second, Offset(50 + side * 12, 74), Offset(50 + side * 11, 88), 1);
+      }
+      canvas.drawLine(const Offset(50, 62), const Offset(50, 88), _pen(_line(s.second), 0.5));
+      for (var y = 66.0; y < 88; y += 5.5) {
+        canvas.drawCircle(Offset(50, y), 0.85, _fill(s.trim));
+      }
+      canvas.drawPath(_curve([44.6, 51.6, 50, 58.6, 55.4, 51.6]), _pen(_line(s.second), 0.6));
+    case _Cut.kimono:
+      // the haori, hanging open over the crossing collar and the obi
+      final swing = -p.lean * 50;
+      for (final side in const [-1.0, 1.0]) {
+        final half = Path()
+          ..moveTo(50 + side * 8, 52)
+          ..cubicTo(50 + side * 13.4, 55.4, 50 + side * 17.4, 57, 50 + side * 19, 60)
+          ..cubicTo(50 + side * 17.8, 70, 50 + side * 18.2, 78, 50 + side * 19, 86 + swing * 0.2)
+          ..lineTo(50 + side * 8.6, 87 + swing * 0.2)
+          ..close();
+        _shape(canvas, half, s.second, shade: side > 0 ? 1.6 : 0.9);
+        canvas.drawPath(_curve([50 + side * 14, 58, 50 + side * 14.4, 72, 50 + side * 15, 86]), _pen(_line(s.second), 0.4));
+      }
+    case _Cut.hanbok:
+      // the jeogori: a short jacket tied with the otgoreum
+      for (final side in const [-1.0, 1.0]) {
+        final half = Path()
+          ..moveTo(50 + side * 5, 51)
+          ..cubicTo(50 + side * 11, 53.4, 50 + side * 16, 54.6, 50 + side * 19, 56)
+          ..cubicTo(50 + side * 18.4, 62, 50 + side * 18, 67, 50 + side * 17.6, 71)
+          ..lineTo(50 + side * 6.4, 70)
+          ..lineTo(50 + side * 5.4, 62)
+          ..close();
+        _shape(canvas, half, s.cloth, shade: side > 0 ? 1.7 : 0.9);
+      }
+      canvas.drawPath(_curve([45, 51.6, 49.4, 60, 48.8, 70]), _pen(_line(s.second), 1.5));
+      canvas.drawPath(_curve([55, 51.6, 50.6, 60, 51.2, 70]), _pen(_line(s.second), 1.5));
+      canvas.drawPath(_curve([48.6, 68, 50, 76, 51.6, 68]), _pen(s.trim, 1.5));
+      canvas.drawLine(const Offset(50, 76), const Offset(52.6, 80), _pen(s.trim, 1.5));
+      canvas.drawCircle(const Offset(53.4, 81.4), 1.4, _fill(s.trim));
     case _:
       break;
   }
@@ -919,7 +1031,7 @@ void _onChair(Canvas canvas, _Style s, bool ownChair) {
 
 /// Legs crossed on the floor, under the robe.
 void _lap(Canvas canvas, _Style s) {
-  final c = s.cut == _Cut.waistcoat ? _shade(s.cloth) : s.cloth;
+  final c = s.trousers ? _shade(s.legColor) : s.cloth;
   for (final side in const [1.0, -1.0]) {
     final toe = Path()..addOval(Rect.fromCenter(center: Offset(50 - side * 15, 113.4), width: 15, height: 6.4));
     _shape(canvas, toe, _leather, shade: 0.7, line: 0.5);
@@ -964,11 +1076,11 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
 
   if (full && p.chair) _onChair(canvas, s, ownChair);
 
-  final trousers = s.cut == _Cut.waistcoat;
+  final trousers = s.trousers;
   final hem = trousers ? 126.0 : (her ? 144.5 : 141.5);
   final feet = [const Offset(41.5, _floor) + p.leftFoot, const Offset(58.5, _floor) + p.rightFoot];
   if (stands) {
-    final leg = trousers ? s.cloth : (her ? _shade(s.cloth) : const Color(0xFFF1ECE2));
+    final leg = trousers ? s.legColor : (her ? _shade(s.cloth) : const Color(0xFFF1ECE2));
     for (final (i, side) in const [(0, -1.0), (1, 1.0)]) {
       if (trousers) {
         final f = feet[i];

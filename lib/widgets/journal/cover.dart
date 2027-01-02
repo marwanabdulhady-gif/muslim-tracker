@@ -151,30 +151,56 @@ class InkButton extends StatelessWidget {
   final bool loading;
   final VoidCallback? onPressed;
 
-  const InkButton({super.key, required this.label, required this.onPressed, this.loading = false});
+  /// Drawn in ink on the page instead of filled, for the second way in.
+  final bool quiet;
+
+  const InkButton({super.key, required this.label, required this.onPressed, this.loading = false, this.quiet = false});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return TapScale(
-      onTap: loading ? null : onPressed,
-      scale: 0.97,
-      child: SketchBorder(
-        color: p.ink,
-        width: 2,
-        seed: 88,
-        fill: p.ink,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: loading
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: p.paper),
-                )
-              : Text(label, style: context.text.headlineSmall?.copyWith(color: p.paper, height: 1.1)),
+    final text = quiet ? p.ink : p.paper;
+    return Semantics(
+      button: true,
+      child: TapScale(
+        onTap: loading ? null : onPressed,
+        scale: 0.97,
+        child: SketchBorder(
+          color: p.ink,
+          width: quiet ? 1.6 : 2,
+          seed: quiet ? 41 : 88,
+          fill: quiet ? p.paper : p.ink,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Center(
+            child: loading
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: text),
+                  )
+                : Text(label, style: (quiet ? context.text.titleLarge : context.text.headlineSmall)?.copyWith(color: text, height: 1.1)),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// «أو» between two ways in, on a thin hand line.
+class OrLine extends StatelessWidget {
+  final String word;
+  const OrLine(this.word, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Widget line() => Expanded(child: Container(height: 1, color: p.border));
+    return ExcludeSemantics(
+      child: Row(children: [
+        line(),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(word, style: context.text.bodyMedium?.copyWith(color: p.muted))),
+        line(),
+      ]),
     );
   }
 }

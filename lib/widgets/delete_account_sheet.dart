@@ -58,7 +58,8 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
-    if (_password.text.isEmpty) {
+    final byGoogle = ref.read(authServiceProvider).googleOnly;
+    if (!byGoogle && _password.text.isEmpty) {
       setState(() => _error = l10n.get('pwWrongCurrent'));
       return;
     }
@@ -71,7 +72,15 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
       _error = null;
     });
     try {
-      await ref.read(authServiceProvider).deleteAccount(password: _password.text);
+      await ref.read(authServiceProvider).deleteAccount(password: byGoogle ? null : _password.text);
+    } on AuthException catch (e) {
+      if (e.message == 'cancelled') {
+        _fail(null);
+        return;
+      }
+      debugPrint('delete account: $e');
+      _fail(l10n.get(e.message == 'a different Google account' ? 'deleteOtherGoogle' : deleteAccountErrorKey(e)));
+      return;
     } catch (e) {
       debugPrint('delete account: $e');
       _fail(l10n.get(deleteAccountErrorKey(e)));
@@ -100,7 +109,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(aiAccessProvider);
   }
 
-  void _fail(String message) {
+  void _fail(String? message) {
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -124,13 +133,16 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
               const SizedBox(height: 10),
               Text(l10n.get('deleteAccountWarning'), style: context.text.bodyLarge),
               const SizedBox(height: 12),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                enabled: !_busy,
-                autofillHints: const [AutofillHints.password],
-                decoration: InputDecoration(labelText: l10n.get('currentPassword'), prefixIcon: const Doodle(Icons.lock_outline)),
-              ),
+              if (ref.read(authServiceProvider).googleOnly)
+                Text(l10n.get('deleteByGoogle'), style: context.text.bodyMedium?.copyWith(color: p.muted))
+              else
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  enabled: !_busy,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(labelText: l10n.get('currentPassword'), prefixIcon: const Doodle(Icons.lock_outline)),
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

@@ -68,10 +68,19 @@ class SettingsScreen extends ConsumerWidget {
   static String? _groupOf(Widget w, AppLocalizations l10n) {
     if (w is SectionCard) {
       for (final (key, g) in const [
-        ('profileType', 'me'), ('language', 'me'), ('coachDialect', 'me'), ('textSizeTitle', 'me'),
-        ('myCity', 'prayer'), ('reminders', 'prayer'), ('rukhsahTitle', 'prayer'),
-        ('myHabits', 'habits'), ('woopTitle', 'habits'),
-        ('appearance', 'look'), ('roomLook', 'look'), ('seasonTitle', 'look'), ('paperSounds', 'look'),
+        ('profileType', 'me'),
+        ('language', 'me'),
+        ('coachDialect', 'me'),
+        ('textSizeTitle', 'me'),
+        ('myCity', 'prayer'),
+        ('reminders', 'prayer'),
+        ('rukhsahTitle', 'prayer'),
+        ('myHabits', 'habits'),
+        ('woopTitle', 'habits'),
+        ('appearance', 'look'),
+        ('roomLook', 'look'),
+        ('seasonTitle', 'look'),
+        ('paperSounds', 'look'),
         ('aiLinkTitle', 'coach'),
         ('account', 'account'),
       ]) {
@@ -391,16 +400,17 @@ class SettingsScreen extends ConsumerWidget {
                 spacing: 12,
                 runSpacing: 10,
                 children: [
-                  TapScale(
-                    onTap: () => showChangePasswordSheet(context, ref),
-                    child: SketchBorder(
-                      color: p.pen,
-                      width: 2,
-                      seed: 45,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: InkText('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                  if (!ref.read(authServiceProvider).googleOnly)
+                    TapScale(
+                      onTap: () => showChangePasswordSheet(context, ref),
+                      child: SketchBorder(
+                        color: p.pen,
+                        width: 2,
+                        seed: 45,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: InkText('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                      ),
                     ),
-                  ),
                   TapScale(
                     onTap: () => ref.read(authServiceProvider).signOut(),
                     child: SketchBorder(
@@ -437,7 +447,10 @@ class SettingsScreen extends ConsumerWidget {
 
     final group = this.group;
     if (group != null) {
-      final mine = [for (final w in sections) if (w is! SizedBox && _groupOf(w, l10n) == group) w];
+      final mine = [
+        for (final w in sections)
+          if (w is! SizedBox && _groupOf(w, l10n) == group) w
+      ];
       return Scaffold(
         backgroundColor: p.paper,
         body: SingleChildScrollView(
@@ -724,7 +737,6 @@ class _TextSizeSettingsBody extends ConsumerWidget {
     );
   }
 }
-
 
 /// One line of the settings' index: its number, what it holds, and a way in.
 class _IndexLine extends StatelessWidget {
