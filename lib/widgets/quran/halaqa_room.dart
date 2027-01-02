@@ -34,6 +34,40 @@ class HalaqaPerson {
   return (FigureStyle.man, CoachLook(person: person, age: avatar == '👴' ? CoachAge.elder : CoachAge.grown, beard: avatar == '🧔' || avatar == '👴' ? CoachBeard.full : CoachBeard.light));
 }
 
+/// A name on a small paper label by someone's cushion.
+class SeatTag extends StatelessWidget {
+  final List<(String, bool)> words; // and whether each is the name
+  const SeatTag(this.words, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: const Color(0xF2FFFBF2), borderRadius: BorderRadius.circular(7), border: Border.all(color: const Color(0x554A3A2A))),
+        child: Text.rich(TextSpan(children: [for (final (w, name) in words) TextSpan(text: w, style: TextStyle(fontWeight: name ? FontWeight.w700 : FontWeight.w400))]), style: const TextStyle(fontFamily: 'Marhey', fontSize: 11.5, height: 1.2, color: Color(0xFF2A3350))),
+      );
+}
+
+/// Where the circles under it sit, when that isn't the room: in a mosque, and
+/// filling the whole of [size].
+class HalaqaSetting extends InheritedWidget {
+  final Mosque mosque;
+  final Size size;
+  final double? middle; // how far down the circle's middle is
+  const HalaqaSetting({super.key, required this.mosque, required this.size, this.middle, required super.child});
+
+  static HalaqaSetting? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<HalaqaSetting>();
+
+  /// The part of the hall in sight.
+  Rect get view {
+    const wide = 226.0;
+    final k = size.width / wide, mid = roomAt(halaqaMid.x, halaqaMid.y);
+    return Rect.fromLTWH(mid.dx - wide / 2, mid.dy - (middle ?? size.height * 0.5) / k, wide, size.height / k);
+  }
+
+  @override
+  bool updateShouldNotify(HalaqaSetting old) => old.mosque != mosque || old.size != size || old.middle != middle;
+}
+
 /// The halaqa in the room itself: the room's walls, window and lanterns, a
 /// big woven rug on the floor with the mushaf on its stand, and the people
 /// sitting round it on cushions. Empty places are quiet cushions. Seats run
@@ -51,7 +85,7 @@ class HalaqaRoomScene extends ConsumerWidget {
 
   /// The part of the room shown: the floor round the rug, with the window and
   /// lanterns above it.
-  static const view = Rect.fromLTWH(70, 132, 220, 176);
+  static const inRoom = Rect.fromLTWH(70, 132, 220, 176);
   static const figure = 60.0;
 
   /// The seat each person takes, front first, then both ways round.
@@ -61,6 +95,8 @@ class HalaqaRoomScene extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final around = ref.watch(ambienceProvider);
     final dots = MediaQuery.devicePixelRatioOf(context);
+    final hall = HalaqaSetting.of(context);
+    final view = hall?.view ?? inRoom, width = hall?.size.width ?? this.width;
     final k = width / view.width;
     final n = places;
     final night = hour >= 20 || hour < 5;
@@ -79,7 +115,7 @@ class HalaqaRoomScene extends ConsumerWidget {
       width: width,
       height: view.height * k,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(hall == null ? 14 : 0),
         child: Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned(
             left: -view.left * k,
@@ -90,11 +126,15 @@ class HalaqaRoomScene extends ConsumerWidget {
               child: SizedBox.fromSize(
                 size: roomSize,
                 child: Stack(clipBehavior: Clip.none, children: [
+                  if (hall != null)
+                    Positioned.fromRect(rect: view, child: RoomStill(key: ValueKey((hall.mosque, night)), size: view.size, scale: (k * dots).clamp(1.0, 5.0), painter: MosquePainter(mosque: hall.mosque, night: night ? 1 : 0, view: view)))
+                  else ...[
                   Positioned.fill(child: RoomStill(scale: (k * dots).clamp(1.0, 5.0), painter: RoomPainter(around: around, hour: hour, minute: 30, reading: 1, halaqa: true))),
                   Positioned.fill(child: CustomPaint(painter: RoomLifePainter(around: around, lanterns: List.filled(5, true), frame: 12, sheep: false))),
+                  ],
                   Positioned.fill(child: CustomPaint(painter: HalaqaRugPainter(look: around.look, taken: taken, lit: lit, lights: lights, glow: breathe))),
                   // the small hours: the room goes blue round the circle
-                  if (night) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NightPainter(breathe)))),
+                  if (night && hall == null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NightPainter(breathe)))),
                   for (final i in drawOrder)
                     if (at[i] case final who?)
                       () {
@@ -133,7 +173,7 @@ class HalaqaRoomScene extends ConsumerWidget {
               // label covers someone sitting in front
               Positioned(
                 left: screen(halaqaSeat(i, n)).dx - 56,
-                top: halaqaSeat(i, n).dy < roomAt(halaqaMid.x, halaqaMid.y).dy ? screen(halaqaSeat(i, n)).dy - figure * 0.74 * k - 16 : screen(halaqaSeat(i, n)).dy + 9.5 * k,
+                top: halaqaSeat(i, n).dy < roomAt(halaqaMid.x, halaqaMid.y).dy ? screen(halaqaSeat(i, n)).dy - figure * (hall == null ? 0.74 : 0.69) * k - 16 : screen(halaqaSeat(i, n)).dy + 9.5 * k,
                 width: 112,
                 child: Center(child: label),
               )
@@ -230,7 +270,7 @@ class _HalaqaWorldSceneState extends ConsumerState<HalaqaWorldScene> with Ticker
     final alone = others == 0;
     var places = alone ? 1 : (others + 1).clamp(7, 11);
     if (places.isEven) places++; // so nobody sits right in front of another
-    final me = coachFigure(ref);
+    final me = coachFigure(ref), hall = HalaqaSetting.of(context) != null;
     return AnimatedBuilder(
       animation: Listenable.merge([_breath, _arrive]),
       builder: (context, _) => HalaqaRoomScene(
@@ -243,7 +283,8 @@ class _HalaqaWorldSceneState extends ConsumerState<HalaqaWorldScene> with Ticker
           HalaqaPerson(style: me, look: CoachLook(age: me == FigureStyle.kid ? CoachAge.kid : CoachAge.grown), you: true, country: widget.mine),
           for (var k = 1; k <= others && k < places; k++)
             HalaqaPerson(
-              style: k % 3 == 1 ? FigureStyle.woman : FigureStyle.man,
+              // in a mosque men sit with men, and women with women
+              style: hall ? me : k % 3 == 1 ? FigureStyle.woman : FigureStyle.man,
               look: CoachLook(person: (k * 3) % CoachLook.home, age: k % 4 == 3 ? CoachAge.elder : CoachAge.grown, beard: k.isEven ? CoachBeard.full : CoachBeard.light),
               country: k - 1 < widget.countries.length ? widget.countries[k - 1] : null,
               walking: k > _from ? _arrive.value : null,

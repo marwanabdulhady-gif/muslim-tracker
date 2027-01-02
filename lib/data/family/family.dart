@@ -651,6 +651,9 @@ class FamilyGroupNotifier extends StateNotifier<FamilyState> {
     return _run(() => backend.markPart(f.id, state.khatma.round, juz, done));
   }
 
+  /// One of what was sent you has been taken.
+  Future<void> seen(String id) => _run(() => backend.markSeen([id]));
+
   Future<void> markAllSeen() async {
     final ids = state.inbox.where((c) => !c.seen).map((c) => c.id).toList();
     if (ids.isEmpty) return;

@@ -23,15 +23,26 @@ import '../logic/next_step.dart';
 import '../logic/period_summary.dart' show Period;
 import '../logic/prayer_schedule.dart';
 import '../logic/month_page.dart' show planOpenProvider;
+import '../logic/room_look.dart';
 import '../logic/room_map.dart';
 import '../logic/room_own.dart';
 import '../logic/season_life.dart';
 import '../logic/coach_sounds.dart';
 import '../logic/together.dart';
 import '../models/daily_entry.dart';
+import '../models/user_role.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
 import '../providers/garden_provider.dart';
+import '../data/docs/house.dart';
+import '../data/family/presence.dart' show majlisLive;
+import '../providers/library_room_provider.dart';
+import '../providers/majlis_provider.dart';
+import '../providers/mosque_provider.dart';
+import 'mosque_screen.dart';
+import '../widgets/room/whole_house.dart';
+import '../widgets/room/ink_name.dart';
+import '../widgets/room/majlis.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
 import '../theme/app_palette.dart';
@@ -39,10 +50,10 @@ import '../theme/app_tokens.dart';
 import '../widgets/family/gamiya_page.dart';
 import '../widgets/family/gamiya_scene.dart';
 import '../widgets/family/season_page.dart';
+import '../data/docs/library.dart' show libraryProvider;
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
 import '../widgets/garden/window_route.dart';
-import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
 import '../widgets/illustrations/room.dart';
@@ -85,6 +96,9 @@ final roomPageProvider = StateProvider<String?>((ref) => null);
 
 /// Where the user is: on the seat by the window with the day's page, at a
 /// corner of the room with its page, or looking around with the notebook down.
+/// The rooms of the house.
+enum _Hall { room, library, majlis }
+
 enum _Place { window, corner, around }
 
 /// The home: sitting beside the coach by the window over the garden, with the
@@ -112,6 +126,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   late final _walk = AnimationController(vsync: this, value: 1)..addStatusListener((_) => _redraw());
   late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
+  /// The rooms of the house: the one the app is in, and the library beside it.
+  static const _wholeLib = Offset(160, 153), _shelvesLook = Offset(118, 126), _filmsLook = Offset(236, 128), _aroundLib = 1.5, _closeLib = 1.62;
+  late final _cross = AnimationController(vsync: this, duration: const Duration(milliseconds: 720), value: 1); // from one to the other
+  _Hall _in = _Hall.room;
+  bool _crossed = true;
+  final _houseKey = GlobalKey<WholeHouseState>();
+  bool _far = false; // the whole house is seen, from outside
+  bool get _lib => _in == _Hall.library;
+  bool get _sitting => _in == _Hall.majlis;
+  static final _wholeMajlis = Offset(197, 158), _tableLook = Offset(186, 190), _majlisDoor = roomAt(9.3, 4.4);
   _Place _place = _Place.window;
   Offset _from = _spot, _to = _spot, _lookFrom = _whole, _lookTo = _whole;
   double _zoomFrom = _around, _zoomTo = _around;
@@ -203,7 +227,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     for (final t in [_opening, _hush, _then, _sound]) {
       t?.cancel();
     }
-    for (final c in [_cover, _turn, _cam, _walk, _fly]) {
+    for (final c in [_cover, _turn, _cam, _walk, _fly, _cross]) {
       c.dispose();
     }
     super.dispose();
@@ -391,7 +415,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   // -------------------------------------------------------- around the room
 
   /// Turns to the window or the room, and moves the eye there.
-  void _move(_Place place, {RoomNook? at, String? page}) {
+  void _move(_Place place, {RoomNook? at, String? page, _Hall? hall}) {
     _then?.cancel();
     if (_with != null) _leave();
     _closeJournal();
@@ -400,7 +424,12 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     FocusScope.of(context).unfocus();
     if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
     final look = _look, zoom = _zoom, feet = _feet, wasAway = _place == _Place.window;
+    final next = hall ?? (at == RoomNook.shelves && (page ?? 'knowledge') == 'knowledge' ? _Hall.library : (at == RoomNook.counter && _sitting ? _Hall.majlis : _Hall.room));
+    final through = place != _Place.window && next != _in;
+    if (at == null) ref.read(libraryPickProvider.notifier).state = null;
+    if (_sitting && through) ref.read(majlisTouchProvider.notifier).state = const MajlisTouch();
     setState(() {
+      _far = false;
       _lifted = false;
       _index = false;
       _place = place;
@@ -411,11 +440,42 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (place == _Place.window) return;
       _lookFrom = look;
       _zoomFrom = zoom;
-      _lookTo = at?.look ?? _whole;
-      _zoomTo = at == null ? _around : _close;
-      _from = feet;
-      _to = at?.feet ?? _spot;
+      if (through && !wasAway && !_still) {
+        // to the way through first, and then into the other room
+        _crossed = false;
+        _lookTo = _lib ? LibPlaces.door + const Offset(0, -34) : (_sitting || next == _Hall.majlis ? const Offset(236, 170) : const Offset(138, 128));
+        _zoomTo = zoom * 1.35;
+        _from = feet;
+        _to = _lib ? LibPlaces.door : (_sitting ? _majlisDoor : (next == _Hall.majlis ? roomAt(7.4, 5.6) : roomAt(1.6, 3.0)));
+        return;
+      }
+      final from = _in;
+      _in = next;
+      _arrive(at, feet: through ? null : feet, from: from);
     });
+    if (through && !wasAway && !_still) {
+      _cam.duration = const Duration(milliseconds: 380);
+      _cam.forward(from: 0);
+      _walk.duration = const Duration(milliseconds: 380);
+      _walk.forward(from: 0);
+      _cross.forward(from: 0);
+      _then = Timer(const Duration(milliseconds: 370), () {
+        if (!mounted) return;
+        setState(() {
+          _crossed = true;
+          final from = _in;
+          _in = next;
+          _arrive(at, feet: null, from: from);
+          _lookFrom = _lookTo;
+          _zoomFrom = _zoomTo * 1.3;
+        });
+        _cam.duration = const Duration(milliseconds: 950);
+        _cam.forward(from: 0);
+        _walk.duration = Duration(milliseconds: (450 + (_to - _from).distance * 8).round());
+        _walk.forward(from: 0);
+      });
+      return;
+    }
     if (place == _Place.window) {
       _still ? _turn.value = 0 : _turn.reverse();
       return;
@@ -428,6 +488,52 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       _walk.duration = Duration(milliseconds: (450 + (_to - _from).distance * 8).round());
       _walk.forward(from: 0);
     }
+  }
+
+  /// Where the eye and the coach go in the room they are in now; with no
+  /// [feet] the coach has just come through the door.
+  void _arrive(RoomNook? at, {Offset? feet, _Hall? from}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(hallOpenProvider.notifier).state = at == null ? _in.name : '';
+      final house = ref.read(houseProvider.notifier);
+      if (_lib) house.grow(LibPlaces.grownFor(ref.read(libraryProvider).length));
+      // flowers already on the wall the first time aren't news
+      if (_sitting && ref.read(majlisProvider).family && ref.read(houseProvider).khatmas == null) house.sawKhatmas(ref.read(majlisProvider).khatmas);
+    });
+    if (_lib) {
+      final places = ref.read(libraryPlacesProvider), pick = ref.read(libraryPickProvider), near = places.lookAt(pick);
+      _lookTo = at == null ? _wholeLib : near == null ? (pick == 'films' ? _filmsLook : _shelvesLook) : Offset(near.dx.clamp(96.0, 286.0), near.dy.clamp(84.0, 156.0));
+      _zoomTo = at == null ? _aroundLib : (near == null ? _closeLib : _closeLib * 1.28);
+      _to = places.seat;
+      _from = feet ?? LibPlaces.door;
+      return;
+    }
+    if (_sitting) {
+      _lookTo = at == null ? _wholeMajlis : _tableLook;
+      _zoomTo = at == null ? 1.38 : 1.5;
+      _to = MajlisPlaces.you;
+      _from = feet ?? _majlisDoor;
+      return;
+    }
+    _lookTo = at?.look ?? _whole;
+    _zoomTo = at == null ? _around : _close;
+    _to = at?.feet ?? _spot;
+    _from = feet ?? (from == _Hall.majlis ? roomAt(7.4, 5.6) : roomAt(1.9, 3.3));
+  }
+
+  /// A thing touched in the library: the eye goes to it, and its card comes up.
+  void _pick(String id) {
+    ref.read(libraryPickProvider.notifier).state = id;
+    if (_place != _Place.corner || _at != RoomNook.shelves) return _move(_Place.corner, at: RoomNook.shelves, page: 'knowledge');
+    HapticFeedback.selectionClick();
+    final look = _look, zoom = _zoom, feet = _feet;
+    setState(() {
+      _arrive(_at, feet: feet);
+      _lookFrom = look;
+      _zoomFrom = zoom;
+    });
+    _still ? _cam.value = 1 : _cam.forward(from: 0);
   }
 
   /// What was being written in the journal is kept; the page is read again.
@@ -468,7 +574,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (ref.read(periodProvider) != Period.day) setPeriod(ref, Period.day);
       return _sit();
     }
-    if (id == 'room') return _place == _Place.around ? null : _move(_Place.around);
+    if (id == 'room') return _place == _Place.around ? null : _move(_Place.around, hall: _in);
     if (id == 'journal') return _go(RoomNook.of(id), id);
     // back from the journal, the desk's own page
     if (_at == RoomNook.of('journal') && _page == 'journal' && id == _at!.name) return setState(() => _page = null);
@@ -484,13 +590,14 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_place == _Place.corner && _at == RoomNook.desk && _page == 'plans' && ref.read(planOpenProvider) != null) return ref.read(planOpenProvider.notifier).state = null;
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
     if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
+    if (_far) return _houseKey.currentState?.enter(HousePlace.room);
     // the room is home: back from any page goes there
-    if (_place != _Place.around) return _move(_Place.around);
+    if (_place != _Place.around || _in != _Hall.room) return _move(_Place.around, hall: _place == _Place.corner ? _in : _Hall.room);
   }
 
   void _raise() {
     if (_index) return;
-    if (_place == _Place.around) return _sit();
+    if (_place == _Place.around) return _lib ? _go(RoomNook.shelves, 'knowledge') : (_sitting ? _go(RoomNook.counter, 'parents') : _sit());
     if (_place == _Place.corner && _with == null) setState(() => _wide = true);
   }
 
@@ -517,7 +624,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
     if (_wide) return setState(() => _wide = false);
     if (_place == _Place.window && ref.read(periodProvider) != Period.day) return setPeriod(ref, Period.day);
-    if (_place != _Place.around && _with == null) _move(_Place.around);
+    if (_place != _Place.around && _with == null) _move(_Place.around, hall: _place == _Place.corner ? _in : _Hall.room);
   }
 
   /// Does it with the user, here.
@@ -548,6 +655,26 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   void _tapped(Offset at, List<SectionDef> sections) {
+    if (!_crossed) return;
+    if (_sitting) {
+      if (_place != _Place.around) return;
+      final m = ref.read(majlisProvider);
+      if (ref.read(majlisTouchProvider).slip != MajlisSlip.none) return _slip(MajlisSlip.none);
+      if (m.tea != null && (at - MajlisPlaces.cup).distance < 17) return _slip(MajlisSlip.tea);
+      if (m.letter != null && (at - MajlisPlaces.letter).distance < 17) return _slip(MajlisSlip.letter);
+      if ((at - MajlisPlaces.tray).distance < 34) return _slip(m.family ? MajlisSlip.leave : MajlisSlip.start);
+      if (MajlisPlaces.wall.contains(at)) return _slip(m.family ? MajlisSlip.wall : MajlisSlip.start);
+      if (MajlisPlaces.doorHit.contains(at)) return _move(_Place.around, hall: _Hall.room);
+      if (majlisLive && m.family && Rect.fromLTWH(_feet.dx - 24, _feet.dy - 84, 48, 84).contains(at)) return _slip(MajlisSlip.me);
+      return;
+    }
+    if (_lib) {
+      if (_with != null) return;
+      if (ref.read(libraryPlacesProvider).touched(at) case final b?) return _pick(b.id);
+      if (LibPlaces.arch.contains(at)) return _move(_Place.around, hall: _Hall.room);
+      if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 84, 48, 84).contains(at) && !_walk.isAnimating) return _greet();
+      return;
+    }
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 40, height: 28).contains(at)) {
       HapticFeedback.lightImpact();
       return setState(() => _petted = page.value);
@@ -747,7 +874,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       });
     }
     final l10n = AppLocalizations.of(context), data = ref.watch(dailyEntryProvider), period = ref.watch(periodProvider);
-    final sections = SectionFactoryProvider.getFactory(ref.watch(userRoleProvider)).sections(context, ref, data);
+    final role = ref.watch(userRoleProvider), grown = role != UserRole.child; // a child's house is one room
+    final sections = SectionFactoryProvider.getFactory(role).sections(context, ref, data);
     final step = ref.watch(nextStepsProvider).firstOrNull, next = step == null ? null : pageOfStep(step);
     // in the corner's own order, so it opens on its first page
     final here = [for (final s in sections) if (_at != null && RoomNook.of(s.id) == _at) s]
@@ -765,7 +893,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final journal = _place == _Place.corner && _with == null && open?.id == 'journal', journaling = journal && ref.watch(journalWritingProvider) != null;
     final large = MediaQuery.textScalerOf(context).scale(1);
     return PopScope(
-      canPop: _place == _Place.around && !_index,
+      canPop: _place == _Place.around && _in == _Hall.room && !_index && !_far,
       onPopInvokedWithResult: (popped, _) => popped ? null : _back(),
       child: QuietPlace(on: _place == _Place.corner && const {'prayer', 'quran', 'niyyah', 'hifz'}.contains(_with?.page ?? open?.id), child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
@@ -817,6 +945,32 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               if (_place == _Place.corner) Positioned(left: 0, right: 0, top: size.height - base - 2, bottom: 0, child: const ColoredBox(color: Color(0xFFE8C79A))),
               // slid up by scrolling, the notebook covers the room, which stays where it was
               _scenes(context, size, size.height - (_lifted || _index || (_place != _Place.around && !long && !_wide) ? math.min(up, math.max(base, 0.0)) : up), top, around, room, nooks, sections, next),
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: _still ? Duration.zero : const Duration(milliseconds: 320),
+                  reverseDuration: _still ? Duration.zero : const Duration(milliseconds: 260),
+                  child: _far && opened
+                      ? WholeHouse(
+                          key: _houseKey,
+                          size: size,
+                          edge: size.height - up,
+                          top: top,
+                          around: around,
+                          still: _still,
+                          // where each room's own view begins, for the eye to end up there
+                          eye: Offset(size.width / 2, top * 0.6 + (size.height - up) * 0.52),
+                          views: {HousePlace.room: (_whole, _around), HousePlace.library: (_wholeLib, _aroundLib), HousePlace.majlis: (_wholeMajlis, 1.38)},
+                          inside: {
+                            HousePlace.room: [_roomStill(data, around), _roomLife(data, around), Positioned(left: _spot.dx - _coach / 2, top: _spot.dy - _coach * 0.95, child: CoachWhole(style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: seasonMood(around) ?? CoachMood.calm, size: _coach, sits: false, room: true))],
+                            HousePlace.library: [_libraryArt(around)],
+                            HousePlace.majlis: [Positioned.fill(child: MajlisRoom(around: around, dots: MediaQuery.devicePixelRatioOf(context)))],
+                          },
+                          library: sections.any((s) => s.id == 'knowledge'),
+                          onEnter: _enter,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -859,16 +1013,23 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 // on the right in either language, where most thumbs are
                 Positioned(
                   right: 16,
-                  top: size.height - up - RoomDoor.size.height - RoomDoor.clear, // over the tabs, never on them: the open one stands taller, and the row curves up on the right
+                  top: size.height - up - (grown && _place == _Place.around && _in == _Hall.room && !_index ? SmallHouse.size.height - 4 : RoomDoor.size.height + RoomDoor.clear), // over the tabs, never on them: the open one stands taller, and the row curves up on the right
                   child: AnimatedOpacity(
-                    opacity: _place == _Place.around && !_index ? 0 : 1,
+                    opacity: _far || _place == _Place.around && _in == _Hall.room && !_index && !grown ? 0 : 1,
                     duration: AppMotion.medium,
-                    child: IgnorePointer(
-                      ignoring: _place == _Place.around && !_index,
-                      child: RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around)),
-                    ),
+                    child: _place == _Place.around && _in == _Hall.room && !_index
+                        // the way to the rest of the house
+                        ? !grown
+                            ? const SizedBox.shrink()
+                            : AnimatedBuilder(
+                                animation: _cam,
+                                builder: (context, _) => IgnorePointer(ignoring: _far, child: SmallHouse(night: around.light.stars, first: !ref.watch(houseProvider.select((h) => h.walked)), onTap: _seeHouse, fit: _underTheCat(size, up))),
+                              )
+                        : RoomDoor(label: roomDoorName(l10n, ref), onTap: () => _move(_Place.around, hall: _Hall.room)),
                   ),
                 ),
+              if (_sitting && _place == _Place.around && _crossed && opened)
+                Positioned(left: 16, right: 16, bottom: up + 14, child: AnimatedSwitcher(duration: AppMotion.medium, child: MajlisSlipCard(key: ValueKey(ref.watch(majlisTouchProvider.select((t) => (t.slip, t.to)))), onFamily: () => _go(RoomNook.counter, 'family'), onMosque: () => _toMosque(MosqueCircle.family)))),
               AnimatedBuilder(animation: _fly, builder: (context, _) => _spark(_eye(size, size.height - up, top))),
               TurningCover(open: _cover, name: ref.watch(companionPrefsProvider).name, onTap: _open),
             ]),
@@ -876,6 +1037,51 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         );
       })),
     );
+  }
+
+  /// Steps back from the room until the whole house is in sight.
+  void _seeHouse() {
+    HapticFeedback.selectionClick();
+    PaperSounds.play(PaperSound.page);
+    ref.read(hallOpenProvider.notifier).state = 'house';
+    ref.read(houseProvider.notifier).walk();
+    setState(() {
+      _far = true;
+      _says = _now = null;
+    });
+  }
+
+  /// Walks into a place of the house that was touched from outside. The eye is
+  /// already where the room's own begins, so nothing jumps.
+  void _enter(HousePlace to) {
+    if (!mounted || !_far) return;
+    if (to == HousePlace.mosque) {
+      _toMosque();
+      // put away once the mosque covers it
+      _then = Timer(const Duration(milliseconds: 600), () => mounted ? setState(() => _far = false) : null);
+      return;
+    }
+    setState(() {
+      _far = false;
+      _in = switch (to) { HousePlace.library => _Hall.library, HousePlace.majlis => _Hall.majlis, _ => _Hall.room };
+      _arrive(null, feet: _in == _Hall.room ? _spot : null);
+      _lookFrom = _lookTo;
+      _zoomFrom = _zoomTo;
+    });
+    _cam.value = 1;
+    if (_still || _in == _Hall.room) {
+      _walk.value = 1;
+    } else {
+      _walk.duration = Duration(milliseconds: (450 + (_to - _from).distance * 8).round());
+      _walk.forward(from: 0);
+    }
+  }
+
+  /// Out of the house, to sit in the circle; and back to the room after.
+  Future<void> _toMosque([MosqueCircle? circle]) async {
+    ref.read(hallOpenProvider.notifier).state = 'mosque';
+    await MosqueScreen.open(context, ref, circle ?? ref.read(mosqueCircleProvider));
+    if (mounted) ref.read(hallOpenProvider.notifier).state = 'room';
   }
 
   /// What the notebook is open on.
@@ -934,6 +1140,18 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   // ------------------------------------------------------- what is around it
 
   /// Where the room is on the screen, over a notebook that starts at [edge].
+  /// How big the small house is drawn: whole, unless the cat's basket comes
+  /// down to it (on a short screen the room sits lower); then smaller, so that
+  /// the house and its name stand under the basket and cover none of it.
+  double _underTheCat(Size size, double up) {
+    final (at, z) = _eye(size, size.height - up, MediaQuery.viewPaddingOf(context).top);
+    final basketBottom = at.dy + (roomCat.dy + 12) * z, basketLeft = at.dx + (roomCat.dx - 24) * z;
+    final right = size.width - 16, bottom = size.height - up + 4;
+    final nameTop = bottom - SmallHousePainter.size.height - SmallHouse.nameOverRoof;
+    if (basketLeft > right || basketBottom + 2 < nameTop) return 1;
+    return ((bottom - basketBottom - 2 - SmallHouse.nameOverRoof) / SmallHousePainter.size.height).clamp(0.55, 1.0);
+  }
+
   (Offset, double) _eye(Size size, double edge, double top) {
     final z = _zoom * size.width / roomSize.width, breathe = _still ? 0.0 : math.sin(page.value * 0.09) * 0.6;
     return (Offset(size.width / 2, top * 0.6 + edge * 0.52 + breathe) - _look * z, z);
@@ -953,7 +1171,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
-      animation: Listenable.merge([_turn, _cam]),
+      animation: Listenable.merge([_turn, _cam, _cross]),
       builder: (context, _) {
         final v = Curves.easeInOutCubic.transform(_turn.value), w = size.width + 46;
         final (at, z) = _eye(size, edge, top);
@@ -971,12 +1189,19 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                       ? null
                       : (d) => setState(() {
                             final o = _look - d.delta / z;
-                            _lookFrom = _lookTo = Offset(o.dx.clamp(96.0, 266.0), o.dy.clamp(120.0, 252.0));
+                            _lookFrom = _lookTo = _sitting ? Offset(o.dx.clamp(150.0, 236.0), o.dy.clamp(110.0, 210.0)) : _lib ? Offset(o.dx.clamp(118.0, 246.0), o.dy.clamp(110.0, 210.0)) : Offset(o.dx.clamp(96.0, 266.0), o.dy.clamp(120.0, 252.0));
                             _zoomFrom = _zoomTo;
                           }),
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
-                    if (_place == _Place.around && !_index) ...[
+                    if (_place == _Place.around && _lib && _crossed && !_index) ...[
+                      _name(size, at + ref.read(libraryPlacesProvider).booksTag * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
+                      _name(size, at + ref.read(libraryPlacesProvider).filmsTag * z, AppLocalizations.of(context).get('roomFilms'), () => _pick('films')),
+                      if (_look.dx > 185) _name(size, at + LibPlaces.doorTag * z, AppLocalizations.of(context).get('roomDoor'), () => _move(_Place.around, hall: _Hall.room)),
+                      _speech(size, at, z, top),
+                    ],
+                    if (_place == _Place.around && _sitting && _crossed && !_index) ..._majlisWords(size, at, z),
+                    if (_place == _Place.around && _in == _Hall.room && _crossed && !_index) ...[
                       for (final n in nooks) _name(size, at + n.tag * z, around.resting && n == RoomNook.rug ? AppLocalizations.of(context).get('rukhsahTitle') : AppLocalizations.of(context).get('deskNook_${n.name}'), () => _go(n), next: next != null && RoomNook.of(next) == n),
                       _name(size, at + const Offset(332, 95) * z, AppLocalizations.of(context).get('roomWall'), _draw),
                       if (sections.any((s) => s.id == 'knowledge') && sections.any((s) => s.id == 'quran')) _name(size, at + RoomNook.books * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
@@ -987,6 +1212,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                 ),
               ),
             ),
+          // the light of the doorway, between one room and the other
+          if (v > 0 && _cross.value < 1) Positioned.fill(child: IgnorePointer(child: ColoredBox(color: const Color(0xFFFFE3A6).withValues(alpha: (1 - ((_cross.value - 0.52).abs() * 2.4)).clamp(0.0, 1.0))))),
           // the curtain between the window and the room
           if (v > 0 && v < 1) Positioned(left: rtl > 0 ? size.width - w * v - 10 : w * v - 56, top: 0, width: 66, height: size.height, child: const RoomCurtain()),
         ]);
@@ -1000,8 +1227,31 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         top: at.dy - 24,
         width: 180,
         height: 48,
-        child: Center(child: _Name(name, next: next, onTap: onTap)),
+        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: _Name(name, next: next, onTap: onTap))), // a long name from the family still fits
       );
+
+  /// Opens a slip of paper in the sitting room, or puts it away.
+  void _slip(MajlisSlip s, {String? to}) {
+    HapticFeedback.selectionClick();
+    final t = ref.read(majlisTouchProvider);
+    if (t.slip == MajlisSlip.wall) ref.read(houseProvider.notifier).sawKhatmas(ref.read(majlisProvider).khatmas);
+    ref.read(majlisTouchProvider.notifier).state = MajlisTouch(slip: s, to: to, left: t.left);
+  }
+
+  /// Who's here and what's been left, each by its name. Nobody who isn't here.
+  List<Widget> _majlisWords(Size size, Offset at, double z) {
+    final m = ref.watch(majlisProvider), l10n = AppLocalizations.of(context);
+    if (_walk.isAnimating && _cam.isAnimating) return const [];
+    Widget name(Offset o, String s, MajlisSlip to) => _name(size, at + o * z, s, () => _slip(to));
+    return [
+      for (final (i, p) in m.seats.indexed)
+        if (p != null) _name(size, at + (MajlisPlaces.seats[i] + const Offset(0, 11)) * z, p.name, () => _slip(MajlisSlip.leave, to: p.id)),
+      if (m.tea != null) name(MajlisPlaces.cup + const Offset(30, -18), l10n.fmt('majTea', {'name': m.teaFrom}), MajlisSlip.tea),
+      if (m.letter != null) name(MajlisPlaces.letter + const Offset(4, 27), l10n.fmt('majLetter', {'name': m.letterFrom}), MajlisSlip.letter),
+      if (m.fresh) name(const Offset(112, 52), l10n.get('majFresh'), MajlisSlip.wall),
+      if (!m.family) name(MajlisPlaces.tray + const Offset(0, -30), l10n.get('majStart'), MajlisSlip.start),
+    ];
+  }
 
   Widget _speech(Size size, Offset at, double z, double top) {
     final feet = at + _to * z, left = feet.dx < size.width / 2 - 1, says = _says;
@@ -1018,15 +1268,62 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     );
   }
 
+  /// The room itself, as it stands; and what moves in it.
+  Widget _roomStill(DailyEntry data, Ambience around, {bool laptop = false}) => Positioned.fill(
+    child: RoomStill(
+      scale: (1.7 * MediaQuery.devicePixelRatioOf(context)).clamp(2.0, 5.0),
+      painter: RoomPainter(
+        around: around,
+        garden: ref.watch(gardenGlimpseProvider),
+        hour: currentTime(ref).hour,
+        minute: currentTime(ref).minute,
+        water: data.waterIntake,
+        work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
+        reading: data.quranRead ? 1 : 0,
+        own: ref.watch(roomOwnProvider),
+        laptopOut: laptop,
+      ),
+    ),
+  );
+
+  Widget _roomLife(DailyEntry data, Ambience around) {
+    final lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true], own = ref.watch(roomOwnProvider);
+    return Positioned.fill(
+      child: RepaintBoundary(
+        child: FlipPaint(
+          page: page,
+          painter: () {
+            final p = _petted == null ? null : (page.value - _petted!) / 30;
+            return RoomLifePainter(
+              sheep: false,
+              own: own,
+            grown: own.grown,
+              petted: p == null || p > 1 ? null : p,
+              around: around,
+              lanterns: lit,
+              frame: _still ? 12 : page.value,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _libraryArt(Ambience around) => Positioned.fill(
+    key: const ValueKey('library'),
+    child: RoomStill(
+      scale: (1.7 * MediaQuery.devicePixelRatioOf(context)).clamp(2.0, 5.0),
+      painter: LibraryPainter(around: around, places: ref.watch(libraryPlacesProvider), things: [for (final b in ref.watch(libraryProvider)) LibThing.of(b)], picked: ref.watch(libraryPickProvider)),
+    ),
+  );
+
   Widget _room(BuildContext context, DailyEntry data, List<SectionDef> sections, Ambience around, String? open) {
-    final now = currentTime(ref), walking = _walk.isAnimating;
-    final idle = open == null ? (seasonMood(around) ?? CoachMood.calm) : seasonMoodOn(open, around) ?? moodForPage(open, resting: around.resting, fasting: around.fasting);
+    final walking = _walk.isAnimating;
+    final idle = _sitting && open == null ? CoachMood.tea : _lib && open == null ? CoachMood.read : open == null ? (seasonMood(around) ?? CoachMood.calm) : seasonMoodOn(open, around) ?? moodForPage(open, resting: around.resting, fasting: around.fasting);
     final gentle = _with == Deed.sport && around.resting;
     final mood = walking ? CoachMood.walk : (gentle ? CoachMood.stretch : _with?.move) ?? _now ?? idle;
-    final stands = _at?.stands ?? true, dots = MediaQuery.devicePixelRatioOf(context);
+    final stands = _in == _Hall.room && (_at?.stands ?? true), dots = MediaQuery.devicePixelRatioOf(context);
     const all = RoomBeyond.rooms;
-    final own = ref.watch(roomOwnProvider);
-    final still = _still, lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true];
     final coach = CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: mood, size: _coach, sits: walking || mood == CoachMood.pray ? null : !stands, room: true);
     return SizedBox.fromSize(
       size: roomSize,
@@ -1035,22 +1332,21 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) => _tapped(d.localPosition, sections),
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(
-              child: RoomStill(
-                scale: (1.7 * dots).clamp(2.0, 5.0),
-                painter: RoomPainter(
-                  around: around,
-                  garden: ref.watch(gardenGlimpseProvider),
-                  hour: now.hour,
-                  minute: now.minute,
-                  water: data.waterIntake,
-                  work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
-                  reading: data.quranRead ? 1 : 0,
-                  own: own,
-                  laptopOut: mood == CoachMood.laptop,
-                ),
+            if (_sitting)
+              Positioned.fill(child: MajlisRoom(around: around, dots: dots))
+            else if (_lib) ...[
+              _libraryArt(around),
+              Positioned(
+                key: const ValueKey('libraryBeyond'),
+                left: -roomSize.width,
+                top: -roomSize.height,
+                width: roomSize.width * all,
+                height: roomSize.height * all,
+                child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: LibraryBeyond(around.light.stars, around.look))),
               ),
-            ),
+              Positioned.fromRect(rect: LibraryHigh.place, child: IgnorePointer(child: RoomStill(size: LibraryHigh.place.size, scale: (1.7 * dots).clamp(2.0, 5.0), painter: LibraryHigh(around.light.stars)))),
+            ] else ...[
+            _roomStill(data, around, laptop: mood == CoachMood.laptop),
             Positioned(
               left: -roomSize.width,
               top: -roomSize.height,
@@ -1058,31 +1354,19 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               height: roomSize.height * all,
               child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look))),
             ),
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: FlipPaint(
-                  page: page,
-                  painter: () {
-                    final p = _petted == null ? null : (page.value - _petted!) / 30;
-                    return RoomLifePainter(
-                      sheep: false,
-                      own: own,
-                      grown: own.grown,
-                      petted: p == null || p > 1 ? null : p,
-                      around: around,
-                      lanterns: lit,
-                      frame: still ? 12 : page.value,
-                    );
-                  },
-                ),
+            if (around.look == RoomLook.reef)
+              Positioned.fromRect(
+                rect: CountryJars.place,
+                child: IgnorePointer(child: RoomStill(size: CountryJars.place.size, scale: (1.7 * dots).clamp(2.0, 5.0), painter: CountryJars(around.light.stars))),
               ),
-            ),
+            _roomLife(data, around),
+            ],
             Positioned.fill(
               child: AnimatedBuilder(
                 animation: _walk,
                 builder: (context, _) => Stack(clipBehavior: Clip.none, children: [
                   Positioned(left: _feet.dx - _coach / 2, top: _feet.dy - _coach * 0.95, child: coach),
-                  if (around.sheep) Positioned(left: _feet.dx + 4, top: _feet.dy - 66, child: SheepPet(around: around, hops: walking, scale: 0.88)),
+                  if (around.sheep && _in == _Hall.room) Positioned(left: _feet.dx + 4, top: _feet.dy - 66, child: SheepPet(around: around, hops: walking, scale: 0.88)),
                 ]),
               ),
             ),
@@ -1157,20 +1441,7 @@ class _Name extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cream = Color(0xFFFFF8E6);
-    final word = Text(
-      name,
-      maxLines: 1,
-      style: TextStyle(
-        fontFamily: AppLocalizations.of(context).isRtl ? 'Aref Ruqaa' : 'Caveat',
-        fontSize: 25,
-        height: 1.3,
-        fontWeight: FontWeight.w700,
-        color: const Color(0xFF2A3350),
-        shadows: [for (final o in const [Offset(1.6, 0), Offset(-1.6, 0), Offset(0, 1.6), Offset(0, -1.6), Offset.zero]) Shadow(color: cream, offset: o, blurRadius: 3)],
-      ),
-    );
-    final mark = CustomPaint(painter: _NameLine(next), child: Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 6), child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: word)));
+    final mark = InkName(name, next: next);
     return Semantics(
       button: true,
       label: name,
@@ -1180,17 +1451,3 @@ class _Name extends StatelessWidget {
   }
 }
 
-class _NameLine extends CustomPainter {
-  final bool next;
-  const _NameLine(this.next);
-
-  @override
-  void paint(Canvas canvas, Size s) => canvas.drawPath(
-      Path()
-        ..moveTo(s.width - 4, s.height - 6)
-        ..quadraticBezierTo(s.width / 2, s.height, 4, s.height - 5),
-      strokeP(next ? const Color(0xFFD9584F) : const Color(0xFFE9A93C), next ? 3.4 : 2.4));
-
-  @override
-  bool shouldRepaint(_NameLine old) => old.next != next;
-}

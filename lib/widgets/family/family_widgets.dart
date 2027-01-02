@@ -562,7 +562,7 @@ class _MemberTile extends ConsumerWidget {
       button: !isMe,
       label: '${member.name} $pct%',
       child: TapScale(
-        onTap: isMe ? null : () => _cheerSheet(context, ref, kind, member),
+        onTap: isMe ? null : () => cheerSheet(context, ref, kind, member),
         onLongPress: canRemove ? () => _remove(context, ref) : null,
         child: SizedBox(
           width: 92,
@@ -614,7 +614,7 @@ class _MemberTile extends ConsumerWidget {
   }
 }
 
-Future<void> _cheerSheet(BuildContext context, WidgetRef ref, String kind, FamilyMember to) async {
+Future<void> cheerSheet(BuildContext context, WidgetRef ref, String kind, FamilyMember to) async {
   final l10n = AppLocalizations.of(context);
   var emoji = cheerEmojis.first;
   var msgKey = cheerMessageKeys.first;

@@ -179,7 +179,9 @@ const _jarK = 0.95;
 
 /// Where the season's jar stands: on the shelf, in the place of the first two
 /// cups, or on the boxes while something else hangs there.
-Offset roomSeasonJar(Ambience around, RoomOwn? own) => shelfIsUp(around, own) ? roomAt(5.72, 0.34, 5.3) + const Offset(0, 2) : roomAt(7.08, 0.72, 2.75) + const Offset(30, 11);
+Offset roomSeasonJar(Ambience around, RoomOwn? own) => around.look == RoomLook.reef
+    ? const Offset(248, 166.5) // the near end of the country house's counter
+    : shelfIsUp(around, own) ? roomAt(5.72, 0.34, 5.3) + const Offset(0, 2) : roomAt(7.08, 0.72, 2.75) + const Offset(30, 11);
 
 /// Its lanterns at night, when the room's own things go dim.
 void seasonGlow(Canvas plain, Offset at, double k, RoomSeason s, double night, double t) {

@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/family/family.dart';
 import '../../data/halaqa.dart';
 import '../../l10n/app_localizations.dart';
-import '../../screens/mushaf_screen.dart';
+import '../../providers/mosque_provider.dart';
+import '../../screens/mosque_screen.dart';
 import '../../theme/app_palette.dart';
 import '../family/family_widgets.dart' show FamilyCard, familyColor;
 import '../family/khatma_together.dart';
@@ -33,7 +34,7 @@ class QuranTogether extends ConsumerWidget {
           art: const EmojiGlyph('👨‍👩‍👧‍👦', size: 30),
           title: l10n.get('togetherKhatma'),
           line: fam.family == null && friends.family == null ? l10n.get('togetherKhatmaStart') : l10n.fmt('khatmaRead', {'n': read}),
-          onTap: () => showKhatmaWithLovedOnes(context),
+          onTap: () => fam.family != null ? MosqueScreen.open(context, ref, MosqueCircle.family) : showKhatmaWithLovedOnes(context),
         ),
       ),
       const SizedBox(width: 10),
@@ -46,7 +47,7 @@ class QuranTogether extends ConsumerWidget {
           onTap: () {
             // reading with the world sits you back in the halaqa if you'd stepped out
             if (!halaqaOn) halaqaOn = true;
-            MushafScreen.open(context, halaqa: true);
+            MosqueScreen.open(context, ref, MosqueCircle.world);
           },
         ),
       ),

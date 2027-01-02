@@ -166,7 +166,7 @@ extension _Things on RoomPainter {
   /// what was played in the last month is left beside it.
   void _sport(Canvas c) {
     final own = this.own;
-    const blue = Color(0xFF7E8FC4);
+    final blue = _reef ? const Color(0xFFE3C98E) : const Color(0xFF7E8FC4);
     if (own != null && own.trained == 0) {
       _box(c, 6.0, 8.0, 0, 8.7, 8.6, 0.55, blue);
       final end = roomAt(8.7, 8.3, 0.28);
@@ -176,8 +176,13 @@ extension _Things on RoomPainter {
     } else {
       c
         ..drawPath(_flat(5.7, 6.5, 9.2, 8.5), fillP(blue))
-        ..drawPath(_flat(5.95, 6.75, 8.95, 8.25), strokeP(const Color(0xFFDCE2F5), 1.3));
-      _box(c, 9.2, 6.5, 0, 9.5, 8.5, 0.3, const Color(0xFF6474AE));
+        ..drawPath(_flat(5.95, 6.75, 8.95, 8.25), strokeP(_reef ? _kilim : const Color(0xFFDCE2F5), 1.3));
+      if (_reef) {
+        for (final x in const [6.35, 8.4]) {
+          c.drawPath(_flat(x, 6.5, x + 0.16, 8.5), fillP(_leaf));
+        }
+      }
+      _box(c, 9.2, 6.5, 0, 9.5, 8.5, 0.3, _reef ? const Color(0xFFCBA862) : const Color(0xFF6474AE));
     }
     // the more days this week, the more there is on the bar
     final plates = own == null ? 1 : (own.trained / 2).ceil().clamp(1, 3);

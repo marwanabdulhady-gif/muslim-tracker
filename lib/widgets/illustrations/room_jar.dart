@@ -2,11 +2,13 @@ part of 'room.dart';
 
 /// Where the house's jar of ideas stands: at the end of the shelf of cups, or
 /// on the counter while the season or a drawing has the shelf's place.
-Offset roomJar(Ambience around, RoomOwn own) => shelfIsUp(around, own) ? roomAt(7.0, 0.32, 5.3) + const Offset(-0.5, 0) : roomAt(7.08, 0.72, 2.75);
+Offset roomJar(Ambience around, RoomOwn own) => around.look == RoomLook.reef
+    ? roomAt(7.14, 1.4, 2.75) // the country house has its picture where the shelf would be
+    : shelfIsUp(around, own) ? roomAt(7.0, 0.32, 5.3) + const Offset(-0.5, 0) : roomAt(7.08, 0.72, 2.75);
 
 /// Whether the shelf of cups hangs over the counter now.
 bool shelfIsUp(Ambience around, RoomOwn? own) =>
-    !(around.feast.ramadan || const {SeasonalEvent.eidFitr, SeasonalEvent.dhulHijjah, SeasonalEvent.eidAdha, SeasonalEvent.israMiraj, SeasonalEvent.muharram}.contains(around.season) || (own?.doodles.isNotEmpty ?? false));
+    !(around.look == RoomLook.reef || around.feast.ramadan || const {SeasonalEvent.eidFitr, SeasonalEvent.dhulHijjah, SeasonalEvent.eidAdha, SeasonalEvent.israMiraj, SeasonalEvent.muharram}.contains(around.season) || (own?.doodles.isNotEmpty ?? false));
 
 /// The house's jar of good ideas, standing at [at]: folded papers inside, and a
 /// cloth tied over its mouth. [k] is its size, 1 on the shelf.

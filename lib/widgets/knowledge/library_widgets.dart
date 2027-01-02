@@ -8,6 +8,7 @@ import '../../data/docs/library.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/library_room_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart';
@@ -91,10 +92,13 @@ class LibraryShelf extends ConsumerWidget {
             ),
           ),
         for (var i = 0; i < active.length; i++) ...[
-          LibraryCard(item: active[i], index: i)
-              .animate(delay: (60 * i).ms)
-              .fadeIn(duration: 300.ms)
-              .slideX(begin: 0.05),
+          _Found(
+            active[i],
+            child: LibraryCard(item: active[i], index: i)
+                .animate(delay: (60 * i).ms)
+                .fadeIn(duration: 300.ms)
+                .slideX(begin: 0.05),
+          ),
           const SizedBox(height: 12),
         ],
         if (finished.isNotEmpty) ...[
@@ -105,11 +109,44 @@ class LibraryShelf extends ConsumerWidget {
           Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: [for (final f in finished) _FinishedSpine(item: f)],
+            children: [for (final f in finished) _Found(f, child: _FinishedSpine(item: f))],
           ),
         ],
       ],
     );
+  }
+}
+
+/// Brings a card into sight when its thing is touched in the library.
+class _Found extends ConsumerStatefulWidget {
+  final LibItem item;
+  final Widget child;
+  const _Found(this.item, {required this.child});
+  @override
+  ConsumerState<_Found> createState() => _FoundState();
+}
+
+class _FoundState extends ConsumerState<_Found> {
+  void _show(String? id) {
+    final films = const {LibType.video, LibType.playlist, LibType.series, LibType.podcast};
+    final it = id == 'films' ? ref.read(libraryProvider).where((b) => films.contains(b.type)).firstOrNull?.id : id;
+    if (it != widget.item.id) return;
+    // once the page has opened
+    Future.delayed(const Duration(milliseconds: 750), () {
+      if (mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic, alignment: 0.04);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _show(ref.read(libraryPickProvider));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(libraryPickProvider, (_, id) => _show(id));
+    return widget.child;
   }
 }
 

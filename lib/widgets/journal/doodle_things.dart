@@ -656,6 +656,11 @@ final Map<String, _Glyph> _things = {
     p.line(const [Offset(4.8, 8.4), Offset(19.2, 8.4)]);
     p.line(const [Offset(12, 8.2), Offset(13.4, 3), Offset(17, 2.4)]);
   }),
+  '☕': _Glyph(_wRed, (p, w) {
+    // a small glass of tea on its saucer
+    _ink(p, w, Path()..moveTo(7.4, 7.4)..quadraticBezierTo(9.6, 12, 8.2, 17.6)..lineTo(15.8, 17.6)..quadraticBezierTo(14.4, 12, 16.6, 7.4)..close());
+    _ink(p, w, _rr(4.4, 18.6, 19.6, 20.6, 1));
+  }),
   '🎁': _Glyph(_wPink, (p, w) {
     _ink(p, w, _rr(4.4, 11, 19.6, 21, 0.8));
     _ink(p, w, _rr(3, 7.4, 21, 11, 0.8));

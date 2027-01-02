@@ -11,7 +11,10 @@ enum RoomLook {
   korrasti,
   egypt,
   hijaz,
-  jeddah;
+  jeddah,
+
+  /// The country house of Egypt: mud walls, blue shutters, fields outside.
+  reef;
 
   static const _egypt = {'cairo', 'giza', 'alexandria', 'benha', 'mansoura', 'assiut'}, _hijaz = {'makkah', 'madinah', 'taif'};
 
