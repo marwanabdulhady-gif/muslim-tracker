@@ -35,6 +35,7 @@ import '../illustrations/sheep.dart' show sheepWidth;
 import '../journal/doodle_icons.dart';
 import '../journal/ink_text.dart';
 import '../journal/sketch.dart';
+import '../room/heritage_room.dart';
 import '../sky/page_scene.dart' show CoachWhole, RoomStill;
 import '../ui/motion.dart';
 import '../ui/paper_button.dart';
@@ -339,7 +340,10 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
   final _floor = GlobalKey();
 
   void _tapped(Offset at) {
-    if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
+    // a room of the atlases has its own cat and its own window: what the
+    // journal's room draws at those places isn't in the picture
+    final picture = widget.around.picture != null;
+    if (!picture && Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
       HapticFeedback.lightImpact();
       setState(() => _petted = page.value);
       return;
@@ -356,7 +360,7 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
       _greeting = Timer(coachLoop * 0.7, () => setState(() => _greeted = false));
       return;
     }
-    if (widget.garden != null && roomWindow.contains(at)) {
+    if (!picture && widget.garden != null && roomWindow.contains(at)) {
       HapticFeedback.selectionClick();
       openGardenThrough(_floor.currentContext!, roomGlass);
       return;
@@ -397,29 +401,37 @@ class _RoomState extends State<_Room> with SingleTickerProviderStateMixin, Flipb
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) => _tapped(d.localPosition),
             child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(
-                child: RoomStill(
-                  // as sharp as the screen, whatever the room is scaled to
-                  scale: (box.maxWidth / roomSize.width).clamp(0.5, 1.5) * MediaQuery.devicePixelRatioOf(context),
-                  painter: RoomPainter(
-                    around: widget.around,
-                    hour: widget.now.hour,
-                    minute: widget.now.minute,
-                    water: widget.water,
-                    work: widget.work,
-                    reading: widget.reading,
-                    garden: widget.garden,
+              // the room of one of the heritage atlases, when it was picked,
+              // stands in for the drawn one; its own lamps and cat are painted in
+              if (widget.around.picture case final room?)
+                Positioned.fill(
+                  child: HeritageRoomView(room: room, around: widget.around, scale: (box.maxWidth / roomSize.width).clamp(0.5, 1.5) * MediaQuery.devicePixelRatioOf(context)),
+                )
+              else ...[
+                Positioned.fill(
+                  child: RoomStill(
+                    // as sharp as the screen, whatever the room is scaled to
+                    scale: (box.maxWidth / roomSize.width).clamp(0.5, 1.5) * MediaQuery.devicePixelRatioOf(context),
+                    painter: RoomPainter(
+                      around: widget.around,
+                      hour: widget.now.hour,
+                      minute: widget.now.minute,
+                      water: widget.water,
+                      work: widget.work,
+                      reading: widget.reading,
+                      garden: widget.garden,
+                    ),
                   ),
                 ),
-              ),
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: FlipPaint(
-                    page: page,
-                    painter: () => RoomLifePainter(sheep: false, petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: FlipPaint(
+                      page: page,
+                      painter: () => RoomLifePainter(sheep: false, petted: _petted == null || page.value - _petted! > _purr ? null : (page.value - _petted!) / _purr, around: widget.around, lanterns: widget.lanterns, frame: still ? 12 : page.value),
+                    ),
                   ),
                 ),
-              ),
+              ],
               if (behind) sheep,
               AnimatedBuilder(
                 animation: _walk,

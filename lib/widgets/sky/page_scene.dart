@@ -29,6 +29,7 @@ import '../illustrations/figures.dart';
 import '../illustrations/flipbook.dart';
 import '../illustrations/room.dart';
 import '../illustrations/sheep_pet.dart';
+import '../room/heritage_room.dart';
 import '../ui/paper_button.dart';
 import 'coach_stage.dart';
 import 'sky_strip.dart' show SkySpeech, coachFigure;
@@ -200,7 +201,10 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   final _floor = GlobalKey();
 
   void _tapped(Offset at) {
-    if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
+    // a room of the atlases has its own cat and its own window: what the
+    // journal's room draws at those places isn't in the picture
+    final picture = ref.read(ambienceProvider).picture != null;
+    if (!picture && Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
       HapticFeedback.lightImpact();
       setState(() => _petted = page.value);
       return;
@@ -222,7 +226,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       act(mood, mood == CoachMood.highFive ? highFiveAsks : lines);
       return;
     }
-    if (roomWindow.contains(at) && ref.read(gardenGlimpseProvider) != null) {
+    if (!picture && roomWindow.contains(at) && ref.read(gardenGlimpseProvider) != null) {
       HapticFeedback.selectionClick();
       openGardenThrough(_floor.currentContext!, roomGlass);
       return;
@@ -319,31 +323,37 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _tapped(d.localPosition),
                     child: Stack(clipBehavior: Clip.none, children: [
-                      Positioned.fill(
-                        child: RoomStill(
-                          scale: math.min(5, _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context)),
-                          painter: RoomPainter(
-                            around: around,
-                            hour: now.hour,
-                            minute: now.minute,
-                            water: data.waterIntake,
-                            work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
-                            reading: data.quranRead ? 1 : 0,
-                            garden: ref.watch(gardenGlimpseProvider),
+                      // the room of one of the heritage atlases, when it was picked,
+                      // stands in for the drawn one; its own lamps and cat are painted in
+                      if (around.picture case final room?)
+                        Positioned.fill(child: HeritageRoomView(room: room, around: around, scale: _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context)))
+                      else ...[
+                        Positioned.fill(
+                          child: RoomStill(
+                            scale: math.min(5, _zoom(Size(size.width, high)) * MediaQuery.devicePixelRatioOf(context)),
+                            painter: RoomPainter(
+                              around: around,
+                              hour: now.hour,
+                              minute: now.minute,
+                              water: data.waterIntake,
+                              work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
+                              reading: data.quranRead ? 1 : 0,
+                              garden: ref.watch(gardenGlimpseProvider),
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned.fill(
-                        child: RepaintBoundary(
-                          child: FlipPaint(
-                            page: page,
-                            painter: () {
-                              final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: still ? 12 : page.value);
-                            },
+                        Positioned.fill(
+                          child: RepaintBoundary(
+                            child: FlipPaint(
+                              page: page,
+                              painter: () {
+                                final p = _petted == null ? null : (page.value - _petted!) / _purr;
+                                return RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: still ? 12 : page.value);
+                              },
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                       ValueListenableBuilder(
                         valueListenable: _stage?.out ?? _here,
                         builder: (context, out, coach) => out ? const SizedBox.shrink() : coach!,

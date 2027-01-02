@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/heritage_rooms.dart';
 import '../providers/feast_provider.dart';
-import '../providers/preferences_provider.dart' show roomLookProvider;
+import '../providers/preferences_provider.dart' show heritageRoomProvider, roomLookProvider;
 import '../providers/rukhsah_provider.dart';
 import '../providers/seasonal_provider.dart';
 import 'day_light.dart';
@@ -65,6 +66,10 @@ class Ambience {
 
   /// Whose room it is.
   final RoomLook look;
+
+  /// The room of a heritage atlas it lives in instead of the drawn one; null
+  /// for the journal's own room.
+  final HeritageRoom? picture;
   const Ambience({
     required this.light,
     this.season = SeasonalEvent.none,
@@ -74,6 +79,7 @@ class Ambience {
     this.fasting = false,
     this.feast = const Feast(),
     this.look = RoomLook.korrasti,
+    this.picture,
   });
 
   /// The same, in another look.
@@ -81,7 +87,7 @@ class Ambience {
 
   /// As it's printed, on a page that others may see: by day, and with nothing
   /// of the days of rest.
-  Ambience onPaper(DayLight noon) => Ambience(light: noon, season: season, weather: weather, feast: feast, look: look);
+  Ambience onPaper(DayLight noon) => Ambience(light: noon, season: season, weather: weather, feast: feast, look: look, picture: picture);
 
   bool get eid => season == SeasonalEvent.eidFitr || season == SeasonalEvent.eidAdha;
 
@@ -114,10 +120,10 @@ class Ambience {
   @override
   bool operator ==(Object other) =>
       other is Ambience && other.light == light && other.season == season && other.weather == weather && other.friday == friday && other.resting == resting &&
-      other.fasting == fasting && other.feast == feast && other.look == look;
+      other.fasting == fasting && other.feast == feast && other.look == look && other.picture == picture;
 
   @override
-  int get hashCode => Object.hash(light, season, weather, friday, resting, fasting, feast, look);
+  int get hashCode => Object.hash(light, season, weather, friday, resting, fasting, feast, look, picture);
 }
 
 final ambienceProvider = Provider<Ambience>((ref) {
@@ -131,6 +137,7 @@ final ambienceProvider = Provider<Ambience>((ref) {
     resting: resting,
     feast: ref.watch(feastProvider),
     look: ref.watch(roomLookProvider),
+    picture: ref.watch(heritageRoomProvider),
     // also when the look of Ramadan was picked by hand
     fasting: ref.watch(fastingProvider) || (ramadan && !resting && (light.part == DayPart.fajr || light.sun != null)),
   );

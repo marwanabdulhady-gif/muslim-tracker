@@ -44,3 +44,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# The 3D book's own build and its headless printer (see scene/tools/README.md)
+scene/node_modules/
+scene/dist/
+scene/tools/node_modules/
+scene/render-out/
+scene/tools/out/
+
+# The Drive archive the 3D book was taken from
+google_drive/

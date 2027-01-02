@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/three_scene.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/coach_look.dart';
 import '../providers/companion_provider.dart';
@@ -18,6 +19,7 @@ import '../widgets/journal/cover.dart';
 import '../widgets/journal/paper.dart';
 import '../widgets/journal/sketch.dart';
 import '../widgets/sky/page_air.dart';
+import '../widgets/three_scene/three_scene_art.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 
@@ -49,6 +51,31 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
   bool _clothes = false;
   late CoachLook? _other = widget.look;
   CoachMood _doing = CoachMood.wave;
+
+  /// Opens the book's own drawings of the fifteen countries — the man or the
+  /// woman, in that country's clothes — to pick the coach's attire and face.
+  void _openScene(BuildContext context, CoachLook look, bool her, ValueChanged<CoachLook> wear) {
+    PaperSounds.play(PaperSound.page);
+    final l10n = AppLocalizations.of(context);
+    final list = threeSceneCountries;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ThreeSceneGallery(
+        title: l10n.get('sceneLookTitle'),
+        note: l10n.get('sceneLookNote'),
+        targetWidth: 108,
+        aspect: 0.56,
+        selected: look.person.clamp(0, list.length - 1),
+        choices: [
+          for (final c in list)
+            ThreeSceneChoice(c.personAsset(her: her), threeSceneName(c, l10n), threeSceneWear(c, l10n, her: her)),
+        ],
+        onPick: (i) {
+          wear(look.copyWith(person: list[i].person, head: -1, headColor: -1, clothes: -1, skin: -1));
+          Navigator.of(context).maybePop();
+        },
+      ),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +264,13 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                             child: Text(l10n.get('atlasOpen'), style: context.text.titleSmall?.copyWith(color: p.pen)),
                           ),
                         ),
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: () => _openScene(context, look, her, wear),
+                          icon: Icon(Icons.photo_library_outlined, color: p.pen),
+                          label: Text(l10n.get('sceneOpenLook'), style: context.text.titleSmall?.copyWith(color: p.pen)),
+                        ),
+                      ),
                       part(
                           l10n.get('lookClothes', her: her),
                           colours(l10n.get('lookClothes', her: her), [own.clothes, ...coachClothes], look.clothes + 1,
