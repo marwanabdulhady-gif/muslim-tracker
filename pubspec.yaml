@@ -58,6 +58,8 @@ flutter:
     - assets/licenses/
     # the family under the blanket from the app's icon, for the sign-in cover
     - assets/logo/
+    # the leather notebook cover of the sign-in pages, and the family on it
+    - assets/cover/
     - assets/fonts/SIL-OFL-Amiri.txt
     - assets/fonts/SIL-OFL-ArefRuqaa.txt
     - assets/fonts/SIL-OFL-Caveat.txt
