@@ -1,22 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../data/docs/kid_room.dart';
-import '../../data/docs/relatives.dart';
 import '../../logic/coach_look.dart';
-import '../../logic/family_look.dart';
 import '../../logic/family_tree.dart';
+import '../../providers/looks_provider.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/figures.dart';
 import '../illustrations/room.dart' show KeptLampPainter;
-import '../kid/kid_room_art.dart' show kidLook;
 
 /// How someone on the tree is drawn: as they were dressed in «أهلي», or as
 /// whoever stands in their place.
-(CoachLook, bool) faceOf(Kin k, {KidRoomDoc? room}) {
-  if (k.person case final p?) return (lookOf(p), k.her);
-  if (k.id == FamilyTree.kid) return (kidLook(k.her, plaits: room?.plaits ?? false), k.her);
-  return (lookOf(Relative(id: '', name: '', relation: k.her ? 'mother' : 'father')), k.her);
+(CoachLook, bool) faceOf(Kin k, Worn worn) {
+  if (k.person case final p?) return (worn.of(p), k.her);
+  if (k.id == FamilyTree.kid) return (worn.kid, k.her);
+  return (grownLook(k.id == FamilyTree.me ? worn.mine : null, her: k.her), k.her);
 }
 
 /// A face and shoulders in a round. [waiting]: only its pencil line, for

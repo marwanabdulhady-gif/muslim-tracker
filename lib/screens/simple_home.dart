@@ -37,6 +37,8 @@ import '../widgets/ui/motion.dart';
 import '../widgets/voice/speech_widgets.dart' show showMicProblem;
 import 'family_tree_screen.dart';
 import 'room_home.dart' show dayListProvider, roomPageProvider;
+import '../providers/looks_provider.dart';
+import 'wardrobe_screen.dart';
 
 const _ink = Color(0xFF2A3350), _soft = Color(0xFF6B4A2E);
 TextStyle _large(BuildContext c, double size, [Color color = _ink]) => TextStyle(fontFamily: Directionality.of(c) == TextDirection.rtl ? 'Aref Ruqaa' : 'Caveat', fontFamilyFallback: const ['Aref Ruqaa'], fontWeight: FontWeight.w700, fontSize: size, height: 1.2, color: color);
@@ -202,7 +204,24 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
                 fit: BoxFit.scaleDown,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    SizedBox(width: 96 * k),
+                    SizedBox(
+                      width: 96 * k,
+                      child: telling
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 12),
+                              child: Semantics(
+                                button: true,
+                                label: _w(wearMe),
+                                excludeSemantics: true,
+                                child: TapScale(
+                                  key: const ValueKey('me'),
+                                  onTap: () => WardrobeScreen.open(context),
+                                  child: FaceRound(grownLook(ref.watch(myLookProvider), her: ref.read(speaksToHerProvider)), her: ref.read(speaksToHerProvider), size: 76 * k, ring: const Color(0xFFD9A53F), light: const Color(0xFFFFF1CF)),
+                                ),
+                              ),
+                            ),
+                    ),
                     BigRound(size: 138 * k, sign: telling ? BigSign.stop : BigSign.mic, color: telling ? BigRoundPainter.red : BigRoundPainter.teal, lit: telling ? 0.4 + voice.level * 0.6 : 0, label: _w(simpleTell), onTap: _mic),
                     SizedBox(
                       width: 96 * k,
@@ -241,7 +260,7 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
           child: SizedBox(
             width: size + 16,
             child: Column(children: [
-              FaceRound(lookOf(r), her: isHer(r), size: size, ring: ring, light: light, mood: wave ? CoachMood.wave : CoachMood.calm, seed: 0.35),
+              FaceRound(ref.watch(wornProvider).of(r), her: isHer(r), size: size, ring: ring, light: light, mood: wave ? CoachMood.wave : CoachMood.calm, seed: 0.35),
               FittedBox(fit: BoxFit.scaleDown, child: Text(r.name, maxLines: 1, style: _large(context, words))),
             ]),
           ),
@@ -278,7 +297,7 @@ class _SimplePersonState extends ConsumerState<SimplePerson> {
                   child: Column(children: [
                 const SizedBox(height: 24),
                 Stack(clipBehavior: Clip.none, children: [
-                  FaceRound(lookOf(r), her: her, size: 260 * k, ring: BigRoundPainter.red, light: const Color(0xFFFFE9A6), mood: called ? CoachMood.happy : CoachMood.wave, seed: 0.35),
+                  FaceRound(ref.watch(wornProvider).of(r), her: her, size: 260 * k, ring: BigRoundPainter.red, light: const Color(0xFFFFE9A6), mood: called ? CoachMood.happy : CoachMood.wave, seed: 0.35),
                   if (VoiceDevice.supported)
                     Positioned(right: -16 * k, bottom: -4, child: BigRound(size: 88 * k, sign: BigSign.play, color: BigRoundPainter.red, label: const Say('اسمع', 'Listen').of(lang), onTap: () => sayAloud(context, ref, {r.name, if (tie.isNotEmpty) tie}.join('، '), asked: true))),
                 ]),

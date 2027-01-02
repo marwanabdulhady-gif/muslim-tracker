@@ -20,7 +20,7 @@ import '../widgets/family/face_round.dart';
 import '../widgets/family/grown_door.dart';
 import '../widgets/illustrations/coach.dart' show CoachMood;
 import '../widgets/illustrations/room.dart' show FacesWallPainter;
-import '../widgets/kid/kid_room_art.dart' show kidLook;
+import '../widgets/kid/kid_room_art.dart' show kidOwn;
 import '../widgets/quran/halaqa.dart' show arabicOr;
 import '../widgets/room/notebook.dart' show InkWord;
 import '../widgets/sky/page_scene.dart' show RoomStill;
@@ -29,6 +29,7 @@ import 'home_shell.dart' show littleCardsProvider;
 import 'kid_timetable_screen.dart';
 import 'room_home.dart' show dayListProvider;
 import 'settings_screen.dart';
+import '../providers/looks_provider.dart';
 
 /// What the parent keeps about the child: how old they are, how a girl looks,
 /// who they are in the family, and the number on the grown-ups' door.
@@ -104,7 +105,7 @@ class _KeeperScreenState extends ConsumerState<KeeperScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(child: FaceRound(kidLook(girl, plaits: room.plaits, teen: age == KidAge.teen), her: girl, size: 116, ring: const Color(0xFFB4463A), light: const Color(0xFFFFE9A6), mood: CoachMood.wave, seed: 0.35)),
+                Center(child: FaceRound(ref.watch(kidWearsProvider), her: girl, size: 116, ring: const Color(0xFFB4463A), light: const Color(0xFFFFE9A6), mood: CoachMood.wave, seed: 0.35)),
                 const SizedBox(height: 4),
                 Text(name.isEmpty ? _w(keeperTitle) : name, textAlign: TextAlign.center, style: context.text.headlineMedium?.copyWith(color: const Color(0xFF2A3350), fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
@@ -141,7 +142,7 @@ class _KeeperScreenState extends ConsumerState<KeeperScreen> {
                               key: ValueKey('plaits $plaits'),
                               onTap: () => _keep((n) => n.setPlaits(plaits)),
                               child: Column(children: [
-                                FaceRound(kidLook(true, plaits: plaits, teen: age == KidAge.teen), her: true, size: 92, ring: room.plaits == plaits ? const Color(0xFF3F8A82) : const Color(0xFFD9BE94), light: room.plaits == plaits ? const Color(0xFFDDEFE6) : const Color(0xFFFFF6E0)),
+                                FaceRound(kidOwn(room, plaits: plaits, teen: age == KidAge.teen), her: true, size: 92, ring: room.plaits == plaits ? const Color(0xFF3F8A82) : const Color(0xFFD9BE94), light: room.plaits == plaits ? const Color(0xFFDDEFE6) : const Color(0xFFFFF6E0)),
                                 Text(_w(plaits ? hairPlaits : hairScarf), style: context.text.titleMedium?.copyWith(color: const Color(0xFF2A3350), fontWeight: room.plaits == plaits ? FontWeight.w800 : FontWeight.w500)),
                               ]),
                             ),

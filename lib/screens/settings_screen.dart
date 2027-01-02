@@ -56,6 +56,7 @@ import '../logic/kid_age.dart';
 import '../widgets/room/notebook.dart' show InkWord;
 import '../widgets/room/room_door.dart' show RoomDoor;
 import 'kid_keeper_screen.dart';
+import 'wardrobe_screen.dart';
 
 /// The journal's back page: a short index of six parts, each opening a page
 /// of its own, so none of them crowds the others.
@@ -147,6 +148,8 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (role != UserRole.child)
+        Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: InkWord(wearMine.of(lang), onTap: () => WardrobeScreen.open(context)))),
       // the child of this phone: their age, and how their room goes with it
       if (role == UserRole.child || ref.watch(kidRoomProvider.select((r) => r.girl != null || r.born != null)))
         Padding(

@@ -20,7 +20,18 @@ import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/next_step_provider.dart';
 import 'package:muslim_leader/screens/dashboard_screen.dart';
 import 'package:muslim_leader/screens/family_tree_screen.dart';
+import 'package:muslim_leader/logic/coach_look.dart';
+import 'package:muslim_leader/logic/family_look.dart';
+import 'package:muslim_leader/providers/companion_provider.dart';
+import 'package:muslim_leader/providers/looks_provider.dart';
+import 'package:muslim_leader/screens/coach_look_screen.dart';
 import 'package:muslim_leader/screens/home_shell.dart';
+import 'package:muslim_leader/screens/wardrobe_screen.dart';
+import 'package:muslim_leader/services/cloud_backup.dart';
+import 'package:muslim_leader/widgets/family/relatives_widgets.dart';
+import 'package:muslim_leader/widgets/kid/kid_scene.dart';
+import 'package:muslim_leader/widgets/sky/page_scene.dart' show CoachWhole;
+import 'package:muslim_leader/widgets/ui/paper_button.dart';
 import 'package:muslim_leader/screens/kid_home.dart';
 import 'package:muslim_leader/screens/kid_keeper_screen.dart';
 import 'package:muslim_leader/screens/kid_room.dart';
@@ -331,6 +342,180 @@ void main() {
       await wait(tester);
       expect(find.byType(RoomHome), findsOneWidget);
       await close(tester);
+    });
+
+    group('the wardrobe', () {
+      Future<void> put(WidgetTester tester, List<String> keys) async {
+        for (final k in keys) {
+          await tap(tester, find.byKey(ValueKey(k)));
+        }
+      }
+
+      String? kept(String key) => Hive.box('settings').get(key) as String?;
+      const parents = CoachLook(person: 2, glasses: true);
+
+      for (final age in [null, 5, 8, 11, 14]) {
+        testWidgets('${age ?? 'no year'}: they touch themselves, and wear something else', (tester) async {
+          Hive.box('settings')
+            ..put('coachLook', parents.encode())
+            ..put('myLook', parents.encode());
+          final c = await open(tester, age: age);
+          if (age == 14) {
+            await tap(tester, find.byKey(const ValueKey('me')));
+          } else {
+            tester.state<KidRoomScreenState>(find.byType(KidRoomScreen)).touch((place: KidPlace.kid, at: 0));
+            await wait(tester);
+          }
+          expect(find.byType(WardrobeScreen), findsOneWidget);
+          if (age == 5) expect(find.byType(Text).evaluate().where((e) => e.findAncestorWidgetOfExactType<WardrobeScreen>() != null), isEmpty);
+          expect(find.text('More details'), findsNothing); // the long page is the grown-ups'
+          await put(tester, ['wear 4', 'cloth 3', 'part 1', 'head 2', 'part 2', 'glasses 1', 'skin 4']);
+          final now = c.read(kidWearsProvider);
+          expect((now.person, now.clothes, now.head, now.glasses, now.skin), (4, 2, 2, true, 4));
+          expect(now.age, age == 14 ? CoachAge.young : CoachAge.kid);
+          // nobody else changed
+          expect(kept('coachLook'), parents.encode());
+          expect(kept('myLook'), parents.encode());
+          expect(c.read(coachLookProvider), parents);
+          expect(c.read(wornProvider).mine, parents);
+          await put(tester, ['done']);
+          expect(find.byType(WardrobeScreen), findsNothing);
+          await close(tester);
+          // and it is still on the next time
+          final again = ProviderContainer(), then = again.read(kidWearsProvider);
+          again.dispose();
+          await tester.pump(const Duration(seconds: 1));
+          expect(then.copyWith(age: now.age, height: now.height), now);
+        });
+      }
+
+      testWidgets('the coach they dress is theirs, and the parent finds their own', (tester) async {
+        Hive.box('settings').put('coachLook', parents.encode());
+        final c = await open(tester, age: 8);
+        tester.state<KidRoomScreenState>(find.byType(KidRoomScreen)).touch((place: KidPlace.coach, at: 0));
+        await wait(tester);
+        expect(find.text('Hide and seek'), findsOneWidget); // what it did before is still there
+        await tap(tester, find.text('Dress the coach'));
+        await wait(tester);
+        await put(tester, ['wear 0']);
+        expect(c.read(coachLookProvider).person, 0);
+        expect(c.read(kidRoomProvider).look, isEmpty);
+        expect(kept('coachLook'), parents.encode());
+        // the other one is a touch away
+        await put(tester, ['self', 'wear 1']);
+        expect(c.read(kidWearsProvider).person, 1);
+        await put(tester, ['done']);
+        c.read(userRoleProvider.notifier).setRole(UserRole.adultMale);
+        await wait(tester);
+        expect(c.read(coachLookProvider), parents);
+        await close(tester);
+      });
+
+      testWidgets('a girl changes her scarf and never whether she wears it', (tester) async {
+        final c = await open(tester, age: 8, girl: true, home: const WardrobeScreen());
+        await put(tester, ['part 1', 'scarf 6']);
+        expect((c.read(kidWearsProvider).head, c.read(kidWearsProvider).headColor), (-1, 5));
+        expect(find.byKey(const ValueKey('head 0')), findsNothing);
+        c.read(kidRoomProvider.notifier).setPlaits(true);
+        await wait(tester, 1);
+        expect(c.read(kidWearsProvider).head, CoachLook.plaits);
+        expect(find.byKey(const ValueKey('part 1')), findsNothing);
+        await put(tester, ['part 2', 'hair 2']);
+        expect((c.read(kidWearsProvider).head, c.read(kidWearsProvider).hair, c.read(kidRoomProvider).plaits), (CoachLook.plaits, 2, true));
+        await close(tester);
+      });
+
+      testWidgets('what was put on comes off again', (tester) async {
+        final c = await open(tester, age: 5, home: const WardrobeScreen());
+        final was = c.read(kidWearsProvider);
+        expect(find.byKey(const ValueKey('undo')), findsNothing);
+        await put(tester, ['wear 0', 'cloth 5', 'undo']);
+        expect(c.read(kidWearsProvider), was);
+        expect(find.byKey(const ValueKey('undo')), findsNothing);
+        await close(tester);
+      });
+
+      testWidgets('the family tree shows them as they dressed themselves', (tester) async {
+        final c = await open(tester, role: UserRole.adultMale, age: 8);
+        final layla = c.read(relativesProvider).byId('l')!, hala = c.read(relativesProvider).byId('h')!;
+        expect(c.read(wornProvider).of(layla), lookOf(layla)); // as the parent did, until then
+        c.read(kidRoomProvider.notifier).setLook(const CoachLook(person: 9).encode());
+        expect(c.read(wornProvider).of(layla).person, 9);
+        expect(c.read(wornProvider).of(hala), lookOf(hala));
+        await close(tester);
+      });
+
+      testWidgets('a grown-up: from the room, the coach first and then themselves', (tester) async {
+        final c = await open(tester, role: UserRole.adultMale);
+        expect(find.byType(RoomHome), findsOneWidget);
+        expect(find.text('Change the look'), findsNothing);
+        // at the window of the day's page
+        await tester.tap(find.byType(CoachWhole).first, warnIfMissed: false);
+        await wait(tester, 1);
+        await tap(tester, find.text('Change the look'));
+        expect(find.byType(WardrobeScreen), findsOneWidget);
+        await put(tester, ['wear 3', 'self', 'wear 2', 'part 2', 'beard 3']);
+        expect(c.read(coachLookProvider).person, 3);
+        expect((c.read(myLookProvider)!.person, c.read(myLookProvider)!.beard), (2, CoachBeard.long));
+        await tap(tester, find.text('More details'));
+        expect(find.byType(CoachLookScreen), findsOneWidget);
+        await close(tester);
+      });
+
+      testWidgets('a grandmother: her own face beside the microphone', (tester) async {
+        Hive.box('settings').put('simpleLook', true);
+        final c = await open(tester, role: UserRole.adultFemale);
+        await tap(tester, find.byKey(const ValueKey('me')));
+        await put(tester, ['part 1', 'head 1', 'headColour 4']);
+        expect((c.read(myLookProvider)!.head, c.read(myLookProvider)!.headColor), (1, 3));
+        await close(tester);
+      });
+
+      testWidgets('dressing one of the family: Save without a name asks for it, and with one keeps the look', (tester) async {
+        late WidgetRef ref;
+        final c = await open(tester, role: UserRole.adultMale, home: Scaffold(body: Consumer(builder: (context, r, _) {
+          ref = r;
+          return Center(child: TextButton(onPressed: () => showRelativeSheet(context, ref, relation: 'brother'), child: const Text('Add one')));
+        })));
+        await tester.tap(find.text('Add one'));
+        await wait(tester);
+        await tap(tester, find.byWidgetPredicate((w) => w is PaperButton && w.label == 'Change how they look'));
+        final page = tester.widget<CoachLookScreen>(find.byType(CoachLookScreen));
+        page.onChanged!(const CoachLook(person: 7, glasses: true));
+        Navigator.of(tester.element(find.byType(CoachLookScreen))).pop();
+        await wait(tester);
+        await tap(tester, find.text('Save'));
+        expect(find.text('Write their name first, then save'), findsOneWidget);
+        expect(c.read(relativesProvider).people.where((p) => p.relation == 'brother'), isEmpty);
+        await tester.enterText(find.byType(TextField).first, 'Yusuf');
+        await wait(tester);
+        await tap(tester, find.text('Save'));
+        final yusuf = c.read(relativesProvider).people.singleWhere((p) => p.name == 'Yusuf');
+        expect((lookOf(yusuf).person, lookOf(yusuf).glasses), (7, true));
+        await close(tester);
+      });
+
+      test('it goes with the backup', () {
+        for (final k in ['myLook', 'coachLook', 'kidCoachLook']) {
+          expect(CloudBackup.isBackedUp(k), isTrue);
+        }
+        expect(CloudBackup.isBackedUp('grownCode'), isFalse);
+        final doc = const KidRoomDoc(girl: true).copyWith(look: parents.encode());
+        expect(KidRoomDoc.fromJson(jsonDecode(jsonEncode(doc.toJson())) as Map<String, dynamic>).look, parents.encode());
+        expect(const KidRoomDoc().toJson().containsKey('look'), isFalse);
+      });
+
+      for (final (size, text, lang) in const [(Size(320, 568), 1.6, 'ar'), (Size(360, 640), 1.3, 'en'), (Size(1280, 800), 1.0, 'ar'), (Size(844, 390), 1.3, 'en')]) {
+        testWidgets('fits $size at $text in $lang', (tester) async {
+          for (final role in [UserRole.adultMale, UserRole.child]) {
+            await open(tester, role: role, age: 8, girl: role == UserRole.child, size: size, text: text, lang: lang, home: const WardrobeScreen());
+            for (final k in ['part 1', 'part 2']) {
+              await tap(tester, find.byKey(ValueKey(k)));
+            }
+            await close(tester);
+          }
+        });
+      }
     });
 
     for (final (size, text, lang) in const [(Size(320, 568), 1.6, 'ar'), (Size(1280, 800), 1.0, 'en'), (Size(844, 390), 1.3, 'ar')]) {

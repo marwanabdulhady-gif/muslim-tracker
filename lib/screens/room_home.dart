@@ -83,6 +83,8 @@ import '../widgets/sky/sky_strip.dart' show SkySpeech, coachFigure;
 import '../widgets/ui/motion.dart';
 import 'doodle_screen.dart';
 import 'together_screen.dart';
+import 'wardrobe_screen.dart';
+import '../data/home_words.dart' show wearChange;
 
 /// Whether the notebook's cover has been turned since the app started.
 final bookOpenProvider = StateProvider<bool>((ref) => false);
@@ -367,6 +369,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     setState(() {
       _says = text;
       _now = mood;
+      _dress = false;
       _paced = false;
     });
     _sound?.cancel();
@@ -739,12 +742,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   static const _window = Rect.fromLTRB(205, 30, 262, 95);
 
-  /// The coach, tapped, says something of the place or the season.
+  bool _dress = false; // the coach was touched: its clothes are one word away
+
+  /// The coach, tapped, says something of the place or the season, and while it
+  /// does, the word that leads to the wardrobe is at its feet.
   void _greet() {
     HapticFeedback.lightImpact();
     final around = ref.read(ambienceProvider), season = seasonSays(around), about = pageLines[_page ?? ''] ?? anyPageLines;
     final moods = around.resting ? const [CoachMood.flower, CoachMood.cat, CoachMood.hug] : const [CoachMood.happy, CoachMood.wave, CoachMood.cat];
     _act(moods[_said % 3], season.isNotEmpty && _said.isOdd ? season : about);
+    _dress = true;
   }
 
   /// What the coach says on a corner's page, a different line each day.
@@ -1208,6 +1215,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       windowLabel: AppLocalizations.of(context).get(garden == null ? 'deskRoom' : 'gardenOpen'),
       onWindow: (seat) => garden == null ? _move(_Place.around) : openGardenThrough(seat, WindowSeat.pane, home: true),
       onCoach: _greet,
+      word: _dress && _says != null ? _Name(wearChange.of(ref.read(localeProvider).languageCode), next: false, onTap: _wardrobe) : null,
       coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
@@ -1248,6 +1256,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                       _name(size, at + ref.read(libraryPlacesProvider).filmsTag * z, AppLocalizations.of(context).get('roomFilms'), () => _pick('films')),
                       if (_look.dx > 185) _name(size, at + LibPlaces.doorTag * z, AppLocalizations.of(context).get('roomDoor'), () => _move(_Place.around, hall: _Hall.room)),
                       _speech(size, at, z, top),
+                      _clothesWord(size, at, z),
                     ],
                     if (_place == _Place.around && _sitting && _crossed && !_index) ..._majlisWords(size, at, z),
                     if (_place == _Place.around && _in == _Hall.room && _crossed && !_index) ...[
@@ -1256,6 +1265,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                       if (sections.any((s) => s.id == 'knowledge') && sections.any((s) => s.id == 'quran')) _name(size, at + RoomNook.books * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
                       _name(size, at + _window.center * z, AppLocalizations.of(context).get('deskWindow'), _sit),
                       _speech(size, at, z, top),
+                      _clothesWord(size, at, z),
                     ],
                   ]),
                 ),
@@ -1305,6 +1315,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       if (m.family && m.alone) name(MajlisPlaces.tray + const Offset(0, -30), l10n.get('inviteTitle', her: ref.watch(speaksToHerProvider)), MajlisSlip.invite),
       if (!m.family) name(MajlisPlaces.tray + const Offset(0, -30), l10n.get('majStart'), MajlisSlip.start),
     ];
+  }
+
+  /// Under the coach while it talks to whoever touched it.
+  Widget _clothesWord(Size size, Offset at, double z) => _dress && _says != null && !_walk.isAnimating
+      ? _name(size, at + (_to + const Offset(14, 12)) * z + const Offset(8, 8), wearChange.of(ref.read(localeProvider).languageCode), _wardrobe)
+      : const SizedBox.shrink();
+
+  void _wardrobe() {
+    setState(() => _says = _now = null);
+    unawaited(WardrobeScreen.open(context, guide: true));
   }
 
   Widget _speech(Size size, Offset at, double z, double top) {

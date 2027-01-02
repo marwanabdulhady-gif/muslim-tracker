@@ -23,13 +23,16 @@ import '../widgets/illustrations/flipbook.dart';
 import '../widgets/illustrations/room.dart';
 import '../widgets/kid/kid_notes.dart';
 import '../widgets/kid/own_day.dart';
-import '../widgets/kid/kid_room_art.dart' show kidLook, loopOf, person;
+import '../widgets/kid/kid_room_art.dart' show loopOf, person;
 import '../widgets/room/page_marks.dart' show PageMark;
 import '../widgets/illustrations/base.dart' show fillP;
 import '../widgets/ui/motion.dart';
 import 'family_tree_screen.dart';
 import 'kid_room.dart';
 import 'room_home.dart' show dayListProvider, roomPageProvider;
+import '../providers/looks_provider.dart';
+import '../logic/coach_look.dart';
+import 'wardrobe_screen.dart';
 
 /// A teenager starts on the roof and goes down to their room when they like.
 final inRoomProvider = StateProvider<bool>((ref) => false);
@@ -79,7 +82,12 @@ class TeenRoof extends ConsumerWidget {
           least: 800,
           ground: const Color(0xFFB99A7C),
           painter: (size) => RoofPainter(around.light, around.light.stars),
-          things: (_) => [Positioned.fill(child: _OnMattress(girl: girl, plaits: room.plaits))],
+          things: (_) => [Positioned.fill(child: _OnMattress(look: ref.watch(kidWearsProvider), girl: girl)),
+            Positioned.fromRect(
+              rect: Rect.fromLTWH(_Sitting.at.dx - 52, _Sitting.at.dy - 128, 104, 132),
+              child: Semantics(button: true, label: w(wearMe), child: GestureDetector(key: const ValueKey('me'), behavior: HitTestBehavior.opaque, onTap: () => WardrobeScreen.open(context))),
+            ),
+          ],
           slip: Slip(
             head: w(onRoof),
             says: says,
@@ -141,8 +149,9 @@ class TeenRoof extends ConsumerWidget {
 
 /// Whoever is up there, writing or looking at the sky.
 class _OnMattress extends StatefulWidget {
-  final bool girl, plaits;
-  const _OnMattress({required this.girl, required this.plaits});
+  final CoachLook look;
+  final bool girl;
+  const _OnMattress({required this.look, required this.girl});
   @override
   State<_OnMattress> createState() => _OnMattressState();
 }
@@ -151,17 +160,19 @@ class _OnMattressState extends State<_OnMattress> with FlipbookState {
   @override
   bool get smooth => true;
   @override
-  Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _Sitting(page, widget.girl, widget.plaits), size: Size.infinite)));
+  Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _Sitting(page, widget.look, widget.girl), size: Size.infinite)));
 }
 
 class _Sitting extends CustomPainter {
   final ValueNotifier<int> page;
-  final bool girl, plaits;
-  _Sitting(this.page, this.girl, this.plaits) : super(repaint: page);
+  final CoachLook look;
+  final bool girl;
+  _Sitting(this.page, this.look, this.girl) : super(repaint: page);
+  static final at = RoofPainter.place(5.9, 5.3, 0.55);
   @override
-  void paint(Canvas canvas, Size size) => person(canvas, kidLook(girl, plaits: plaits, teen: true), CoachMood.write, page.value / 30 / loopOf(CoachMood.write), RoofPainter.place(5.9, 5.3, 0.55), 1.62, her: girl, sits: true);
+  void paint(Canvas canvas, Size size) => person(canvas, look, CoachMood.write, page.value / 30 / loopOf(CoachMood.write), at, 1.62, her: girl, sits: true);
   @override
-  bool shouldRepaint(_Sitting old) => old.girl != girl || old.plaits != plaits;
+  bool shouldRepaint(_Sitting old) => old.girl != girl || old.look != look;
 }
 
 /// The teenager's notebook: today's page, and the ones before.

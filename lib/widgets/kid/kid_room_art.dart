@@ -485,6 +485,15 @@ void prayerRug(Canvas plain, double y, double u, Color col, int hand, {double lo
 CoachLook kidLook(bool girl, {bool plaits = false, bool teen = false}) => girl
     ? CoachLook(person: 3, head: plaits ? CoachLook.plaits : -1, clothes: 6, headColor: 6, age: teen ? CoachAge.young : CoachAge.kid, height: teen ? -1 : 0, beard: CoachBeard.none, skin: 2)
     : CoachLook(person: 3, head: 5, clothes: 5, age: teen ? CoachAge.young : CoachAge.kid, height: teen ? -1 : 0, beard: CoachBeard.none);
+
+/// The child as they dressed themselves. What the parent keeps stays theirs:
+/// the age, and whether a girl wears her scarf or her plaits.
+CoachLook kidOwn(KidRoomDoc room, {bool teen = false, bool? plaits}) {
+  final girl = room.girl ?? false, usual = kidLook(girl, plaits: plaits ?? room.plaits, teen: teen);
+  if (room.look.isEmpty) return usual;
+  final own = CoachLook.decode(room.look);
+  return own.copyWith(age: usual.age, height: usual.height, build: 0, beard: CoachBeard.none, head: girl || own.head == CoachLook.plaits ? usual.head : own.head);
+}
 const _colours = IlloColors(ink: _ink, accent: _gold, paper: Color(0xFFFFFBF2), soft: Color(0x33E2AC48), kid: true);
 
 /// Someone doing [mood], [t] into it, with their feet at [at].

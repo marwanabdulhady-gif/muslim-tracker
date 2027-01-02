@@ -89,7 +89,11 @@ class KidRoomDoc {
   final bool plaits;
   final String who;
   final bool? mothers;
-  const KidRoomDoc({this.girl, this.week = const {}, this.surah = '', this.stories = const [], this.born, this.plaits = false, this.who = '', this.mothers});
+
+  /// How the child dressed themselves, as in [CoachLook.encode]; empty until
+  /// they do. Their age and a girl's hair stay what the parent keeps.
+  final String look;
+  const KidRoomDoc({this.girl, this.week = const {}, this.surah = '', this.stories = const [], this.born, this.plaits = false, this.who = '', this.mothers, this.look = ''});
 
   KidDay on(int weekday) => week[weekday] ?? const KidDay();
 
@@ -104,7 +108,7 @@ class KidRoomDoc {
 
   bool get planned => week.values.any((d) => !d.empty);
 
-  KidRoomDoc copyWith({bool? girl, Map<int, KidDay>? week, String? surah, List<String>? stories, int? Function()? born, bool? plaits, String? who, bool? mothers}) => KidRoomDoc(
+  KidRoomDoc copyWith({bool? girl, Map<int, KidDay>? week, String? surah, List<String>? stories, int? Function()? born, bool? plaits, String? who, bool? mothers, String? look}) => KidRoomDoc(
         girl: girl ?? this.girl,
         week: week ?? this.week,
         surah: surah ?? this.surah,
@@ -113,6 +117,7 @@ class KidRoomDoc {
         plaits: plaits ?? this.plaits,
         who: who ?? this.who,
         mothers: mothers ?? this.mothers,
+        look: look ?? this.look,
       );
 
   Map<String, dynamic> toJson() => {
@@ -124,6 +129,7 @@ class KidRoomDoc {
         if (plaits) 'plaits': true,
         if (who.isNotEmpty) 'who': who,
         if (mothers != null) 'mothers': mothers,
+        if (look.isNotEmpty) 'look': look,
       };
 
   factory KidRoomDoc.fromJson(Map<String, dynamic> j) => KidRoomDoc(
@@ -138,6 +144,7 @@ class KidRoomDoc {
         plaits: j['plaits'] == true,
         who: j['who'] as String? ?? '',
         mothers: j['mothers'] as bool?,
+        look: j['look'] as String? ?? '',
       );
 }
 
@@ -155,6 +162,7 @@ class KidRoomNotifier extends SyncedDocNotifier<KidRoomDoc> {
   void setPlaits(bool on) => save(state.copyWith(plaits: on));
   void setWho(String id) => save(state.copyWith(who: id));
   void setMothers(bool hers) => save(state.copyWith(mothers: hers));
+  void setLook(String look) => save(state.copyWith(look: look));
   void setDay(int weekday, KidDay day) => save(state.copyWith(week: {...state.week, weekday: day}));
   void setSurah(String surah) => save(state.copyWith(surah: surah));
   void addStory(String name) => save(state.copyWith(stories: [...state.stories, name.trim()]));

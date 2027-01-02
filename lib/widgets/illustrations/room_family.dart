@@ -263,3 +263,142 @@ class TreePaperPainter extends CustomPainter {
   @override
   bool shouldRepaint(TreePaperPainter old) => old.dark != dark || old.branches != branches || old.crowns != crowns;
 }
+
+/// Where clothes are changed: a carved wardrobe with its doors open, and the
+/// rug in front of it where whoever is being dressed stands.
+class WardrobePainter extends CustomPainter {
+  final double night;
+  const WardrobePainter({this.night = 0});
+
+  /// Where the one being dressed stands, and the other one beside them.
+  static const first = Offset(172, 486), second = Offset(322, 462);
+
+  @override
+  void paint(Canvas plain, Size size) {
+    final c = _pen(plain), w = size.width;
+    Color see(Color d) => Color.lerp(d, Color.alphaBlend(const Color(0x59504A90), d), night)!;
+    _washed(c, plain, Path()..addRect(Rect.fromLTRB(-9, -9, w + 9, 404)), see(const Color(0xFFF0DDB6)), 0.8);
+    _washed(c, plain, Path()..addRect(Rect.fromLTRB(-9, 400, w + 9, size.height + 9)), see(const Color(0xFFE2B98C)), 0.8);
+    c.drawRect(Rect.fromLTRB(-9, 394, w + 9, 403), fillP(see(_cream)));
+    for (var i = 0; i < 12; i++) {
+      c.drawLine(Offset(-9, 430 + i * 34.0), Offset(w + 9, 426 + i * 34.0), strokeP(see(const Color(0x66946038)), 1));
+    }
+    const wood = Color(0xFFA9744A), deep = Color(0xFF6E4B33);
+    plain.save();
+    plain.translate((w - 390) / 2, 0);
+    // the box, its crown, and the dark inside
+    c
+      ..drawPath(_poly(const [Offset(56, 74), Offset(334, 74), Offset(334, 424), Offset(56, 424)]), fillP(see(wood)))
+      ..drawPath(_swoop(const Offset(46, 76), [(const Offset(50, 62), const Offset(78, 60)), (const Offset(150, 58), const Offset(195, 42)), (const Offset(240, 58), const Offset(312, 60)), (const Offset(340, 62), const Offset(344, 76))], close: true), fillP(see(_tint(wood, 0.15))))
+      ..drawRect(const Rect.fromLTRB(74, 88, 316, 356), fillP(see(deep)))
+      ..drawCircle(const Offset(195, 62), 7, fillP(see(_gold)));
+    // a shelf of folded scarves
+    c.drawRect(const Rect.fromLTRB(74, 118, 316, 124), fillP(see(_tint(wood, 0.25))));
+    for (final (i, col) in const [Color(0xFFF3E3C6), Color(0xFFC94F55), Color(0xFF8DB08C), Color(0xFFC79AA8), Color(0xFF34509A), Color(0xFFD9A862)].indexed) {
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(82 + i * 38.0, i.isEven ? 103 : 106, 32, i.isEven ? 15 : 12), const Radius.circular(5)), fillP(see(col)));
+    }
+    // what hangs in it
+    c.drawLine(const Offset(74, 138), const Offset(316, 138), strokeP(see(_gold), 2.6));
+    for (final (i, col) in const [Color(0xFF8FA58A), Color(0xFFF7F8FA), Color(0xFFA23E40), Color(0xFF28607F), Color(0xFFD9A862), Color(0xFF7C6A9A), Color(0xFFD8CBB8), Color(0xFF4F8A5B)].indexed) {
+      final x = 94.0 + i * 29, long = 318.0 - (i % 3) * 16;
+      c
+        ..drawLine(Offset(x, 136), Offset(x, 148), strokeP(see(_gold), 1.4))
+        ..drawPath(
+            _swoop(Offset(x - 4, 148), [(Offset(x, 151), Offset(x + 4, 148)), (Offset(x + 14, 153), Offset(x + 15, 164)), (Offset(x + 17, 240), Offset(x + 18, long)), (Offset(x, long + 5), Offset(x - 18, long)), (Offset(x - 17, 240), Offset(x - 15, 164)), (Offset(x - 14, 153), Offset(x - 4, 148))], close: true),
+            fillP(see(col)))
+        ..drawLine(Offset(x, 152), Offset(x + 1, 196), strokeP(see(_shade(col, 0.3)), 1));
+    }
+    // two drawers, with a star cut in each
+    for (final x in const [74.0, 198.0]) {
+      c
+        ..drawRect(Rect.fromLTWH(x, 364, 118, 46), fillP(see(_tint(wood, 0.12))))
+        ..drawCircle(Offset(x + 59, 387), 5, fillP(see(_gold)));
+    }
+    // the doors: one carved, one with the mirror
+    for (final left in const [true, false]) {
+      Offset o(double x, double y) => Offset(left ? 56 - x : 334 + x, y);
+      c
+        ..drawPath(_poly([o(0, 74), o(46, 54), o(46, 450), o(0, 424)]), fillP(see(_tint(wood, 0.1))))
+        ..drawPath(_poly([o(8, 96), o(38, 84), o(38, 300), o(8, 292)]), fillP(see(left ? _shade(wood, 0.12) : const Color(0xFFCFE3E4))))
+        ..drawPath(_poly([o(8, 312), o(38, 322), o(38, 420), o(8, 404)]), fillP(see(_shade(wood, 0.12))));
+      if (left) {
+        for (final y in const [132.0, 190.0, 248.0]) {
+          for (var i = 0; i < 4; i++) {
+            final a = i * math.pi / 4;
+            c.drawLine(o(23, y) + Offset(math.cos(a) * 9, math.sin(a) * 15), o(23, y) - Offset(math.cos(a) * 9, math.sin(a) * 15), strokeP(see(_gold), 1.5));
+          }
+        }
+      } else {
+        for (final y in const [150.0, 176.0]) {
+          plain.drawLine(o(12, y + 20), o(34, y - 22), strokeP(const Color(0xB3FFFFFF), 2.4));
+        }
+      }
+    }
+    // kept on top: a tarboosh, a turban, and a hatbox
+    c
+      ..drawPath(_poly(const [Offset(92, 60), Offset(96, 36), Offset(118, 36), Offset(122, 60)]), fillP(see(const Color(0xFF9C2B3B))))
+      ..drawPath(_swoop(const Offset(107, 36), [(const Offset(126, 34), const Offset(127, 52))]), strokeP(see(_dark), 1.8))
+      ..drawOval(const Rect.fromLTRB(250, 40, 292, 64), fillP(see(_cream)))
+      ..drawPath(_swoop(const Offset(254, 56), [(const Offset(268, 40), const Offset(288, 50))]), strokeP(see(const Color(0xFFC9B48E)), 1.6))
+      ..drawPath(_swoop(const Offset(252, 48), [(const Offset(272, 62), const Offset(290, 56))]), strokeP(see(const Color(0xFFC9B48E)), 1.6));
+    // the rug
+    for (final (r, col) in const [(1.0, _kilim), (0.9, _cream), (0.84, Color(0xFF3F7FA0)), (0.6, Color(0xFF7FB8CF)), (0.34, _cream)]) {
+      c.drawOval(Rect.fromCenter(center: const Offset(206, 484), width: 372 * r, height: 104 * r), fillP(see(col)));
+    }
+    glow(plain, const Offset(195, 250), 240, const Color(0xFFFFC978), 0.8 * night);
+    plain.restore();
+  }
+
+  @override
+  bool shouldRepaint(WardrobePainter old) => old.night != night;
+}
+
+/// The signs on the wardrobe's three rounds: a robe on its hanger, what is
+/// worn on the head, and a face.
+class WearSign extends CustomPainter {
+  final int part; // 0 to 2
+  final bool her;
+  const WearSign(this.part, {this.her = false});
+
+  @override
+  void paint(Canvas plain, Size s) {
+    final c = _pen(plain)..save(), k = s.width / 40;
+    c
+      ..translate(s.width / 2, s.height / 2)
+      ..scale(k);
+    final ink = strokeP(_dark, 1.7);
+    void both(Path p, Color col) => c
+      ..drawPath(p, fillP(col))
+      ..drawPath(p, ink);
+    switch (part) {
+      case 0:
+        c.drawPath(_swoop(const Offset(0, -12), [(const Offset(0, -17), const Offset(3.5, -16.5))]), ink);
+        both(
+            _swoop(const Offset(-3, -12), [
+              (const Offset(0, -9.5), const Offset(3, -12)), (const Offset(11, -9), const Offset(15, 1)), (const Offset(12, 3), const Offset(9, 3)), //
+              (const Offset(8, 0), const Offset(7.5, -2)), (const Offset(8, 8), const Offset(10, 16)), (const Offset(0, 18.5), const Offset(-10, 16)), //
+              (const Offset(-8, 8), const Offset(-7.5, -2)), (const Offset(-8, 0), const Offset(-9, 3)), (const Offset(-12, 3), const Offset(-15, 1)), (const Offset(-11, -9), const Offset(-3, -12)),
+            ], close: true),
+            const Color(0xFF6FA79C));
+        c.drawLine(const Offset(0, -9), const Offset(0, 1), ink);
+      case 1 when her:
+        both(_swoop(const Offset(-10, 15), [(const Offset(-15, -14), const Offset(0, -16)), (const Offset(15, -14), const Offset(10, 15)), (const Offset(0, 19), const Offset(-10, 15))], close: true), const Color(0xFFC79AA8));
+        both(Path()..addOval(const Rect.fromLTRB(-6.5, -10, 6.5, 5)), const Color(0xFFEBC09A));
+      case 1:
+        both(_poly(const [Offset(-12, 11), Offset(-8.5, -11), Offset(8.5, -11), Offset(12, 11)]), const Color(0xFFB23A46));
+        c
+          ..drawPath(_swoop(const Offset(0, -11), [(const Offset(15, -13), const Offset(15, 2))]), ink)
+          ..drawLine(const Offset(15, 2), const Offset(15, 8), strokeP(_dark, 3));
+      default:
+        both(Path()..addOval(const Rect.fromLTRB(-11, -12, 11, 14)), const Color(0xFFEBC09A));
+        both(_swoop(const Offset(-11.5, -1), [(const Offset(-13, -17), const Offset(0, -17)), (const Offset(13, -17), const Offset(11.5, -1)), (const Offset(6, -8), const Offset(0, -7)), (const Offset(-6, -8), const Offset(-11.5, -1))], close: true), const Color(0xFF5E3F2A));
+        for (final x in const [-6.0, 6.0]) {
+          c.drawCircle(Offset(x, 5), 2.2, fillP(const Color(0x99E07F6E)));
+        }
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(WearSign old) => old.part != part || old.her != her;
+}

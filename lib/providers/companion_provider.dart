@@ -178,10 +178,13 @@ final showNoteProvider = StateProvider<int>((ref) => 0);
 
 /// How the user dressed the coach.
 class CoachLookNotifier extends StateNotifier<CoachLook> {
-  CoachLookNotifier([RoomLook room = RoomLook.korrasti]) : super(_load(room));
+  /// A child dresses the coach for themselves, and the grown-up's own stays as
+  /// it was; until they do, it is the same one.
+  final bool child;
+  CoachLookNotifier([RoomLook room = RoomLook.korrasti, this.child = false]) : super(_load(room, child));
 
   /// Until the user dresses the coach, it wears what goes with the room.
-  static CoachLook _load(RoomLook room) => switch (Hive.box('settings').get('coachLook')) {
+  static CoachLook _load(RoomLook room, bool child) => switch ((child ? Hive.box('settings').get('kidCoachLook') : null) ?? Hive.box('settings').get('coachLook')) {
         final String saved => CoachLook.decode(saved),
         // a white thobe, and the turban with yellow needlework
         _ => room.roshan ? const CoachLook(person: 0, head: 1, headColor: 1) : const CoachLook(),
@@ -189,11 +192,11 @@ class CoachLookNotifier extends StateNotifier<CoachLook> {
 
   void set(CoachLook look) {
     state = look;
-    Hive.box('settings').put('coachLook', look.encode());
+    Hive.box('settings').put(child ? 'kidCoachLook' : 'coachLook', look.encode());
   }
 }
 
-final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier(ref.watch(roomLookProvider)));
+final coachLookProvider = StateNotifierProvider<CoachLookNotifier, CoachLook>((ref) => CoachLookNotifier(ref.watch(roomLookProvider), ref.watch(userRoleProvider) == UserRole.child));
 
 /// How the coach speaks Arabic: Egyptian until the user picks another.
 class CoachDialectNotifier extends StateNotifier<Dialect> {

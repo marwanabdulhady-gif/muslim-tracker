@@ -213,6 +213,7 @@ class KidRoomShows {
   final KidAge? age; // null: as it was before anyone said
   final bool tree; // the family's picture hangs on the wall
   final CoachLook look;
+  final CoachLook? mine; // how the child dressed themselves
   final List<bool> lit;
   final int due; // the lantern whose time it is, or -1
   final int glasses, stars;
@@ -232,7 +233,7 @@ class KidRoomShows {
     this.plaits = false,
     this.age,
     this.tree = false,
-    required this.look,
+    this.mine, required this.look,
     required this.lit,
     required this.due,
     required this.glasses,
@@ -353,7 +354,7 @@ class KidRoomPainter extends CustomPainter {
     final u = s.still ? 0.3 : (s.t - a.since) / loopOf(a.mood) * switch (a.mood) { CoachMood.calm || CoachMood.pray || CoachMood.read || CoachMood.write => 1.0, _ => 1.25 };
     // the prayer stands at its beginning until they have both got there
     final tall = !kid ? 1.0 : switch (shows.age) { KidAge.little => 0.72, KidAge.big => 0.9, KidAge.teen => 0.96, _ => 0.8 };
-    person(c, kid ? kidLook(shows.girl, plaits: shows.plaits, teen: shows.age == KidAge.teen) : shows.look, a.mood, math.max(0, u), a.place(s.t), tall, her: shows.girl, sits: a.sits, slope: a.slope);
+    person(c, kid ? shows.mine ?? kidLook(shows.girl, plaits: shows.plaits, teen: shows.age == KidAge.teen) : shows.look, a.mood, math.max(0, u), a.place(s.t), tall, her: shows.girl, sits: a.sits, slope: a.slope);
   }
 
   @override

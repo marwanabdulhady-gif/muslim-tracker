@@ -134,3 +134,18 @@ const simpleDone = Say('اتكلمنا النهارده', 'We spoke today');
 const simpleAll = Say('الكل', 'Everyone');
 const simpleMore = Say('باقي الكراسة', 'The rest of the notebook');
 const simpleAdd = Say('ضيف أهلك', 'Add your people', 'ضيفي أهلك');
+
+// ----------------------------------------------------------- the wardrobe
+const wearChange = Say('غيّر الشكل', 'Change the look');
+const wearMe = Say('أغيّر شكلي', 'Change my look');
+const wearCoach = Say('نغيّر لبس المرشد', 'Dress the coach', 'نغيّر لبس المرشدة');
+const wearMine = Say('شكلي ولبسي', 'My look');
+const wearCoachs = Say('لبس المرشد', "The coach's clothes", 'لبس المرشدة');
+const wearParts = [Say('اللبس', 'Clothes'), Say('على الراس', 'On the head'), Say('الوش', 'Face')];
+const wearScarf = Say('الطرحة', 'Scarf');
+const wearBack = Say('رجّعه زي ما كان', 'As it was');
+const wearDone = Say('تمام كده', 'Looks good');
+const wearMore = Say('تفاصيل أكتر', 'More details');
+const wearI = Say('أنا', 'Me');
+const wearHe = Say('المرشد', 'The coach', 'المرشدة');
+const wearBare = Say('من غير نضارة', 'No glasses');

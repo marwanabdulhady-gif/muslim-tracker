@@ -88,7 +88,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                   label: '$what ${i + 1}',
                   child: TapScale(
                     onTap: () => onPick(i),
-                    child: SizedBox(height: 44, child: CustomPaint(painter: _Dab(from[i], i == chosen ? p.pen : p.border, i == chosen, i))),
+                    child: SizedBox(height: 44, child: CustomPaint(painter: ColourDab(from[i], i == chosen ? p.pen : p.border, i == chosen, i))),
                   ),
                 ),
               ),
@@ -268,11 +268,11 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
 }
 
 /// A dab of colour, ringed by the pen when chosen.
-class _Dab extends CustomPainter {
+class ColourDab extends CustomPainter {
   final Color color, ring;
   final bool chosen;
   final int seed;
-  const _Dab(this.color, this.ring, this.chosen, this.seed);
+  const ColourDab(this.color, this.ring, this.chosen, this.seed);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -283,5 +283,5 @@ class _Dab extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Dab old) => old.color != color || old.ring != ring || old.chosen != chosen;
+  bool shouldRepaint(ColourDab old) => old.color != color || old.ring != ring || old.chosen != chosen;
 }

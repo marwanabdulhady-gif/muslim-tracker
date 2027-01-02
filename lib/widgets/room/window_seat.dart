@@ -32,13 +32,16 @@ class WindowSeat extends StatefulWidget {
   final double lean;
   final VoidCallback? onCoach;
 
+  /// A word at the coach's knees, for as long as there is one.
+  final Widget? word;
+
   /// The window, tapped; with the box its [pane] is in.
   final ValueChanged<BuildContext>? onWindow;
   final String? windowLabel;
 
   /// The user's own garden, if they have one.
   final GardenGlimpse? garden;
-  const WindowSeat({super.key, required this.around, required this.coach, required this.seen, this.garden, this.windowLabel, this.lean = 0, this.onWindow, this.onCoach});
+  const WindowSeat({super.key, required this.around, required this.coach, required this.seen, this.garden, this.windowLabel, this.lean = 0, this.onWindow, this.onCoach, this.word});
 
   /// The clear glass beside the coach, from the top left round.
   static const pane = [Offset(221, 134), Offset(346, 134), Offset(346, 304), Offset(221, 304)];
@@ -82,6 +85,7 @@ class _WindowSeatState extends State<WindowSeat> with FlipbookState {
                     moving(_Layer.near),
                     if (widget.onWindow case final open?) Positioned(left: 180, top: 130, width: 190, height: 200, child: Semantics(button: true, label: widget.windowLabel, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => open(_box.currentContext!)))),
                     Positioned(left: -28 - widget.lean, top: 128, child: GestureDetector(onTap: widget.onCoach, child: widget.coach)),
+                    if (widget.word case final word?) Positioned(left: 24, top: WindowSeat._sill - 62, width: 180, height: 48, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: word))),
                   ]),
                 ),
               ),

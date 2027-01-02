@@ -328,7 +328,7 @@ class CloudBackup {
 
   static const _settingKeys = {
     'khatma', 'mushafPage', 'mushafRibbons', 'hifz', 'userRole', 'locale', 'themeMode', 'habits', 'habitsSeenMoney', 'habitsSeenCare', 'onboarded', //
-    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'roomLook', 'coachDialect', 'smallSteps', 'journalCopy', 'myHabits', 'asrMadhab', 'calculationMethod',
+    'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'kidCoachLook', 'myLook', 'roomLook', 'coachDialect', 'smallSteps', 'journalCopy', 'myHabits', 'asrMadhab', 'calculationMethod',
     'restLeaves', // the plant of rest
     'tabLayout', // the top row's order, what is put away, and the pins
     'simpleLook', // the grandparents' home; the grown-ups' number stays on its phone

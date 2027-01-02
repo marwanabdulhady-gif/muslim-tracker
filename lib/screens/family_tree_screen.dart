@@ -28,6 +28,8 @@ import '../widgets/room/majlis.dart' show SlipPaper;
 import '../widgets/room/notebook.dart' show InkWord;
 import '../widgets/sky/page_scene.dart' show RoomStill;
 import '../widgets/ui/motion.dart';
+import '../providers/looks_provider.dart';
+import 'wardrobe_screen.dart';
 
 /// The tree as it stands now. In a child's hands the one whose people these
 /// are is their father or mother.
@@ -325,7 +327,7 @@ class _FamilyTreeScreenState extends ConsumerState<FamilyTreeScreen> {
 
   Widget _body(BuildContext context, FamilyTree t, String from, String me, _Spot s, KidRoomDoc room, int i, double k, String lang, bool dark) {
     final x = s.kin, own = x.id == from, tie = t.tie(from, x.id)?.of(lang) ?? '', name = _nameOf(ref, x, mine: from == FamilyTree.me), gone = x.person?.passedAway ?? false, asks = tie.isEmpty && x.person != null;
-    final (look, her) = faceOf(x, room: room);
+    final (look, her) = faceOf(x, ref.watch(wornProvider));
     final ink = dark ? const Color(0xFFF1E9D8) : const Color(0xFF2A3350);
     final word = own ? const Color(0xFFB4463A) : Color.lerp(s.ink, ink, dark ? 0.65 : 0.35)!;
     // «ماما» is enough when that's what was written as her name
@@ -400,7 +402,7 @@ class KinPage extends ConsumerWidget {
     final tree = ref.watch(familyTreeProvider), room = ref.watch(kidRoomProvider), lang = ref.watch(localeProvider).languageCode, child = ref.watch(userRoleProvider) == UserRole.child, night = ref.watch(ambienceProvider).light.stars;
     final x = tree[id], me = child ? room.girl ?? false : ref.watch(speaksToHerProvider);
     if (x == null) return const Scaffold(backgroundColor: Color(0xFFE9C38E));
-    final (look, her) = faceOf(x, room: room);
+    final (look, her) = faceOf(x, ref.watch(wornProvider));
     final gone = x.person?.passedAway ?? false, name = _nameOf(ref, x, mine: from == FamilyTree.me), mine = tree.tie(from, id)?.of(lang) ?? '';
     // whoever looks first, then the ones whose words differ most
     final said = <String>{}, rows = <(Kin, String)>[];
@@ -434,10 +436,11 @@ class KinPage extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text((her ? callsHer : callsHim).of(lang), style: context.text.titleMedium?.copyWith(color: const Color(0xFF6B4A2E))),
                 const SizedBox(height: 10),
-                for (final (i, (v, word)) in rows.indexed) _Calls(v, v.id == from ? const Say('أنا', 'Me').of(lang) : (_nameOf(ref, v, mine: from == FamilyTree.me).isEmpty ? tree.tie(from, v.id)?.of(lang) ?? '' : _nameOf(ref, v)), word, right: i.isEven, room: room, size: short ? 66 : 80),
+                for (final (i, (v, word)) in rows.indexed) _Calls(v, v.id == from ? const Say('أنا', 'Me').of(lang) : (_nameOf(ref, v, mine: from == FamilyTree.me).isEmpty ? tree.tie(from, v.id)?.of(lang) ?? '' : _nameOf(ref, v)), word, right: i.isEven, worn: ref.watch(wornProvider), size: short ? 66 : 80),
               ],
               const SizedBox(height: 10),
               Wrap(alignment: WrapAlignment.center, spacing: 16, children: [
+                if (x.id == from) InkWord(wearMe.of(lang, her: her), on: true, patch: const Color(0xFFFFF6E0), onTap: () => WardrobeScreen.open(context)),
                 if (child && VoiceDevice.supported) InkWord(const Say('اسمع', 'Listen').of(lang), on: true, patch: const Color(0xFF6BAA8A), onTap: () => sayAloud(context, ref, [if (mine.isNotEmpty && mine != name) mine, name].join('، '), asked: true)),
                 if (!child && x.person != null) InkWord(treeEdit.of(lang, her: me), on: true, patch: const Color(0xFFFFF6E0), onTap: () => showRelativeSheet(context, ref, existing: x.person)),
               ]),
@@ -458,13 +461,13 @@ class _Calls extends StatelessWidget {
   final Kin who;
   final String name, word;
   final bool right;
-  final KidRoomDoc room;
+  final Worn worn;
   final double size;
-  const _Calls(this.who, this.name, this.word, {required this.right, required this.room, required this.size});
+  const _Calls(this.who, this.name, this.word, {required this.right, required this.worn, required this.size});
 
   @override
   Widget build(BuildContext context) {
-    final (look, her) = faceOf(who, room: room);
+    final (look, her) = faceOf(who, worn);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(textDirection: right ? TextDirection.rtl : TextDirection.ltr, children: [
@@ -520,7 +523,7 @@ class FamilyFacesScreen extends ConsumerWidget {
               child: Wrap(alignment: WrapAlignment.center, spacing: 22, runSpacing: 16, children: [
                 for (final (i, x) in all.indexed)
                   Builder(builder: (context) {
-                    final (look, her) = faceOf(x, room: room);
+                    final (look, her) = faceOf(x, ref.watch(wornProvider));
                     final tie = tree.tie(me, x.id)?.of(lang) ?? '', name = _nameOf(ref, x, mine: !child);
                     return Semantics(
                       button: true,

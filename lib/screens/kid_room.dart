@@ -39,7 +39,7 @@ import '../widgets/family/face_round.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
-import '../widgets/illustrations/room.dart' show BigRoundPainter, BigSign;
+import '../widgets/illustrations/room.dart' show BigRoundPainter, BigSign, WearSign;
 import '../widgets/kid/kid_notes.dart';
 import '../widgets/kid/own_day.dart';
 import '../widgets/kid/kid_room_art.dart';
@@ -56,6 +56,8 @@ import 'house_jar_screen.dart';
 import 'kid_keeper_screen.dart';
 import 'kid_timetable_screen.dart';
 import 'room_home.dart' show dayListProvider, roomPageProvider;
+import '../providers/looks_provider.dart';
+import 'wardrobe_screen.dart';
 
 typedef _Answer = ({String word, bool main, String? sign, VoidCallback tap});
 
@@ -458,6 +460,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
         _mine(what.place == KidPlace.girl);
       case KidPlace.kid:
         stage.kid.act(CoachMood.jump, stage.t, still: true);
+        _wear(guide: false);
       case KidPlace.coach:
         _chat();
       case KidPlace.toy:
@@ -581,10 +584,24 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   void _chat() {
     stage.coach.act(CoachMood.wave, stage.t, still: true);
     _say(_line(kidChat), answers: [
+      (word: _line(wearCoach), main: false, sign: 'wear', tap: () => _wear(guide: true)),
       if (!_ownDay) _word(kidHide, _hide),
       for (final d in const [KidDeed.helping, KidDeed.food])
         if (!d.done(_day, _times, _now)) (word: _line(kidWords[d]!.end), main: false, sign: d == KidDeed.food ? '🍽' : '🤝', tap: () => _finish(d)),
     ]);
+  }
+
+  /// To the wardrobe, once whoever was touched has had their hop.
+  void _wear({required bool guide}) {
+    final turn = _turn;
+    stage.later(0.55, () {
+      if (!mounted || turn != _turn || _doing != null) return;
+      WardrobeScreen.open(context, guide: guide).then((_) {
+        if (!mounted) return;
+        (guide ? stage.coach : stage.kid).act(CoachMood.happy, stage.t, still: true);
+        if (guide) _rest();
+      });
+    });
   }
 
   void _mood() {
@@ -743,7 +760,8 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   Widget? _face(String sign, bool plaits) => switch (sign) {
         'boy' => FaceRound(kidLook(false), her: false, size: 74),
         'girl' => FaceRound(kidLook(true, plaits: plaits), her: true, size: 74),
-        'brush' => FaceRound(kidLook(_girl, plaits: plaits), her: _girl, size: 74, mood: CoachMood.brush, seed: 0.5),
+        'brush' => FaceRound(ref.read(kidWearsProvider), her: _girl, size: 74, mood: CoachMood.brush, seed: 0.5),
+        'wear' => const SizedBox.square(dimension: 62, child: CustomPaint(painter: WearSign(0))),
         _ => null,
       };
 
@@ -780,6 +798,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       age: age,
       tree: hasTree,
       look: ref.watch(coachLookProvider),
+      mine: ref.watch(kidWearsProvider),
       lit: [for (final k in fardPrayers) day.prayerStatus[k]?.fard == true],
       due: fard == null ? -1 : fardPrayers.indexOf(fard),
       glasses: day.waterIntake,
