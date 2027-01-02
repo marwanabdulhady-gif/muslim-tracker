@@ -55,6 +55,14 @@
             <!-- The app reads its own links (lib/services/door_links.dart); Flutter
                  would take them for the name of a page. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <!-- The link in the password reset email. It must match
+                 passwordResetLink and be in Supabase's redirect allow list. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="com.marwanabdulhady.korrasti" android:host="reset-password"/>
+            </intent-filter>
             <!-- An invite: wanas://d/#CODE, from the web page's button -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

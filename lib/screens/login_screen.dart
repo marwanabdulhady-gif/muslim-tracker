@@ -7,6 +7,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
 import '../widgets/auth/google_way_in.dart';
 import '../widgets/journal/cover.dart';
+import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
@@ -94,7 +95,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               validator: (v) => (v == null || v.isEmpty) ? l10n.get('enterPassword') : null,
             ),
-            const SizedBox(height: 24),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _emailController.text.trim())),
+                ),
+                child: Text(l10n.get('forgotPassword')),
+              ),
+            ),
+            const SizedBox(height: 12),
             InkButton(label: l10n.get('signIn'), loading: _isLoading, onPressed: _login),
             GoogleWayIn(enabled: !_isLoading),
             const SizedBox(height: 12),
