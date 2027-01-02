@@ -50,6 +50,12 @@ import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
 import '../widgets/voice/speech_widgets.dart';
+import '../data/docs/kid_room.dart';
+import '../data/home_words.dart';
+import '../logic/kid_age.dart';
+import '../widgets/room/notebook.dart' show InkWord;
+import '../widgets/room/room_door.dart' show RoomDoor;
+import 'kid_keeper_screen.dart';
 
 /// The journal's back page: a short index of six parts, each opening a page
 /// of its own, so none of them crowds the others.
@@ -59,7 +65,9 @@ const testBuild = String.fromEnvironment('TEST_BUILD');
 class SettingsScreen extends ConsumerWidget {
   /// The part this page shows; the index when null.
   final String? group;
-  const SettingsScreen({super.key, this.group});
+  /// A grown-up came through their door in a child's home.
+  final bool grown;
+  const SettingsScreen({super.key, this.group, this.grown = false});
 
   static const groups = ['me', 'prayer', 'habits', 'look', 'coach', 'account'];
   static const _emoji = {'me': '✍️', 'prayer': '🕌', 'habits': '✅', 'look': '🎨', 'coach': '💬', 'account': '👤'};
@@ -67,6 +75,7 @@ class SettingsScreen extends ConsumerWidget {
   /// Which part a card of the long page belongs to.
   static String? _groupOf(Widget w, AppLocalizations l10n) {
     if (w is SectionCard) {
+      if (w.title == simpleTitle.of(l10n.locale.languageCode)) return 'look';
       for (final (key, g) in const [
         ('profileType', 'me'),
         ('language', 'me'),
@@ -138,6 +147,12 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      // the child of this phone: their age, and how their room goes with it
+      if (role == UserRole.child || ref.watch(kidRoomProvider.select((r) => r.girl != null || r.born != null)))
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Center(child: InkWord(keeperLink.of(lang), onTap: () => KeeperScreen.open(context, ref))),
+        ),
       if (role != UserRole.child) ...[
         const SizedBox(height: 26),
         SectionCard(
@@ -176,6 +191,19 @@ class SettingsScreen extends ConsumerWidget {
       if (role != UserRole.child) ...[const SizedBox(height: 26), const WorshipToolsCard(index: 10)],
       if (role != UserRole.child) ...[const SizedBox(height: 26), const HalaqaFlagCard(index: 11)],
       if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 12,
+          title: simpleTitle.of(lang),
+          emoji: '👵',
+          color: CategoryColors.family,
+          child: CheckRow(
+            label: simpleSub.of(lang),
+            color: CategoryColors.family,
+            checked: ref.watch(simpleLookProvider),
+            onTap: () => ref.read(simpleLookProvider.notifier).set(!ref.read(simpleLookProvider)),
+          ),
+        ),
         const SizedBox(height: 26),
         SectionCard(
           index: 13,
@@ -445,6 +473,23 @@ class SettingsScreen extends ConsumerWidget {
         ),
     ];
 
+    // in a child's hands: what is theirs, and the grown-ups' door
+    if (!grown && ref.watch(kidAgeProvider) != null) {
+      final mine = {l10n.get('textSizeTitle'), l10n.get('appearance'), l10n.get('paperSounds')};
+      return SingleChildScrollView(
+        child: PaperBackground(
+          spacing: 30,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            sections.first,
+            for (final s in sections) if (s is SectionCard && mine.contains(s.title)) ...[const SizedBox(height: 26), s],
+            const SizedBox(height: 30),
+            Center(child: RoomDoor(label: grownDoor.of(lang), onTap: () => KeeperScreen.open(context, ref))),
+            const SizedBox(height: 140),
+          ]),
+        ),
+      );
+    }
+
     final group = this.group;
     if (group != null) {
       final mine = [
@@ -499,7 +544,7 @@ class SettingsScreen extends ConsumerWidget {
                   emoji: _emoji[g]!,
                   title: l10n.get('setG_$g'),
                   what: l10n.get('setG_${g}Sub'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(group: g))),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(group: g, grown: grown))),
                 ),
               ),
             const SizedBox(height: 30),

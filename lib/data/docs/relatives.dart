@@ -14,8 +14,12 @@ const relations = [
   ('paternalAunt', '🧕'),
   ('maternalUncle', '🧔'),
   ('paternalUncle', '🧔'),
+  ('spouse', '❤️'),
   ('child', '🧒'),
   ('cousin', '🙂'),
+  ('brotherChild', '🧒'),
+  ('sisterChild', '🧒'),
+  ('grandchild', '🧒'),
   ('otherRelative', '💞'),
 ];
 
@@ -34,11 +38,17 @@ class Relative {
   final String look; // a CoachLook, or empty for the one that fits the relation
   final int ink; // their colour; -1 gives them one
   final bool her; // for relations that don't tell
-  const Relative({required this.id, required this.name, required this.relation, this.passedAway = false, this.look = '', this.ink = -1, this.her = false});
+
+  /// Where they stand in the family, when it's known. A cousin: the relation of
+  /// the aunt or uncle whose child they are. A grandparent: 'father' or
+  /// 'mother', whose parent they are. [of] is that aunt, brother or child
+  /// themselves, when they are among the people.
+  final String side, of;
+  const Relative({required this.id, required this.name, required this.relation, this.passedAway = false, this.look = '', this.ink = -1, this.her = false, this.side = '', this.of = ''});
 
   String get emoji => passedAway ? '🤍' : relationEmoji(relation);
 
-  Relative copyWith({String? name, String? relation, bool? passedAway, String? look, int? ink, bool? her}) => Relative(
+  Relative copyWith({String? name, String? relation, bool? passedAway, String? look, int? ink, bool? her, String? side, String? of}) => Relative(
         id: id,
         name: name ?? this.name,
         relation: relation ?? this.relation,
@@ -46,6 +56,9 @@ class Relative {
         look: look ?? this.look,
         ink: ink ?? this.ink,
         her: her ?? this.her,
+        // another relation stands somewhere else
+        side: side ?? (relation == null || relation == this.relation ? this.side : ''),
+        of: of ?? (relation == null || relation == this.relation ? this.of : ''),
       );
 
   Map<String, dynamic> toJson() => {
@@ -56,6 +69,8 @@ class Relative {
         if (look.isNotEmpty) 'look': look,
         if (ink >= 0) 'ink': ink,
         if (her) 'her': her,
+        if (side.isNotEmpty) 'side': side,
+        if (of.isNotEmpty) 'of': of,
       };
   factory Relative.fromJson(Map<String, dynamic> j) => Relative(
         id: j['id'] as String,
@@ -65,6 +80,8 @@ class Relative {
         look: j['look'] as String? ?? '',
         ink: j['ink'] as int? ?? -1,
         her: j['her'] as bool? ?? false,
+        side: j['side'] as String? ?? '',
+        of: j['of'] as String? ?? '',
       );
 }
 
@@ -141,9 +158,9 @@ class RelativesNotifier extends SyncedDocNotifier<RelativesDoc> {
   @override
   Map<String, dynamic> encode(RelativesDoc value) => value.toJson();
 
-  void add(String name, String relation, {bool passedAway = false, String look = '', int ink = -1, bool her = false}) {
+  void add(String name, String relation, {bool passedAway = false, String look = '', int ink = -1, bool her = false, String side = '', String of = ''}) {
     final r = Relative(
-        id: 'r${DateTime.now().microsecondsSinceEpoch}', name: name.trim(), relation: relation, passedAway: passedAway, look: look, ink: ink, her: her);
+        id: 'r${DateTime.now().microsecondsSinceEpoch}', name: name.trim(), relation: relation, passedAway: passedAway, look: look, ink: ink, her: her, side: side, of: of);
     save(state._with(people: [...state.people, r]));
   }
 

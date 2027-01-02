@@ -229,4 +229,5 @@ const kidPlaceNames = <String, Say>{
   'wall': Say('رسمتي', 'My drawing'),
   'bed': Say('السرير', 'The bed'),
   'tent': Say('الخيمة', 'The tent'),
+  'tree': Say('صورة العيلة', "The family's picture"),
 };

@@ -331,6 +331,7 @@ class CloudBackup {
     'cityId', 'customLat', 'customLng', 'period', 'overviewMode', 'companionName', 'companionAloud', 'companionMet', 'coachLook', 'roomLook', 'coachDialect', 'smallSteps', 'journalCopy', 'myHabits', 'asrMadhab', 'calculationMethod',
     'restLeaves', // the plant of rest
     'tabLayout', // the top row's order, what is put away, and the pins
+    'simpleLook', // the grandparents' home; the grown-ups' number stays on its phone
   };
 
   /// Where this account stands in al-Baqarah in «بيتي». The phone keeps one

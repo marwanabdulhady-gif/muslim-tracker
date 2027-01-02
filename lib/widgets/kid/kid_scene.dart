@@ -9,13 +9,14 @@ import '../../data/docs/season_jar.dart' show RoomSeason;
 import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/doodle.dart';
+import '../../logic/kid_age.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/room.dart' show ideasJar, roomAt, seasonBit, seasonJar;
 import 'kid_room_art.dart';
 
 /// What can be touched in the room.
-enum KidPlace { boy, girl, coach, kid, toy, teddy, lantern, bowl, mushaf, stories, bag, basket, basin, table, box, jar, seasonJar, timetable, wall, bed, tent, rug }
+enum KidPlace { boy, girl, coach, kid, toy, teddy, lantern, bowl, mushaf, stories, bag, basket, basin, table, box, jar, seasonJar, timetable, wall, bed, tent, rug, tree }
 
 typedef KidTouch = ({KidPlace place, int at}); // which lantern, toy or drawing
 
@@ -208,7 +209,9 @@ class KidRoomShows {
   final Ambience around;
   final List<KidRow> rows;
   final int today; // which row is today, or -1
-  final bool ar, girl;
+  final bool ar, girl, plaits;
+  final KidAge? age; // null: as it was before anyone said
+  final bool tree; // the family's picture hangs on the wall
   final CoachLook look;
   final List<bool> lit;
   final int due; // the lantern whose time it is, or -1
@@ -226,6 +229,9 @@ class KidRoomShows {
     required this.today,
     required this.ar,
     required this.girl,
+    this.plaits = false,
+    this.age,
+    this.tree = false,
     required this.look,
     required this.lit,
     required this.due,
@@ -241,6 +247,9 @@ class KidRoomShows {
     required this.hangs,
     required this.photos,
   });
+
+  /// Too old for toys on the floor and a teddy on the pillow.
+  bool get older => age == KidAge.big || age == KidAge.teen;
 
   String get _backKey => '${around.look.name} ${(around.light.stars * 8).round()} ${around.light.skyTop.toARGB32() >> 2} ${((around.light.sun ?? -1) * 12).round()} $ar ${[for (final (n, d) in rows) '$n${d.toJson()}']}';
 }
@@ -273,6 +282,8 @@ class KidStills {
   }
 }
 
+// the floor goes on a little below, for a page with nothing laid over its foot
+final _backBox = Rect.fromLTRB(layerBox.left, layerBox.top, layerBox.right, layerBox.bottom + 110);
 final _tentBox = Rect.fromLTRB(roomAt(0.5, 6).dx - 8, roomAt(2.2, 4.3, 7.4).dy - 32, roomAt(3.9, 2.6).dx + 14, roomAt(3.9, 6).dy + 8);
 final _tableBox = Rect.fromCenter(center: tableAt + const Offset(0, -8), width: 74, height: 56);
 final _boxBox = Rect.fromLTRB(roomAt(10.4, 8.9).dx - 6, roomAt(10.4, 7.1, 2.9).dy - 8, roomAt(12.5, 7.4).dx + 6, roomAt(12.5, 8.9).dy + 8);
@@ -293,10 +304,10 @@ class KidRoomPainter extends CustomPainter {
     return [
       (the(KidPlace.coach), coach + Offset(0, s.hiding >= 0 ? -34 : -44), s.hiding >= 0 ? 24 : 32),
       (the(KidPlace.kid), kid + const Offset(0, -32), 24),
-      if (!shows.tidy)
+      if (!shows.tidy && !shows.older)
         for (final (i, (_, x, y)) in KidStage.toys.indexed)
           if (!s.tidied(i)) (the(KidPlace.toy, i), roomAt(x, y) + const Offset(0, -6), 17),
-      (the(KidPlace.teddy), roomAt(3.55, 1.15, 1.45) + const Offset(0, -14), 15),
+      if (!shows.older) (the(KidPlace.teddy), roomAt(3.55, 1.15, 1.45) + const Offset(0, -14), 15),
       for (var i = 0; i < 5; i++) (the(KidPlace.lantern, i), lampAt(i) + const Offset(0, 14), 15),
       (the(KidPlace.bowl), bowlAt, 24),
       (the(KidPlace.mushaf), mushafAt + const Offset(0, -16), 24),
@@ -310,6 +321,7 @@ class KidRoomPainter extends CustomPainter {
       if (shows.season != null) (the(KidPlace.seasonJar), kidSeasonAt - const Offset(0, 20), 22),
       (the(KidPlace.bed), roomAt(4.7, 1.4, 1.2), 36),
       (the(KidPlace.tent), tentDoor + const Offset(-4, -24), 40),
+      if (shows.tree) (the(KidPlace.tree), kidTreeAt, 20),
       (the(KidPlace.rug), roomAt(6.6, 6.6), 40),
     ];
   }
@@ -340,7 +352,8 @@ class KidRoomPainter extends CustomPainter {
   void _who(Canvas c, KidActor a, bool kid) {
     final u = s.still ? 0.3 : (s.t - a.since) / loopOf(a.mood) * switch (a.mood) { CoachMood.calm || CoachMood.pray || CoachMood.read || CoachMood.write => 1.0, _ => 1.25 };
     // the prayer stands at its beginning until they have both got there
-    person(c, kid ? kidLook(shows.girl) : shows.look, a.mood, math.max(0, u), a.place(s.t), kid ? 0.8 : 1.0, her: shows.girl, sits: a.sits, slope: a.slope);
+    final tall = !kid ? 1.0 : switch (shows.age) { KidAge.little => 0.72, KidAge.big => 0.9, KidAge.teen => 0.96, _ => 0.8 };
+    person(c, kid ? kidLook(shows.girl, plaits: shows.plaits, teen: shows.age == KidAge.teen) : shows.look, a.mood, math.max(0, u), a.place(s.t), tall, her: shows.girl, sits: a.sits, slope: a.slope);
   }
 
   @override
@@ -354,9 +367,10 @@ class KidRoomPainter extends CustomPainter {
       ..scale(s.zoom)
       ..translate(-eye.dx, -eye.dy);
     final plain = canvas;
-    stills.put(plain, 'back', shows._backKey, layerBox, sharp, (c) => paintBack(c, shows.around, shows.rows, ar: shows.ar));
+    stills.put(plain, 'back', shows._backKey, _backBox, sharp, (c) => paintBack(c, shows.around, shows.rows, ar: shows.ar));
     if (!shows.bedMade || s.on('quilt')) messyQuilt(plain, shows.bedMade ? s.at('quilt', 0.2, 2.4) : 0, hand);
-    if (shows.bedMade && s.at('quilt', 1.6, 0.4) >= (s.on('quilt') ? 1 : 0)) teddy(plain);
+    if (!shows.older && shows.bedMade && s.at('quilt', 1.6, 0.4) >= (s.on('quilt') ? 1 : 0)) teddy(plain);
+    if (shows.tree) familyFrame(plain, hand);
     ropes(plain);
     for (var i = 0; i < 5; i++) {
       final on = !shows.lit[i] ? 0.0 : (s.on('lamp$i') ? s.at('lamp$i', 0.1, 0.9) : 1.0);
@@ -392,7 +406,7 @@ class KidRoomPainter extends CustomPainter {
     }
     if (s.asking) {
       person(plain, kidLook(false), CoachMood.wave, t / 7, homeCoach, 0.8);
-      person(plain, kidLook(true), CoachMood.wave, t / 7 + 0.35, homeKid, 0.8, her: true);
+      person(plain, kidLook(true, plaits: shows.plaits), CoachMood.wave, t / 7 + 0.35, homeKid, 0.8, her: true);
     } else {
       // whoever is further back first
       final back = s.coach.place(t).dy <= s.kid.place(t).dy;
@@ -440,7 +454,7 @@ class KidRoomPainter extends CustomPainter {
     for (final (i, (what, x, y)) in KidStage.toys.indexed) {
       final due = s.put[i];
       if (due == null) {
-        if (!shows.tidy) toy(plain, what, roomAt(x, y), 0, hand);
+        if (!shows.tidy && !shows.older) toy(plain, what, roomAt(x, y), 0, hand);
         continue;
       }
       final u = s.still ? 1.0 : ez(t, due, due + 0.75);
@@ -463,7 +477,7 @@ class KidRoomPainter extends CustomPainter {
     }
     // seen over the edge of the box
     for (final (n, i) in const [0, 1, 2].indexed) {
-      final inBox = shows.tidy && !fresh || (s.put[i] != null && (s.still || t > s.put[i]! + 0.75));
+      final inBox = !shows.older && shows.tidy && !fresh || (s.put[i] != null && (s.still || t > s.put[i]! + 0.75));
       if (inBox) toy(plain, KidStage.toys[i].$1, chestAt + Offset(-11.0 + n * 11, -1), i * 0.5, hand, 0.62);
     }
     if (s.on('pack') && s.at('pack', 0, 1) < 1) {

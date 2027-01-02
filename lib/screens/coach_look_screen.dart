@@ -138,7 +138,7 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
           ),
         );
 
-    final bare = !her && (look.head < 0 ? own.head : look.head) == CoachLook.heads - 1;
+    final bare = look.head == CoachLook.plaits || !her && (look.head < 0 ? own.head : look.head) == CoachLook.heads - 1;
     return Scaffold(
       backgroundColor: p.paper,
       body: Airy(child: PaperBackground(
@@ -235,8 +235,9 @@ class _CoachLookScreenState extends ConsumerState<CoachLookScreen> {
                               (i) => wear(look.copyWith(clothes: i - 1)))),
                       part(
                         l10n.get('lookHead', her: her),
-                        choices(her ? CoachLook.herHeads : CoachLook.heads, look.head < 0 ? own.head : look.head,
-                            (i) => l10n.get('lookHead$i', her: her), (i) => look.copyWith(head: i, headColor: -1)),
+                        // a small girl's own hair is her family's to choose
+                        choices(her ? CoachLook.herHeads + (look.age == CoachAge.kid ? 1 : 0) : CoachLook.heads, look.head == CoachLook.plaits ? CoachLook.herHeads : (look.head < 0 ? own.head : look.head),
+                            (i) => l10n.get(her && i == CoachLook.herHeads ? 'lookPlaits' : 'lookHead$i', her: her), (i) => look.copyWith(head: her && i == CoachLook.herHeads ? CoachLook.plaits : i, headColor: -1)),
                       ),
                       if (!bare)
                         part(

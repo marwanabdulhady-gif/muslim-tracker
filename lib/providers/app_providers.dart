@@ -68,8 +68,16 @@ class UserRoleNotifier extends StateNotifier<UserRole> {
   }
 
   void setRole(UserRole role) {
+    if (role == UserRole.child && state != UserRole.child) Hive.box('settings').put('grownRole', state.index);
     state = role;
     Hive.box('settings').put('userRole', role.index);
+  }
+
+  /// From a child's home back to the grown-up's own pages. [her]: whose they
+  /// are, when the phone has only ever been a child's.
+  void backToGrown({bool her = false}) {
+    final was = Hive.box('settings').get('grownRole');
+    setRole(was == UserRole.adultMale.index || was == UserRole.adultFemale.index ? UserRole.values[was as int] : (her ? UserRole.adultFemale : UserRole.adultMale));
   }
 }
 

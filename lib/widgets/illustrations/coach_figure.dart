@@ -16,7 +16,7 @@ part 'coach_side.dart';
 
 enum _Cut { thobe, galabeya, djellaba, waistcoat, jalabiya, abaya, embroidered, caftan, kurung, boubou, vest, kimono, hanbok, guayabera, italian }
 
-enum _Wear { shemagh, turban, fez, cap, ghutra, bare, hijab, khimar }
+enum _Wear { shemagh, turban, fez, cap, ghutra, bare, hijab, khimar, plaits }
 
 class _Person {
   final _Cut cut;
@@ -105,7 +105,7 @@ class _Style {
 
   factory _Style(CoachLook look, bool her) {
     final p = (her ? _women : _men)[look.person];
-    final wear = look.head < 0 ? p.head : (her ? (look.head == 1 ? _Wear.khimar : _Wear.hijab) : _wears[look.head]);
+    final wear = look.head < 0 ? p.head : (her ? switch (look.head) { 1 => _Wear.khimar, CoachLook.plaits => _Wear.plaits, _ => _Wear.hijab } : _wears[math.min(look.head, _wears.length - 1)]);
     final cloth = look.clothes < 0 ? p.cloth : coachClothes[look.clothes];
     // another headwear than the person's own comes in its usual colour
     final usual = wear == p.head || her
@@ -586,7 +586,7 @@ void _manHead(Canvas canvas, CoachPose p, _Style s) {
         canvas.drawPath(_curve([at.dx - 0.9, at.dy + 1.7, at.dx, at.dy - 1.8, at.dx + 0.9, at.dy + 1.7]), stitch);
       }
       canvas.restore();
-    case _Wear.bare:
+    case _Wear.bare || _Wear.plaits:
       final hair = Path()
         ..moveTo(39.4, 31)
         ..cubicTo(36.6, 17, 44, 14, 52, 14.6)
@@ -598,6 +598,7 @@ void _manHead(Canvas canvas, CoachPose p, _Style s) {
       _shape(canvas, hair, s.hair, shade: 0.8);
       canvas.drawPath(_curve([44 + x, 21.6, 49, 17.4, 55, 17.6]), _pen(_lit(s.hair, 0.3), 0.6));
       canvas.drawPath(_curve([47 + x, 23, 53, 20, 58, 21]), _pen(_lit(s.hair, 0.3), 0.5));
+      if (s.head == _Wear.plaits) _plaits(canvas, s);
     case _Wear.shemagh || _Wear.ghutra:
       final cover = Path()
         ..moveTo(31, 63)
@@ -618,6 +619,27 @@ void _manHead(Canvas canvas, CoachPose p, _Style s) {
       canvas.drawPath(_curve([39.4, 21.2, 50 + x * 0.4, 17.4, 60.6, 21.2]), _pen(const Color(0xFF55545A), 0.4));
     case _Wear.hijab || _Wear.khimar:
       break;
+  }
+}
+
+/// A girl's two plaits, each tied with a bow of her dress's trim.
+void _plaits(Canvas canvas, _Style s) {
+  for (final side in const [-1.0, 1.0]) {
+    double q(double u) => 50 + side * u;
+    final plait = Path()
+      ..moveTo(q(9.6), 25)
+      ..cubicTo(q(15.5), 27, q(17), 35, q(15.4), 46)
+      ..quadraticBezierTo(q(14), 49.5, q(12.2), 46)
+      ..cubicTo(q(10.6), 39, q(12), 34, q(9.4), 31)
+      ..close();
+    _shape(canvas, plait, s.hair, shade: 0.8);
+    for (final y in const [33.0, 38.0]) {
+      canvas.drawPath(_curve([q(15.6), y, q(13.6), y + 2, q(11.8), y]), _pen(_lit(s.hair, 0.3), 0.5));
+    }
+    final tie = Rect.fromCenter(center: Offset(q(13.9), 43.4), width: 5.4, height: 2.8);
+    canvas
+      ..drawOval(tie, _fill(s.trim))
+      ..drawOval(tie, _pen(_line(s.trim), 0.4));
   }
 }
 
@@ -1101,7 +1123,8 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
     }
   }
 
-  if (!her) {
+  final plaits = s.head == _Wear.plaits;
+  if (!her || plaits) {
     final neck = Path()
       ..moveTo(44.2, 40)
       ..lineTo(43.8, 54)
@@ -1153,7 +1176,7 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
   first.paint(canvas, s);
   second.paint(canvas, s);
   _over(canvas, p, s, up, full ? (p.sits ? 98 : 103) : 108);
-  if (her) _womanWrap(canvas, p, s, up);
+  if (her && !plaits) _womanWrap(canvas, p, s, up);
 
   canvas.save();
   canvas.translate(0, -up + p.nod * 0.6);
@@ -1162,7 +1185,7 @@ void paintCoach(Canvas canvas, CoachPose p, CoachLook look, {required bool her, 
   final big = s.headSize * (full ? 1.12 : 1); // dearer still on a small body
   canvas.scale(big * (1 + look.build * 0.05), big);
   canvas.translate(-50, look.age == CoachAge.elder ? -51.2 : -52);
-  her ? _womanHead(canvas, p, s) : _manHead(canvas, p, s);
+  her && !plaits ? _womanHead(canvas, p, s) : _manHead(canvas, p, s);
   canvas.restore();
 
   // forearms and hands come before whatever hangs from the neck

@@ -493,6 +493,7 @@ const _relationWords = {
   'paternalAunt': ['عمتي', 'عمتو', 'aunt'],
   'maternalUncle': ['خالي', 'خالو', 'uncle'],
   'paternalUncle': ['عمي', 'عمو', 'uncle'],
+  'spouse': ['مراتي', 'جوزي', 'زوجتي', 'زوجي', 'husband', 'wife'],
   'child': ['ابني', 'بنتي', 'son', 'daughter'],
   'cousin': ['cousin'],
 };

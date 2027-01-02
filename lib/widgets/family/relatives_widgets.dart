@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/docs/relatives.dart';
+import '../../data/home_words.dart';
 import '../../data/docs/synced_doc.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
@@ -11,7 +12,10 @@ import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../../logic/family_look.dart';
+import '../../logic/family_tree.dart' show sidedWord;
 import '../../screens/coach_look_screen.dart';
+import '../../screens/family_tree_screen.dart';
+import '../room/notebook.dart' show InkWord;
 import '../ui/paper_button.dart';
 import 'meetings_widgets.dart';
 import 'person_picture.dart';
@@ -26,7 +30,10 @@ import '../journal/ink_text.dart';
 
 const _c = CategoryColors.family;
 
-String relativeLabel(AppLocalizations l10n, Relative r) => '${r.name} · ${l10n.get('rel_${r.relation}')}';
+String relativeLabel(AppLocalizations l10n, Relative r) => '${r.name} · ${relationWord(l10n, r)}';
+
+/// What they are to the user: «ابن عمتي» once it's known, the plain word till then.
+String relationWord(AppLocalizations l10n, Relative r) => sidedWord(r)?.of(l10n.locale.languageCode) ?? l10n.get('rel_${r.relation}');
 
 /// Keeps the day's silat-al-rahim tick and "who" line in step with the list.
 void syncSilatFromRelatives(WidgetRef ref, String day) {
@@ -71,6 +78,8 @@ class RelativesPanel extends ConsumerWidget {
             ),
           ),
         ]),
+        if (doc.people.isNotEmpty)
+          Align(alignment: AlignmentDirectional.centerStart, child: InkWord(treeSee2.of(l10n.locale.languageCode, her: ref.watch(speaksToHerProvider)), onTap: () => FamilyTreeScreen.open(context))),
         const SizedBox(height: 8),
         if (doc.people.isEmpty)
           Container(
@@ -179,7 +188,7 @@ class _Portrait extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final reached = way != null;
-    final relation = l10n.get('rel_${person.relation}');
+    final relation = relationWord(l10n, person);
     final waits = misses && !reached;
     return Semantics(
       button: true,
@@ -289,14 +298,30 @@ class _TodayRow extends ConsumerWidget {
   }
 }
 
+/// What is left to say about where [r] stands: whose child, or whose parent.
+(String, List<(String side, String of, String word)>) _standings(List<Relative> people, Relative r, String lang) {
+  final h = isHer(r), others = [for (final p in people) if (p.id != r.id) p];
+  List<(String, String, String)> named(String relation) => [for (final p in others) if (p.relation == relation) ('', p.id, p.name)];
+  return switch (r.relation) {
+    'cousin' => ((h ? sheetCousinHer : sheetCousin).of(lang), cousinChoices(others, lang)),
+    'grandfather' || 'grandmother' => ((h ? sheetElderHer : sheetElder).of(lang), [('father', '', ofDad.of(lang)), ('mother', '', ofMum.of(lang))]),
+    // one brother needs no asking
+    'brotherChild' || 'sisterChild' || 'grandchild' => (
+        (h ? sheetCousinHer : sheetCousin).of(lang),
+        switch (named(const {'brotherChild': 'brother', 'sisterChild': 'sister', 'grandchild': 'child'}[r.relation]!)) { final l when l.length > 1 => l, _ => const [] },
+      ),
+    _ => ('', const []),
+  };
+}
+
 /// Add or edit a relative.
-Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? existing}) async {
+Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? existing, String? relation}) async {
+  relation ??= existing?.relation ?? relations.first.$1;
   final l10n = AppLocalizations.of(context);
   final name = TextEditingController(text: existing?.name ?? '');
-  var relation = existing?.relation ?? relations.first.$1;
   var passed = existing?.passedAway ?? false;
   // drawn as they will be saved
-  var draft = existing ?? Relative(id: '', name: '', relation: relation);
+  var draft = existing ?? Relative(id: '', name: '', relation: relation, her: relation == 'spouse' && !ref.read(speaksToHerProvider));
   // Save asks for the name when it's empty, instead of doing nothing
   var nameMissing = false;
   final nameFocus = FocusNode();
@@ -329,7 +354,7 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                             builder: (_) => CoachLookScreen.of(
                               look: lookOf(draft),
                               her: isHer(draft),
-                              title: name.text.trim().isEmpty ? l10n.get('rel_$relation') : name.text.trim(),
+                              title: name.text.trim().isEmpty ? relationWord(l10n, draft) : name.text.trim(),
                               onChanged: (look) => setState(() => draft = draft.copyWith(look: look.encode())),
                             ),
                           )),
@@ -390,11 +415,11 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                       onSelected: (_) => setState(() {
                         relation = r.$1;
                         // the clothes of the last relation may not fit this one
-                        draft = draft.copyWith(relation: relation, look: '');
+                        draft = draft.copyWith(relation: relation, look: '', her: relation == 'spouse' ? !ref.read(speaksToHerProvider) : null);
                       }),
                     ),
                 ]),
-                if (eitherRelations.contains(relation)) ...[
+                if (eitherRelations.contains(relation) && relation != 'spouse') ...[
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, children: [
                     for (final her in [false, true])
@@ -403,6 +428,21 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                         selected: draft.her == her,
                         selectedColor: _c.withValues(alpha: 0.18),
                         onSelected: (_) => setState(() => draft = draft.copyWith(her: her, look: '')),
+                      ),
+                  ]),
+                ],
+                // where they stand in the family, so the tree can place them
+                if (_standings(ref.read(relativesProvider).people, draft, l10n.locale.languageCode) case (final ask, final choices) when choices.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(ask, style: ctx.text.titleSmall),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final (side, of, word) in choices)
+                      ChoiceChip(
+                        label: Text(word),
+                        selected: draft.side == side && draft.of == of,
+                        selectedColor: _c.withValues(alpha: 0.18),
+                        onSelected: (on) => setState(() => draft = draft.copyWith(side: on ? side : '', of: on ? of : '')),
                       ),
                   ]),
                 ],
@@ -427,7 +467,7 @@ Future<void> showRelativeSheet(BuildContext context, WidgetRef ref, {Relative? e
                     }
                     final n = ref.read(relativesProvider.notifier);
                     if (existing == null) {
-                      n.add(name.text, relation, passedAway: passed, look: draft.look, ink: draft.ink, her: draft.her);
+                      n.add(name.text, draft.relation, passedAway: passed, look: draft.look, ink: draft.ink, her: draft.her, side: draft.side, of: draft.of);
                     } else {
                       n.update(draft.copyWith(name: name.text.trim(), relation: relation, passedAway: passed));
                     }

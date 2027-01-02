@@ -63,6 +63,8 @@ import '../ui/paper_motion.dart';
 import '../ui/motion.dart';
 import '../journal/doodle_icons.dart';
 import '../voice/speech_widgets.dart';
+import '../../logic/kid_age.dart';
+import '../family/grown_door.dart';
 import 'coach_api_widgets.dart';
 import 'local_model_widgets.dart';
 import '../journal/ink_text.dart';
@@ -648,6 +650,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
   late final _input = TextEditingController(text: widget.ask);
   final _scroll = ScrollController();
   bool _sending = false;
+  bool _grown = false; // let in through the grown-ups' door
   String? _streaming; // the on-device coach's answer while it writes it
   String? _step; // what the coach with the user's key is doing now
   LocalCoachNotifier? _local;
@@ -1220,6 +1223,8 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // what is written here is between the coach and the grown-up it belongs to
+    if (!_grown && ref.watch(kidAgeProvider) != null) return GrownDoorPage(onOpen: () => setState(() => _grown = true));
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final chat = ref.watch(aiDocProvider).chat;

@@ -81,7 +81,15 @@ class KidRoomDoc {
   final Map<int, KidDay> week;
   final String surah;
   final List<String> stories; // the first one finished first
-  const KidRoomDoc({this.girl, this.week = const {}, this.surah = '', this.stories = const []});
+
+  /// What the parent keeps: the year the child was born, whether a girl's hair
+  /// shows, in two plaits (a light scarf otherwise, as always), which of the
+  /// people in «أهلي» the child is, and whether those are the mother's people.
+  final int? born;
+  final bool plaits;
+  final String who;
+  final bool? mothers;
+  const KidRoomDoc({this.girl, this.week = const {}, this.surah = '', this.stories = const [], this.born, this.plaits = false, this.who = '', this.mothers});
 
   KidDay on(int weekday) => week[weekday] ?? const KidDay();
 
@@ -96,14 +104,26 @@ class KidRoomDoc {
 
   bool get planned => week.values.any((d) => !d.empty);
 
-  KidRoomDoc copyWith({bool? girl, Map<int, KidDay>? week, String? surah, List<String>? stories}) =>
-      KidRoomDoc(girl: girl ?? this.girl, week: week ?? this.week, surah: surah ?? this.surah, stories: stories ?? this.stories);
+  KidRoomDoc copyWith({bool? girl, Map<int, KidDay>? week, String? surah, List<String>? stories, int? Function()? born, bool? plaits, String? who, bool? mothers}) => KidRoomDoc(
+        girl: girl ?? this.girl,
+        week: week ?? this.week,
+        surah: surah ?? this.surah,
+        stories: stories ?? this.stories,
+        born: born == null ? this.born : born(),
+        plaits: plaits ?? this.plaits,
+        who: who ?? this.who,
+        mothers: mothers ?? this.mothers,
+      );
 
   Map<String, dynamic> toJson() => {
         if (girl != null) 'girl': girl,
         'week': {for (final e in week.entries) if (!e.value.empty) '${e.key}': e.value.toJson()},
         'surah': surah,
         'stories': stories,
+        if (born != null) 'born': born,
+        if (plaits) 'plaits': true,
+        if (who.isNotEmpty) 'who': who,
+        if (mothers != null) 'mothers': mothers,
       };
 
   factory KidRoomDoc.fromJson(Map<String, dynamic> j) => KidRoomDoc(
@@ -114,6 +134,10 @@ class KidRoomDoc {
         },
         surah: j['surah'] as String? ?? '',
         stories: [for (final s in (j['stories'] as List? ?? const [])) '$s'],
+        born: j['born'] as int?,
+        plaits: j['plaits'] == true,
+        who: j['who'] as String? ?? '',
+        mothers: j['mothers'] as bool?,
       );
 }
 
@@ -127,6 +151,10 @@ class KidRoomNotifier extends SyncedDocNotifier<KidRoomDoc> {
   Map<String, dynamic> encode(KidRoomDoc value) => value.toJson();
 
   void setGirl(bool girl) => save(state.copyWith(girl: girl));
+  void setBorn(int? year) => save(state.copyWith(born: () => year));
+  void setPlaits(bool on) => save(state.copyWith(plaits: on));
+  void setWho(String id) => save(state.copyWith(who: id));
+  void setMothers(bool hers) => save(state.copyWith(mothers: hers));
   void setDay(int weekday, KidDay day) => save(state.copyWith(week: {...state.week, weekday: day}));
   void setSurah(String surah) => save(state.copyWith(surah: surah));
   void addStory(String name) => save(state.copyWith(stories: [...state.stories, name.trim()]));

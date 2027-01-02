@@ -46,7 +46,7 @@ import '../data/adhkar.dart';
 import 'adhkar_screen.dart';
 import 'calm_screen.dart' show CalmScreen;
 import 'doodle_screen.dart';
-import 'kid_room.dart';
+import 'kid_home.dart';
 import 'morning_screen.dart';
 import 'reset_screen.dart' show ResetDoor, ResetScreen;
 import 'section_screen.dart';
@@ -61,7 +61,10 @@ import '../services/knock_watch.dart';
 import '../widgets/family/door_parts.dart' show showSlip;
 import '../widgets/family/door_slips.dart';
 import 'room_home.dart';
+import 'simple_home.dart';
 import 'together_screen.dart';
+import '../logic/kid_age.dart';
+import '../widgets/family/grown_door.dart' show askGrown;
 import 'welcome_back_screen.dart';
 import '../widgets/ai/ai_widgets.dart' show CoachScreen;
 import '../widgets/ai/coach_orb.dart';
@@ -83,6 +86,9 @@ import '../data/docs/meetings.dart';
 import '../data/docs/relatives.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../logic/prayer_settings.dart';
+
+/// The parent is looking at a small child's day as cards.
+final littleCardsProvider = StateProvider<bool>((ref) => false);
 
 /// Main app frame: three notebook sections reached through index tabs at the
 /// bottom. Switching tabs turns the page.
@@ -193,7 +199,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
 
   /// A message shared into the app: offer it as an expense.
   void _onSharedText(String text) {
-    if (mounted && ref.read(onboardedProvider)) showSharedMessage(context, ref, text);
+    if (!mounted || !ref.read(onboardedProvider)) return;
+    // money is a grown-up's, also when the phone is in a child's hands
+    askGrown(context, ref).then((yes) {
+      if (yes && mounted) showSharedMessage(context, ref, text);
+    });
   }
 
   /// The first time the app is open after Fajr, the coach says good morning;
@@ -235,6 +245,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => AdhkarScreen(AdhkarTime.values.byName(about.substring(6)))));
+      case 'coach' when ref.read(kidAgeProvider) != null: // the coach is right there, in their room
+        openToday(ref);
+        _toRoom();
       case 'coach':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
@@ -286,7 +299,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
         if (!ref.read(restingProvider)) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'hifz')));
       case 'us':
         openToday(ref);
-        if (ref.read(usProvider).on) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));
+        if (ref.read(usProvider).on && !grownOnly(ref.read(userRoleProvider))) nav.push(MaterialPageRoute<void>(builder: (_) => const SectionScreen(initialId: 'us')));
       default:
         openToday(ref);
         if (about.startsWith('step:')) {
@@ -502,6 +515,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     if (!mounted || opens == null || !ref.read(onboardedProvider)) return;
     ref.read(knockOpensProvider.notifier).state = null;
     lookAtTheDoors(ref);
+    if (grownOnly(ref.read(userRoleProvider))) return; // a child lets nobody in
     Navigator.of(context).popUntil((r) => r.isFirst);
     _toDoorOf(opens.$1, knock: opens.$2);
   }
@@ -523,6 +537,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
 
   /// Someone new at a door of mine, while the app is open.
   void _knocked(List<Knock> all) {
+    if (grownOnly(ref.read(userRoleProvider))) return; // told once a grown-up is back
     final fresh = [for (final k in all) if (!_told.contains(k.id)) k];
     _told.removeWhere((id) => !all.any((k) => k.id == id)); // who left may knock again
     if (fresh.isEmpty || !mounted || !ref.read(onboardedProvider)) return;
@@ -589,6 +604,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
   void _toRoom() {
     PaperSounds.play(PaperSound.page);
     ref.read(dayListProvider.notifier).state = false;
+    ref.read(littleCardsProvider.notifier).state = false;
   }
 
   @override
@@ -643,7 +659,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       _TabSpec('⚙️', l10n.get('settings')),
     ];
     final said = _said;
-    final grown = ref.watch(userRoleProvider) != UserRole.child, list = ref.watch(dayListProvider);
+    final grown = ref.watch(userRoleProvider) != UserRole.child, age = ref.watch(kidAgeProvider);
+    // for a child who doesn't read, only a parent opens the cards
+    final list = ref.watch(dayListProvider) && (age != KidAge.little || ref.watch(littleCardsProvider));
+    final simple = grown && ref.watch(simpleLookProvider);
     final room = _index == 0 && !list;
     final below = _BottomBar.height + MediaQuery.viewPaddingOf(context).bottom;
 
@@ -654,7 +673,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       extendBody: true,
       body: CoachStage(
         circle: true,
-        away: room,
+        away: room || age != null,
         page: 'today',
         child: Stack(
         children: [
@@ -665,7 +684,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
                 return false;
               },
               child: NotebookPages(index: _index, pages: [
-                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : !grown ? const KidRoomScreen() : RoomHome(onInsights: () => _turnTo(1), onSettings: () => _turnTo(2))),
+                AnimatedSwitcher(duration: AppMotion.medium, child: list ? const DashboardScreen() : !grown ? const KidHome() : simple ? SimpleHome(onSettings: () => _turnTo(2)) : RoomHome(onInsights: () => _turnTo(1), onSettings: () => _turnTo(2))),
                 const AnalyticsScreen(),
                 const SettingsScreen(),
               ]),
@@ -690,6 +709,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       )),
       // in the room the notebook has tabs of its own
       bottomNavigationBar: room ? null : _BottomBar(
+        orb: age == null, // what is written to the coach is the grown-ups'
         tabs: tabs,
         index: _index,
         onTap: (i) {
@@ -720,7 +740,8 @@ class _BottomBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
 
-  const _BottomBar({required this.tabs, required this.index, required this.onTap});
+  final bool orb;
+  const _BottomBar({this.orb = true, required this.tabs, required this.index, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -736,8 +757,10 @@ class _BottomBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (i, t) in tabs.indexed) Expanded(child: _Tab(spec: t, color: _colors[i % 3], selected: i == index, below: bottom, onTap: () => onTap(i))),
-            const SizedBox(width: 10),
-            Padding(padding: EdgeInsets.only(bottom: 8 + bottom), child: const Center(child: CoachOrb())),
+            if (orb) ...[
+              const SizedBox(width: 10),
+              Padding(padding: EdgeInsets.only(bottom: 8 + bottom), child: const Center(child: CoachOrb())),
+            ],
           ]),
         ),
       ),

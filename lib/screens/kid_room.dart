@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -11,12 +12,15 @@ import '../data/docs/house_jar.dart';
 import '../data/docs/season_jar.dart';
 import '../data/docs/kid_room.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
+import '../data/home_words.dart';
 import '../data/kid_lines.dart';
 import '../data/quran_data.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/ambience.dart';
 import '../logic/companion.dart';
 import '../logic/day_score.dart';
+import '../logic/family_tree.dart';
+import '../logic/kid_age.dart';
 import '../logic/kid_room.dart';
 import '../logic/prayer_schedule.dart';
 import '../models/daily_entry.dart';
@@ -26,32 +30,48 @@ import '../providers/companion_provider.dart';
 import '../providers/voice_provider.dart';
 import '../services/paper_sounds.dart';
 import '../services/photos/photo_store.dart';
+import '../services/voice/voice_device.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
 import '../widgets/companion/photos.dart' show photoOwner;
+import '../widgets/family/face_round.dart';
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart';
 import '../widgets/illustrations/flipbook.dart';
+import '../widgets/illustrations/room.dart' show BigRoundPainter, BigSign;
+import '../widgets/kid/kid_notes.dart';
+import '../widgets/kid/own_day.dart';
 import '../widgets/kid/kid_room_art.dart';
 import '../widgets/kid/kid_scene.dart';
 import '../widgets/room/notebook.dart';
 import '../widgets/room/page_marks.dart';
+import '../widgets/room/room_door.dart' show RoomDoor;
 import '../widgets/ui/motion.dart';
 import '../widgets/voice/speech_widgets.dart' show showMicProblem;
 import 'adhkar_screen.dart';
 import 'doodle_screen.dart';
+import 'family_tree_screen.dart';
 import 'house_jar_screen.dart';
+import 'kid_keeper_screen.dart';
 import 'kid_timetable_screen.dart';
 import 'room_home.dart' show dayListProvider, roomPageProvider;
 
-typedef _Answer = ({String word, bool main, VoidCallback tap});
+typedef _Answer = ({String word, bool main, String? sign, VoidCallback tap});
+
+/// The picture that stands for each answer, for a child who doesn't read yet.
+const _signs = <Say, String>{
+  kidYes: 'yes', kidLater: 'later', kidBoy: 'boy', kidGirl: 'girl', kidHide: '👀', kidDidIt: 'yes', kidReadQuran: '📖', kidReadAdhkar: '🤲', kidReadStory: '📚', //
+  kidTeeth: 'brush', kidFace: '🫧', kidShowerWord: '💧', kidStudyWord: '✏', kidDraw: '🎨', kidPhoto: '📷', kidJarOpen: '💡', kidSeasonYes: 'yes', kidSeasonLit: 'yes', kidPack: '🎒', treeSee: '👨‍👩‍👧‍👦',
+};
 
 /// The child's own room. Its things are the buttons: the child looks around,
 /// touches one, and does it with the coach right there. One thing glows at a
 /// time, and nothing is ever late or lost.
 class KidRoomScreen extends ConsumerStatefulWidget {
-  const KidRoomScreen({super.key});
+  /// The way back to the roof, for whoever has a place up there.
+  final VoidCallback? onRoof;
+  const KidRoomScreen({super.key, this.onRoof});
 
   @override
   ConsumerState<KidRoomScreen> createState() => KidRoomScreenState();
@@ -106,6 +126,10 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
 
   // ----------------------------------------------------------------- words
 
+  KidAge? get _age => ref.read(kidAgeProvider);
+  bool get _little => _age == KidAge.little;
+  bool get _ownDay => runsOwnDay(_age);
+
   KidRoomDoc get _room => ref.read(kidRoomProvider);
   bool get _girl => _room.girl ?? false;
   String get _lang => ref.read(localeProvider).languageCode;
@@ -114,7 +138,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   PrayerSchedule get _times => ref.read(scheduleProvider);
 
   String _line(Say say, {String? prayer, int? day}) {
-    var s = say.named(ref.read(companionPrefsProvider).name).of(_lang, her: _girl);
+    var s = say.named(ref.read(kidNameProvider)).of(_lang, her: _girl);
     if (prayer != null) s = s.replaceAll('{p}', AppLocalizations.of(context).get(prayer));
     if (day != null) {
       s = s.replaceAll('{d}', kidDayName(day).of(_lang)).replaceAll('{l}', [for (final l in _room.on(day).lessons) l.word.of(_lang)].join(_lang == 'ar' ? '، ' : ', '));
@@ -122,7 +146,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
     return s;
   }
 
-  _Answer _word(Say say, VoidCallback tap, {bool main = false}) => (word: _line(say), main: main, tap: tap);
+  _Answer _word(Say say, VoidCallback tap, {bool main = false}) => (word: _line(say), main: main, sign: _signs[say] ?? (main ? 'yes' : null), tap: tap);
   _Answer get _later => _word(kidLater, _rest);
 
   void _say(String what, {List<_Answer> answers = const [], VoidCallback? undo, bool free = false}) {
@@ -134,6 +158,9 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       _free = free;
       _turn++;
     });
+    // what a child who doesn't read has touched is said to them; what the
+    // coach brings up by itself waits quietly for a tap
+    if (_little && !free && VoiceDevice.supported) unawaited(ref.read(voiceProvider.notifier).speak(_says.replaceAll('\n', ' '), _lang));
   }
 
   // ------------------------------------------------------------- the start
@@ -167,7 +194,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
 
   /// Brings up the best thing to do now. False when there's nothing.
   bool _suggest() {
-    if (_doing != null || stage.asking) return false;
+    if (_doing != null || stage.asking || _ownDay) return false; // whoever runs their own day isn't asked
     final fasting = ref.read(ambienceProvider).fasting;
     final next = kidNext(day: _day, room: _room, schedule: _times, now: _now, fasting: fasting).where((d) => !_notNow.contains(d)).firstOrNull;
     if (next == null) return false;
@@ -206,6 +233,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   /// Leaves the last word up a while, then goes on with the day.
   void _restAfter(double seconds) {
     if (stage.still) return;
+    if (_ownDay) seconds = math.min(seconds, 4); // back to their list
     final turn = _turn;
     stage.later(seconds, () {
       if (!mounted || turn != _turn) return;
@@ -322,7 +350,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
     final w = kidWords[deed]!;
     _say(_line(w.during, day: bagDay(_now)), answers: [
       if (deed != KidDeed.tidy) _word(w.end, () => _finish(deed), main: true),
-      if (deed == KidDeed.quran) (word: _room.surah.isEmpty ? _line(kidSurah) : _room.surah, main: false, tap: _pickSurah),
+      if (deed == KidDeed.quran) (word: _room.surah.isEmpty ? _line(kidSurah) : _room.surah, main: false, sign: null, tap: _pickSurah),
       _later,
     ]);
   }
@@ -354,7 +382,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
         if (_room.surah.isNotEmpty) day.updateQuranSurah(_room.surah);
         undo = () => day.updateQuranRead(false);
       case KidDeed.story:
-        final name = await _storyName();
+        final name = _little ? _line(kidReadStory) : await _storyName();
         if (!mounted || name == null) return;
         room.addStory(name);
         stage.start('story');
@@ -499,8 +527,21 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
         _begin(KidDeed.training);
       case KidPlace.teddy:
         _mood();
+      case KidPlace.tree:
+        if (_little) {
+          _faces();
+        } else {
+          stage.look(kidTreeAt + const Offset(0, 40));
+          _say(_line(treeAsk), answers: [_word(treeSee, () => FamilyTreeScreen.open(context), main: true), _later]);
+        }
     }
   }
+
+  /// Everyone as a large face that says who they are when it's touched.
+  void _faces() => FamilyFacesScreen.open(context, onTap: (c, kin) {
+        final tree = ref.read(familyTreeProvider), name = kin.person?.name.trim() ?? '', tie = tree.tie(FamilyTree.kidOf(tree, _room), kin.id)?.of(_lang) ?? '';
+        if (VoiceDevice.supported) unawaited(ref.read(voiceProvider.notifier).speak({tie, name}.where((s) => s.isNotEmpty).join(' '), _lang));
+      });
 
   void _again(KidDeed deed) => _say(_line(kidSame), free: true, undo: () {
         ref.read(dailyEntryProvider.notifier).updateRoleTask(deed.key!, false);
@@ -540,9 +581,9 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
   void _chat() {
     stage.coach.act(CoachMood.wave, stage.t, still: true);
     _say(_line(kidChat), answers: [
-      _word(kidHide, _hide),
+      if (!_ownDay) _word(kidHide, _hide),
       for (final d in const [KidDeed.helping, KidDeed.food])
-        if (!d.done(_day, _times, _now)) _word(kidWords[d]!.end, () => _finish(d)),
+        if (!d.done(_day, _times, _now)) (word: _line(kidWords[d]!.end), main: false, sign: d == KidDeed.food ? '🍽' : '🤝', tap: () => _finish(d)),
     ]);
   }
 
@@ -554,6 +595,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
         (
           word: '${m.emoji} ${l10n.get(m.labelKey)}',
           main: false,
+          sign: m.emoji,
           tap: () {
             final now = _now, heart = ref.read(heartProvider.notifier), slot = currentMoodSlot(now).id;
             // asked again, the same answer stays
@@ -697,6 +739,14 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
     setState(() => _photos[name] = image);
   }
 
+  /// Some answers are best shown by someone doing them.
+  Widget? _face(String sign, bool plaits) => switch (sign) {
+        'boy' => FaceRound(kidLook(false), her: false, size: 74),
+        'girl' => FaceRound(kidLook(true, plaits: plaits), her: true, size: 74),
+        'brush' => FaceRound(kidLook(_girl, plaits: plaits), her: _girl, size: 74, mood: CoachMood.brush, seed: 0.5),
+        _ => null,
+      };
+
   String _name(KidTouch what) {
     final say = kidPlaceNames[what.place.name];
     return say == null ? '' : _line(say, prayer: what.place == KidPlace.lantern ? fardPrayers[what.at] : null);
@@ -709,6 +759,8 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       if (before != null && before.hour != now.hour) _notNow.clear();
       if (_free && _doing == null && stage.hiding < 0 && before != null && before.minute != now.minute && _undo == null) _suggest();
     });
+    final age = ref.watch(kidAgeProvider), own = runsOwnDay(age), little = age == KidAge.little, hasTree = ref.watch(kidHasTreeProvider);
+    ref.watch(kidNameProvider);
     final room = ref.watch(kidRoomProvider), day = ref.watch(dailyEntryProvider), now = ref.watch(timeProvider), times = ref.watch(scheduleProvider), lang = ref.watch(localeProvider).languageCode;
     // each stays where it was hung when a new one comes
     final hangs = [for (final d in ref.watch(kidDoodlesProvider).reversed) if (d.hung) d];
@@ -724,6 +776,9 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       today: room.days.indexOf(_doing == KidDeed.bag ? packs : now.weekday),
       ar: lang == 'ar',
       girl: room.girl ?? false,
+      plaits: room.plaits,
+      age: age,
+      tree: hasTree,
       look: ref.watch(coachLookProvider),
       lit: [for (final k in fardPrayers) day.prayerStatus[k]?.fard == true],
       due: fard == null ? -1 : fardPrayers.indexOf(fard),
@@ -745,7 +800,8 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       onPopInvokedWithResult: (popped, _) => popped ? null : _rest(),
       child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
-        stage.fit(size, 114 + MediaQuery.viewPaddingOf(context).bottom);
+        final idle = own && _answers.isEmpty && _undo == null && _doing == null && stage.hiding < 0 && !stage.asking;
+        stage.fit(size, (little ? 76 : (own ? (size.height < 700 ? 264 : 190) : 114)) + MediaQuery.viewPaddingOf(context).bottom);
         return Stack(children: [
           Positioned.fill(
             child: GestureDetector(
@@ -762,16 +818,44 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
           PositionedDirectional(
             top: MediaQuery.viewPaddingOf(context).top + 8,
             end: 10,
-            child: _Cards(onTap: () {
-              PaperSounds.play(PaperSound.page);
-              ref.read(dayListProvider.notifier).state = true;
-            }),
+            // nothing to read in there for a small one: that page is their
+            // parents' now, behind the grown-ups' door
+            child: little
+                ? BigRound(size: 50, sign: BigSign.key, color: BigRoundPainter.sand, label: _line(grownDoor), onTap: () => KeeperScreen.open(context, ref))
+                : _Cards(onTap: () {
+                    PaperSounds.play(PaperSound.page);
+                    ref.read(dayListProvider.notifier).state = true;
+                  }),
           ),
+          if (widget.onRoof case final up?) PositionedDirectional(top: MediaQuery.viewPaddingOf(context).top + 8, start: 12, child: RoomDoor(label: _line(roofBack), onTap: up)),
           PositionedDirectional(
             start: 0,
             end: 0,
             bottom: 0,
-            child: _Note(says: _says, answers: _answers, undo: _undo, undoLabel: _line(kidUndo), hearLabel: _line(kidHear), onHear: _hear, still: stage.still),
+            child: little
+                ? LittleNote(
+                    says: _says,
+                    hears: VoiceDevice.supported,
+                    speaking: ref.watch(voiceProvider.select((v) => v.speaking)),
+                    hearLabel: _line(kidHear),
+                    undoLabel: _line(kidUndo),
+                    undo: _undo,
+                    onHear: _hear,
+                    // what has no picture is for whoever reads
+                    answers: [for (final a in _answers) if (a.sign != null) (word: a.word, main: a.main, sign: a.sign, face: _face(a.sign!, room.plaits), tap: a.tap)],
+                  )
+                : idle
+                    ? Padding(
+                        padding: EdgeInsets.fromLTRB(14, 0, 14, 12 + MediaQuery.viewPaddingOf(context).bottom),
+                        child: Center(
+                          heightFactor: 1,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 460),
+                            child: OwnDaySlip(onLamp: (i) => stage.start('lamp$i'), onTimetable: _plan),
+                          ),
+                        ),
+                      )
+                    : _Note(says: _says, answers: _answers, undo: _undo, undoLabel: _line(kidUndo), hearLabel: _line(kidHear), onHear: _hear, still: stage.still, wide: age == KidAge.small),
           ),
         ]);
       }),
@@ -813,12 +897,12 @@ class _Note extends StatelessWidget {
   final List<_Answer> answers;
   final VoidCallback? undo;
   final VoidCallback onHear;
-  final bool still;
-  const _Note({required this.says, required this.answers, required this.undo, required this.undoLabel, required this.hearLabel, required this.onHear, required this.still});
+  final bool still, wide; // wide: the main answer is one large button
+  const _Note({this.wide = false, required this.says, required this.answers, required this.undo, required this.undoLabel, required this.hearLabel, required this.onHear, required this.still});
 
   @override
   Widget build(BuildContext context) {
-    final words = context.text.titleLarge?.copyWith(color: const Color(0xFF2C7360), height: 1.45, fontWeight: FontWeight.w700);
+    final words = (wide ? context.text.headlineSmall : context.text.titleLarge)?.copyWith(color: const Color(0xFF2C7360), height: 1.45, fontWeight: FontWeight.w700);
     return CustomPaint(
       painter: const _Torn(),
       child: Padding(
@@ -862,11 +946,14 @@ class _Note extends StatelessWidget {
               else
                 const SizedBox(width: 26),
             ]),
-            if (answers.isNotEmpty)
+            if (wide)
+              for (final a in answers)
+                if (a.main) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: WideWord(a.word, key: ValueKey(a.word), onTap: a.tap)),
+            if (answers.any((a) => !wide || !a.main))
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-                  for (final a in answers) InkWord(a.word, key: ValueKey(a.word), on: a.main, patch: a.main ? const Color(0xFF6BAA8A) : null, onTap: a.tap),
+                  for (final a in answers) if (!wide || !a.main) InkWord(a.word, key: ValueKey(a.word), on: a.main, patch: a.main ? const Color(0xFF6BAA8A) : null, onTap: a.tap),
                 ]),
               ),
           ]),

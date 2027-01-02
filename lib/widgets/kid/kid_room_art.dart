@@ -480,10 +480,11 @@ void prayerRug(Canvas plain, double y, double u, Color col, int hand, {double lo
 
 // ----------------------------------------------------------------- people
 
-/// The child in their room: a boy with his hair, a girl with a light scarf.
-CoachLook kidLook(bool girl) => girl
-    ? const CoachLook(person: 3, clothes: 6, headColor: 6, age: CoachAge.kid, beard: CoachBeard.none, skin: 2)
-    : const CoachLook(person: 3, head: 5, clothes: 5, age: CoachAge.kid, beard: CoachBeard.none);
+/// The child in their room: a boy with his hair, a girl with a light scarf, or
+/// with her plaits when her family picked them. A teenager has grown.
+CoachLook kidLook(bool girl, {bool plaits = false, bool teen = false}) => girl
+    ? CoachLook(person: 3, head: plaits ? CoachLook.plaits : -1, clothes: 6, headColor: 6, age: teen ? CoachAge.young : CoachAge.kid, height: teen ? -1 : 0, beard: CoachBeard.none, skin: 2)
+    : CoachLook(person: 3, head: 5, clothes: 5, age: teen ? CoachAge.young : CoachAge.kid, height: teen ? -1 : 0, beard: CoachBeard.none);
 const _colours = IlloColors(ink: _ink, accent: _gold, paper: Color(0xFFFFFBF2), soft: Color(0x33E2AC48), kid: true);
 
 /// Someone doing [mood], [t] into it, with their feet at [at].
@@ -875,6 +876,22 @@ void hung(Canvas plain, int i, List<InkStroke> strokes, ui.Image? photo, int han
 }
 
 /// A finger's ring where the child touched.
+/// The family's picture in its frame, on the wall by the corner: a tree with
+/// everyone's face on it.
+final kidTreeAt = roomAt(1.35, 0, 6.3);
+void familyFrame(Canvas plain, int hand) {
+  final c = crayon(plain, hand);
+  Offset at(double u, double v) => roomAt(0.45 + u * 1.8, 0.02, 5.35 + v * 2.05);
+  c
+    ..drawPath(_poly([at(0, 0), at(1, 0), at(1, 1), at(0, 1)]), fillP(_wood))
+    ..drawPath(_poly([at(0.1, 0.08), at(0.9, 0.08), at(0.9, 0.92), at(0.1, 0.92)]), fillP(const Color(0xFFFFF6E0)))
+    ..drawLine(at(0.5, 0.12), at(0.5, 0.5), strokeP(const Color(0xFF9A6B46), 2.2))
+    ..drawOval(Rect.fromCenter(center: at(0.5, 0.62), width: 21, height: 20), fillP(const Color(0xFFA9CDB0)));
+  for (final (u, v, col) in const [(0.32, 0.66, _red), (0.66, 0.7, _blue), (0.5, 0.5, _gold), (0.5, 0.82, _plum), (0.3, 0.3, _clay), (0.7, 0.3, _green)]) {
+    c.drawCircle(at(u, v), 2.5, fillP(col));
+  }
+}
+
 void touchRing(Canvas plain, Offset at, double u) => plain
   ..drawCircle(at, 7 + 16 * u, strokeP(Colors.white.withValues(alpha: 1 - u), 3))
   ..drawCircle(at, 7, Paint()..color = Colors.white.withValues(alpha: 0.6 * (1 - u)));
