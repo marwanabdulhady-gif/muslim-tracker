@@ -193,11 +193,14 @@ class CloudBackup {
   Future<bool> _sync() async {
     final first = !ready;
     await _adoptOldIds();
-    final count = await _syncDays(full: first, combine: restorePending);
     // Once the phone has everything, only the dates are needed to see what to
     // send: reading every document again on each start would waste the data plan.
-    final cloudDocs = first || restorePending
-        ? await remote.docs()
+    // Read beside the days: somebody may be waiting for both on a new phone.
+    final every = first || restorePending ? remote.docs() : null;
+    every?.ignore(); // its failure is heard where it is waited for
+    final count = await _syncDays(full: first, combine: restorePending);
+    final cloudDocs = every != null
+        ? await every
         : {for (final e in (await remote.docDates()).entries) e.key: (content: const <String, dynamic>{}, updatedAt: e.value)};
     await _syncDocs(cloudDocs, download: first, combine: restorePending);
     await _syncStats();
@@ -230,7 +233,9 @@ class CloudBackup {
   }
 
   Future<int> _syncDays({required bool full, required bool combine}) async {
-    final ids = await remote.dayIds();
+    // every day is read below anyway: no need to ask for their names first
+    final all = full ? await remote.days() : null;
+    final ids = all?.keys.toSet() ?? await remote.dayIds();
     final mine = _myDays;
     final changed = UnsyncedDays.all;
     final upload = <String, DailyEntry>{
@@ -239,24 +244,27 @@ class CloudBackup {
     };
 
     if (full || ids.any((id) => !mine.containsKey(id))) {
-      final cloud = await remote.days();
+      final cloud = all ?? await remote.days();
+      final write = <String, DailyEntry>{};
       for (final e in cloud.entries) {
         final theirs = DailyEntry.fromJson(e.value)..id = e.key;
         final ours = mine[e.key];
         if (ours == null) {
           // Opened while we were downloading? Then leave it alone.
-          if (!_days.containsKey(e.key)) await _days.put(e.key, theirs);
+          if (!_days.containsKey(e.key)) write[e.key] = theirs;
         } else if (full && (combine || !changed.contains(e.key))) {
           var both = mergeDays(ours, theirs);
           final json = jsonEncode(both.toJson());
           if (json == jsonEncode(ours.toJson())) {
             both = ours;
           } else {
-            await _days.put(e.key, both);
+            write[e.key] = both;
           }
           if (json != jsonEncode(theirs.toJson())) upload[e.key] = both;
         }
       }
+      // all at once: one by one, a year of days takes most of a second
+      await _days.putAll(write);
     }
 
     if (upload.isNotEmpty) {

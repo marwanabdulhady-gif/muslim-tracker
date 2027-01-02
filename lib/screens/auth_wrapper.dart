@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 import 'home_shell.dart';
 import '../widgets/backup_gate.dart';
-import '../widgets/companion/coach_moment.dart';
-import '../widgets/illustrations/coach_scenes.dart';
 import '../providers/app_providers.dart';
 import '../providers/door_provider.dart';
 import '../services/door_links.dart';
@@ -39,16 +36,14 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authServiceProvider);
     return StreamBuilder<AuthState>(
-      stream: ref.watch(authServiceProvider).authStateChanges,
+      stream: auth.authStateChanges,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return Scaffold(
-            body: Center(child: const CoachPicture(CoachScene.desk).animate().fadeIn(delay: 300.ms)),
-          );
-        }
-
-        final session = snapshot.data?.session;
+        // Before the first word, and when the sign-in couldn't be renewed for
+        // want of a connection, whoever is signed in on this phone still is.
+        // Signed out is a word of its own.
+        final session = snapshot.hasData ? snapshot.data!.session : auth.currentSession;
         if (session != null) {
           return BackupGate(key: ValueKey(session.user.id), uid: session.user.id, child: const HomeShell());
         } else {

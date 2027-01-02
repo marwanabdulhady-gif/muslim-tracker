@@ -56,6 +56,7 @@ import '../logic/kid_age.dart';
 import '../widgets/room/notebook.dart' show InkWord;
 import '../widgets/room/room_door.dart' show RoomDoor;
 import 'kid_keeper_screen.dart';
+import '../services/start_times.dart';
 import 'wardrobe_screen.dart';
 
 /// The journal's back page: a short index of six parts, each opening a page
@@ -472,7 +473,11 @@ class SettingsScreen extends ConsumerWidget {
       if (testBuild.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 18),
-          child: Center(child: Text(l10n.fmt('testBuild', {'n': testBuild}), style: context.text.labelSmall?.copyWith(color: p.muted))),
+          child: Column(children: [
+            Text(l10n.fmt('testBuild', {'n': testBuild}), style: context.text.labelSmall?.copyWith(color: p.muted)),
+            // how long the last opening took, step by step (StartTimes)
+            Text(StartTimes.line, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
+          ]),
         ),
     ];
 

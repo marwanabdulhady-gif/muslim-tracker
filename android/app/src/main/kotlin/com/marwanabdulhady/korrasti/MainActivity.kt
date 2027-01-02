@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -30,12 +32,15 @@ class MainActivity : FlutterActivity() {
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
         adhan = AdhanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         lock = PhoneLock(this, flutterEngine.dartExecutor.binaryMessenger)
-        // The drawings rest sooner while the phone is saving its battery.
+        // The drawings rest sooner while the phone is saving its battery. And how long the app
+        // has been running, for the times of its opening (StartTimes, shown in test builds).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/power").setMethodCallHandler { call, result ->
-            if (call.method == "saving") {
-                result.success((getSystemService(POWER_SERVICE) as PowerManager).isPowerSaveMode)
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "saving" -> result.success((getSystemService(POWER_SERVICE) as PowerManager).isPowerSaveMode)
+                "upFor" -> result.success(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() else null
+                )
+                else -> result.notImplemented()
             }
         }
         // Keeps the screen on while a model for the offline coach downloads.

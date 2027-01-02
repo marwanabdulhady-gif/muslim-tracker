@@ -42,11 +42,13 @@ import '../providers/mosque_provider.dart';
 import '../widgets/family/door_parts.dart' show DoorWords, KnockLines;
 import 'hara_screen.dart';
 import 'mosque_screen.dart';
+import 'opening_screen.dart' show OpeningCover;
 import '../widgets/room/whole_house.dart';
 import '../widgets/room/ink_name.dart';
 import '../widgets/room/majlis.dart';
 import '../providers/next_step_provider.dart';
 import '../services/paper_sounds.dart';
+import '../services/start_times.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/family/gamiya_page.dart';
@@ -127,7 +129,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   static const _whole = Offset(192, 166), _close = 1.85, _around = 1.8, _coach = 112.0;
   static final _spot = roomAt(3.9, 6.0); // where the coach is when nothing's going on
 
-  late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+  late final _cover = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
   late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 850)); // of the head: 0 the window, 1 the room
   late final _cam = AnimationController(vsync: this, duration: const Duration(milliseconds: 950), value: 1);
   late final _walk = AnimationController(vsync: this, value: 1)..addStatusListener((_) => _redraw());
@@ -231,6 +233,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       },
     );
     if (ref.read(bookOpenProvider)) _cover.value = 1;
+    _cover.addStatusListener((s) => s == AnimationStatus.completed ? StartTimes.mark('open') : null);
     _cover.addListener(() {
       if (_cover.value > 0.45 && !ref.read(bookOpenProvider)) {
         ref.read(bookOpenProvider.notifier).state = true;
@@ -947,7 +950,9 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     ref.listen(dailyEntryProvider, _recorded);
     ref.listen(roomPageProvider, (_, page) => _asked(page));
     if (_cover.value == 0 && _opening == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
-      _opening = Timer(const Duration(milliseconds: 450), () {
+      StartTimes.mark('room');
+      // as long as it takes to see whose it is, counted from when it was first shown
+      _opening = Timer(OpeningCover.left, () {
         _opening = null;
         // a page may have come over it meanwhile: it opens once that's closed
         if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) _open();
@@ -1395,6 +1400,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   /// The room itself, as it stands; and what moves in it.
+  /// The clock's hands lie over it, so it is drawn again only when something in
+  /// it changes, and not with every minute.
   /// What's outside the window is a picture of its own behind the glass, as far
   /// away as it is: it goes less of the way than the room does.
   Widget _roomStill(DailyEntry data, Ambience around, {bool laptop = false}) => Positioned.fill(
@@ -1409,14 +1416,17 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
           ),
         ),
       ),
-      Positioned.fill(child: RoomStill(
+      Positioned.fill(child: CustomPaint(
+      foregroundPainter: RoomHands(currentTime(ref).hour, currentTime(ref).minute, night: around.light.stars),
+      child: RoomStill(
       scale: (1.7 * MediaQuery.devicePixelRatioOf(context)).clamp(2.0, 5.0),
       painter: RoomPainter(
         clear: true,
         around: around,
         garden: ref.watch(gardenGlimpseProvider),
-        hour: currentTime(ref).hour,
-        minute: currentTime(ref).minute,
+        hour: 0,
+        minute: 0,
+        hands: false,
         water: data.waterIntake,
         work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
         reading: data.quranRead ? 1 : 0,
@@ -1424,7 +1434,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         laptopOut: laptop,
         tile: ref.watch(userRoleProvider) != UserRole.child && _sections().any((s) => s.id == 'money'),
       ),
-    )),
+    ))),
     ]),
   );
 

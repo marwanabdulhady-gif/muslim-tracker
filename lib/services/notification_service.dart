@@ -58,10 +58,14 @@ class NotificationService {
 
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
-  static Future<void> init() async {
-    if (!supported || _ready) return;
+  /// Hears taps, and what the app was opened by. Part of the app's opening, so
+  /// it does no more than that: see [_settle].
+  static Future<void> init() => _ready ? Future.value() : _starting ??= _init().whenComplete(() => _starting = null);
+  static Future<void>? _starting;
+
+  static Future<void> _init() async {
+    if (!supported) return;
     try {
-      tzdata.initializeTimeZones();
       await _plugin.initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -75,12 +79,26 @@ class NotificationService {
       );
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) opened.value = _about(launch!.notificationResponse);
-      await _createChannels();
       _ready = true;
     } catch (e) {
       debugPrint('Notifications init failed: $e');
     }
   }
+
+  /// What has to be there before anything is planned or asked for: [init], the
+  /// time zones and the channels. Nobody waits for it when the app opens.
+  static Future<void> _settle() async {
+    await init();
+    if (!_ready || _settled) return;
+    try {
+      tzdata.initializeTimeZones();
+      await _createChannels();
+      _settled = true;
+    } catch (e) {
+      debugPrint('Notification channels failed: $e');
+    }
+  }
+  static bool _settled = false;
 
   static String? _about(NotificationResponse? r) => r?.actionId == less ? less : r?.payload;
   /// The adhan with sound is not here: see Adhan (services/adhan.dart).
@@ -113,7 +131,7 @@ class NotificationService {
   /// Asks the OS for permission; returns true when granted (or not needed).
   static Future<bool> requestPermission() async {
     if (!supported) return true;
-    await init();
+    await _settle();
     if (!_ready) return true; // no plugin to ask (tests, unsupported device)
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (android != null) return await android.requestNotificationsPermission() ?? false;
@@ -125,7 +143,7 @@ class NotificationService {
   /// Removes every planned reminder.
   static Future<void> cancelAll() async {
     if (!supported) return;
-    await init();
+    await _settle();
     if (_ready) await _plan.empty();
   }
 
@@ -155,7 +173,7 @@ class NotificationService {
     Set<String> adhanFor = const {}, // these are called out loud: no second note
   }) async {
     if (!supported) return;
-    await init();
+    await _settle();
     if (!_ready) return;
     // The coach over other apps asks about these itself.
     final prayers = prefs.prayers && !floatingAsks && !resting, her = role == UserRole.adultFemale;
@@ -441,7 +459,7 @@ class NotificationService {
     final box = Hive.box('settings');
     await box.putAll({'aiNudgeAt': at.toIso8601String(), 'aiNudgeTitle': title, 'aiNudgeBody': body});
     if (!supported) return;
-    await init();
+    await _settle();
     if (!_ready) return;
     await _scheduleAiNudge(_plugin.zonedSchedule);
     _plan.add(1999);
@@ -469,7 +487,7 @@ class NotificationService {
     ]..sort((a, b) => a.at.compareTo(b.at));
     await Hive.box('settings').put(_onceKey, [for (final r in all.take(20)) '${r.at.toIso8601String()}|${r.text}']);
     if (!supported) return;
-    await init();
+    await _settle();
     if (!_ready) return;
     await _scheduleOnce(_plugin.zonedSchedule);
     for (var i = 1; i <= onceReminders().length; i++) {
@@ -501,7 +519,7 @@ class NotificationService {
   /// Shows one nudge right away ("try it").
   static Future<void> showNow(Nudge kind, NudgeText text, String lang, {bool her = false}) async {
     if (!supported) return;
-    await init();
+    await _settle();
     if (!_ready) return;
     try {
       await _plugin.show(

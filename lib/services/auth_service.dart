@@ -15,6 +15,7 @@ class AuthService {
 
   Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
   User? get currentUser => _client.auth.currentUser;
+  Session? get currentSession => _client.auth.currentSession;
 
   Future<AuthResponse> signUp({
     required String email,

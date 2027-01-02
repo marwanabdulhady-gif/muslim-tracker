@@ -104,9 +104,12 @@ class RoomPainter extends CustomPainter {
   /// One of the tiles is loose: «تحت البلاطة» is there.
   final bool tile;
 
+  /// Without them the clock's face is left for [RoomHands], so a minute going
+  /// by doesn't draw the whole room again.
+  final bool hands;
   /// The window's glass is left clear, for [RoomWindowView] to be seen through.
   final bool clear;
-  const RoomPainter({this.clear = false, required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false});
+  const RoomPainter({this.clear = false, required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false, this.hands = true});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -557,8 +560,7 @@ class RoomPainter extends CustomPainter {
 
   void _clock(Canvas c) {
     // a round clock leans with its wall
-    final at = roomAt(8.85, 0, 5.2);
-    Offset on(double a, double r) => at + Offset(math.sin(a) * r * 0.9, -math.cos(a) * r + math.sin(a) * r * 0.46);
+    Offset on(double a, double r) => RoomHands._on(a, r);
     Path ring(double r) => _poly([for (var i = 0; i < 28; i++) on(i * math.pi / 14, r)]);
     c
       ..drawPath(ring(17), fillP(_reef ? _teal : _dark))
@@ -566,9 +568,8 @@ class RoomPainter extends CustomPainter {
     for (var i = 0; i < 12; i += 3) {
       c.drawLine(on(i * math.pi / 6, 10.5), on(i * math.pi / 6, 12), strokeP(_dark, 1.4));
     }
-    c
-      ..drawLine(at, on((hour % 12 + minute / 60) * math.pi / 6, 6.5), strokeP(const Color(0xFF3B2A22), 2.2))
-      ..drawLine(at, on(minute * math.pi / 30, 10), strokeP(_red, 1.6));
+    // left out, they still count as two shapes, so the rest is drawn by the same hand
+    RoomHands._draw(c, hour, minute, hands ? (v) => v : (_) => const Color(0x00000000));
   }
 
   // -------------------------------------------------------- days and seasons
@@ -1019,7 +1020,36 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile || old.clear != clear;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile || old.clear != clear || old.hands != hands;
+}
+
+/// The hands of the room's clock, over a [RoomPainter] drawn without them.
+/// Nothing in the room, on any day, hangs in front of them.
+class RoomHands extends CustomPainter {
+  final int hour, minute;
+  final double night; // the room's dusk falls on them too
+  const RoomHands(this.hour, this.minute, {this.night = 0});
+
+  static final _at = roomAt(8.85, 0, 5.2);
+  static Offset _on(double a, double r) => _at + Offset(math.sin(a) * r * 0.9, -math.cos(a) * r + math.sin(a) * r * 0.46);
+
+  static void _draw(Canvas c, int hour, int minute, Color Function(Color) seen) => c
+    ..drawLine(_at, _on((hour % 12 + minute / 60) * math.pi / 6, 6.5), strokeP(seen(const Color(0xFF3B2A22)), 2.2))
+    ..drawLine(_at, _on(minute * math.pi / 30, 10), strokeP(seen(_red), 1.6));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / roomSize.width);
+    final dusk = night < 0.02 ? Colors.white : _mix(Colors.white, const Color(0xFFB4B2D6), night);
+    _draw(CrayonCanvas(canvas, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0), hour, minute,
+        (v) => Color.from(alpha: v.a, red: v.r * dusk.r, green: v.g * dusk.g, blue: v.b * dusk.b));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(RoomHands old) => old.hour != hour || old.minute != minute || old.night != night;
 }
 
 /// What's outside the room's window, by itself and a little larger than the

@@ -3,8 +3,10 @@ package com.marwanabdulhady.korrasti
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 /**
@@ -27,7 +29,7 @@ class PaperSounds(context: Context, messenger: BinaryMessenger) {
         .build()
 
     // A few takes of each sound, so repeats don't sound mechanical.
-    private val takes = mapOf(
+    private val files = mapOf(
         "check" to listOf(R.raw.paper_check_1, R.raw.paper_check_2, R.raw.paper_check_3),
         "write" to listOf(R.raw.paper_write_1, R.raw.paper_write_2, R.raw.paper_write_3),
         "rustle" to listOf(R.raw.paper_rustle_1, R.raw.paper_rustle_2, R.raw.paper_rustle_3),
@@ -42,12 +44,23 @@ class PaperSounds(context: Context, messenger: BinaryMessenger) {
         "steps" to listOf(R.raw.coach_steps),
         "scribble" to listOf(R.raw.coach_scribble),
         "cloth" to listOf(R.raw.coach_cloth_1, R.raw.coach_cloth_2),
-    ).mapValues { (_, files) -> files.map { pool.load(context, it, 1) } }
+    )
+
+    // Read beside the opening of the app, which doesn't wait for them; until a sound is there, it
+    // is silent. The turning page comes first: the cover makes it before anything else.
+    private val takes = ConcurrentHashMap<String, List<Int>>()
 
     init {
+        Thread({
+            try {
+                for (name in listOf("page") + (files.keys - "page")) takes[name] = files.getValue(name).map { pool.load(context, it, 1) }
+            } catch (e: Exception) {
+                Log.w("PaperSounds", "not read: ${e.message}") // the app was closed meanwhile
+            }
+        }, "sounds").start()
         channel.setMethodCallHandler { call, result ->
             if (call.method == "play") {
-                takes[call.arguments as? String]?.let {
+                (call.arguments as? String)?.let { takes[it] }?.let {
                     pool.play(it.random(), 1f, 1f, 1, 0, 0.92f + Random.nextFloat() * 0.16f)
                 }
                 result.success(null)
