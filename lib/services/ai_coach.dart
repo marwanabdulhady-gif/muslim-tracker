@@ -282,6 +282,16 @@ class AiDocNotifier extends SyncedDocNotifier<AiDoc> {
     save(AiDoc(reviews: state.reviews, chat: chat.length > 60 ? chat.sublist(chat.length - 60) : chat, nudges: state.nudges));
   }
 
+  /// Remembers that button [i] of message [m] was used, so it isn't used twice.
+  void markDone(Map<String, dynamic> m, Iterable<int> i) => save(AiDoc(
+        reviews: state.reviews,
+        chat: [
+          for (final x in state.chat)
+            identical(x, m) ? {...x, 'done': {...(x['done'] as List? ?? const []), ...i}.toList()} : x,
+        ],
+        nudges: state.nudges,
+      ));
+
   void clearChat() => save(AiDoc(reviews: state.reviews, nudges: state.nudges));
 }
 

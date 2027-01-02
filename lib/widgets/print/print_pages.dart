@@ -875,7 +875,7 @@ class MonthPrintPage extends StatelessWidget {
       lead: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
         _sticky(context, d.blank ? ' ' : '${sum.goodDays}', d.t('goodDays'), 0),
         _sticky(context, d.blank ? ' ' : '${sum.fardDone}/${sum.fardPossible}', d.t('fardThisWeek'), 1),
-        _sticky(context, d.blank ? ' ' : '🔥 ${sum.fullPrayerStreak}', d.t('prayerStreakMonth'), 2),
+        _sticky(context, d.blank ? ' ' : '${sum.fullPrayerDays}', d.t('fullPrayerDays'), 2),
         if (d.kid)
           _sticky(context, d.blank ? ' ' : '⭐ ${sum.stars}', d.t('stars'), 3)
         else

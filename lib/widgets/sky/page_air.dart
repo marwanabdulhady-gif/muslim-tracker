@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../logic/ambience.dart';
+import '../../providers/library_room_provider.dart' show hallOpenProvider;
 import '../../theme/app_palette.dart';
 import '../illustrations/flipbook.dart';
 import 'window_light.dart';
@@ -18,7 +19,8 @@ class PageAir extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final around = ref.watch(ambienceProvider);
     return Stack(fit: StackFit.expand, children: [
-      const WindowLight(),
+      // no window's light falls on the house seen from outside
+      if (ref.watch(hallOpenProvider) != 'house') const WindowLight(),
       if (!(MediaQuery.maybeDisableAnimationsOf(context) ?? false))
         _Drifting(drift: around.drift, plenty: around.plenty, pace: around.pace, dark: context.isDark),
     ]);
@@ -74,17 +76,15 @@ class _DriftingState extends State<_Drifting> with FlipbookState {
   @override
   Widget build(BuildContext context) => IgnorePointer(
         child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: page,
-            builder: (context, _) => CustomPaint(
-              painter: DriftPainter(
-                widget.drift,
-                page.value / 30 * widget.pace,
-                count: (14 * widget.plenty).round(),
-                dark: widget.dark,
-                finger: _finger,
-                push: (1 - (page.value - _touchedAt) / 40).clamp(0.0, 1.0),
-              ),
+          child: FlipPaint(
+            page: page,
+            painter: () => DriftPainter(
+              widget.drift,
+              page.value / 30 * widget.pace,
+              count: (14 * widget.plenty).round(),
+              dark: widget.dark,
+              finger: _finger,
+              push: (1 - (page.value - _touchedAt) / 40).clamp(0.0, 1.0),
             ),
           ),
         ),

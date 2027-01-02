@@ -18,12 +18,27 @@ class RoomBeyond extends CustomPainter {
     plain.translate(roomSize.width, roomSize.height);
     final c = CrayonCanvas(plain, paper: const Color(0xFFFFFBF2), ink: const Color(0xFF3B2A22), hand: 0);
     Path poly(List<Offset> p) => Path()..addPolygon(p, true);
+    if (look == RoomLook.reef) {
+      // all but the room itself, which is drawn closer
+      plain.save();
+      plain.clipPath(Path.combine(PathOperation.difference, Path()..addRect(const Rect.fromLTRB(-360, -352, 720, 704)), poly([roomAt(0, 10), roomAt(0, 10, 8), roomAt(0, 0, 8), roomAt(10, 0, 8), roomAt(10, 0), roomAt(10, 10)])));
+    plain.saveLayer(null, Paint()); // its edge is softened once, so no seam shows
+      countryShell(plain, c);
+      if (night > 0.02) {
+        plain.drawRect(const Rect.fromLTRB(-360, -352, 720, 704), Paint()
+          ..blendMode = BlendMode.multiply
+          ..color = Color.lerp(Colors.white, const Color(0xFFB4B2D6), night)!);
+      }
+      plain.restore();
+      plain.restore();
+      return;
+    }
     final colors = roomColors(look), sage = colors.left, sand = colors.right, boards = colors.boards;
     final parts = [
       (poly([roomAt(0, 0, 8), roomAt(0, 16, 8), roomAt(0, 16, 26), roomAt(0, 0, 26)]), sage),
-      (poly([roomAt(0, 10, 0), roomAt(0, 16, 0), roomAt(0, 16, 26), roomAt(0, 10, 26)]), sage),
+      (poly([roomAt(0, 10, 0), roomAt(0, 16, 0), roomAt(0, 16, 8), roomAt(0, 10, 8)]), sage),
       (poly([roomAt(0, 0, 8), roomAt(16, 0, 8), roomAt(16, 0, 26), roomAt(0, 0, 26)]), sand),
-      (poly([roomAt(10, 0, 0), roomAt(16, 0, 0), roomAt(16, 0, 26), roomAt(10, 0, 26)]), sand),
+      (poly([roomAt(10, 0, 0), roomAt(16, 0, 0), roomAt(16, 0, 8), roomAt(10, 0, 8)]), sand),
       (poly([roomAt(0, 9.8), roomAt(9.8, 9.8), roomAt(9.8, 0), roomAt(24, 0), roomAt(24, 24), roomAt(0, 24)]), boards),
     ];
     for (final (p, col) in parts) {

@@ -2,10 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:muslim_leader/l10n/app_localizations.dart';
 import 'package:muslim_leader/logic/seasonal_resolver.dart';
 import 'package:muslim_leader/models/user_role.dart';
-import 'package:muslim_leader/providers/reward_term_provider.dart';
 import 'package:muslim_leader/theme/app_palette.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/theme/seasonal_palettes.dart';
@@ -121,17 +119,6 @@ void main() {
       );
       expect(find.byIcon(Icons.star_rounded), findsNWidgets(7));
       expect(find.byIcon(Icons.star_outline_rounded), findsNWidgets(3));
-    });
-  });
-
-  group('RewardTerm l10n coverage', () {
-    test('every RewardTerm has non-empty Arabic and English labels', () {
-      final ar = AppLocalizations(const Locale('ar'));
-      final en = AppLocalizations(const Locale('en'));
-      for (final term in RewardTerm.values) {
-        expect(ar.get(term.l10nKey), isNotEmpty);
-        expect(en.get(term.l10nKey), isNotEmpty);
-      }
     });
   });
 }

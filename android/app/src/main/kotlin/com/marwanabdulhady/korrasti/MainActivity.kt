@@ -1,9 +1,13 @@
 package com.marwanabdulhady.korrasti
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -19,11 +23,26 @@ class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
     private var sounds: PaperSounds? = null
     private var voice: Voice? = null
+    private var adhan: AdhanBridge? = null
+    private var lock: PhoneLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
+        adhan = AdhanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        lock = PhoneLock(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The drawings rest sooner while the phone is saving its battery. And how long the app
+        // has been running, for the times of its opening (StartTimes, shown in test builds).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/power").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "saving" -> result.success((getSystemService(POWER_SERVICE) as PowerManager).isPowerSaveMode)
+                "upFor" -> result.success(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() else null
+                )
+                else -> result.notImplemented()
+            }
+        }
         // Keeps the screen on while a model for the offline coach downloads.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/screen").setMethodCallHandler { call, result ->
             if (call.method == "keepOn") {
@@ -37,6 +56,9 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+        SharedText.attach(flutterEngine.dartExecutor.binaryMessenger)
+        FloatingCoach.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        Knocks.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasPermission" -> result.success(granted())
@@ -72,12 +94,40 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        FloatingCoachService.appInFront = true
+        FloatingCoach.start(this) // in case the phone had closed it
+    }
+
+    override fun onStop() {
+        FloatingCoachService.appInFront = false
+        super.onStop()
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        FloatingCoach.detach()
         sounds?.release()
         sounds = null
         voice?.release()
         voice = null
+        adhan?.release()
+        adhan = null
+        lock?.release()
+        lock = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        adhan?.onNewIntent(intent)
+    }
+
+    @Deprecated("The Flutter activity has no newer way")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == AdhanBridge.PICK_CODE) adhan?.onPicked(resultCode, data)
+        if (requestCode == PhoneLock.CODE) lock?.onResult(resultCode)
     }
 
     private fun granted(): Boolean =

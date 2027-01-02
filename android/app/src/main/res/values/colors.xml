@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0E7A62</color>
+    <!-- The notebook's paper (lib/theme/app_themes.dart): what is there before the app draws -->
+    <color name="paper">#FBF6EA</color>
 </resources>

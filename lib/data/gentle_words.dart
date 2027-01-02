@@ -61,3 +61,12 @@ const marriageWords = [
 const intentionWords = [
   Quote('إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى', 'Actions are only by intentions, and each person has what they intended.', 'رواه البخاري 1', 'al-Bukhari 1'),
 ];
+
+/// One with each tree planted for a finished small step.
+const stepWords = [
+  Quote('أَحَبُّ الأعمالِ إلى اللهِ أدْومُها وإن قَلَّ', 'The deeds most loved by God are the most constant, even if they are small.', 'صحيح الجامع 163', 'Sahih al-Jami 163'),
+  Quote('فَمَن يَعۡمَلۡ مِثۡقَالَ ذَرَّةٍ خَيۡرٗا يَرَهُۥ', "Whoever does an atom's weight of good will see it.", 'الزلزلة 7', 'Quran 99:7', quran: true),
+  Quote('ما مِن مُسلِمٍ يَغرِسُ غَرسًا، أو يَزرَعُ زَرعًا، فيَأكُلُ منه طَيرٌ أو إنسانٌ أو بَهيمةٌ إلَّا كان له به صَدَقةٌ', 'No Muslim plants a tree or sows a crop, and a bird, a person or an animal eats from it, but it is charity for them.', 'رواه البخاري 2320', 'al-Bukhari 2320'),
+  Quote('أَنِّي لَآ أُضِيعُ عَمَلَ عَٰمِلٖ مِّنكُم مِّن ذَكَرٍ أَوۡ أُنثَىٰ', 'I do not let the work of any of you be lost, man or woman.', 'آل عمران 195', 'Quran 3:195', quran: true),
+  Quote('إِنَّا لَا نُضِيعُ أَجۡرَ مَنۡ أَحۡسَنَ عَمَلًا', 'We do not let the reward of those who do good be lost.', 'الكهف 30', 'Quran 18:30', quran: true),
+];

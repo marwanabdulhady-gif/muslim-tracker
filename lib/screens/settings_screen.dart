@@ -8,12 +8,15 @@ import '../providers/companion_provider.dart' show speaksToHerProvider;
 import '../providers/theme_mode_provider.dart';
 import '../providers/text_scale_provider.dart';
 import '../providers/preferences_provider.dart';
-import '../providers/reward_term_provider.dart';
 import '../providers/seasonal_provider.dart';
 import '../logic/seasonal_resolver.dart';
 import '../widgets/habit_meta.dart';
 import '../services/notification_service.dart';
 import '../services/paper_sounds.dart';
+import '../services/voice/voice_device.dart';
+import '../widgets/settings/adhan_settings.dart';
+import '../widgets/ui/paper_button.dart';
+import 'assistants_screen.dart';
 import 'onboarding_screen.dart' show HabitGrid, CityPicker, PrayerTimesPreview;
 import '../widgets/ui/city_map.dart';
 import '../widgets/room/room_picture.dart';
@@ -28,6 +31,9 @@ import '../widgets/ui/cards.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/paper_motion.dart';
 import '../widgets/backup_gate.dart';
+import '../widgets/settings/vault_export_card.dart';
+import '../widgets/quran/flag_picker.dart';
+import '../widgets/settings/licences_card.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/delete_account_sheet.dart';
 import '../widgets/companion/companion_settings.dart';
@@ -39,13 +45,72 @@ import '../widgets/settings/rukhsah_card.dart';
 import '../widgets/settings/woop_card.dart';
 import '../widgets/settings/worship_tools.dart';
 import '../widgets/ai/ai_widgets.dart';
+import '../widgets/ai/coach_api_widgets.dart';
 import '../widgets/ai/local_model_widgets.dart';
 import '../widgets/journal/doodle_icons.dart';
 import '../widgets/journal/ink_text.dart';
+import '../widgets/voice/speech_widgets.dart';
+import '../data/docs/kid_room.dart';
+import '../data/home_words.dart';
+import '../logic/kid_age.dart';
+import '../widgets/room/notebook.dart' show InkWord;
+import '../widgets/room/room_door.dart' show RoomDoor;
+import 'kid_keeper_screen.dart';
+import '../services/start_times.dart';
+import 'wardrobe_screen.dart';
 
-/// The journal's back page: who's writing, language, paper color, account.
+/// The journal's back page: a short index of six parts, each opening a page
+/// of its own, so none of them crowds the others.
+/// Which phone test build this is (the build's number), empty otherwise.
+const testBuild = String.fromEnvironment('TEST_BUILD');
+
+/// The build's number and its opening times, at the foot of «حسابي».
+const testBuildKey = ValueKey('testBuild');
+
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+  /// The part this page shows; the index when null.
+  final String? group;
+  /// A grown-up came through their door in a child's home.
+  final bool grown;
+  const SettingsScreen({super.key, this.group, this.grown = false});
+
+  static const groups = ['me', 'prayer', 'habits', 'look', 'coach', 'account'];
+  static const _emoji = {'me': '✍️', 'prayer': '🕌', 'habits': '✅', 'look': '🎨', 'coach': '💬', 'account': '👤'};
+
+  /// Which part a card of the long page belongs to.
+  static String? _groupOf(Widget w, AppLocalizations l10n) {
+    if (w is SectionCard) {
+      if (w.title == simpleTitle.of(l10n.locale.languageCode)) return 'look';
+      for (final (key, g) in const [
+        ('profileType', 'me'),
+        ('language', 'me'),
+        ('coachDialect', 'me'),
+        ('textSizeTitle', 'me'),
+        ('myCity', 'prayer'),
+        ('reminders', 'prayer'),
+        ('rukhsahTitle', 'prayer'),
+        ('myHabits', 'habits'),
+        ('woopTitle', 'habits'),
+        ('appearance', 'look'),
+        ('roomLook', 'look'),
+        ('seasonTitle', 'look'),
+        ('paperSounds', 'look'),
+        ('aiLinkTitle', 'coach'),
+        ('account', 'account'),
+      ]) {
+        if (w.title == l10n.get(key)) return g;
+      }
+      return null;
+    }
+    return switch (w) {
+      WorshipToolsCard() || HalaqaFlagCard() => 'prayer',
+      FunRemindersCard() => 'habits',
+      CompanionSettingsCard() || AiSettingsCard() || ApiSettingsCard() || LocalModelsSettingsCard() || CoachVoiceCard() => 'coach',
+      BackupCard() || VaultExportCard() || LicencesCard() => 'account',
+      Padding(key: testBuildKey) => 'account',
+      _ => null,
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,6 +153,14 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+      if (role != UserRole.child)
+        Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: InkWord(wearMine.of(lang), onTap: () => WardrobeScreen.open(context)))),
+      // the child of this phone: their age, and how their room goes with it
+      if (role == UserRole.child || ref.watch(kidRoomProvider.select((r) => r.girl != null || r.born != null)))
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Center(child: InkWord(keeperLink.of(lang), onTap: () => KeeperScreen.open(context, ref))),
+        ),
       if (role != UserRole.child) ...[
         const SizedBox(height: 26),
         SectionCard(
@@ -124,7 +197,21 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       if (role != UserRole.child) ...[const SizedBox(height: 26), const WorshipToolsCard(index: 10)],
+      if (role != UserRole.child) ...[const SizedBox(height: 26), const HalaqaFlagCard(index: 11)],
       if (role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 12,
+          title: simpleTitle.of(lang),
+          emoji: '👵',
+          color: CategoryColors.family,
+          child: CheckRow(
+            label: simpleSub.of(lang),
+            color: CategoryColors.family,
+            checked: ref.watch(simpleLookProvider),
+            onTap: () => ref.read(simpleLookProvider.notifier).set(!ref.read(simpleLookProvider)),
+          ),
+        ),
         const SizedBox(height: 26),
         SectionCard(
           index: 13,
@@ -144,6 +231,7 @@ class SettingsScreen extends ConsumerWidget {
         color: CategoryColors.morning,
         child: Column(
           children: [
+            const AdhanSettings(),
             CheckRow(
               emoji: '⏰',
               label: l10n.get('prayerTimeNotice', her: role == UserRole.adultFemale),
@@ -172,7 +260,12 @@ class SettingsScreen extends ConsumerWidget {
       const SizedBox(height: 26),
       if (role != UserRole.child) ...[const CompanionSettingsCard(index: 8), const SizedBox(height: 26)],
       const AiSettingsCard(),
+      const ApiSettingsCard(),
       const LocalModelsSettingsCard(),
+      if (role != UserRole.child && VoiceDevice.supported) ...[
+        const CoachVoiceCard(index: 10),
+        const SizedBox(height: 26),
+      ],
       const FunRemindersCard(index: 7),
       const SizedBox(height: 26),
       if (PaperSounds.supported) ...[
@@ -273,15 +366,6 @@ class SettingsScreen extends ConsumerWidget {
           color: p.accent,
           child: const _SeasonalSettingsBody(),
         ),
-        const SizedBox(height: 26),
-        SectionCard(
-          index: 10,
-          title: l10n.get('rewardTermTitle'),
-          subtitle: l10n.get('rewardTermSub'),
-          emoji: '✨',
-          color: p.pen,
-          child: const _RewardTermSettingsBody(),
-        ),
         if (role == UserRole.adultFemale) ...[
           const SizedBox(height: 26),
           SectionCard(
@@ -312,10 +396,29 @@ class SettingsScreen extends ConsumerWidget {
         color: CategoryColors.knowledge,
         child: const WoopCard(),
       ),
+      if (user != null && role != UserRole.child) ...[
+        const SizedBox(height: 26),
+        SectionCard(
+          index: 14,
+          title: l10n.get('aiLinkTitle'),
+          subtitle: l10n.get('aiLinkCardSub', her: ref.watch(speaksToHerProvider)),
+          emoji: '🔗',
+          color: p.pen,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperButton(
+              label: l10n.get('aiLinkOpenPage', her: ref.watch(speaksToHerProvider)),
+              onTap: () => AssistantsScreen.open(context),
+            ),
+          ),
+        ),
+      ],
       if (user != null) ...[
         const SizedBox(height: 26),
         BackupCard(uid: user.id, index: 8),
       ],
+      const SizedBox(height: 26),
+      const VaultExportCard(index: 9),
       const SizedBox(height: 26),
       SectionCard(
         index: 3,
@@ -333,16 +436,17 @@ class SettingsScreen extends ConsumerWidget {
                 spacing: 12,
                 runSpacing: 10,
                 children: [
-                  TapScale(
-                    onTap: () => showChangePasswordSheet(context, ref),
-                    child: SketchBorder(
-                      color: p.pen,
-                      width: 2,
-                      seed: 45,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: InkText('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                  if (!ref.read(authServiceProvider).googleOnly)
+                    TapScale(
+                      onTap: () => showChangePasswordSheet(context, ref),
+                      child: SketchBorder(
+                        color: p.pen,
+                        width: 2,
+                        seed: 45,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: InkText('🔑 ${l10n.get('changePassword')}', style: context.text.titleMedium?.copyWith(color: p.pen)),
+                      ),
                     ),
-                  ),
                   TapScale(
                     onTap: () => ref.read(authServiceProvider).signOut(),
                     child: SketchBorder(
@@ -368,20 +472,96 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
-      const SizedBox(height: 30),
-      Center(
-        child: InkStamp(center: '☾', ring: l10n.get('appTitle'), color: p.accent, size: 96, angle: 0.12),
-      ),
+      const SizedBox(height: 26),
+      const LicencesCard(index: 12),
+      if (testBuild.isNotEmpty)
+        Padding(
+          key: testBuildKey,
+          padding: const EdgeInsets.only(top: 18),
+          child: Column(children: [
+            Text(l10n.fmt('testBuild', {'n': testBuild}), style: context.text.labelSmall?.copyWith(color: p.muted)),
+            // how long the last opening took, step by step (StartTimes)
+            Text(StartTimes.line, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: context.text.labelSmall?.copyWith(color: p.muted)),
+          ]),
+        ),
     ];
 
+    // in a child's hands: what is theirs, and the grown-ups' door
+    if (!grown && ref.watch(kidAgeProvider) != null) {
+      final mine = {l10n.get('textSizeTitle'), l10n.get('appearance'), l10n.get('paperSounds')};
+      return SingleChildScrollView(
+        child: PaperBackground(
+          spacing: 30,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            sections.first,
+            for (final s in sections) if (s is SectionCard && mine.contains(s.title)) ...[const SizedBox(height: 26), s],
+            const SizedBox(height: 30),
+            Center(child: RoomDoor(label: grownDoor.of(lang), onTap: () => KeeperScreen.open(context, ref))),
+            const SizedBox(height: 140),
+          ]),
+        ),
+      );
+    }
+
+    final group = this.group;
+    if (group != null) {
+      final mine = [
+        for (final w in sections)
+          if (w is! SizedBox && _groupOf(w, l10n) == group) w
+      ];
+      return Scaffold(
+        backgroundColor: p.paper,
+        body: SingleChildScrollView(
+          child: PaperBackground(
+            spacing: 30,
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page, 8, AppSpace.page, 6),
+                    child: Row(children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        icon: Doodle(Icons.arrow_back_rounded, color: p.ink),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(child: Text(l10n.get('setG_$group'), style: context.text.headlineSmall?.copyWith(color: p.ink))),
+                    ]),
+                  ),
+                  for (var i = 0; i < mine.length; i++) ...[if (i > 0) const SizedBox(height: 26), PaperIn(index: i, child: mine[i])],
+                  const SizedBox(height: 120),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // The index: six lines, as in the table of contents of a notebook.
     return SingleChildScrollView(
       child: PaperBackground(
         spacing: 30,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < sections.length; i++)
-              i == 0 || sections[i] is SizedBox ? sections[i] : PaperIn(index: i ~/ 2, child: sections[i]),
+            sections.first,
+            const SizedBox(height: 8),
+            for (final (i, g) in groups.indexed)
+              PaperIn(
+                index: i,
+                child: _IndexLine(
+                  number: i + 1,
+                  emoji: _emoji[g]!,
+                  title: l10n.get('setG_$g'),
+                  what: l10n.get('setG_${g}Sub'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(group: g, grown: grown))),
+                ),
+              ),
+            const SizedBox(height: 30),
+            Center(child: InkStamp(center: '☾', ring: l10n.get('appTitle'), color: p.accent, size: 96, angle: 0.12)),
             const SizedBox(height: 120),
           ],
         ),
@@ -562,50 +742,6 @@ class _SeasonalSettingsBody extends ConsumerWidget {
   }
 }
 
-class _RewardTermSettingsBody extends ConsumerWidget {
-  const _RewardTermSettingsBody();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final p = context.palette;
-    final current = ref.watch(rewardTermProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final term in RewardTerm.values)
-              // Big enough for older / non-technical thumbs (≥48dp height).
-              ChoiceChip(
-                label: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(l10n.get(term.l10nKey)),
-                ),
-                selected: current == term,
-                onSelected: (_) => ref.read(rewardTermProvider.notifier).set(term),
-                selectedColor: p.highlighter,
-                labelStyle: context.text.labelMedium?.copyWith(
-                  color: current == term ? p.pen : p.ink,
-                  fontWeight: current == term ? FontWeight.w800 : FontWeight.w500,
-                  fontSize: 15,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l10n.get('rewardTermNote'),
-          style: context.text.bodySmall?.copyWith(color: p.muted),
-        ),
-      ],
-    );
-  }
-}
-
 /// Grandmother test: four big tap targets for text size — no slider, no jargon.
 class _TextSizeSettingsBody extends ConsumerWidget {
   const _TextSizeSettingsBody();
@@ -660,3 +796,38 @@ class _TextSizeSettingsBody extends ConsumerWidget {
   }
 }
 
+/// One line of the settings' index: its number, what it holds, and a way in.
+class _IndexLine extends StatelessWidget {
+  final int number;
+  final String emoji, title, what;
+  final VoidCallback onTap;
+  const _IndexLine({required this.number, required this.emoji, required this.title, required this.what, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: title,
+      child: TapScale(
+        onTap: onTap,
+        scale: 0.98,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.page + 8, 10, AppSpace.page, 10),
+          child: Row(children: [
+            SizedBox(width: 26, child: Text('$number', style: context.text.titleMedium?.copyWith(color: p.muted))),
+            EmojiGlyph(emoji, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: context.text.titleLarge?.copyWith(color: p.ink, height: 1.2)),
+                Text(what, style: context.text.bodySmall?.copyWith(color: p.muted, height: 1.35)),
+              ]),
+            ),
+            Doodle(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 26, color: p.muted),
+          ]),
+        ),
+      ),
+    );
+  }
+}

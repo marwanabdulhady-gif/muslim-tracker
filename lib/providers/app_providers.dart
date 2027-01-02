@@ -11,7 +11,6 @@ import '../models/daily_entry.dart';
 import '../models/user_role.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_backup.dart';
-import 'gamification_provider.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<AuthService>((ref) {
@@ -69,8 +68,16 @@ class UserRoleNotifier extends StateNotifier<UserRole> {
   }
 
   void setRole(UserRole role) {
+    if (role == UserRole.child && state != UserRole.child) Hive.box('settings').put('grownRole', state.index);
     state = role;
     Hive.box('settings').put('userRole', role.index);
+  }
+
+  /// From a child's home back to the grown-up's own pages. [her]: whose they
+  /// are, when the phone has only ever been a child's.
+  void backToGrown({bool her = false}) {
+    final was = Hive.box('settings').get('grownRole');
+    setRole(was == UserRole.adultMale.index || was == UserRole.adultFemale.index ? UserRole.values[was as int] : (her ? UserRole.adultFemale : UserRole.adultMale));
   }
 }
 
@@ -90,14 +97,17 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   final DateTime date;
   final UserRole role; // Add role dependency
   final String userId; 
-  final Ref ref; // Add ref for gamification
+  final Ref ref;
   late Box<DailyEntry> _box;
   Timer? _debounce;
   final _client = Supabase.instance.client;
 
   DailyEntryNotifier(this.date, this.role, this.userId, this.ref) : super(DailyEntry.createDefault(_generateId(date, role, userId))) {
-    _init();
+    ready = _init();
   }
+
+  /// The day has been read from the phone, and from the cloud if signed in.
+  late final Future<void> ready;
 
   static String _generateId(DateTime date, UserRole role, String userId) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
@@ -154,6 +164,8 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
             .eq('date', id) // Ensure DB also uses the new ID format
             .maybeSingle();
 
+        // changed here while we were asking: the page on the phone is newer
+        if (!mounted || (localEntry != null && UnsyncedDays.contains(id))) return;
         if (response != null && response['content'] != null) {
           final remoteEntry = DailyEntry.fromJson(response['content']);
           remoteEntry.id = id; 
@@ -229,6 +241,9 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     };
   }
 
+  /// Writes [text] as tomorrow's main thing (from closing the day at night).
+  Future<void Function()> planTomorrow(String text) => text.trim().isEmpty ? Future.value(() {}) : _sendToTomorrow(main: text.trim());
+
   /// Moves a to-do to tomorrow (and removes it here). What comes back undoes it.
   Future<void Function()> moveTodoToTomorrow(String key) async {
     final back = await _sendToTomorrow(todos: [key]);
@@ -240,10 +255,16 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
     };
   }
 
-  /// What comes back leaves tomorrow as it was. Only while today is open:
+  /// Puts a new to-do on tomorrow's page.
+  Future<void> addTodoTomorrow(String text) => _sendToTomorrow(todos: [text]);
+
+  /// Puts a new to-do on the page of a coming [day].
+  Future<void> addTodoOn(DateTime day, String text) => _sendToTomorrow(todos: [text], day: day);
+
+  /// What comes back leaves that page as it was. Only while today is open:
   /// tomorrow's page can't have changed until then.
-  Future<void Function()> _sendToTomorrow({String main = '', List<String> todos = const []}) async {
-    final tomorrowId = _generateId(date.add(const Duration(days: 1)), role, userId);
+  Future<void Function()> _sendToTomorrow({String main = '', List<String> todos = const [], DateTime? day}) async {
+    final tomorrowId = _generateId(day ?? date.add(const Duration(days: 1)), role, userId);
     final existing = _box.get(tomorrowId);
     if (existing != null) {
       final t = Map<String, bool>.from(existing.roleSpecificTasks);
@@ -276,9 +297,32 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
         map['todos'] = [...(map['todos'] as List? ?? const []), main];
       }
     }
-    map['todos'] = [...(map['todos'] as List? ?? const []), ...todos];
+    map['todos'] = {...(map['todos'] as List? ?? const []), ...todos}.toList();
     await settings.put('carry_$tomorrowId', map);
     return () => cur == null ? settings.delete('carry_$tomorrowId') : settings.put('carry_$tomorrowId', cur);
+  }
+
+  /// Another [day]'s page as this phone has it, if it has.
+  DailyEntry? pageOf(DateTime day) => _box.get(_generateId(day, role, userId));
+
+  /// Writes on the page of another [day] than the open one. False when it
+  /// can't be told yet what that page already holds.
+  Future<bool> writeOn(DateTime day, DailyEntry Function(DailyEntry page) change) async {
+    final id = _generateId(day, role, userId);
+    var page = _box.get(id);
+    final user = _client.auth.currentUser;
+    if (page == null && user != null) {
+      try {
+        final row = await _client.from('daily_entries').select().eq('user_id', user.id).eq('date', id).maybeSingle();
+        if (row?['content'] != null) page = DailyEntry.fromJson(row!['content'])..id = id;
+      } catch (e) {
+        debugPrint('Error fetching $id: $e');
+        return false;
+      }
+    }
+    await _box.put(id, change(page ?? DailyEntry.createDefault(id)));
+    await UnsyncedDays.add(id);
+    return true;
   }
 
   Future<void> _save({bool sync = true}) async {
@@ -312,29 +356,22 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateQuranRead(bool value) {
-    if (value && !state.quranRead) {
-      ref.read(gamificationProvider.notifier).awardQuranComplete();
-    }
     state = state.copyWith(quranRead: value);
     _save();
   }
 
   void updateQuranPages(int pages) {
-    if (pages > state.quranPages) {
-      final diff = pages - state.quranPages;
-      for (int i = 0; i < diff; i++) {
-        ref.read(gamificationProvider.notifier).awardQuranPage();
-      }
-    }
     state = state.copyWith(quranPages: pages);
     _save();
   }
 
+  /// One more page read in the mushaf.
+  void addQuranPage() {
+    state = state.copyWith(quranPages: state.quranPages + 1, quranRead: true);
+    _save();
+  }
+
   void updatePrayer(String prayer, PrayerDetails details) {
-    // Award XP when Fard is completed
-    if (details.fard && !(state.prayerStatus[prayer]?.fard ?? false)) {
-      ref.read(gamificationProvider.notifier).awardPrayer();
-    }
     final newStatus = Map<String, PrayerDetails>.from(state.prayerStatus);
     newStatus[prayer] = details;
     state = state.copyWith(prayerStatus: newStatus);
@@ -342,10 +379,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateAzkar(String type, bool value) {
-    // Award XP when Azkar completed
-    if (value && !(state.azkar[type] ?? false)) {
-      ref.read(gamificationProvider.notifier).awardAzkar();
-    }
     final newAzkar = Map<String, bool>.from(state.azkar);
     newAzkar[type] = value;
     state = state.copyWith(azkar: newAzkar);
@@ -358,10 +391,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateKnowledgeCompleted(bool value) {
-    // Award XP when knowledge is completed
-    if (value && !state.knowledgeCompleted) {
-      ref.read(gamificationProvider.notifier).awardKnowledge();
-    }
     state = state.copyWith(knowledgeCompleted: value);
     _save();
   }
@@ -382,10 +411,6 @@ class DailyEntryNotifier extends StateNotifier<DailyEntry> {
   }
 
   void updateMainTaskCompleted(bool value) {
-    // Award XP when main task is completed
-    if (value && !state.mainTaskCompleted) {
-      ref.read(gamificationProvider.notifier).awardMainTask();
-    }
     state = state.copyWith(mainTaskCompleted: value);
     _save();
   }

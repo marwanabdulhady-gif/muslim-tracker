@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_palette.dart';
+import '../widgets/auth/google_way_in.dart';
 import '../widgets/journal/cover.dart';
 import '../widgets/journal/ink_text.dart';
 
@@ -116,6 +117,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             ),
             const SizedBox(height: 24),
             InkButton(label: l10n.get('signUp'), loading: _isLoading, onPressed: _signUp),
+            GoogleWayIn(enabled: !_isLoading),
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.center,

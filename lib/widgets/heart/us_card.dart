@@ -14,6 +14,7 @@ import '../../services/notification_service.dart';
 import '../../services/paper_sounds.dart';
 import '../../theme/app_palette.dart';
 import '../companion/coach_moment.dart' show bigTitle;
+import '../family/bayti_card.dart' show BaqarahBox;
 import '../habits/my_habits_card.dart' show clockOf;
 import '../illustrations/base.dart';
 import '../illustrations/habit_icons.dart';
@@ -239,6 +240,9 @@ class _UsCardState extends ConsumerState<UsCard> {
             ]),
           ]),
         ),
+        // the home reads Al-Baqarah together, from where it stopped
+        const SizedBox(height: 22),
+        const BaqarahBox(),
         heading('usIntention'),
         QuoteCard(intentionWords.first, color: usColor, lang: lang),
         const SizedBox(height: 10),

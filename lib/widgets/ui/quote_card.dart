@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/gentle_words.dart';
+import '../../data/quran/quran_text.dart' show openTanween;
 import '../../theme/app_palette.dart';
 
 /// A verse or a hadith taped into the journal, with where it's from.
@@ -24,7 +25,7 @@ class QuoteCard extends StatelessWidget {
       ),
       child: Column(children: [
         Text(
-          quote.quran ? '﴿ ${quote.text} ﴾' : '«${quote.text}»',
+          quote.quran ? '﴿ ${openTanween(quote.text)} ﴾' : '«${quote.text}»',
           textAlign: TextAlign.center,
           textDirection: TextDirection.rtl,
           style: base?.copyWith(fontFamily: quote.quran ? 'Amiri Quran' : 'Amiri'),

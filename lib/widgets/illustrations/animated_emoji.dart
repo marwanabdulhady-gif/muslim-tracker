@@ -35,7 +35,8 @@ class _AnimatedEmojiState extends State<AnimatedEmoji> with FlipbookState {
       child: SizedBox(
         width: still ? s * 1.08 : s * 1.5,
         height: still ? s * 1.08 : s * 1.4,
-        child: TweenAnimationBuilder<double>(
+        // its own LayoutBuilder keeps each rebuild inside this box, away from the page around it
+        child: LayoutBuilder(builder: (context, _) => TweenAnimationBuilder<double>(
           tween: Tween(end: widget.active ? 1 : 0),
           duration: const Duration(milliseconds: 700),
           curve: Curves.easeInOut,
@@ -115,7 +116,7 @@ class _AnimatedEmojiState extends State<AnimatedEmoji> with FlipbookState {
               return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [e, ...extras]);
             },
           ),
-        ),
+        )),
       ),
     );
   }

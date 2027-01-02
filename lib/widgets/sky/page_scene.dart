@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/page_lines.dart';
 import '../../logic/ambience.dart';
+import '../../logic/room_own.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/companion.dart' show Say;
 import '../../logic/day_score.dart' show fardPrayers;
@@ -16,10 +17,13 @@ import '../../logic/season_life.dart';
 import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart';
 import '../../data/together_lines.dart';
 import '../../screens/together_screen.dart';
+import '../../services/paper_sounds.dart';
 import '../../theme/app_tokens.dart';
 import '../ai/ai_widgets.dart' show coachColor;
+import '../garden/window_route.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
 import '../illustrations/coach_pose.dart' show coachLoop;
@@ -35,7 +39,8 @@ import 'sky_strip.dart' show SkySpeech, coachFigure;
 CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) => switch (id) {
       'prayer' => resting ? CoachMood.tea : CoachMood.dua,
       'quran' || 'hifz' => resting ? CoachMood.care : CoachMood.read,
-      'tasks' || 'reflection' => CoachMood.write,
+      'tasks' => CoachMood.laptop,
+      'reflection' || 'journal' => CoachMood.write,
       'household' => CoachMood.sweep,
       'parents' => CoachMood.call,
       'knowledge' => CoachMood.read,
@@ -44,10 +49,11 @@ CoachMood moodForPage(String id, {bool resting = false, bool fasting = false}) =
       'money' => CoachMood.money,
       'habits' => CoachMood.brush,
       'us' || 'care' => CoachMood.flower,
+      'bayti' => CoachMood.care,
       'mood' || 'voice' => CoachMood.listen,
       'ease' => CoachMood.tea,
       'niyyah' || 'selfCare' => CoachMood.care,
-      'family' => CoachMood.hug,
+      'family' || 'friends' => CoachMood.hug,
       'treasure' => CoachMood.gift,
       'learnPlay' || 'stats' => CoachMood.think,
       'settings' => CoachMood.key,
@@ -75,7 +81,7 @@ class RoomPlace {
   static RoomPlace of(String page) => switch (page) {
         'prayer' || 'niyyah' => _rug,
         'quran' || 'hifz' || 'knowledge' => _books,
-        'tasks' || 'money' || 'stats' || 'reflection' || 'learnPlay' => _desk,
+        'tasks' || 'money' || 'stats' || 'reflection' || 'journal' || 'learnPlay' => _desk,
         'water' || 'household' => _counter,
         'fitness' || 'activities' => _mat,
         'mood' || 'parents' || 'voice' || 'ease' || 'coach' => _sofa,
@@ -195,6 +201,8 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   static String line(WidgetRef ref, List<Say> lines, int turn) =>
       lines[turn % lines.length].named(ref.read(companionPrefsProvider).name).of(ref.read(localeProvider).languageCode, her: ref.read(speaksToHerProvider));
 
+  final _floor = GlobalKey();
+
   void _tapped(Offset at) {
     if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 46, height: 32).contains(at)) {
       HapticFeedback.lightImpact();
@@ -206,7 +214,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       if (_walk.isAnimating || (_stage?.out.value ?? false)) return;
       HapticFeedback.lightImpact();
       final around = ref.read(ambienceProvider), about = pageLines[widget.page] ?? anyPageLines, season = seasonSays(around);
-      if (_now == CoachMood.highFive) return act(CoachMood.jump, highFiveLines); // you met its hand
+      if (_now == CoachMood.highFive) {
+        // you met its hand
+        PaperSounds.play(PaperSound.land);
+        return act(CoachMood.jump, highFiveLines);
+      }
       final n = _taps++;
       // about the page and about the season in turn
       final lines = season.isNotEmpty && n.isOdd ? [season[n ~/ 2 % season.length]] : [about[(season.isEmpty ? n : n ~/ 2) % about.length]];
@@ -216,6 +228,11 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
       const answers = [CoachMood.wave, CoachMood.highFive, CoachMood.happy, CoachMood.come, CoachMood.cat];
       final mood = answers[(season.isEmpty ? n : n ~/ 2) % answers.length];
       act(mood, mood == CoachMood.highFive ? highFiveAsks : lines);
+      return;
+    }
+    if (roomWindow.contains(at) && ref.read(gardenGlimpseProvider) != null) {
+      HapticFeedback.selectionClick();
+      openGardenThrough(_floor.currentContext!, roomGlass);
       return;
     }
     // the open floor
@@ -264,7 +281,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
   Widget build(BuildContext context) {
     // a small phone with the keyboard open needs the room for writing
     if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox(width: double.infinity);
-    final around = ref.watch(ambienceProvider), light = around.light;
+    final around = ref.watch(ambienceProvider), light = around.light, still = _still;
     final data = ref.watch(dailyEntryProvider), now = currentTime(ref);
     final prayers = data.prayerStatus;
     final fards = [for (final k in fardPrayers) prayers[k]?.fard == true];
@@ -306,6 +323,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                     );
                   },
                   child: GestureDetector(
+                    key: _floor,
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _tapped(d.localPosition),
                     child: Stack(clipBehavior: Clip.none, children: [
@@ -319,16 +337,19 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             water: data.waterIntake,
                             work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
                             reading: data.quranRead ? 1 : 0,
+                            garden: ref.watch(gardenGlimpseProvider),
+                            own: ref.watch(roomOwnProvider),
+                            laptopOut: mood == CoachMood.laptop,
                           ),
                         ),
                       ),
                       Positioned.fill(
                         child: RepaintBoundary(
-                          child: AnimatedBuilder(
-                            animation: page,
-                            builder: (context, _) {
+                          child: FlipPaint(
+                            page: page,
+                            painter: () {
                               final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return CustomPaint(painter: RoomLifePainter(sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: _still ? 12 : page.value));
+                              return RoomLifePainter(own: ref.read(roomOwnProvider), grown: ref.read(roomOwnProvider).grown, sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: still ? 12 : page.value);
                             },
                           ),
                         ),
@@ -428,7 +449,10 @@ class RoomStill extends StatefulWidget {
   final CustomPainter painter;
   final Size size;
   final double scale; // pixels to a point
-  const RoomStill({super.key, required this.painter, required this.scale, this.size = roomSize});
+
+  /// The light it's seen in, without drawing it again.
+  final Color? light;
+  const RoomStill({super.key, required this.painter, required this.scale, this.size = roomSize, this.light});
 
   @override
   State<RoomStill> createState() => _RoomStillState();
@@ -462,5 +486,5 @@ class _RoomStillState extends State<RoomStill> {
   }
 
   @override
-  Widget build(BuildContext context) => RawImage(image: _image, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+  Widget build(BuildContext context) => RawImage(image: _image, fit: BoxFit.fill, filterQuality: FilterQuality.medium, color: widget.light, colorBlendMode: widget.light == null ? null : BlendMode.modulate);
 }

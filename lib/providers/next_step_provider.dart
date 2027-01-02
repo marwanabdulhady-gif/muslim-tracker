@@ -2,13 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/heart.dart';
+import '../data/docs/plans.dart';
 import '../data/docs/relatives.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
-import '../logic/coach_tone.dart' show mayBeExcused;
 import '../logic/day_score.dart';
 import '../logic/heavy_days.dart';
 import '../logic/held_back.dart';
 import '../logic/insights.dart';
+import '../logic/coach_tone.dart';
 import '../logic/light_day.dart';
 import '../logic/next_step.dart';
 import '../logic/hifz.dart' show hifzDueProvider;
@@ -123,6 +124,8 @@ final nextStepsProvider = Provider<List<NextStep>>((ref) {
     offerLight: ref.watch(lightOfferProvider),
     swap: ref.watch(swapDueProvider)?.to.label.of(ref.watch(localeProvider).languageCode),
     habits: role == UserRole.child ? null : ref.watch(habitsProvider),
+    // what is in hand has its own line on the day's page
+    plan: ref.watch(plansProvider).any((p) => p.inHand) ? null : activePlan(ref.watch(plansProvider)),
     mine: role == UserRole.child ? const [] : ref.watch(habitTimesProvider),
     insights: findInsights(
       history: history,

@@ -3,8 +3,8 @@
 [functions.ai-coach]
 verify_jwt = true
 
-# MCP server for Muse / Claude Duet / Instinct / Dots.
-# verify_jwt = false so clients can discover tools without a token;
-# the function itself validates the Supabase JWT on every tools/call.
+# Read-only MCP server for AI assistants (docs/ai-assistant-mcp.md).
+# verify_jwt = false because assistants have no Supabase session: the secret in
+# the link is the key, and the database checks it on every read.
 [functions.mcp]
 verify_jwt = false

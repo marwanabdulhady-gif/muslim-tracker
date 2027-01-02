@@ -5,15 +5,25 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <!-- Expense tracker: read bank messages on the phone, only if the user turns it on -->
-    <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- The phone's own lock in front of the savings page (PhoneLock.kt). Nothing is asked of the user for it. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- No READ_SMS here: Play Protect blocks APKs installed from a browser or
+         a chat app when they ask for SMS access. See SmsReader.enabled. -->
+    <!-- The adhan plays to its end with the screen off -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <!-- Approximate location is enough for prayer times -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Voice notes and talking to the coach; asked for on the first tap of the microphone -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- The coach as a button over other apps (FloatingCoach.kt). Off until the user
+         turns it on and allows it in the phone's settings. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
-        android:label="كُرّاستي"
+        android:label="ونس"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="false"
@@ -42,7 +52,59 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The app reads its own links (lib/services/door_links.dart); Flutter
+                 would take them for the name of a page. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <!-- An invite: wanas://d/#CODE, from the web page's button -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="wanas" android:host="d"/>
+            </intent-filter>
+            <!-- The same invite as a web link, https://HOST/d/#CODE. HOST is the
+                 INVITE_HOST the app is built with; the page there has to name this
+                 app and its signing key in /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="${inviteHost}" android:pathPrefix="/d"/>
+            </intent-filter>
         </activity>
+        <!-- "Share" a bank message into the app. Needs no permission. It has no
+             screen: it passes the text on to MainActivity, so the app never
+             runs twice over the same saved data. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".FloatingCoachService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a small button on screen over other apps, which the user turned on to see their day at a tap" />
+        </service>
+        <receiver android:name=".FloatingCoachBoot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".AskAlarm" android:exported="false" />
+        <!-- Looks now and then for a knock at the door (Knocks.kt) -->
+        <service android:name=".KnockJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <!-- Home-screen widget: today at a glance -->
         <receiver android:name=".JournalWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter>
@@ -50,6 +112,16 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/journal_widget_info" />
         </receiver>
+        <!-- The adhan at prayer time (Adhan.kt) -->
+        <receiver android:name=".AdhanReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <service android:name=".AdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <!-- Scheduled prayer / azkar reminders (flutter_local_notifications) -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/companion_provider.dart';
-import '../../screens/calm_screen.dart' show CalmDoor;
+import '../../screens/reset_screen.dart' show ResetDoors;
 import '../ui/cards.dart';
 import 'light_day_view.dart' show LightDayDoor;
 
@@ -22,7 +22,7 @@ class EaseCard extends ConsumerWidget {
         color: easeColor,
         child: const Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
-          child: Column(children: [LightDayDoor(), SizedBox(height: 14), CalmDoor()]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [LightDayDoor(), SizedBox(height: 18), ResetDoors()]),
         ),
       );
 }

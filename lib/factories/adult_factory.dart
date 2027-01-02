@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/bayti_provider.dart';
+import '../widgets/family/bayti_card.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/us_provider.dart';
 import '../widgets/habits/my_habits_card.dart';
@@ -10,10 +12,14 @@ import '../widgets/ui/undo.dart';
 import '../widgets/heart/us_card.dart';
 import '../widgets/illustrations/habit_icons.dart';
 import '../widgets/illustrations/pack_icons.dart';
+import '../data/docs/journal.dart';
 import '../data/docs/moments.dart';
+import '../data/docs/plans.dart' show plansProvider;
+import '../widgets/garden/plan_plants.dart' show potPainter;
+import '../widgets/plans/plan_pages.dart' show PlansPage;
+import '../widgets/room/journal_page.dart';
 import '../data/quran_data.dart';
 import '../data/suggested_tasks.dart';
-import '../logic/voice_audio.dart' show clock;
 import '../providers/voice_provider.dart';
 import '../services/voice/voice_device.dart';
 import '../widgets/companion/companion_card.dart';
@@ -21,11 +27,17 @@ import '../data/adhkar.dart';
 import '../screens/adhkar_screen.dart';
 import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/tile_words.dart';
+import '../widgets/room/page_parts.dart';
+import '../widgets/room/day_page.dart' show DayLanterns;
+import '../screens/focus_screen.dart';
+import '../widgets/quran/together_buttons.dart';
 import '../logic/day_score.dart';
 import '../logic/dialect_profile.dart';
 import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import '../providers/preferences_provider.dart';
+import '../screens/plan_screens.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/dashboard/prayer_widgets.dart';
@@ -39,28 +51,32 @@ import '../widgets/stateful_text_field.dart';
 import '../widgets/ui/cards.dart';
 import '../widgets/ui/inputs.dart';
 import '../widgets/ui/motion.dart';
+import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/water_glass.dart';
 import '../widgets/illustrations/animated_emoji.dart';
 import '../widgets/illustrations/base.dart';
+import '../widgets/illustrations/room.dart' show gamiyaPainter;
 import '../widgets/illustrations/scenes.dart';
 import '../logic/hifz.dart';
 import '../widgets/dashboard/hifz_card.dart';
 import '../widgets/dashboard/ease_card.dart';
-import '../widgets/illustrations/hifz_icons.dart' show booksPainter;
 import '../widgets/illustrations/light_icons.dart' show blanketPainter;
 import '../screens/make_up_screen.dart' show MakeUpDoor;
 import '../widgets/dashboard/worship_extras.dart';
 import '../widgets/knowledge/library_widgets.dart';
-import '../widgets/fitness/fitness_widgets.dart';
+import '../widgets/fitness/sport_panel.dart';
 import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/expenses.dart';
 import '../widgets/money/money_widgets.dart';
+import '../widgets/money/tile_page.dart';
 import '../data/docs/synced_doc.dart';
 import '../data/docs/heart.dart';
 import '../data/family/family.dart';
 import '../widgets/heart/heart_widgets.dart';
 import '../widgets/family/family_widgets.dart';
+import '../widgets/family/gamiya_page.dart';
+import '../widgets/family/house_jar.dart';
 import '../widgets/family/relatives_widgets.dart';
 import '../data/docs/relatives.dart';
 import 'section_factory.dart';
@@ -105,13 +121,14 @@ class AdultFactory implements SectionFactory {
     final moods = heart.moodsOn(day);
     final renewed = heart.renewedOn(day).length;
     final fam = ref.watch(familyProvider);
+    final friends = ref.watch(friendsProvider);
     final spend = ref.watch(expensesProvider);
     final moments = ref.watch(momentsProvider).on(day);
     final recordings = ref.watch(voiceNotesProvider(day)).valueOrNull ?? const [];
 
     final small = ref.watch(myHabitsProvider);
     final smallDone = small.where((h) => data.roleSpecificTasks[h.id] == true).length;
-    final hifz = ref.watch(hifzProvider), hifzDue = ref.watch(hifzDueProvider);
+    final hifzDue = ref.watch(hifzDueProvider);
     final us = ref.watch(usProvider), usDay = us.day(day);
 
     return [
@@ -123,17 +140,11 @@ class AdultFactory implements SectionFactory {
           painter: mushafPainter,
           progress: quranDone / 3,
           summary: '${data.quranRead ? '✓ ' : ''}${l10n.get('quranWord')} · ${data.quranPages} ${l10n.get('pages')} · ${l10n.get('azkarShort')} $azkarDone/2',
-          build: (c) => _quran(c, ref, data, 0),
-        ),
-      if (on(Habit.quran))
-        SectionDef(
-          id: 'hifz',
-          title: l10n.get('hzTitle'),
-          color: hifzColor,
-          painter: booksPainter,
-          progress: hifz.isEmpty || rests ? null : hifz.doneOn(ref.watch(timeProvider)),
-          summary: hifz.isEmpty ? l10n.get('hzShort', her: ref.watch(speaksToHerProvider)) : (hifzDue ? l10n.get('hzDoorDue') : l10n.get('hzShelf')),
-          build: (c) => const HifzCard(index: 1),
+          // the day's portion and the adhkar, and the hifz beside them
+          build: (c) => PageParts(page: 'quran', color: CategoryColors.quran, parts: [
+            PagePart('quran', l10n.get('partQuran'), (c) => _quran(c, ref, data, 0)),
+            PagePart('hifz', l10n.get(hifzDue ? 'partHifzDue' : 'partHifz'), (c) => const HifzCard(index: 1)),
+          ]),
         ),
       SectionDef(
         id: 'prayer',
@@ -194,8 +205,8 @@ class AdultFactory implements SectionFactory {
           title: l10n.get('fitnessZone'),
           color: female ? CategoryColors.tasks : CategoryColors.fitness,
           painter: sportPainter(her: female),
-          progress: (fitMin / 30).clamp(0.0, 1.0),
-          summary: '⏱ $fitMin ${l10n.get('minShort')}${fit.plan != null ? ' · 📋' : ''}',
+          progress: fitMin > 0 ? 1 : null, // never a share of some target
+          summary: '⏱ $fitMin ${l10n.get('minShort')}',
           build: (c) => _fitness(c, ref, data, 1),
         ),
       if (on(Habit.selfCare))
@@ -235,8 +246,20 @@ class AdultFactory implements SectionFactory {
           painter: walletPainter,
           progress: spend.on(day).isEmpty ? 0 : 1,
           summary: '💸 ${money(spend.totalOn(day))} ${l10n.get('cur_${spend.currency}')}',
-          build: (c) => _money(c, ref, 0),
+          // the day's spending, and what is put by «تحت البلاطة»
+          build: (c) => PageParts(page: 'money', color: CategoryColors.money, parts: [
+            PagePart('money', TileWords(l10n)('spend'), (c) => _money(c, ref, 0)),
+            PagePart('tile', TileWords(l10n)('part'), (c) => const TilePage()),
+          ]),
         ),
+      SectionDef(
+        id: 'plans',
+        title: l10n.get('plTitle'),
+        color: const Color(0xFF6BAA8A),
+        painter: potPainter,
+        summary: [for (final p in ref.watch(plansProvider)) if (p.inHand) p.title].take(2).join(' · '),
+        build: (c) => const PlansPage(),
+      ),
       SectionDef(
         id: 'habits',
         title: l10n.get('myPack'),
@@ -246,6 +269,17 @@ class AdultFactory implements SectionFactory {
         summary: small.isEmpty ? l10n.get('packShort', her: female) : '$smallDone / ${small.length}',
         build: (c) => const MyHabitsCard(index: 1),
       ),
+      // each small habit also has a page of its own, in the corner it belongs to
+      for (final h in small)
+        SectionDef(
+          id: h.id,
+          title: h.name.of(ref.watch(localeProvider).languageCode, her: female),
+          color: h.color,
+          painter: h.painter,
+          progress: data.roleSpecificTasks[h.id] == true ? 1 : 0,
+          summary: h.call.of(ref.watch(localeProvider).languageCode, her: female),
+          build: (c) => MyHabitsCard(index: 1, only: h.id),
+        ),
       if (female && us.on)
         SectionDef(
           id: 'us',
@@ -255,6 +289,16 @@ class AdultFactory implements SectionFactory {
           progress: (usDay.food.isEmpty ? 0 : 1 / 3) + (usDay.spoiled.isEmpty ? 0 : 1 / 3) + (usDay.renewed ? 1 / 3 : 0),
           summary: l10n.get('usShort'),
           build: (c) => const UsCard(index: 2),
+        ),
+      // his own quiet corner of the home, once he opens it
+      if (!female && ref.watch(baytiProvider).on)
+        SectionDef(
+          id: 'bayti',
+          title: l10n.get('btTitle'),
+          color: baytiColor,
+          painter: homePainter,
+          summary: l10n.get('btShort'),
+          build: (c) => const BaytiCard(index: 2),
         ),
       SectionDef(
         id: 'mood',
@@ -287,42 +331,50 @@ class AdultFactory implements SectionFactory {
       ),
       SectionDef(
         id: 'family',
-        title: l10n.get('familyTitle'),
+        title: l10n.get('peopleTitle'),
         color: familyColor,
-        emoji: fam.unseen > 0 ? '💌' : '👨‍👩‍👧‍👦',
-        summary: fam.family == null
-            ? l10n.get('familyAddShort')
-            : '${fam.family!.name} · ${fam.members.length} 👤${fam.unseen > 0 ? ' · 💌 ${fam.unseen}' : ''}',
-        build: (c) => const FamilyCard(index: 2),
+        emoji: fam.unseen + friends.unseen > 0 ? '💌' : '👨‍👩‍👧‍👦',
+        summary: fam.family == null && friends.family == null
+            ? l10n.get('peopleAddShort')
+            : [
+                if (fam.family != null) '${fam.family!.name} · ${fam.members.length} 👤',
+                if (friends.family != null) '${friends.family!.name} · ${friends.members.length} 👤',
+                if (fam.unseen + friends.unseen > 0) '💌 ${fam.unseen + friends.unseen}',
+              ].join(' · '),
+        // the family and the friends: the same quiet circle, one at a time
+        build: (c) => PageParts(page: 'family', color: familyColor, parts: [
+          PagePart('family', l10n.get('familyTitle') + (fam.unseen > 0 ? ' 💌' : ''),
+              (c) => female ? const FamilyCard(index: 2) : const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [BaytiInvitation(), FamilyCard(index: 2), BaytiLater()])),
+          PagePart('friends', l10n.get('friendsTitle') + (friends.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2, kind: 'friends')),
+          PagePart('jar', l10n.get('jarTab'), (c) => const HouseJarPage()),
+        ]),
       ),
       SectionDef(
-        id: 'reflection',
-        title: l10n.get('reflection'),
-        color: pen,
-        emoji: '🖋️',
-        progress: data.reflection.trim().isEmpty ? 0 : 1,
-        summary: data.reflection.trim().isEmpty ? l10n.get('reflectionHint') : data.reflection.trim(),
-        build: (c) => const ReflectionCard(index: 2),
+        id: 'gamiya',
+        title: l10n.get('gmTitle'),
+        color: gamiyaColor,
+        painter: gamiyaPainter,
+        summary: l10n.get('gmShort'),
+        build: (c) => const GamiyaPage(),
       ),
       SectionDef(
-        id: 'moments',
-        title: l10n.get('momentsTitle'),
+        id: 'journal',
+        title: l10n.get('journalTitle'),
         color: CategoryColors.streak,
-        emoji: '📷',
-        summary: moments.isEmpty ? l10n.get('momentsHint') : l10n.fmt('momentsCount', {'n': moments.length}),
-        build: (c) => const MomentsCard(index: 3),
+        emoji: '📔',
+        progress: data.reflection.trim().isEmpty ? null : 1,
+        // what is written there isn't shown outside it
+        summary: l10n.get((ref.watch(journalProvider)[dayKey(ref.watch(currentDateProvider))]?.pieces ?? const []).isEmpty ? 'journalSum' : 'journalSumDone'),
+        // one place to keep the day: in words, a moment, a voice, and its review
+        build: (c) => PageParts(page: 'journal', color: CategoryColors.streak, parts: [
+          PagePart('journal', l10n.get('partJournal'),
+              (c) => SectionCard(index: 2, title: l10n.get('journalTitle'), emoji: '📔', color: CategoryColors.streak, child: const SizedBox(height: 540, child: JournalPage()))),
+          PagePart('moments', moments.isEmpty ? l10n.get('partMoments') : '${l10n.get('partMoments')} ${moments.length}', (c) => const MomentsCard(index: 3)),
+          if (VoiceDevice.supported)
+            PagePart('voice', recordings.isEmpty ? l10n.get('partVoice') : '${l10n.get('partVoice')} ${recordings.length}', (c) => const VoiceNotesCard(index: 3)),
+          PagePart('reflection', l10n.get('partReflection') + (data.reflection.trim().isEmpty ? '' : ' ✓'), (c) => const ReflectionCard(index: 2)),
+        ]),
       ),
-      if (VoiceDevice.supported)
-        SectionDef(
-          id: 'voice',
-          title: l10n.get('voiceTitle'),
-          color: pen,
-          emoji: '🎙️',
-          summary: recordings.isEmpty
-              ? l10n.get('voiceHint')
-              : l10n.fmt('voiceCount', {'n': recordings.length, 't': clock(recordings.fold(Duration.zero, (a, n) => a + n.length))}),
-          build: (c) => const VoiceNotesCard(index: 3),
-        ),
     ];
   }
 
@@ -403,6 +455,8 @@ class AdultFactory implements SectionFactory {
             onTap: () => notifier.updateQuranRead(!data.quranRead),
           ),
           KhatmaBlock(color: c),
+          const SizedBox(height: 10),
+          QuranTogether(color: c),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -454,7 +508,8 @@ class AdultFactory implements SectionFactory {
                 onTap: () => notifier.updateAzkar('sleep', !(data.azkar['sleep'] ?? false)),
               ),
             ),
-            ReadAdhkarButton(AdhkarTime.sleep, color: CategoryColors.evening),
+            // on a narrow page the button gives way, not the check
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: ReadAdhkarButton(AdhkarTime.sleep, color: CategoryColors.evening))),
           ]),
           const SizedBox(height: 16),
           SalawatCounter(color: c),
@@ -478,18 +533,16 @@ class AdultFactory implements SectionFactory {
     return SectionCard(
       index: i,
       title: l10n.get('prayerZone'),
-      illustration: Illustration(
-        painter: prayingPainter(her: female),
-        color: c,
-        size: 92,
-        done: fardProgress(data) >= 1,
-        period: const Duration(seconds: 10),
-      ),
+      // no praying figure here: the guide is already in the room above
+      icon: Icons.mosque_rounded,
       color: c,
       progress: fardProgress(data),
       subtitle: '${fardPrayers.where((k) => data.prayerStatus[k]?.fard == true).length} / 5 ${l10n.get('fard')}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PrayerTimeline(color: c),
+        // the five as the same lanterns as the day's page; the rest folded under them
+        const DayLanterns(big: true),
+        const SizedBox(height: 10),
+        PrayerDetailsFold(color: c),
         if (female) const RestDoor(),
         const SizedBox(height: 18),
         const MakeUpDoor(),
@@ -586,15 +639,20 @@ class AdultFactory implements SectionFactory {
                   ],
                 ),
                 if (data.mainTask.trim().isNotEmpty && !data.mainTaskCompleted)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    // fifty minutes on it, then ten away from the screen
+                    TextButton.icon(
+                      onPressed: () => FocusScreen.open(context, data.mainTask),
+                      icon: const InkText('⏳'),
+                      label: Text(l10n.get('focusOpen'), style: context.text.titleSmall?.copyWith(color: const Color(0xFF7A6A3A), fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton.icon(
                       onPressed: () async => moved(await notifier.moveMainTaskToTomorrow()),
                       icon: const InkText('↪'),
                       label: Text(l10n.get('moveToTomorrow'),
                           style: context.text.titleSmall?.copyWith(color: const Color(0xFF7A6A3A))),
                     ),
-                  ),
+                  ]),
               ],
             ),
           ),
@@ -624,6 +682,11 @@ class AdultFactory implements SectionFactory {
             hint: l10n.get('addNew'),
             color: c,
             onSubmitted: (t) => notifier.updateRoleTask(t, false),
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperButton(label: '🗺️ ${l10n.get('plTitle')}', color: c, onTap: () => openPlans(context)),
           ),
         ],
       ),
@@ -811,6 +874,8 @@ class AdultFactory implements SectionFactory {
                   onTap: () => notifier.updateRoleTask('usefulVideo', !video),
                 ),
               ),
+              // a name and a link, kept on the shelf with the books
+              TextButton(onPressed: () => showAddLibrarySheet(context, ref, start: LibType.video), child: Text(l10n.get('addVideo'), style: context.text.titleSmall?.copyWith(color: c))),
             ],
           ),
           if (extra.isNotEmpty) ...[
@@ -836,7 +901,6 @@ class AdultFactory implements SectionFactory {
     final notifier = ref.read(dailyEntryProvider.notifier);
     final c = female ? CategoryColors.tasks : CategoryColors.fitness;
     final extra = data.roleSpecificTasks.entries.where((e) => e.key.startsWith('fitness_')).toList();
-    final done = (data.fitnessDuration > 0 ? 1 : 0) + extra.where((e) => e.value).length;
 
     return SectionCard(
       index: i,
@@ -845,11 +909,10 @@ class AdultFactory implements SectionFactory {
         painter: sportPainter(her: female),
         color: c,
         size: 92,
-        done: data.fitnessDuration >= 30,
+        done: data.fitnessDuration > 0,
         period: const Duration(seconds: 7),
       ),
       color: c,
-      progress: done / (1 + extra.length),
       paper: PaperKind.grid,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
