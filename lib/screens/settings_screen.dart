@@ -64,6 +64,9 @@ import 'wardrobe_screen.dart';
 /// Which phone test build this is (the build's number), empty otherwise.
 const testBuild = String.fromEnvironment('TEST_BUILD');
 
+/// The build's number and its opening times, at the foot of «حسابي».
+const testBuildKey = ValueKey('testBuild');
+
 class SettingsScreen extends ConsumerWidget {
   /// The part this page shows; the index when null.
   final String? group;
@@ -104,6 +107,7 @@ class SettingsScreen extends ConsumerWidget {
       FunRemindersCard() => 'habits',
       CompanionSettingsCard() || AiSettingsCard() || ApiSettingsCard() || LocalModelsSettingsCard() || CoachVoiceCard() => 'coach',
       BackupCard() || VaultExportCard() || LicencesCard() => 'account',
+      Padding(key: testBuildKey) => 'account',
       _ => null,
     };
   }
@@ -472,6 +476,7 @@ class SettingsScreen extends ConsumerWidget {
       const LicencesCard(index: 12),
       if (testBuild.isNotEmpty)
         Padding(
+          key: testBuildKey,
           padding: const EdgeInsets.only(top: 18),
           child: Column(children: [
             Text(l10n.fmt('testBuild', {'n': testBuild}), style: context.text.labelSmall?.copyWith(color: p.muted)),
