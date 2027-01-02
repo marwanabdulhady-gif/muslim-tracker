@@ -51,6 +51,7 @@ flutter:
     - assets/logo/wanas-blanket.png
     - assets/atlas/
     - assets/three/
+    - assets/heritage/
   # Bundled handwriting fonts (SIL OFL, subset to Latin+Arabic+punctuation).
   # Replaces google_fonts runtime downloads: offline first paint, no font-swap flash.
   fonts:

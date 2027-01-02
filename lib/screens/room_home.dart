@@ -39,6 +39,7 @@ import '../widgets/illustrations/sheep_pet.dart';
 import '../widgets/journal/decor.dart' show OnPage;
 import '../widgets/periods/period_views.dart';
 import '../widgets/room/day_page.dart';
+import '../widgets/room/heritage_room.dart';
 import '../widgets/room/nook_card.dart';
 import '../widgets/room/notebook.dart';
 import '../widgets/room/page_marks.dart';
@@ -358,13 +359,16 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   }
 
   void _tapped(Offset at, List<SectionDef> sections) {
-    if (Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 40, height: 28).contains(at)) {
+    // a room of the atlases has its own cat and its own window: what the
+    // journal's room draws at those places isn't in the picture
+    final picture = ref.read(ambienceProvider).picture != null;
+    if (!picture && Rect.fromCenter(center: roomCat + const Offset(0, -5), width: 40, height: 28).contains(at)) {
       HapticFeedback.lightImpact();
       return setState(() => _petted = page.value);
     }
     if (_with != null) return;
     if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
-    if (_window.contains(at)) return _sit();
+    if (!picture && _window.contains(at)) return _sit();
     final near = [
       for (final n in RoomNook.values)
         if (n.hit.contains(at) && sections.any((s) => RoomNook.of(s.id) == n)) n
@@ -630,44 +634,50 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) => _tapped(d.localPosition, sections),
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(
-              child: RoomStill(
-                scale: (1.7 * dots).clamp(2.0, 5.0),
-                painter: RoomPainter(
-                  around: around,
-                  garden: ref.watch(gardenGlimpseProvider),
-                  hour: now.hour,
-                  minute: now.minute,
-                  water: data.waterIntake,
-                  work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
-                  reading: data.quranRead ? 1 : 0,
+            // the room of one of the heritage atlases, when it was picked,
+            // stands in for the drawn one; its own lamps and cat are painted in
+            if (around.picture case final room?)
+              Positioned.fill(child: HeritageRoomView(room: room, around: around, scale: (1.7 * dots).clamp(2.0, 5.0)))
+            else ...[
+              Positioned.fill(
+                child: RoomStill(
+                  scale: (1.7 * dots).clamp(2.0, 5.0),
+                  painter: RoomPainter(
+                    around: around,
+                    garden: ref.watch(gardenGlimpseProvider),
+                    hour: now.hour,
+                    minute: now.minute,
+                    water: data.waterIntake,
+                    work: data.mainTaskCompleted ? 1 : (data.mainTask.trim().isEmpty ? 0 : 0.4),
+                    reading: data.quranRead ? 1 : 0,
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              left: -roomSize.width,
-              top: -roomSize.height,
-              width: roomSize.width * all,
-              height: roomSize.height * all,
-              child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look))),
-            ),
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: FlipPaint(
-                  page: page,
-                  painter: () {
-                    final p = _petted == null ? null : (page.value - _petted!) / 30;
-                    return RoomLifePainter(
-                      sheep: false,
-                      petted: p == null || p > 1 ? null : p,
-                      around: around,
-                      lanterns: lit,
-                      frame: still ? 12 : page.value,
-                    );
-                  },
+              Positioned(
+                left: -roomSize.width,
+                top: -roomSize.height,
+                width: roomSize.width * all,
+                height: roomSize.height * all,
+                child: IgnorePointer(child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look))),
+              ),
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: FlipPaint(
+                    page: page,
+                    painter: () {
+                      final p = _petted == null ? null : (page.value - _petted!) / 30;
+                      return RoomLifePainter(
+                        sheep: false,
+                        petted: p == null || p > 1 ? null : p,
+                        around: around,
+                        lanterns: lit,
+                        frame: still ? 12 : page.value,
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
+            ],
             Positioned.fill(
               child: AnimatedBuilder(
                 animation: _walk,

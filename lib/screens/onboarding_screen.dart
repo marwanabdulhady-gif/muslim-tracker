@@ -35,6 +35,7 @@ import '../widgets/illustrations/room.dart';
 import '../widgets/journal/decor.dart';
 import '../widgets/journal/ink_text.dart';
 import '../widgets/journal/sketch.dart';
+import '../widgets/room/heritage_room.dart';
 import '../widgets/room/notebook.dart';
 import '../widgets/room/page_marks.dart';
 import '../widgets/room/pop_up.dart';
@@ -679,20 +680,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
       size: roomSize,
       child: Stack(clipBehavior: Clip.none, children: [
         // from the door the eye reaches further than the walls are drawn
-        Positioned.fill(child: CustomPaint(painter: BeyondWallsPainter(around.light.stars, around.look))),
-        Positioned.fill(child: RoomStill(scale: (1.7 * dots).clamp(2.0, 5.0), painter: RoomPainter(around: around, hour: now.hour, minute: now.minute))),
-        Positioned(
-          left: -roomSize.width,
-          top: -roomSize.height,
-          width: roomSize.width * all,
-          height: roomSize.height * all,
-          child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look)),
-        ),
-        Positioned.fill(
-          child: RepaintBoundary(
-            child: FlipPaint(page: page, painter: () => RoomLifePainter(around: around, sheep: false, lanterns: List.filled(5, _cares.contains(Care.faith)), frame: _still ? 12 : page.value)),
+        if (around.picture case final room?) ...[
+          Positioned.fill(child: HeritageRoomView(room: room, around: around, scale: (1.7 * dots).clamp(2.0, 5.0))),
+        ] else ...[
+          Positioned.fill(child: CustomPaint(painter: BeyondWallsPainter(around.light.stars, around.look))),
+          Positioned.fill(child: RoomStill(scale: (1.7 * dots).clamp(2.0, 5.0), painter: RoomPainter(around: around, hour: now.hour, minute: now.minute))),
+          Positioned(
+            left: -roomSize.width,
+            top: -roomSize.height,
+            width: roomSize.width * all,
+            height: roomSize.height * all,
+            child: RoomStill(size: roomSize * all, scale: dots.clamp(1.0, 2.0), painter: RoomBeyond(around.light.stars, around.look)),
           ),
-        ),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: FlipPaint(page: page, painter: () => RoomLifePainter(around: around, sheep: false, lanterns: List.filled(5, _cares.contains(Care.faith)), frame: _still ? 12 : page.value)),
+            ),
+          ),
+        ],
         Positioned.fill(child: CustomPaint(painter: RoomLightsPainter(_dim, _lit))),
       ]),
     );

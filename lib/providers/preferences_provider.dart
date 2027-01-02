@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../data/heritage_rooms.dart';
 import '../data/news.dart' show newsId;
 import '../data/cities.dart';
 import '../logic/companion.dart' show TalkLevel;
@@ -126,6 +127,33 @@ final roomLookProvider = Provider<RoomLook>((ref) {
   final city = ref.watch(cityProvider);
   // Makkah stands in for whoever hasn't said where they are
   return ref.watch(roomLookChoiceProvider) ?? (_settings.get('cityId') == null ? RoomLook.korrasti : RoomLook.of(city));
+});
+
+/// The room of a heritage atlas the coach lives in, by its id; null when it
+/// lives in the drawn room of [roomLookProvider].
+final heritageRoomChoiceProvider = StateNotifierProvider<HeritageRoomNotifier, String?>((ref) => HeritageRoomNotifier());
+
+class HeritageRoomNotifier extends StateNotifier<String?> {
+  HeritageRoomNotifier() : super(_saved()) {
+    // a room the atlases no longer have falls back to the drawn one
+    if (state != null && heritageRoom(state!) == null) {
+      state = null;
+      _settings.delete('heritageRoom');
+    }
+  }
+
+  static String? _saved() => _settings.get('heritageRoom') as String?;
+
+  void set(String? id) {
+    state = id;
+    id == null ? _settings.delete('heritageRoom') : _settings.put('heritageRoom', id);
+  }
+}
+
+/// The atlas room the coach lives in, or null for the drawn room.
+final heritageRoomProvider = Provider<HeritageRoom?>((ref) {
+  final id = ref.watch(heritageRoomChoiceProvider);
+  return id == null ? null : heritageRoom(id);
 });
 
 /// Reminder preferences (both off until the user opts in).

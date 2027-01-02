@@ -1,0 +1,992 @@
+[
+ {
+  "id": "eg_cairo",
+  "atlas": "eg",
+  "ar": "القاهرة التاريخية",
+  "en": "Historic Cairo",
+  "file": "eg_cairo.webp",
+  "width": 800,
+  "height": 754,
+  "floor": {
+   "near": [
+    0.583,
+    0.985
+   ],
+   "left": [
+    0.163,
+    0.802
+   ],
+   "right": [
+    0.983,
+    0.726
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 2,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_alexandria",
+  "atlas": "eg",
+  "ar": "الإسكندرية",
+  "en": "Alexandria",
+  "file": "eg_alexandria.webp",
+  "width": 800,
+  "height": 735,
+  "floor": {
+   "near": [
+    0.498,
+    0.985
+   ],
+   "left": [
+    0.078,
+    0.78
+   ],
+   "right": [
+    0.917,
+    0.78
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 3,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_portsaid",
+  "atlas": "eg",
+  "ar": "بورسعيد",
+  "en": "Port Said",
+  "file": "eg_portsaid.webp",
+  "width": 800,
+  "height": 566,
+  "floor": {
+   "near": [
+    0.583,
+    0.984
+   ],
+   "left": [
+    0.181,
+    0.817
+   ],
+   "right": [
+    0.985,
+    0.713
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 4,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_delta",
+  "atlas": "eg",
+  "ar": "الدلتا",
+  "en": "The Delta",
+  "file": "eg_delta.webp",
+  "width": 800,
+  "height": 601,
+  "floor": {
+   "near": [
+    0.497,
+    0.985
+   ],
+   "left": [
+    0.079,
+    0.717
+   ],
+   "right": [
+    0.916,
+    0.714
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 5,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_fayoum",
+  "atlas": "eg",
+  "ar": "الفيوم",
+  "en": "Fayoum",
+  "file": "eg_fayoum.webp",
+  "width": 800,
+  "height": 583,
+  "floor": {
+   "near": [
+    0.347,
+    0.984
+   ],
+   "left": [
+    0.014,
+    0.753
+   ],
+   "right": [
+    0.751,
+    0.908
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 6,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_siwa",
+  "atlas": "eg",
+  "ar": "واحة سيوة",
+  "en": "Siwa",
+  "file": "eg_siwa.webp",
+  "width": 800,
+  "height": 672,
+  "floor": {
+   "near": [
+    0.499,
+    0.984
+   ],
+   "left": [
+    0.08,
+    0.766
+   ],
+   "right": [
+    0.917,
+    0.76
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 7,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_luxor",
+  "atlas": "eg",
+  "ar": "الأقصر",
+  "en": "Luxor",
+  "file": "eg_luxor.webp",
+  "width": 800,
+  "height": 638,
+  "floor": {
+   "near": [
+    0.495,
+    0.984
+   ],
+   "left": [
+    0.085,
+    0.85
+   ],
+   "right": [
+    0.863,
+    0.854
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 8,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "eg_nubia",
+  "atlas": "eg",
+  "ar": "النوبة",
+  "en": "Nubia",
+  "file": "eg_nubia.webp",
+  "width": 800,
+  "height": 716,
+  "floor": {
+   "near": [
+    0.502,
+    0.985
+   ],
+   "left": [
+    0.083,
+    0.776
+   ],
+   "right": [
+    0.92,
+    0.771
+   ]
+  },
+  "page": {
+   "pdf": "egypt_heritage_atlas.pdf",
+   "number": 9,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sh_damascus",
+  "atlas": "sh",
+  "ar": "دمشق",
+  "en": "Damascus",
+  "file": "sh_damascus.webp",
+  "width": 800,
+  "height": 607,
+  "floor": {
+   "near": [
+    0.371,
+    0.985
+   ],
+   "left": [
+    0.013,
+    0.686
+   ],
+   "right": [
+    0.749,
+    0.889
+   ]
+  },
+  "page": {
+   "pdf": "levant_heritage_atlas.pdf",
+   "number": 2,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "sh_aleppo",
+  "atlas": "sh",
+  "ar": "حلب",
+  "en": "Aleppo",
+  "file": "sh_aleppo.webp",
+  "width": 800,
+  "height": 478,
+  "floor": {
+   "near": [
+    0.35,
+    0.984
+   ],
+   "left": [
+    0.142,
+    0.79
+   ],
+   "right": [
+    0.77,
+    0.931
+   ]
+  },
+  "page": {
+   "pdf": "levant_heritage_atlas.pdf",
+   "number": 3,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "sh_jerusalem",
+  "atlas": "sh",
+  "ar": "القدس",
+  "en": "Jerusalem",
+  "file": "sh_jerusalem.webp",
+  "width": 800,
+  "height": 546,
+  "floor": {
+   "near": [
+    0.427,
+    0.985
+   ],
+   "left": [
+    0.054,
+    0.834
+   ],
+   "right": [
+    0.748,
+    0.977
+   ]
+  },
+  "page": {
+   "pdf": "levant_heritage_atlas.pdf",
+   "number": 4,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "sh_lebanon",
+  "atlas": "sh",
+  "ar": "جبل لبنان",
+  "en": "Mount Lebanon",
+  "file": "sh_lebanon.webp",
+  "width": 800,
+  "height": 619,
+  "floor": {
+   "near": [
+    0.463,
+    0.985
+   ],
+   "left": [
+    0.046,
+    0.77
+   ],
+   "right": [
+    0.882,
+    0.782
+   ]
+  },
+  "page": {
+   "pdf": "levant_heritage_atlas.pdf",
+   "number": 5,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "sh_salt",
+  "atlas": "sh",
+  "ar": "السلط",
+  "en": "As-Salt",
+  "file": "sh_salt.webp",
+  "width": 800,
+  "height": 583,
+  "floor": {
+   "near": [
+    0.489,
+    0.984
+   ],
+   "left": [
+    0.069,
+    0.728
+   ],
+   "right": [
+    0.908,
+    0.726
+   ]
+  },
+  "page": {
+   "pdf": "levant_heritage_atlas.pdf",
+   "number": 6,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_marrakech",
+  "atlas": "ma",
+  "ar": "مراكش",
+  "en": "Marrakech",
+  "file": "ma_marrakech.webp",
+  "width": 800,
+  "height": 440,
+  "floor": {
+   "near": [
+    0.129,
+    0.984
+   ],
+   "left": [
+    0.009,
+    0.738
+   ],
+   "right": [
+    0.548,
+    0.811
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 2,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_koutoubia",
+  "atlas": "ma",
+  "ar": "جامع الكتبية",
+  "en": "Koutoubia",
+  "file": "ma_koutoubia.webp",
+  "width": 800,
+  "height": 430,
+  "floor": {
+   "near": [
+    0.077,
+    0.984
+   ],
+   "left": [
+    0.019,
+    0.894
+   ],
+   "right": [
+    0.462,
+    0.9
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 3,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_fes",
+  "atlas": "ma",
+  "ar": "فاس",
+  "en": "Fez",
+  "file": "ma_fes.webp",
+  "width": 800,
+  "height": 574,
+  "floor": {
+   "near": [
+    0.308,
+    0.984
+   ],
+   "left": [
+    0.037,
+    0.812
+   ],
+   "right": [
+    0.661,
+    0.821
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 4,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_chefchaouen",
+  "atlas": "ma",
+  "ar": "شفشاون",
+  "en": "Chefchaouen",
+  "file": "ma_chefchaouen.webp",
+  "width": 800,
+  "height": 393,
+  "floor": {
+   "near": [
+    0.446,
+    0.982
+   ],
+   "left": [
+    0.06,
+    0.806
+   ],
+   "right": [
+    0.767,
+    0.722
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 5,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_rabat",
+  "atlas": "ma",
+  "ar": "الرباط",
+  "en": "Rabat",
+  "file": "ma_rabat.webp",
+  "width": 800,
+  "height": 496,
+  "floor": {
+   "near": [
+    0.336,
+    0.984
+   ],
+   "left": [
+    0.011,
+    0.727
+   ],
+   "right": [
+    0.747,
+    0.87
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 6,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_essaouira",
+  "atlas": "ma",
+  "ar": "الصويرة",
+  "en": "Essaouira",
+  "file": "ma_essaouira.webp",
+  "width": 800,
+  "height": 529,
+  "floor": {
+   "near": [
+    0.555,
+    0.984
+   ],
+   "left": [
+    0.135,
+    0.721
+   ],
+   "right": [
+    0.974,
+    0.693
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 7,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "ma_aitbenhaddou",
+  "atlas": "ma",
+  "ar": "آيت بن حدو",
+  "en": "Aït Ben Haddou",
+  "file": "ma_aitbenhaddou.webp",
+  "width": 800,
+  "height": 544,
+  "floor": {
+   "near": [
+    0.321,
+    0.984
+   ],
+   "left": [
+    0.018,
+    0.691
+   ],
+   "right": [
+    0.704,
+    0.92
+   ]
+  },
+  "page": {
+   "pdf": "morocco_heritage_atlas.pdf",
+   "number": 8,
+   "box": [
+    68,
+    257,
+    1178,
+    881
+   ]
+  }
+ },
+ {
+  "id": "sa_makkah",
+  "atlas": "sa",
+  "ar": "مكة المكرمة",
+  "en": "Makkah",
+  "file": "sa_makkah.webp",
+  "width": 800,
+  "height": 708,
+  "floor": {
+   "near": [
+    0.498,
+    0.985
+   ],
+   "left": [
+    0.079,
+    0.777
+   ],
+   "right": [
+    0.917,
+    0.782
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 2,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_madinah",
+  "atlas": "sa",
+  "ar": "المدينة المنورة",
+  "en": "Madinah",
+  "file": "sa_madinah.webp",
+  "width": 800,
+  "height": 738,
+  "floor": {
+   "near": [
+    0.502,
+    0.985
+   ],
+   "left": [
+    0.083,
+    0.781
+   ],
+   "right": [
+    0.921,
+    0.762
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 3,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_najd",
+  "atlas": "sa",
+  "ar": "نجد",
+  "en": "Najd",
+  "file": "sa_najd.webp",
+  "width": 800,
+  "height": 654,
+  "floor": {
+   "near": [
+    0.5,
+    0.984
+   ],
+   "left": [
+    0.081,
+    0.767
+   ],
+   "right": [
+    0.919,
+    0.762
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 4,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_asir",
+  "atlas": "sa",
+  "ar": "عسير",
+  "en": "Asir",
+  "file": "sa_asir.webp",
+  "width": 800,
+  "height": 678,
+  "floor": {
+   "near": [
+    0.502,
+    0.983
+   ],
+   "left": [
+    0.083,
+    0.778
+   ],
+   "right": [
+    0.922,
+    0.769
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 5,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_hijaz",
+  "atlas": "sa",
+  "ar": "الحجاز",
+  "en": "Hijaz",
+  "file": "sa_hijaz.webp",
+  "width": 800,
+  "height": 716,
+  "floor": {
+   "near": [
+    0.355,
+    0.985
+   ],
+   "left": [
+    0.02,
+    0.724
+   ],
+   "right": [
+    0.774,
+    0.817
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 6,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_jazan",
+  "atlas": "sa",
+  "ar": "جازان",
+  "en": "Jazan",
+  "file": "sa_jazan.webp",
+  "width": 800,
+  "height": 667,
+  "floor": {
+   "near": [
+    0.538,
+    0.985
+   ],
+   "left": [
+    0.165,
+    0.919
+   ],
+   "right": [
+    0.88,
+    0.895
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 7,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_ula",
+  "atlas": "sa",
+  "ar": "العلا",
+  "en": "AlUla",
+  "file": "sa_ula.webp",
+  "width": 800,
+  "height": 673,
+  "floor": {
+   "near": [
+    0.498,
+    0.984
+   ],
+   "left": [
+    0.079,
+    0.77
+   ],
+   "right": [
+    0.917,
+    0.769
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 8,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_baha",
+  "atlas": "sa",
+  "ar": "الباحة",
+  "en": "Al Bahah",
+  "file": "sa_baha.webp",
+  "width": 800,
+  "height": 576,
+  "floor": {
+   "near": [
+    0.496,
+    0.984
+   ],
+   "left": [
+    0.076,
+    0.739
+   ],
+   "right": [
+    0.915,
+    0.741
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 9,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_hail",
+  "atlas": "sa",
+  "ar": "حائل",
+  "en": "Hail",
+  "file": "sa_hail.webp",
+  "width": 800,
+  "height": 613,
+  "floor": {
+   "near": [
+    0.485,
+    0.984
+   ],
+   "left": [
+    0.066,
+    0.71
+   ],
+   "right": [
+    0.904,
+    0.705
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 10,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ },
+ {
+  "id": "sa_ahsa",
+  "atlas": "sa",
+  "ar": "الأحساء",
+  "en": "Al-Ahsa",
+  "file": "sa_ahsa.webp",
+  "width": 800,
+  "height": 628,
+  "floor": {
+   "near": [
+    0.468,
+    0.984
+   ],
+   "left": [
+    0.049,
+    0.738
+   ],
+   "right": [
+    0.888,
+    0.757
+   ]
+  },
+  "page": {
+   "pdf": "saudi_deera_atlas.pdf",
+   "number": 11,
+   "box": [
+    68,
+    247,
+    1178,
+    892
+   ]
+  }
+ }
+]
