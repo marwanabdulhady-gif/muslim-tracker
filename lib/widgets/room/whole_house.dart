@@ -62,7 +62,8 @@ class SmallHouse extends ConsumerWidget {
               ),
             ),
             // the name just over the roof, wherever the roof is
-            Positioned(top: size.height - SmallHousePainter.size.height * fit - nameOverRoof, left: -12, right: -12, height: 40, child: FittedBox(fit: BoxFit.scaleDown, child: InkName(says))),
+            // drawn smaller, it keeps to the house's own width, off what stands beside it
+            Positioned(top: size.height - SmallHousePainter.size.height * fit - nameOverRoof, left: fit < 1 ? 18 : -12, right: fit < 1 ? -8 : -12, height: 40, child: FittedBox(fit: BoxFit.scaleDown, alignment: fit < 1 ? Alignment.centerRight : Alignment.center, child: InkName(says))),
           ]),
         ),
       ),

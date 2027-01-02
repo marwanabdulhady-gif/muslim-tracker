@@ -1183,11 +1183,13 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   /// the house and its name stand under the basket and cover none of it.
   double _underTheCat(Size size, double up) {
     final (at, z) = _eye(size, size.height - up, MediaQuery.viewPaddingOf(context).top);
-    final basketBottom = at.dy + (roomCat.dy + 12) * z, basketLeft = at.dx + (roomCat.dx - 24) * z;
-    final right = size.width - 16, bottom = size.height - up + 4;
+    final right = size.width - 16, bottom = size.height - up + 4, left = right - SmallHouse.size.width - 12;
+    // the cat's basket, and the loose tile beside it where there is one
+    var over = at.dx + (roomCat.dx - 24) * z < right ? at.dy + (roomCat.dy + 12) * z : 0.0;
+    if (ref.read(userRoleProvider) != UserRole.child && _sections().any((s) => s.id == 'money') && at.dx + (roomTile.dx + 22) * z > left) over = math.max(over, at.dy + (roomTile.dy + 11) * z);
     final nameTop = bottom - SmallHousePainter.size.height - SmallHouse.nameOverRoof;
-    if (basketLeft > right || basketBottom + 2 < nameTop) return 1;
-    return ((bottom - basketBottom - 2 - SmallHouse.nameOverRoof) / SmallHousePainter.size.height).clamp(0.55, 1.0);
+    if (over + 2 < nameTop) return 1;
+    return ((bottom - over - 2 - SmallHouse.nameOverRoof) / SmallHousePainter.size.height).clamp(0.55, 1.0);
   }
 
   (Offset, double) _eye(Size size, double edge, double top) {
