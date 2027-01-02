@@ -1181,7 +1181,8 @@ class RoomLifePainter extends CustomPainter {
   final bool sheep;
   final int grown; // the plant by the door, 0 to 4
   final RoomOwn? own; // for the season's jar, and where it stands
-  const RoomLifePainter({this.own, this.grown = 2, required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
+  final bool radio; // it's there, and plays
+  const RoomLifePainter({this.radio = false, this.own, this.grown = 2, required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
 
   double get night => around.light.stars;
 
@@ -1197,6 +1198,14 @@ class RoomLifePainter extends CustomPainter {
     if (grown > 3) {
       for (final (dx, dy) in const [(-11.0, -25.0), (12.0, -28.0), (1.0, -38.0)]) {
         flower(c, pot + Offset(dx + math.sin(t * 0.7 + 1) * 1.5, dy), 4, const Color(0xFFE58A9B));
+      }
+    }
+    if (radio) {
+      // heard for a while, and then quiet
+      final on = t % 13 - 8, from = roomAt(0.35, 4.4, 5.35) - const Offset(-2, 7);
+      for (var i = 0; on > 0 && i < 2; i++) {
+        final a = math.sin(((on - i * 0.5) / 4).clamp(0.0, 1.0) * math.pi) * (0.55 + math.sin(t * 4 - i * 1.6) * 0.25);
+        if (a > 0.02) canvas.drawArc(Rect.fromCircle(center: from, radius: 11 + i * 4.5), math.pi * 0.7, 0.95, false, strokeP(const Color(0xFFB4463A).withValues(alpha: a), 1.6)..strokeCap = StrokeCap.round);
       }
     }
     if (around.season == SeasonalEvent.eidFitr) _balloons(c, t);

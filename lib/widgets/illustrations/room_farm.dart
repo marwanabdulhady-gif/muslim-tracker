@@ -23,6 +23,23 @@ final farmParts = <CountryPart>[
     drawBed(c, Offset.zero, 34);
     drawGardenTree(c, Offset.zero, 70, tree);
   }),
+  // those that move, each by itself
+  CountryPart('coop', const Rect.fromLTRB(-40, -36, 20, 14), (p, c, t) => _coopArt(p, c)),
+  CountryPart('chick', const Rect.fromLTRB(-7, -9, 9, 6), (p, c, t) => _chickArt(c, t), frames: 2),
+  CountryPart('goatbody', const Rect.fromLTRB(-24, -32, 24, 10), (p, c, t) => _at(c, Offset.zero, 1.06, () => _goatBody(c, _goatCoat, _goatDark))),
+  CountryPart('goathead', const Rect.fromLTRB(-36, -48, 0, 0), (p, c, t) => _at(c, Offset.zero, 1.06, () => _goatHead(c, _goatCoat, _goatDark))),
+  CountryPart('kidbody', const Rect.fromLTRB(-16, -20, 16, 8), (p, c, t) => _at(c, Offset.zero, 0.6, () => _goatBody(c, _kidCoat, _kidDark, kid: true))),
+  CountryPart('kidhead', const Rect.fromLTRB(-22, -26, 0, 0), (p, c, t) => _at(c, Offset.zero, 0.6, () => _goatHead(c, _kidCoat, _kidDark, kid: true))),
+  CountryPart('scarecrow', const Rect.fromLTRB(-30, -70, 30, 8), (p, c, t) => _scarecrowArt(p, c, t), frames: 6),
+  CountryPart('sparrow', const Rect.fromLTRB(-12, -14, 14, 9), (p, c, t) => _sparrowArt(c, t), frames: 3),
+  CountryPart('hives', const Rect.fromLTRB(-30, -34, 32, 12), (p, c, t) => _hivesArt(p, c)),
+  CountryPart('bee', const Rect.fromLTRB(-5, -8, 5, 4), (p, c, t) => _beeArt(c, t), frames: 2),
+  CountryPart('boat', const Rect.fromLTRB(-34, -70, 40, 14), _farmBoat, frames: 8),
+  CountryPart('tuft', const Rect.fromLTRB(-9, -11, 9, 4), (p, c, t) {
+    for (final dx in const [-4.0, 0.0, 4.0]) {
+      c.drawLine(Offset(dx, 1), Offset(dx * 1.6, -8), strokeP(const Color(0xFF6F9F52), 1.7));
+    }
+  }),
   for (final (thing, box, draw) in _farmThings) ...[
     CountryPart('thing_${thing.name}', box, draw),
     CountryPart('pencil_${thing.name}', box, (p, c, t) => draw(PencilCanvas.nowhere, PencilCanvas(p), t)),
@@ -58,12 +75,21 @@ abstract final class FarmPlaces {
         FarmThing.radio => Offset.zero, // in the room
         FarmThing.hens => const Offset(222, 428),
         FarmThing.pots => Offset.zero, // on the stairs, drawn in its place
-        FarmThing.scarecrow => const Offset(176, 626),
-        FarmThing.bridge => const Offset(222, 572),
+        FarmThing.scarecrow => const Offset(170, 634),
+        FarmThing.bridge => const Offset(222, 554),
         FarmThing.goat => const Offset(366, 438),
         FarmThing.hives => const Offset(-5, 468),
         FarmThing.boat => const Offset(232, 690),
       };
+
+  /// The canal's two sides, the house's and the land's, and the water between.
+  static const farBank = (Offset(-70, 316), [(Offset(-10, 310), Offset(30, 332)), (Offset(96, 372), Offset(150, 410)), (Offset(222, 458), Offset(240, 528)), (Offset(256, 640), Offset(246, 880))]);
+  static const nearBank = (Offset(-70, 386), [(Offset(-30, 390), Offset(10, 412)), (Offset(60, 432), Offset(112, 456)), (Offset(184, 494), Offset(204, 544)), (Offset(222, 640), Offset(208, 880))]);
+  static final canal = () {
+    final (from, way) = nearBank;
+    final ends = [from, for (final (_, o) in way) o];
+    return _swoop(farBank.$1, [...farBank.$2, (const Offset(220, 880), ends.last), for (var i = way.length - 1; i >= 0; i--) (way[i].$1, ends[i])], close: true);
+  }();
 
   /// The land itself, for a touch.
   static final land = _swoop(const Offset(-70, 396), [(const Offset(-20, 404), const Offset(8, 422)), (const Offset(60, 444), const Offset(108, 466)), (const Offset(176, 502), const Offset(194, 550)), (const Offset(212, 640), const Offset(198, 880)), (const Offset(0, 880), const Offset(-70, 880))], close: true);
@@ -74,7 +100,7 @@ final _farmThings = <(FarmThing, Rect, void Function(Canvas, CrayonCanvas, doubl
   (FarmThing.pots, const Rect.fromLTRB(56, 130, 156, 276), _farmPots),
   (FarmThing.scarecrow, const Rect.fromLTRB(-28, -66, 28, 8), _farmScarecrow),
   (FarmThing.bridge, const Rect.fromLTRB(-46, -34, 46, 22), _farmBridge),
-  (FarmThing.goat, const Rect.fromLTRB(-46, -46, 42, 16), _farmGoat),
+  (FarmThing.goat, const Rect.fromLTRB(-60, -46, 42, 20), _farmGoat),
   (FarmThing.hives, const Rect.fromLTRB(-30, -38, 30, 12), _farmHives),
   (FarmThing.boat, const Rect.fromLTRB(-32, -70, 34, 14), _farmBoat),
 ];
@@ -115,6 +141,15 @@ void _at(CrayonCanvas c, Offset o, double k, void Function() draw, {bool flip = 
 
 /// عشة الفراخ: a little mud coop, two hens and their chicks.
 void _farmHens(Canvas plain, CrayonCanvas c, double t) {
+  _coopArt(plain, c);
+  _at(c, const Offset(18, -1), 0.92, () => _outHen(c.plain, c, 0));
+  _at(c, const Offset(-22, 9), 0.82, () => _outHen(c.plain, c, 0), flip: true);
+  for (final o in const [Offset(36, 1), Offset(30, 10), Offset(11, 11)]) {
+    _at(c, o, 1, () => _chickArt(c, 0));
+  }
+}
+
+void _coopArt(Canvas plain, CrayonCanvas c) {
   _ground(plain, const Rect.fromLTRB(-36, -4, 18, 8));
   c
     ..drawPath(_swoop(const Offset(-34, 2), [(const Offset(-35, -26), const Offset(-15, -28)), (const Offset(5, -26), const Offset(4, 3)), (const Offset(-15, 9), const Offset(-34, 2))], close: true), fillP(_outMud))
@@ -123,14 +158,15 @@ void _farmHens(Canvas plain, CrayonCanvas c, double t) {
   for (final (x, y) in const [(-28.0, -24.0), (-20.0, -28.0), (-10.0, -28.0), (-1.0, -24.0)]) {
     c.drawLine(Offset(x, y), Offset(x - 1.5, y + 6), strokeP(const Color(0xFFB98F48), 1.1));
   }
-  _at(c, const Offset(18, -1), 0.92, () => _outHen(c.plain, c, 0));
-  _at(c, const Offset(-22, 9), 0.82, () => _outHen(c.plain, c, 1), flip: true);
-  for (final (x, y) in const [(36.0, 1.0), (30.0, 10.0), (11.0, 11.0)]) {
-    c
-      ..drawOval(Rect.fromCenter(center: Offset(x, y), width: 6.4, height: 5.2), fillP(const Color(0xFFF6D25E)))
-      ..drawCircle(Offset(x + 2.4, y - 3.2), 2.1, fillP(const Color(0xFFF6D25E)))
-      ..drawLine(Offset(x + 4, y - 3), Offset(x + 5.8, y - 2.6), strokeP(const Color(0xFFE08A3A), 1.2));
-  }
+}
+
+void _chickArt(CrayonCanvas c, double t) {
+  const fluff = Color(0xFFF6D25E);
+  final head = Offset(2.4, -3.2 + t * 4);
+  c
+    ..drawOval(const Rect.fromLTRB(-3.2, -2.6, 3.2, 2.6), fillP(fluff))
+    ..drawCircle(head, 2.1, fillP(fluff))
+    ..drawLine(head + Offset(1.6, 0.2 + t), head + Offset(3.4, 0.6 + t * 1.4), strokeP(const Color(0xFFE08A3A), 1.2));
 }
 
 /// أصص على السلم: geraniums and basil down the stairs to the roof.
@@ -152,14 +188,23 @@ void _farmPots(Canvas plain, CrayonCanvas c, double t) {
 
 /// خيال المآتة, in an old galabeya, and the sparrow that isn't afraid of it.
 void _farmScarecrow(Canvas plain, CrayonCanvas c, double t) {
+  _scarecrowArt(plain, c, 0);
+  _at(c, scarecrowArm, 1, () => _sparrowArt(c, 0));
+}
+
+/// Where the sparrow sits on it.
+const scarecrowArm = Offset(14, -46);
+
+void _scarecrowArt(Canvas plain, CrayonCanvas c, double t) {
+  final blow = math.sin(t * math.pi) * 3.4; // of its hem and sleeves
   _ground(plain, const Rect.fromLTRB(-11, -1, 11, 5));
   const cloth = Color(0xFF6F93B0);
   c
     ..drawLine(const Offset(0, 3), const Offset(0, -52), strokeP(_outLog, 3.4))
     ..drawLine(const Offset(-23, -36), const Offset(23, -40), strokeP(_outLog, 3.2))
-    ..drawPath(_poly(const [Offset(-19, -41), Offset(-5, -43), Offset(5, -44), Offset(19, -45), Offset(18, -35), Offset(8, -33), Offset(11, -9), Offset(4, -7), Offset(-2, -9), Offset(-10, -7), Offset(-7, -32), Offset(-18, -31)]), fillP(cloth));
+    ..drawPath(_poly([const Offset(-19, -41), const Offset(-5, -43), const Offset(5, -44), const Offset(19, -45), Offset(18 + blow * 0.3, -35), const Offset(8, -33), Offset(11 + blow, -9 - blow * 0.5), Offset(4 + blow, -7), Offset(-2 + blow, -9), Offset(-10 + blow * 1.2, -7 - blow * 0.3), const Offset(-7, -32), Offset(-18 + blow * 0.3, -31)]), fillP(cloth));
   for (final x in const [-5.0, 0.0, 5.0]) {
-    c.drawLine(Offset(x, -40), Offset(x * 1.4, -10), strokeP(_cream, 1.3));
+    c.drawLine(Offset(x, -40), Offset(x * 1.4 + blow, -10), strokeP(_cream, 1.3));
   }
   c
     ..drawOval(const Rect.fromLTRB(-7, -58, 7, -43), fillP(const Color(0xFFE9CF9A)))
@@ -169,9 +214,14 @@ void _farmScarecrow(Canvas plain, CrayonCanvas c, double t) {
       c.drawLine(Offset(x, -38 - d * 1.4), Offset(x + d * 5, -37 - d * 2 + a), strokeP(const Color(0xFFD9A94A), 1.5));
     }
   }
+}
+
+/// On its feet, and then its wings up and down.
+void _sparrowArt(CrayonCanvas c, double t) {
   c
-    ..drawPath(_swoop(const Offset(9, -46), [(const Offset(13, -52), const Offset(19, -49)), (const Offset(20, -44), const Offset(9, -46))], close: true), fillP(const Color(0xFF9A6B45)))
-    ..drawLine(const Offset(19, -49), const Offset(22, -48), strokeP(const Color(0xFFE08A3A), 1.3));
+    ..drawPath(_swoop(const Offset(-5, 0), [(const Offset(-1, -6), const Offset(5, -3)), (const Offset(6, 2), const Offset(-5, 0))], close: true), fillP(const Color(0xFF9A6B45)))
+    ..drawLine(const Offset(5, -3), const Offset(8, -2), strokeP(const Color(0xFFE08A3A), 1.3));
+  if (t > 0.2) c.drawPath(_poly([const Offset(-2, -2), const Offset(3, -2.4), Offset(-2, t > 0.7 ? 6 : -10)]), fillP(const Color(0xFFB98A62)));
 }
 
 /// A plank bridge from the lane to the land.
@@ -197,29 +247,55 @@ void _farmBridge(Canvas plain, CrayonCanvas c, double t) {
 /// معزة وجديها.
 void _farmGoat(Canvas plain, CrayonCanvas c, double t) {
   void goat(Color coat, Color dark, {bool kid = false}) {
-    _ground(c.plain, const Rect.fromLTRB(-17, -2, 17, 5));
-    for (final x in const [-12.0, -7.5, 8.0, 12.0]) {
-      c.drawLine(Offset(x, -12), Offset(x + (x < 0 ? -0.6 : 0.6), 2), strokeP(dark, 2.6));
-    }
-    c
-      ..drawPath(_swoop(const Offset(-17, -19), [(const Offset(-4, -25), const Offset(13, -22)), (const Offset(18, -18), const Offset(15, -10)), (const Offset(0, -5), const Offset(-15, -9)), (const Offset(-19, -13), const Offset(-17, -19))], close: true), fillP(coat))
-      ..drawPath(_swoop(const Offset(14, -21), [(const Offset(19, -25), const Offset(18, -28))]), strokeP(dark, 2.4))
-      ..drawPath(_swoop(const Offset(-11, -18), [(const Offset(-15, -26), const Offset(-15, -32)), (const Offset(-20, -35), const Offset(-24, -28)), (const Offset(-28, -24), const Offset(-24, -22)), (const Offset(-20, -22), const Offset(-18, -13))], close: true), fillP(coat))
-      ..drawPath(_swoop(const Offset(-16, -31), [(const Offset(-10, -31), const Offset(-8, -25)), (const Offset(-13, -25), const Offset(-16, -29))], close: true), fillP(dark))
-      ..drawCircle(const Offset(-21, -28.4), 0.9, fillP(const Color(0xFF3B2A22)));
-    if (kid) return;
-    c
-      ..drawPath(_swoop(const Offset(-18, -33), [(const Offset(-17, -41), const Offset(-10, -41))]), strokeP(const Color(0xFF8C7A66), 2.3))
-      ..drawPath(_swoop(const Offset(-25, -23), [(const Offset(-25, -18), const Offset(-22, -17))]), strokeP(dark, 2))
-      ..drawCircle(const Offset(2, -16), 4, fillP(_mix(coat, dark, 0.6)));
+    _goatBody(c, coat, dark, kid: kid);
+    _goatHead(c, coat, dark, kid: kid);
   }
 
-  _at(c, const Offset(4, 0), 1.06, () => goat(const Color(0xFFF2E6D2), const Color(0xFF8A6248)));
-  _at(c, const Offset(-27, 9), 0.6, () => goat(const Color(0xFFB98A62), const Color(0xFF6E4A36), kid: true), flip: true);
+  _at(c, const Offset(-22, -1), 1, () {
+    for (final dx in const [-4.0, 0.0, 4.0]) {
+      c.drawLine(Offset(dx, 1), Offset(dx * 1.6, -8), strokeP(const Color(0xFF6F9F52), 1.7));
+    }
+  });
+  _at(c, goatAt, 1.06, () => goat(_goatCoat, _goatDark));
+  _at(c, kidAt, 0.6, () => goat(_kidCoat, _kidDark, kid: true), flip: true);
+}
+
+const _goatCoat = Color(0xFFF2E6D2), _goatDark = Color(0xFF8A6248), _kidCoat = Color(0xFFB98A62), _kidDark = Color(0xFF6E4A36);
+
+/// Where the two stand in their place, and what the goat's head turns round.
+const goatAt = Offset(4, 0), kidAt = Offset(-40, 12), goatNeck = Offset(-12, -15);
+
+void _goatBody(CrayonCanvas c, Color coat, Color dark, {bool kid = false}) {
+  _ground(c.plain, const Rect.fromLTRB(-17, -2, 17, 5));
+  for (final x in const [-12.0, -7.5, 8.0, 12.0]) {
+    c.drawLine(Offset(x, -12), Offset(x + (x < 0 ? -0.6 : 0.6), 2), strokeP(dark, 2.6));
+  }
+  c
+    ..drawPath(_swoop(const Offset(-17, -19), [(const Offset(-4, -25), const Offset(13, -22)), (const Offset(18, -18), const Offset(15, -10)), (const Offset(0, -5), const Offset(-15, -9)), (const Offset(-19, -13), const Offset(-17, -19))], close: true), fillP(coat))
+    ..drawPath(_swoop(const Offset(14, -21), [(const Offset(19, -25), const Offset(18, -28))]), strokeP(dark, 2.4));
+  if (!kid) c.drawCircle(const Offset(2, -16), 4, fillP(_mix(coat, dark, 0.6)));
+}
+
+void _goatHead(CrayonCanvas c, Color coat, Color dark, {bool kid = false}) {
+  c
+    ..drawPath(_swoop(const Offset(-10, -18), [(const Offset(-15, -26), const Offset(-15, -32)), (const Offset(-20, -35), const Offset(-24, -28)), (const Offset(-28, -24), const Offset(-24, -22)), (const Offset(-20, -22), const Offset(-18, -13)), (const Offset(-12, -11), const Offset(-10, -18))], close: true), fillP(coat))
+    ..drawPath(_swoop(const Offset(-16, -31), [(const Offset(-10, -31), const Offset(-8, -25)), (const Offset(-13, -25), const Offset(-16, -29))], close: true), fillP(dark))
+    ..drawCircle(const Offset(-21, -28.4), 0.9, fillP(const Color(0xFF3B2A22)));
+  if (kid) return;
+  c
+    ..drawPath(_swoop(const Offset(-18, -33), [(const Offset(-17, -41), const Offset(-10, -41))]), strokeP(const Color(0xFF8C7A66), 2.3))
+    ..drawPath(_swoop(const Offset(-25, -23), [(const Offset(-25, -18), const Offset(-22, -17))]), strokeP(dark, 2));
 }
 
 /// Hives as they are in the country: clay pipes laid on each other.
 void _farmHives(Canvas plain, CrayonCanvas c, double t) {
+  _hivesArt(plain, c);
+  for (final o in const [Offset(-20, -24), Offset(20, -28), Offset(-12, -33)]) {
+    _at(c, o, 1, () => _beeArt(c, 0));
+  }
+}
+
+void _hivesArt(Canvas plain, CrayonCanvas c) {
   _ground(plain, const Rect.fromLTRB(-26, -2, 26, 9));
   for (final (y, n) in const [(0.0, 3), (-11.5, 2), (-22.0, 1)]) {
     for (var i = 0; i < n; i++) {
@@ -230,20 +306,20 @@ void _farmHives(Canvas plain, CrayonCanvas c, double t) {
         ..drawCircle(Offset(x, y + 1), 2, fillP(const Color(0xFF6E4630)));
     }
   }
-  for (final (x, y) in const [(-20.0, -24.0), (20.0, -28.0), (-12.0, -33.0)]) {
-    c
-      ..drawOval(Rect.fromCenter(center: Offset(x, y), width: 5.4, height: 3.8), fillP(const Color(0xFFF2B93B)))
-      ..drawLine(Offset(x, y - 1.8), Offset(x, y + 1.8), strokeP(const Color(0xFF4A3020), 1))
-      ..drawOval(Rect.fromCenter(center: Offset(x + 0.6, y - 3.2), width: 3.4, height: 3), fillP(const Color(0xFFF4F4F0)));
-  }
 }
 
-/// A felucca, tied at the bank.
+void _beeArt(CrayonCanvas c, double t) => c
+  ..drawOval(Rect.fromCenter(center: Offset.zero, width: 5.4, height: 3.8), fillP(const Color(0xFFF2B93B)))
+  ..drawLine(const Offset(0, -1.8), const Offset(0, 1.8), strokeP(const Color(0xFF4A3020), 1))
+  ..drawOval(Rect.fromCenter(center: Offset(0.6, -3.2 + t * 1.2), width: 3.4, height: 3 - t * 1.4), fillP(const Color(0xFFF4F4F0)));
+
+/// A felucca, tied at the bank; the wind in its sail over its pages.
 void _farmBoat(Canvas plain, CrayonCanvas c, double t) {
+  final full = t * 9;
   plain.drawOval(const Rect.fromLTRB(-25, 3, 27, 12), Paint()..color = const Color(0x332B4A60));
   c
     ..drawLine(const Offset(-3, 2), const Offset(-5, -56), strokeP(_dark, 2.6))
-    ..drawPath(_swoop(const Offset(-15, -50), [(const Offset(20, -42), const Offset(26, -8)), (const Offset(8, -3), const Offset(-6, -6)), (const Offset(-2, -30), const Offset(-15, -50))], close: true), fillP(const Color(0xFFFFF8E6)))
+    ..drawPath(_swoop(const Offset(-15, -50), [(Offset(20 + full, -42 + full * 0.4), const Offset(26, -8)), (Offset(8 + full * 0.5, -3 - full * 0.3), const Offset(-6, -6)), (Offset(-2 + full, -30), const Offset(-15, -50))], close: true), fillP(const Color(0xFFFFF8E6)))
     ..drawLine(const Offset(-20, -53), const Offset(27, -7), strokeP(_outLog, 2.4))
     ..drawPath(_swoop(const Offset(-28, -7), [(const Offset(0, 2), const Offset(30, -8)), (const Offset(24, 9), const Offset(10, 10)), (const Offset(-8, 11), const Offset(-16, 9)), (const Offset(-26, 5), const Offset(-28, -7))], close: true), fillP(_teal))
     ..drawPath(_swoop(const Offset(-27, -4), [(const Offset(0, 5), const Offset(28, -5))]), strokeP(_cream, 1.8));

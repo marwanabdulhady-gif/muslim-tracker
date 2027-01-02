@@ -127,11 +127,19 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
   Timer? _shuts;
   CountryArt? _art;
   final Touched _touched = {};
+
+  /// Its life goes on at every beat, and what only stirs at every page.
+  @override
+  bool get smooth => true;
+  final _pages = ValueNotifier(0);
+  double get _now => page.value / 3;
   (Offset, DateTime) _tap = (Offset.zero, DateTime(0));
 
   @override
   void initState() {
     super.initState();
+    Flipbook.watch();
+    page.addListener(() => _pages.value = page.value ~/ 3);
     if (_field) {
       _eye.rest = _land;
       _eye.reset();
@@ -156,6 +164,8 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
 
   @override
   void dispose() {
+    Flipbook.unwatch();
+    _pages.dispose();
     _shuts?.cancel();
     _quiet?.cancel();
     _come.dispose();
@@ -294,6 +304,10 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
     return (at * _eye.zoom + middle * (1 - _eye.zoom) + _eye.at, zoom);
   }
 
+  /// Where the place [o] of the picture is on the screen now.
+  @visibleForTesting
+  Offset seen(Offset o) => _view.$1 + _on(o) * _view.$2;
+
   void _tapped(Offset screen) {
     final (at, k) = _view;
     final (was, last) = _tap;
@@ -325,19 +339,18 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
     return true;
   }
 
-  /// Something by the house moves when it's touched.
+  /// Something by the house moves when it's touched; again only once it's done.
   bool _play(String name) {
     HapticFeedback.lightImpact();
-    setState(() => _touched[name] = page.value);
+    final last = _touched[name];
+    if (last == null || _now - last >= CountryOutside.lasts[name]!) setState(() => _touched[name] = _now);
     return true;
   }
 
   bool _by(Offset q) {
-    if (Rect.fromCenter(center: CountryOutside.cat - const Offset(0, 6), width: 36, height: 28).contains(q)) return _play('cat');
-    if (Rect.fromCenter(center: CountryOutside.wheel, width: 92, height: 96).contains(q)) return _play('wheel');
-    if (Rect.fromCenter(center: CountryOutside.ducks, width: 84, height: 54).contains(q)) return _play('ducks');
-    if (Rect.fromCenter(center: CountryOutside.donkey - const Offset(0, 14), width: 76, height: 56).contains(q)) return _play('donkey');
-    if (const Rect.fromLTRB(8, 86, 80, 240).contains(q)) return _play('tower');
+    for (final (name, where) in CountryOutside.things(ref.read(farmProvider), widget.still ? 0 : _now)) {
+      if (where.contains(q)) return _play(name);
+    }
     if (const Rect.fromLTRB(222, -30, 262, 92).contains(q)) {
       enter(HousePlace.mosque);
       return true;
@@ -423,10 +436,13 @@ class WholeHouseState extends ConsumerState<WholeHouse> with TickerProviderState
           top: _at.dy,
           width: outSize.width * s,
           height: outSize.height * s,
+          // each by itself: what swims by doesn't have the walls drawn again
           child: IgnorePointer(
-            child: FlipPaint(
-              page: CountryOutside.lives(layer) ? page : const AlwaysStoppedAnimation(0),
-              painter: () => CountryOutside(art: _art!, layer: layer, night: night, page: page.value, open: _front.value, calm: widget.still, touched: _touched, farm: farm, rtl: rtl, arrival: _come.value < 1 ? FarmArrival(_come.value, _new) : null),
+            child: RepaintBoundary(
+              child: FlipPaint(
+              page: CountryOutside.goes(layer) ? page : CountryOutside.lives(layer) ? _pages : const AlwaysStoppedAnimation(0),
+              painter: () => CountryOutside(art: _art!, layer: layer, night: night, page: _now, open: _front.value, calm: widget.still, touched: _touched, farm: farm, rtl: rtl, arrival: _come.value < 1 ? FarmArrival(_come.value, _new) : null),
+              ),
             ),
           ),
         );

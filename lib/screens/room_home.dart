@@ -211,6 +211,15 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _hand.free(-d.velocity.pixelsPerSecond / z, home: !around, still: _still);
   }
 
+  /// The whole room is there to be looked at, and lives on a while longer
+  /// than a page that is read.
+  bool _watched = false;
+  void _watch(bool on) {
+    if (on == _watched) return;
+    _watched = on;
+    on ? Flipbook.watch() : Flipbook.unwatch();
+  }
+
   void _redraw() {
     if (mounted) setState(() {});
   }
@@ -273,6 +282,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     _life.dispose();
     _pen.dispose();
     if (_with != null) Flipbook.leave();
+    _watch(false);
     for (final t in [_opening, _hush, _then, _sound, _once]) {
       t?.cancel();
     }
@@ -954,6 +964,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    _watch(_place == _Place.around && !_far);
     ref.listen(dailyEntryProvider, _recorded);
     ref.listen(roomPageProvider, (_, page) => _asked(page));
     if (_cover.value == 0 && _opening == null && (ModalRoute.of(context)?.isCurrent ?? true)) {
@@ -1591,7 +1602,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   );
 
   Widget _roomLife(DailyEntry data, Ambience around) {
-    final lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true], own = ref.watch(roomOwnProvider);
+    final lit = [for (final (i, k) in fardPrayers.indexed) i != _lighting && data.prayerStatus[k]?.fard == true], own = ref.watch(roomOwnProvider), plays = ref.watch(farmProvider.select((f) => f?.has(FarmThing.radio) ?? false)) && !ref.watch(radioNewProvider);
     return Positioned.fill(
       child: RepaintBoundary(
         child: FlipPaint(
@@ -1601,6 +1612,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
             return RoomLifePainter(
               sheep: false,
               own: own,
+              radio: plays,
             grown: own.grown,
               petted: p == null || p > 1 ? null : p,
               around: around,

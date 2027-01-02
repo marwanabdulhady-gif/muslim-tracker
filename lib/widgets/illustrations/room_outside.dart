@@ -61,11 +61,19 @@ final countryParts = <CountryPart>[
   const CountryPart('walls', Rect.fromLTRB(8, 238, 382, 384), _outWalls),
   const CountryPart('gate', Rect.fromLTRB(226, 268, 318, 360), _outGate, frames: 4),
   const CountryPart('wheelbed', Rect.fromLTRB(-56, -30, 62, 46), _outWheelBed),
-  const CountryPart('wheel', Rect.fromLTRB(-48, -54, 48, 52), _outWheel, frames: 6),
+  const CountryPart('wheelback', Rect.fromLTRB(-48, -54, 56, 52), _wheelBack),
+  const CountryPart('wheelpot', Rect.fromLTRB(-10, -11, 10, 9), _wheelPotArt, frames: 2),
+  const CountryPart('wheelspokes', Rect.fromLTRB(-42, -46, 42, 46), _wheelSpokes),
+  const CountryPart('ripple', Rect.fromLTRB(-16, -5, 16, 5), _outRipple),
+  const CountryPart('glint', Rect.fromLTRB(-7, -7, 7, 7), _outGlint),
+  const CountryPart('ring', Rect.fromLTRB(-22, -10, 22, 10), _outRing),
+  const CountryPart('drop', Rect.fromLTRB(-4, -5, 4, 5), _outDrop),
   const CountryPart('wheelfront', Rect.fromLTRB(-56, -30, 62, 46), _outWheelFront),
   const CountryPart('duck', Rect.fromLTRB(-17, -22, 20, 10), _outDuck, frames: 3),
-  const CountryPart('hen', Rect.fromLTRB(-17, -24, 20, 6), _outHen, frames: 3),
-  const CountryPart('donkey', Rect.fromLTRB(-36, -44, 34, 12), _outDonkey, frames: 3),
+  const CountryPart('hen', Rect.fromLTRB(-17, -24, 20, 6), _outHen, frames: 7),
+  const CountryPart('donkeybody', Rect.fromLTRB(-36, -30, 36, 12), _donkeyBody),
+  const CountryPart('donkeytail', Rect.fromLTRB(20, -14, 40, 12), _donkeyTail),
+  const CountryPart('donkeyhead', Rect.fromLTRB(-42, -50, 6, 4), _donkeyHead, frames: 5),
   CountryPart('lampout', const Rect.fromLTRB(-23, -8, 23, 38), (p, c, t) => _outLamp(c, Offset.zero, 0.62, on: t > 0.5), frames: 2),
   CountryPart('jarout', const Rect.fromLTRB(-16, -46, 16, 5), (p, c, t) => countryJar(c, const Offset(0, 1), 0.78, const Color(0xFFC07A4C), stand: true)),
   CountryPart('catout', const Rect.fromLTRB(-20, -22, 20, 10), (p, c, t) => _outSmall(p, c, 0.72, t, false), frames: 6),
@@ -233,12 +241,7 @@ void _outYard(Canvas plain, CrayonCanvas c, double t) {
         ..close(),
       fillP(const Color(0xFFE9C48C)));
   // the canal comes past the wall, and on between the land and the lane
-  c.drawPath(
-      _swoop(const Offset(-70, 316), [(const Offset(-10, 310), const Offset(30, 332)), (const Offset(96, 372), const Offset(150, 410)), (const Offset(222, 458), const Offset(240, 528)), (const Offset(256, 640), const Offset(246, 880)), (const Offset(220, 880), const Offset(208, 880)), (const Offset(222, 640), const Offset(204, 544)), (const Offset(184, 494), const Offset(112, 456)), (const Offset(60, 432), const Offset(10, 412)), (const Offset(-30, 390), const Offset(-70, 386))], close: true),
-      fillP(const Color(0xFF8CC6DC)));
-  for (final (x, y, w) in const [(-30.0, 344.0, 26.0), (18.0, 378.0, 22.0), (118.0, 428.0, 22.0), (200.0, 508.0, 18.0), (218.0, 626.0, 16.0), (222.0, 716.0, 16.0)]) {
-    c.drawPath(_swoop(Offset(x, y), [(Offset(x + w * 0.5, y - 4), Offset(x + w, y))]), strokeP(Colors.white.withValues(alpha: 0.75), 1.5));
-  }
+  c.drawPath(FarmPlaces.canal, fillP(const Color(0xFF8CC6DC)));
   // the land of this bank: what is planted on it is the user's own
   c.drawPath(_swoop(const Offset(-70, 396), [(const Offset(-20, 404), const Offset(8, 422)), (const Offset(60, 444), const Offset(108, 466)), (const Offset(176, 502), const Offset(194, 550)), (const Offset(212, 640), const Offset(198, 880)), (const Offset(0, 880), const Offset(-70, 880))], close: true), fillP(const Color(0xFF9CC878)));
   for (var i = 0; i < 12; i++) {
@@ -678,30 +681,39 @@ void _outWheelFront(Canvas plain, CrayonCanvas c, double t) {
   _outStone(c, 52, 16, 7);
 }
 
-/// الساقية: eight pots on two rims; one page is an eighth of a turn split in six.
-void _outWheel(Canvas plain, CrayonCanvas c, double t) {
-  const r = 34.0, back = Offset(8, -5);
-  Offset p(double a, double k) => Offset(math.cos(a) * r * k * 0.86, math.cos(a) * r * k * 0.44 - math.sin(a) * r * k);
-  final turn = -t * 5 / 6 * math.pi / 4;
-  Path rim(double k, Offset by) => _poly([for (var i = 0; i < 40; i++) p(i / 40 * 2 * math.pi, k) + by]);
-  const wheel = Color(0xFFB98552);
-  c.drawPath(rim(1, back), strokeP(_shade(wheel, 0.2), 3.4));
+// الساقية: eight pots on two rims.
+const _wheelR = 34.0, _wheelBackAt = Offset(8, -5), _wheelWood = Color(0xFFB98552);
+Offset _onWheel(double a, double k) => Offset(math.cos(a) * _wheelR * k * 0.86, math.cos(a) * _wheelR * k * 0.44 - math.sin(a) * _wheelR * k);
+Path _wheelRim(double k, Offset by) => _poly([for (var i = 0; i < 40; i++) _onWheel(i / 40 * 2 * math.pi, k) + by]);
+
+/// Where the pot at the angle [a] of the wheel hangs, from its axle.
+Offset wheelPot(double a) => _onWheel(a, 1.06) + _wheelBackAt * 0.5;
+
+/// Turns the wheel by [turn] as it's seen from the side: its circle is a
+/// slanted one on the page, (0.86, 0.44) one way and (0, -1) the other.
+Matrix4 wheelTurned(double turn) {
+  const p = 0.86, q = 0.44;
+  final cos = math.cos(turn), sin = math.sin(turn);
+  return Matrix4.identity()
+    ..setEntry(0, 0, cos + q * sin)
+    ..setEntry(0, 1, -p * sin)
+    ..setEntry(1, 0, sin * (1 + q * q) / p)
+    ..setEntry(1, 1, cos - q * sin);
+}
+
+void _wheelBack(Canvas plain, CrayonCanvas c, double t) => c.drawPath(_wheelRim(1, _wheelBackAt), strokeP(_shade(_wheelWood, 0.2), 3.4));
+
+void _wheelPotArt(Canvas plain, CrayonCanvas c, double t) => c
+  ..drawOval(const Rect.fromLTRB(-6, -5.4, 6, 5.4), fillP(_clay))
+  ..drawOval(const Rect.fromLTRB(-3, -8, 3, -4), fillP(t > 0.5 ? const Color(0xFF8CC6DC) : const Color(0xFF7A4430)));
+
+void _wheelSpokes(Canvas plain, CrayonCanvas c, double t) {
   for (var i = 0; i < 8; i++) {
-    final a = turn + i * math.pi / 4, o = p(a, 1.06) + back * 0.5;
-    plain.save();
-    plain.translate(o.dx, o.dy);
-    plain.rotate(-a + 0.5);
-    c
-      ..drawOval(const Rect.fromLTRB(-6, -5.4, 6, 5.4), fillP(_clay))
-      ..drawOval(const Rect.fromLTRB(-3, -8, 3, -4), fillP(const Color(0xFF7A4430)));
-    plain.restore();
-  }
-  for (var i = 0; i < 8; i++) {
-    c.drawLine(Offset.zero, p(turn + i * math.pi / 4, 1), strokeP(wheel, 2.6));
+    c.drawLine(Offset.zero, _onWheel(i * math.pi / 4, 1), strokeP(_wheelWood, 2.6));
   }
   c
-    ..drawPath(rim(1, Offset.zero), strokeP(wheel, 4.2))
-    ..drawPath(rim(0.55, Offset.zero), strokeP(wheel, 2.2))
+    ..drawPath(_wheelRim(1, Offset.zero), strokeP(_wheelWood, 4.2))
+    ..drawPath(_wheelRim(0.55, Offset.zero), strokeP(_wheelWood, 2.2))
     ..drawCircle(Offset.zero, 4.6, fillP(_dark));
 }
 
@@ -729,12 +741,18 @@ void _outDuck(Canvas plain, CrayonCanvas c, double t) {
   plain.drawCircle(head + const Offset(0.8, -1.6), 0.9, Paint()..color = const Color(0xFF3B2A22));
 }
 
+/// Its head goes down over the first four pages, and its legs walk on the rest.
 void _outHen(Canvas plain, CrayonCanvas c, double t) {
+  final on = (t * 6).round();
+  _henArt(plain, c, on < 4 ? on / 3 : 0, on < 4 ? 0 : const [-1.0, 0.25, 1.0][on - 4]);
+}
+
+void _henArt(Canvas plain, CrayonCanvas c, double t, double legs) {
   const body = Color(0xFFB9683A);
   final head = Offset.lerp(const Offset(9, -16), const Offset(12, -2), t)!;
   plain.drawOval(const Rect.fromLTRB(-10, 1, 11, 5), Paint()..color = const Color(0x33352A40));
   for (final x in const [-1.5, 3.0]) {
-    c.drawLine(Offset(x, -3), Offset(x + 0.6, 3), strokeP(const Color(0xFFE0A040), 1.5));
+    c.drawLine(Offset(x, -3), Offset(x + 0.6 + (x < 0 ? 3.4 : -3.4) * legs, 3 - (legs == 0 ? 0 : (x < 0 ? 0.8 - legs : 0.8 + legs) * 0.7)), strokeP(const Color(0xFFE0A040), 1.5));
   }
   c
     ..drawPath(_swoop(const Offset(-6, -9), [(const Offset(-12, -14), const Offset(-12, -21)), (const Offset(-7, -19), const Offset(-2, -11))], close: true), fillP(const Color(0xFF7A4630)))
@@ -746,10 +764,31 @@ void _outHen(Canvas plain, CrayonCanvas c, double t) {
   plain.drawCircle(head + const Offset(0.6, -1.3), 0.8, Paint()..color = const Color(0xFF3B2A22));
 }
 
-void _outDonkey(Canvas plain, CrayonCanvas c, double t) {
-  const grey = Color(0xFFA9A19A), pale = Color(0xFFE9E2D6);
-  final ear = t * 0.55;
+const _grey = Color(0xFFA9A19A);
+
+/// Where the donkey's head and tail hang from its body.
+const donkeyNeck = Offset(-13, -19), donkeyTail = Offset(27, -7);
+
+void _donkeyBody(Canvas plain, CrayonCanvas c, double t) {
+  const grey = _grey;
   plain.drawOval(const Rect.fromLTRB(-32, 0, 32, 10), Paint()..color = const Color(0x33352A40));
+  // lying down, its legs folded
+  c
+    ..drawPath(
+        _swoop(const Offset(-14, -26), [(const Offset(-8, -18), const Offset(4, -17)), (const Offset(22, -18), const Offset(28, -6)), (const Offset(31, 4), const Offset(20, 6)), (const Offset(0, 9), const Offset(-14, 5)), (const Offset(-19, 0), const Offset(-19, -14))], close: true),
+        fillP(grey))
+    ..drawPath(_swoop(const Offset(-16, 1), [(const Offset(-6, -3), const Offset(-2, 3)), (const Offset(-6, 8), const Offset(-22, 7)), (const Offset(-25, 3), const Offset(-16, 1))], close: true), fillP(_tint(grey, 0.12)))
+    ..drawPath(_swoop(const Offset(10, 3), [(const Offset(18, -3), const Offset(24, 3)), (const Offset(20, 9), const Offset(4, 8)), (const Offset(2, 4), const Offset(10, 3))], close: true), fillP(_tint(grey, 0.12)));
+}
+
+void _donkeyTail(Canvas plain, CrayonCanvas c, double t) {
+  c.drawPath(_swoop(const Offset(27, -8), [(const Offset(34, -4), const Offset(31, 6))]), strokeP(const Color(0xFF5E5450), 2));
+}
+
+/// The ear goes back over its pages; on the last its eye is shut.
+void _donkeyHead(Canvas plain, CrayonCanvas c, double t) {
+  const grey = _grey, pale = Color(0xFFE9E2D6);
+  final on = (t * 4).round(), ear = on < 4 ? on / 3 * 0.55 : 0.0;
   // the ears
   void earAt(Offset o, double a) {
     plain
@@ -762,25 +801,16 @@ void _outDonkey(Canvas plain, CrayonCanvas c, double t) {
     plain.restore();
   }
 
-  earAt(const Offset(-19, -27), 0.3);
-  // lying down, its legs folded
+  earAt(const Offset(-19, -27), 0.3 - ear * 0.3);
   c
-    ..drawPath(
-        _swoop(const Offset(-14, -26), [(const Offset(-8, -18), const Offset(4, -17)), (const Offset(22, -18), const Offset(28, -6)), (const Offset(31, 4), const Offset(20, 6)), (const Offset(0, 9), const Offset(-14, 5)), (const Offset(-19, 0), const Offset(-19, -14))], close: true),
-        fillP(grey))
-    ..drawPath(_swoop(const Offset(-16, 1), [(const Offset(-6, -3), const Offset(-2, 3)), (const Offset(-6, 8), const Offset(-22, 7)), (const Offset(-25, 3), const Offset(-16, 1))], close: true), fillP(_tint(grey, 0.12)))
-    ..drawPath(_swoop(const Offset(10, 3), [(const Offset(18, -3), const Offset(24, 3)), (const Offset(20, 9), const Offset(4, 8)), (const Offset(2, 4), const Offset(10, 3))], close: true), fillP(_tint(grey, 0.12)))
-    // mane and head
     ..drawPath(_swoop(const Offset(-16, -28), [(const Offset(-10, -24), const Offset(-4, -17))]), strokeP(const Color(0xFF5E5450), 3))
     ..drawPath(
         _swoop(const Offset(-14, -27), [(const Offset(-20, -31), const Offset(-25, -25)), (const Offset(-31, -18), const Offset(-34, -10)), (const Offset(-34, -5), const Offset(-28, -6)), (const Offset(-20, -10), const Offset(-15, -14))], close: true),
         fillP(grey))
     ..drawPath(_swoop(const Offset(-32, -14), [(const Offset(-36, -6), const Offset(-30, -5)), (const Offset(-25, -6), const Offset(-27, -12))], close: true), fillP(pale));
   earAt(const Offset(-16, -27), 0.62 + ear);
-  c.drawPath(_swoop(const Offset(27, -8), [(const Offset(34, -4), const Offset(31, 6))]), strokeP(const Color(0xFF5E5450), 2));
-  plain
-    ..drawCircle(const Offset(-23.5, -19.5), 1.5, Paint()..color = const Color(0xFF3B2A22))
-    ..drawCircle(const Offset(-32, -8.4), 0.9, Paint()..color = const Color(0xFF3B2A22));
+  on < 4 ? plain.drawCircle(const Offset(-23.5, -19.5), 1.5, Paint()..color = const Color(0xFF3B2A22)) : c.drawLine(const Offset(-25.2, -19), const Offset(-21.8, -19.4), strokeP(const Color(0xFF3B2A22), 1.2));
+  plain.drawCircle(const Offset(-32, -8.4), 0.9, Paint()..color = const Color(0xFF3B2A22));
 }
 
 void _outReeds(Canvas plain, CrayonCanvas c, double t) {
@@ -790,6 +820,18 @@ void _outReeds(Canvas plain, CrayonCanvas c, double t) {
     if (i % 3 == 1) c.drawOval(Rect.fromCenter(center: Offset(x + bend, -h - 4), width: 4.5, height: 12), fillP(const Color(0xFF9A6A3C)));
   }
 }
+
+/// A line the water makes as it goes.
+void _outRipple(Canvas plain, CrayonCanvas c, double t) => plain.drawPath(_swoop(const Offset(-13, 1.5), [(const Offset(-6, -3), const Offset(0, 0)), (const Offset(6, 3), const Offset(13, -1.5))]), strokeP(Colors.white.withValues(alpha: 0.85), 1.6)..strokeCap = StrokeCap.round);
+
+/// The sun on it, for a moment.
+void _outGlint(Canvas plain, CrayonCanvas c, double t) => plain
+  ..drawLine(const Offset(-5, 0), const Offset(5, 0), strokeP(const Color(0xFFFFFDF0), 1.7)..strokeCap = StrokeCap.round)
+  ..drawLine(const Offset(0, -3.4), const Offset(0, 3.4), strokeP(const Color(0xFFFFFDF0), 1.5)..strokeCap = StrokeCap.round);
+
+void _outRing(Canvas plain, CrayonCanvas c, double t) => plain.drawOval(const Rect.fromLTRB(-19, -7.5, 19, 7.5), strokeP(Colors.white.withValues(alpha: 0.9), 1.6));
+
+void _outDrop(Canvas plain, CrayonCanvas c, double t) => c.drawPath(_swoop(const Offset(0, -3.6), [(const Offset(3, 1), const Offset(0, 3)), (const Offset(-3, 1), const Offset(0, -3.6))], close: true), fillP(const Color(0xFFA9D8EA)));
 
 /// The village's mosque behind the house: its minaret stands over the roofs.
 void _outMosque(Canvas plain, CrayonCanvas c, double t) {

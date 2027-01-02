@@ -26,6 +26,14 @@ class Flipbook with WidgetsBindingObserver {
 
   Future<void> _askSaving() async => _saving = await PhonePower.saving();
 
+  /// The same while a living place is looked at: it's there to be watched, and
+  /// most screens go dark before that by themselves.
+  static const watchedPatience = Duration(minutes: 3), savingWatched = Duration(seconds: 20);
+  int _watching = 0;
+
+  static void watch() => _hand._watching++;
+  static void unwatch() => _hand._watching--;
+
   /// The same while something is done together, with the phone put down.
   static const longPatience = Duration(minutes: 20);
   int _staying = 0;
@@ -97,7 +105,7 @@ class Flipbook with WidgetsBindingObserver {
     final step = _quick ? 1 : _beats;
     _untouched += step;
     _beat += step;
-    final long = _staying > 0 ? longPatience : (_saving ? savingPatience : patience);
+    final long = _staying > 0 ? longPatience : (_watching > 0 ? (_saving ? savingWatched : watchedPatience) : (_saving ? savingPatience : patience));
     if (_untouched * page.inMilliseconds > long.inMilliseconds * _beats) return _rest();
     for (final turn in [..._smooth, if (_beat % _beats < step) ..._books]) {
       turn();
