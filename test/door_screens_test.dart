@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:muslim_leader/data/family/doors.dart';
 import 'package:muslim_leader/data/family/family.dart';
 import 'package:muslim_leader/l10n/app_localizations.dart';
+import 'package:muslim_leader/logic/door_link.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/door_provider.dart';
 import 'package:muslim_leader/screens/door_screen.dart';
@@ -82,15 +83,20 @@ void main() {
     expect(find.text(_w('doorWait')), findsOneWidget);
   });
 
-  testWidgets('built without a web address, an invite goes as a code to type, before the server step and after it', (t) async {
+  testWidgets('an invite is a link with its square to photograph; before the server step, a code to type', (t) async {
     const circle = FamilyGroup(id: 'f1', name: 'بيت', code: '', kind: 'family', createdBy: 'me');
-    for (final there in [false, true]) {
-      await show(t, Scaffold(body: InviteSlip(key: ValueKey(there), circle: circle, iKeep: true)), doors: MemoryDoorsBackend(there: there));
-      expect(find.byType(InkQr), findsNothing, reason: 'server step: $there');
-      expect(find.textContaining(RegExp(r'^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$')), findsOneWidget, reason: 'server step: $there');
-      expect(find.text(_w('inviteSend')), findsOneWidget, reason: 'server step: $there');
-      await t.pumpWidget(const SizedBox());
-    }
+    final code = find.textContaining(RegExp(r'^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$'));
+    expect(inviteHost, 'wanas-connect.vercel.app');
+    await show(t, const Scaffold(body: InviteSlip(key: ValueKey('before'), circle: circle, iKeep: true)), doors: MemoryDoorsBackend(there: false));
+    expect(find.byType(InkQr), findsNothing);
+    expect(code, findsOneWidget);
+    expect(find.text(_w('inviteSend')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await show(t, const Scaffold(body: InviteSlip(key: ValueKey('after'), circle: circle, iKeep: true)), doors: MemoryDoorsBackend());
+    expect(find.byType(InkQr), findsOneWidget);
+    expect(code, findsNothing);
+    expect(doorLink('K7QM-PXRW-9DHT-4NAB'), 'https://wanas-connect.vercel.app/d/#K7QMPXRW9DHT4NAB');
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('a child\'s account finds no door, and nothing is asked', (t) async {

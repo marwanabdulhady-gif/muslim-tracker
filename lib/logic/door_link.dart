@@ -1,8 +1,10 @@
 import '../data/family/family.dart' show inviteIn;
 
-/// Where invite links live on the web, such as 'example.com'. Empty until
-/// there is an address: then an invite goes as a code to type, as before.
-const inviteHost = String.fromEnvironment('INVITE_HOST');
+/// Where invite links live on the web: ونس's own invite page. A build given
+/// `--dart-define=INVITE_HOST=` (empty) sends invites as a code to type, as
+/// before; one given another address uses that one.
+const inviteHost = String.fromEnvironment('INVITE_HOST', defaultValue: defaultInviteHost);
+const defaultInviteHost = 'wanas-connect.vercel.app';
 
 /// The app's own address for a door, which needs nothing on the web.
 const doorScheme = 'wanas';

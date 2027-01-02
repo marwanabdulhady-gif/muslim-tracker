@@ -25,11 +25,13 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Where invite links live, as given to Flutter with --dart-define=INVITE_HOST=…
-        // Without one, a name that can never exist, so no web link is claimed.
+        // Where invite links live: ونس's own invite page (lib/logic/door_link.dart),
+        // or what --dart-define=INVITE_HOST=… says. Given empty, a name that can
+        // never exist, so no web link is claimed.
         val defines = (project.findProperty("dart-defines") as String?)?.split(",").orEmpty()
             .map { String(java.util.Base64.getDecoder().decode(it)) }
-        manifestPlaceholders["inviteHost"] = defines.firstOrNull { it.startsWith("INVITE_HOST=") }?.substringAfter("=")?.ifBlank { null } ?: "invite.invalid"
+        val given = defines.firstOrNull { it.startsWith("INVITE_HOST=") }?.substringAfter("=")
+        manifestPlaceholders["inviteHost"] = when { given == null -> "wanas-connect.vercel.app"; given.isBlank() -> "invite.invalid"; else -> given }
         externalNativeBuild {
             cmake {
                 // The phones the offline coach runs on too.
