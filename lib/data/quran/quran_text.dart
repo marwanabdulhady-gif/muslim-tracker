@@ -57,3 +57,9 @@ final quranTextProvider = FutureProvider<QuranText>((ref) => QuranText.load());
 
 /// Eastern Arabic digits, as printed in the mushaf.
 String arabicDigits(int n) => n.toString().split('').map((d) => String.fromCharCode(0x0660 + int.parse(d))).join();
+
+/// Some of the Quran's words kept in the app were written for another font,
+/// which draws its open tanween with other letters' codes. The app's font
+/// would show an empty box, or another mark, in their place: this gives each
+/// its own code. The word itself is the same.
+String openTanween(String text) => text.replaceAll('\u0657', '\u08F0').replaceAll('\u065E', '\u08F1').replaceAll('\u0656', '\u08F2');

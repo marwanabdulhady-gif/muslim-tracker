@@ -1,4 +1,5 @@
 import 'sleep_cycles.dart';
+import 'sleep_sunnah.dart';
 import '../../logic/habit_why.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +83,9 @@ class MyHabitsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // an early night: when to lie down to wake for fajr rested
+          // and three quiet steps before it, as the sunnah has them
+          if (only == 'habit:sleep') ...[SleepCycles(color: habits.isEmpty ? habitsColor : habits.first.color), const SizedBox(height: 10), SleepSunnah(color: habits.isEmpty ? habitsColor : habits.first.color), const SizedBox(height: 18)],
           Center(
             child: habits.isEmpty
                 ? CoachMoment(scene: CoachScene.hello, size: 170, title: l10n.get('packEmpty', her: her), line: l10n.get('packEmptyLine', her: her))
@@ -143,8 +147,6 @@ class MyHabitsCard extends ConsumerWidget {
                 ),
               ]),
             ),
-          // an early night: when to lie down to wake for fajr rested
-          if (only == 'habit:sleep') ...[const SizedBox(height: 12), SleepCycles(color: habits.isEmpty ? habitsColor : habits.first.color)],
           if (only == null) ...[
           const SizedBox(height: 10),
           Center(child: PaperButton(label: '+ ${l10n.get('packAdd', her: her)}', color: habitsColor, filled: habits.isEmpty, onTap: () => HabitPackScreen.open(context))),

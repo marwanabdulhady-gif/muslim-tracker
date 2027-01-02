@@ -11,9 +11,12 @@ import '../../logic/together.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
+import '../../logic/ambience.dart' show ambienceProvider;
 import '../journal/decor.dart' show OnPage;
 import '../../screens/mushaf_screen.dart';
+import '../revelation/revelation_line.dart';
 import '../ui/motion.dart';
+import 'journal_page.dart' show journalWritingProvider;
 import 'notebook.dart';
 import 'page_marks.dart';
 import 'shelf.dart';
@@ -49,11 +52,14 @@ class NookCard extends ConsumerWidget {
     // dividers of a notebook; the one that's open is shown whole beside them.
     final order = RoomNook.of(open.id).pages;
     final shown = [...sections]..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id)));
+    // not over what is being written, nor over the prayers on days of rest
+    final revealed = RevelationLine.has(open.id) && !(open.id == 'prayer' && ref.watch(ambienceProvider).resting) && !(open.id == 'journal' && ref.watch(journalWritingProvider) != null);
     final page = OnPage(
       child: SingleChildScrollView(
         key: ValueKey(open.id),
         padding: EdgeInsets.only(bottom: 20 + below),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (revealed) RevelationLine(open.id, key: ValueKey('wahy ${open.id}')),
           if (says != null) Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Handwritten(says, key: ValueKey(says), color: context.coachInk, size: 21, writes: true)),
           Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (deed != null && !session) InkWord(deedWords[deed]!.ask.of(lang, her: her), on: true, color: context.coachInk, patch: const Color(0xFF6BAA8A), onTap: () => onDeed(deed)),

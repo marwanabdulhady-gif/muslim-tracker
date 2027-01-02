@@ -38,6 +38,7 @@ import 'notebook.dart';
 import 'view_switch.dart' show showDayLooks;
 import 'page_marks.dart';
 import 'day_verse.dart';
+import '../habits/sleep_sunnah.dart' show WakeNote;
 import 'day_doors.dart';
 import '../companion/photos.dart' show addDayPhoto;
 import '../../services/photos/photo_store.dart' show photosSupportedProvider;
@@ -184,6 +185,7 @@ class _DayPageState extends ConsumerState<DayPage> {
         child: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.only(bottom: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PageTop(onInsights: widget.onInsights, onSettings: widget.onSettings),
           const WelcomeBack(),
+          if (WakeNote.due(currentTime(ref), ref.watch(currentDateProvider), ref.watch(scheduleProvider))) const WakeNote(),
           if (NightClose.due(currentTime(ref), ref.watch(currentDateProvider))) const NightClose(),
           if (around.resting) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('rukhsahTitle'), onTap: widget.onRest, patch: const Color(0xFFD98A86), on: true)) else const DayLanterns(),
           const InboxCard(),

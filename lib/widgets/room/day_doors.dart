@@ -12,6 +12,7 @@ import '../../services/assistant_hub.dart';
 import '../../theme/app_palette.dart';
 import '../journal/sketch.dart';
 import 'notebook.dart';
+import 'verse_act.dart' show VerseActNight;
 import '../../data/docs/synced_doc.dart' show dayKey;
 
 String _id(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -87,6 +88,7 @@ class _NightCloseState extends ConsumerState<NightClose> {
           ]),
           TextField(controller: _line, maxLines: 2, minLines: 1, style: context.text.bodyLarge?.copyWith(color: context.myInk), decoration: hint('nightLine')),
           TextField(controller: _tomorrow, maxLines: 1, style: context.text.bodyLarge?.copyWith(color: context.myInk), decoration: hint('nightTomorrow')),
+          const VerseActNight(),
           const SizedBox(height: 8),
           Row(children: [
             InkWord(l10n.get('nightDone', her: her), small: true, on: true, patch: const Color(0xFF6BAA8A), onTap: _close),

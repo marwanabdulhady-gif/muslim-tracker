@@ -19,10 +19,14 @@ import '../widgets/room/notebook.dart';
 class MushafScreen extends ConsumerStatefulWidget {
   final int? surah, ayah, page;
   final bool halaqa; // opened to read with the world: the halaqa opens with it
-  const MushafScreen({super.key, this.surah, this.ayah, this.page, this.halaqa = false});
 
-  static Future<void> open(BuildContext context, {int? surah, int? ayah, int? page, bool halaqa = false}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah, page: page, halaqa: halaqa)));
+  /// Told of each page turned to, instead of moving the reader's own place:
+  /// for what is read beside it, like Al-Baqarah at home.
+  final ValueChanged<int>? onPage;
+  const MushafScreen({super.key, this.surah, this.ayah, this.page, this.halaqa = false, this.onPage});
+
+  static Future<void> open(BuildContext context, {int? surah, int? ayah, int? page, bool halaqa = false, ValueChanged<int>? onPage}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(surah: surah, ayah: ayah, page: page, halaqa: halaqa, onPage: onPage)));
 
   /// Where the reader stopped last time.
   static int get lastPage => (Hive.box('settings').get('mushafPage') as int?) ?? 1;
@@ -79,7 +83,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     if (i + 1 == _page + 1 && _stayed) _read(_page);
     _since = DateTime.now();
     setState(() => _page = i + 1);
-    Hive.box('settings').put('mushafPage', i + 1);
+    if (widget.onPage case final tell?) {
+      tell(i + 1);
+    } else {
+      Hive.box('settings').put('mushafPage', i + 1);
+    }
     _sit(i + 1);
   }
 

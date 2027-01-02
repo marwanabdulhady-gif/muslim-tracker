@@ -35,7 +35,7 @@ CoachMood? seasonMoodOn(String page, Ambience a) {
   return switch (page) {
     'water' when a.breaking => CoachMood.iftar,
     'household' when fitr || (ramadan && !a.fasting) => CoachMood.kahk,
-    'us' || 'family' || 'parents' || 'treasure' || 'care' when a.eid => CoachMood.eidi,
+    'us' || 'bayti' || 'family' || 'parents' || 'treasure' || 'care' when a.eid => CoachMood.eidi,
     'habits' || 'learnPlay' || 'moments' when fitr => CoachMood.balloons,
     'habits' || 'selfCare' || 'moments' when a.sheep && !a.resting => CoachMood.clover,
     'mood' || 'voice' || 'moments' when ramadan && a.light.isNight && !a.resting => CoachMood.lantern,

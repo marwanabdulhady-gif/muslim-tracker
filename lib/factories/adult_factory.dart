@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/bayti_provider.dart';
+import '../widgets/family/bayti_card.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/us_provider.dart';
 import '../widgets/habits/my_habits_card.dart';
@@ -268,6 +270,16 @@ class AdultFactory implements SectionFactory {
           summary: l10n.get('usShort'),
           build: (c) => const UsCard(index: 2),
         ),
+      // his own quiet corner of the home, once he opens it
+      if (!female && ref.watch(baytiProvider).on)
+        SectionDef(
+          id: 'bayti',
+          title: l10n.get('btTitle'),
+          color: baytiColor,
+          painter: homePainter,
+          summary: l10n.get('btShort'),
+          build: (c) => const BaytiCard(index: 2),
+        ),
       SectionDef(
         id: 'mood',
         title: l10n.get('moodTracker'),
@@ -311,7 +323,8 @@ class AdultFactory implements SectionFactory {
               ].join(' · '),
         // the family and the friends: the same quiet circle, one at a time
         build: (c) => PageParts(page: 'family', color: familyColor, parts: [
-          PagePart('family', l10n.get('familyTitle') + (fam.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2)),
+          PagePart('family', l10n.get('familyTitle') + (fam.unseen > 0 ? ' 💌' : ''),
+              (c) => female ? const FamilyCard(index: 2) : const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [BaytiInvitation(), FamilyCard(index: 2), BaytiLater()])),
           PagePart('friends', l10n.get('friendsTitle') + (friends.unseen > 0 ? ' 💌' : ''), (c) => const FamilyCard(index: 2, kind: 'friends')),
         ]),
       ),

@@ -6,6 +6,7 @@ import '../../logic/prayer_schedule.dart';
 import '../../providers/companion_provider.dart';
 import '../../theme/app_palette.dart';
 import '../journal/sketch.dart';
+import '../ui/crayon.dart' show SwashPainter;
 
 /// When to go to bed to wake for fajr rested: sleep goes in cycles of about
 /// an hour and a half, and waking between them is easy. Four to six of them,
@@ -38,7 +39,11 @@ class SleepCycles extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(children: [
-              Text(clock(at), style: context.text.titleLarge?.copyWith(color: n == 5 ? color : p.ink, fontWeight: n == 5 ? FontWeight.w800 : FontWeight.w600)),
+              // the middle one, which suits most nights, is coloured over
+              CustomPaint(
+                painter: n == 5 ? SwashPainter(color.withValues(alpha: 0.22), seed: 5, rtl: l10n.isRtl) : null,
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(clock(at), style: context.text.titleLarge?.copyWith(color: n == 5 ? color : p.ink, fontWeight: n == 5 ? FontWeight.w800 : FontWeight.w600))),
+              ),
               const SizedBox(width: 10),
               Expanded(child: Text(l10n.fmt('sleepCycles', {'n': n, 'h': (n * 1.5).toStringAsFixed(n.isEven ? 0 : 1)}), style: context.text.labelLarge?.copyWith(color: p.muted))),
             ]),

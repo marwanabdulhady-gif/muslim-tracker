@@ -53,6 +53,10 @@ const pageLines = <String, List<Say>>{
   'us': [
     Say('كلمة حلوة تكفي النهارده.', 'One kind word is enough today.'),
   ],
+  'bayti': [
+    Say('لقمة حلوة وكلمة أحلى، وده يكفي.', 'A kind bite and a kinder word. That is enough.'),
+    Say('البيت الهادي بيبدأ بسلام.', 'A calm home begins with a greeting.'),
+  ],
   'mood': [
     Say('أنا سامعك{n}، قول براحتك.', 'I am listening{n}. Take your time.', 'أنا سامعاكِ{n}، قولي براحتك.'),
     Say('أي إحساس عندك مقبول.', 'Whatever you feel is all right.'),
