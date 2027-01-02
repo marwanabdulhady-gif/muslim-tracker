@@ -87,7 +87,7 @@ object FloatingMoment {
     }
 
     /** Two waking hours without a cup, and the day's cups aren't done. */
-    private fun isThirsty(context: Context): Boolean {
+    fun isThirsty(context: Context): Boolean {
         val c = Calendar.getInstance()
         val hour = c.get(Calendar.HOUR_OF_DAY)
         if ("water" !in word(context, "quick").split(',') || FloatingAsks.fasting(context)) return false
@@ -96,7 +96,7 @@ object FloatingMoment {
     }
 
     /** Two hours after Isha, until Fajr. */
-    private fun isNight(context: Context): Boolean {
+    fun isNight(context: Context): Boolean {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val last = FloatingAsks.lastPrayer(context) ?: return hour < 5 || hour >= 23
         return last.second == "isha" && System.currentTimeMillis() - last.first > 120 * MINUTE

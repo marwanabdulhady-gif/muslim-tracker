@@ -8,6 +8,8 @@ import '../../services/floating_coach.dart';
 import '../../theme/app_palette.dart';
 import '../ui/cards.dart';
 import '../ui/paper_button.dart';
+import 'companion_card.dart' show AnswerChip;
+import 'floating_life.dart';
 import 'floating_pictures.dart';
 import 'floating_questions.dart' show updateFloatingAsks;
 
@@ -96,6 +98,51 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
     await _askPhone();
   }
 
+  /// What it does by itself: how much of it, and after how long on the phone it says so.
+  List<Widget> _life(AppLocalizations l10n, AppPalette p) {
+    final life = FloatingLifePrefs.load();
+    void put(FloatingLifePrefs next) {
+      next.save();
+      setState(() {});
+      updateFloatingCoach(ref);
+    }
+
+    Widget line(String key) => Padding(padding: const EdgeInsets.only(top: 6), child: Text(l10n.get(key), style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.45)));
+    return [
+      const SizedBox(height: 12),
+      Text(l10n.get('lifeHow'), style: context.text.titleSmall),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final lives in Liveliness.values)
+          AnswerChip(
+            emoji: switch (lives) { Liveliness.lively => '🌳', Liveliness.calm => '🌿', Liveliness.still => '🌱' },
+            label: l10n.get('life_${lives.name}'),
+            selected: life.lives == lives,
+            ink: p.ink,
+            onTap: () => put(FloatingLifePrefs(lives: lives, after: life.after)),
+          ),
+      ]),
+      line('life_${life.lives.name}_line'),
+      if (life.lives != Liveliness.still) ...[
+        const SizedBox(height: 14),
+        Text(l10n.get('lifeAfter'), style: context.text.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final after in const [...phoneTimes, 0])
+            AnswerChip(
+              emoji: after == 0 ? '🌙' : '⏰',
+              label: after == 0 ? l10n.get('lifeNever') : '$after',
+              selected: life.after == after,
+              ink: p.ink,
+              onTap: () => put(FloatingLifePrefs(lives: life.lives, after: after)),
+            ),
+        ]),
+        line('lifeAfterLine'),
+      ],
+      const SizedBox(height: 12),
+    ];
+  }
+
   Future<void> _askPhone() {
     _asked = true;
     return FloatingCoach.askPermission();
@@ -133,6 +180,7 @@ class _FloatingCoachRowState extends ConsumerState<FloatingCoachRow> with Widget
               updateFloatingAsks(ref);
             },
           ),
+        if (_on) ..._life(l10n, p),
         if (_on && (ref.watch(prayerRestProvider)?.covers(DateTime.now()) ?? false))
           Align(
             alignment: AlignmentDirectional.centerStart,

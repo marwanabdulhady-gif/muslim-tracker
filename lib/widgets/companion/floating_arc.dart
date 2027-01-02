@@ -55,18 +55,18 @@ class FloatingName extends StatelessWidget {
   final String label;
   final String? about;
   final Color color;
-  final bool large;
-  const FloatingName(this.label, {super.key, this.about, this.color = const Color(0xFFFBF4E2), this.large = false});
+  final bool large, roomy; // more paper under the words
+  const FloatingName(this.label, {super.key, this.about, this.color = const Color(0xFFFBF4E2), this.large = false, this.roomy = false});
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: large ? 46 : 34,
+        height: large ? 46 : roomy ? 39 : 34,
         child: FloatingCut(
           color: color,
           seed: label.length,
           crayon: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(large ? 20 : 13, large ? 7 : 3, large ? 20 : 13, large ? 3 : 5),
+            padding: EdgeInsets.fromLTRB(large ? 20 : 13, large ? 7 : roomy ? 4 : 3, large ? 20 : 13, large ? 3 : roomy ? 9 : 5),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (about != null) ...[FloatingDrawing(about!, size: 17), const SizedBox(width: 6)],
               Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: context.text.titleMedium?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w700, fontSize: large ? 18 : 15.5, height: 1.3)))),

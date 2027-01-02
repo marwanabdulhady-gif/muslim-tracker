@@ -1777,3 +1777,53 @@ void _carriedLantern(Canvas canvas, Offset at, double swing, double light) {
   coloured(Path()..addRRect(RRect.fromLTRBR(-6.6, 28, 6.6, 31, const Radius.circular(1))), brass);
   canvas.restore();
 }
+
+/// Really walking: to the right as drawn, feet passing each other.
+CoachPose poseStroll(double t) {
+  final s = _sin(t, 2), c = math.cos(t * 2 * 2 * math.pi), late = _sin(t, 2, -0.05);
+  return CoachPose()
+    ..turn = 1.0
+    ..lean = 0.055 + s * 0.012
+    ..tilt = 0.03 + late * 0.02
+    ..hop = c.abs() * 1.9
+    ..right = Offset(75 + late * 9, 95 - late.abs() * 3)
+    ..left = Offset(25 - late * 9, 95 - late.abs() * 3)
+    ..rightElbow = Offset(78.5 + late * 3, 80)
+    ..leftElbow = Offset(21.5 - late * 3, 80)
+    ..rightHand = math.pi / 2 - late * 0.5
+    ..leftHand = math.pi / 2 + late * 0.5
+    ..leftFoot = Offset(4 + s * 8, -math.max(0.0, c) * 5.5)
+    ..rightFoot = Offset(-2 - s * 8, -math.max(0.0, -c) * 5.5);
+}
+
+/// Shaken: it staggers, the head going round.
+CoachPose poseDizzy(double t) {
+  final s = _sin(t, 2), c = math.cos(t * 4 * math.pi);
+  return CoachPose()
+    ..turn = s * 0.9
+    ..tilt = c * 0.2
+    ..nod = 1 + s * 1.6
+    ..lean = -s * 0.1
+    ..right = Offset(84 + c * 2, 66 + s * 7)
+    ..left = Offset(16 + c * 2, 66 - s * 7)
+    ..rightElbow = Offset(80, 78 + s * 3)
+    ..leftElbow = Offset(20, 78 - s * 3)
+    ..rightHand = -0.2 + s * 0.3
+    ..leftHand = math.pi + 0.2 + s * 0.3
+    ..rightShape = Hand.open
+    ..leftShape = Hand.open
+    ..leftFoot = Offset(-4 + s * 3, -math.max(0.0, s) * 4)
+    ..rightFoot = Offset(4 + s * 3, -math.max(0.0, -s) * 4);
+}
+
+/// Patted: leans its head into the finger, both hands on the heart.
+CoachPose posePatted(double t) {
+  final p = poseHug(0.5 + 0.06 * _sin(t, 1));
+  final in_ = _hold(t, 0, 0.18, 0.86, 1), rub = _sin(t, 4) * in_;
+  return p
+    ..tilt = 0.17 * in_ + rub * 0.06
+    ..turn = 0.25 * in_
+    ..nod = 1.6 * in_
+    ..lean = 0.03 * in_ + rub * 0.02
+    ..hop = (_sin(t, 4, 0.2).abs()) * 1.2 * in_;
+}

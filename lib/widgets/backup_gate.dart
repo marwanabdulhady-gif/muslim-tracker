@@ -19,7 +19,7 @@ import '../l10n/app_localizations.dart';
 import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
 import '../logic/month_page.dart' show monthNotesProvider;
-import '../providers/garden_provider.dart' show smallStepsProvider;
+import '../providers/garden_provider.dart' show restPlantProvider, smallStepsProvider;
 import '../providers/app_providers.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -63,6 +63,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(khatmaPlanProvider);
   ref.invalidate(hifzProvider);
   ref.invalidate(smallStepsProvider);
+  ref.invalidate(restPlantProvider);
   ref.invalidate(periodProvider);
   ref.invalidate(overviewModeProvider);
   ref.invalidate(dailyEntryProvider);

@@ -20,16 +20,19 @@ import 'package:muslim_leader/logic/floating_talk.dart';
 import 'package:muslim_leader/logic/make_up.dart';
 import 'package:muslim_leader/logic/prayer_rest.dart';
 import 'package:muslim_leader/logic/prayer_schedule.dart';
+import 'package:muslim_leader/logic/rest_plant.dart';
 import 'package:muslim_leader/models/daily_entry.dart';
 import 'package:muslim_leader/models/user_role.dart';
 import 'package:muslim_leader/providers/app_providers.dart';
 import 'package:muslim_leader/providers/companion_provider.dart';
+import 'package:muslim_leader/providers/garden_provider.dart';
 import 'package:muslim_leader/providers/preferences_provider.dart';
 import 'package:muslim_leader/screens/reset_screen.dart' show ResetDoor;
 import 'package:muslim_leader/services/floating_coach.dart';
 import 'package:muslim_leader/theme/app_themes.dart';
 import 'package:muslim_leader/widgets/companion/floating_acts.dart';
 import 'package:muslim_leader/widgets/companion/floating_arc.dart';
+import 'package:muslim_leader/widgets/companion/floating_life.dart';
 import 'package:muslim_leader/widgets/companion/floating_pictures.dart';
 import 'package:muslim_leader/widgets/companion/floating_questions.dart';
 import 'package:muslim_leader/widgets/companion/floating_settings.dart';
@@ -226,11 +229,31 @@ void main() {
         for (final name in ['', 'سارة']) {
           final line = say.named(name).of(lang, her: her);
           expect(line, isNot(contains('{n}')), reason: key);
-          expect(line.replaceAll(RegExp(r'\{[pqtcg]\}'), ''), isNot(contains('{')), reason: key);
+          expect(line.replaceAll(RegExp(r'\{[pqtcgm]\}'), ''), isNot(contains('{')), reason: key);
         }
       }
     }
     expect(momentLines['say_urgent_firm']!.of('ar', her: true), isNot(contains('وحش')));
+  });
+
+  test('the plant of rest only grows, and begins again when it is full', () {
+    expect([for (final n in [0, 1, 11, 12, 13, 25]) (RestPlant(n).now, RestPlant(n).grown)], [(0, 0), (1, 0), (11, 0), (0, 1), (1, 1), (1, 2)]);
+    for (var i = 1; i <= RestPlant.full; i++) {
+      expect(RestPlant.growthOf(i), greaterThan(RestPlant.growthOf(i - 1)));
+    }
+  });
+
+  test('what it says by itself is short, never blames, and fits him and her', () {
+    for (final her in [false, true]) {
+      final words = lifeWords(ar, her: her);
+      expect(words.keys.toSet(), lifeWords(en, her: her).keys.toSet());
+      for (final MapEntry(:key, :value) in words.entries) {
+        expect(value, isNot(anyOf(contains('{'), contains('life_'))), reason: key);
+        expect(value.length, lessThan(36), reason: key);
+        expect(value, isNot(anyOf(contains('كتير'), contains('ضيّع'), contains(' ليه'))), reason: key);
+      }
+    }
+    expect(lifeWords(ar, her: true)['life_search'], isNot(lifeWords(ar, her: false)['life_search']));
   });
 
   test('a rest covers its days and not the day it ends', () {
@@ -316,7 +339,7 @@ void main() {
 
     /// Lets the pictures be drawn: real time, and the fonts never come here.
     Future<void> drawn(WidgetTester tester, bool Function() done) async {
-      for (var i = 0; i < 80 && !done(); i++) {
+      for (var i = 0; i < 200 && !done(); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pump(const Duration(seconds: 1));
       }
@@ -384,6 +407,41 @@ void main() {
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+    testWidgets('a leaf from outside the app grows the plant of rest, once', (tester) async {
+      await open(tester);
+      phone['isOn'] = true;
+      final now = DateTime.now();
+      phone['answers'] = [
+        {'id': '${dayKey(now)} leaf.1', 'at': now.millisecondsSinceEpoch},
+        {'id': '${dayKey(now)} leaf.2', 'at': now.millisecondsSinceEpoch},
+      ];
+      final before = ref.read(dailyEntryProvider).toJson();
+      await tester.runAsync(() => writeFloatingAnswers(ref));
+      expect(ref.read(restPlantProvider).leaves, 2);
+      expect(Hive.box('settings').get(RestPlant.key), 2);
+      expect(calls.where((c) => c == 'written'), hasLength(2));
+      expect(ref.read(dailyEntryProvider).toJson(), before, reason: 'the day and its worship are not touched');
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('how lively it is, and after how long it speaks, are the user’s to choose', (tester) async {
+      phone['isOn'] = true;
+      await open(tester);
+      await drawn(tester, () => find.text(en.get('life_lively')).evaluate().isNotEmpty);
+      for (final (label, lives, after) in [('life_calm', Liveliness.calm, 40), ('life_still', Liveliness.still, 40), ('life_lively', Liveliness.lively, 40)]) {
+        await tester.ensureVisible(find.text(en.get(label)));
+        await tester.tap(find.text(en.get(label)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect((FloatingLifePrefs.load().lives, FloatingLifePrefs.load().after), (lives, after));
+        expect(find.text(en.get('lifeAfter')), lives == Liveliness.still ? findsNothing : findsOneWidget);
+      }
+      await tester.ensureVisible(find.text('60'));
+      await tester.tap(find.text('60'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(FloatingLifePrefs.load().after, 60);
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
     testWidgets('asking stops when it is switched off', (tester) async {
       await open(tester);
       phone['isOn'] = true;
@@ -425,7 +483,7 @@ void main() {
     testWidgets('the next question’s pictures come right after the coach itself', (tester) async {
       await open(tester);
       phone['isOn'] = true;
-      final have = [for (final a in FloatingAct.values) 'act_${a.name}', 'peek', for (final d in floatingDoors.keys) ...['lantern_$d', 'lantern_${d}_dark'], ...floatingArcWords(en, her: false).keys, for (final s in floatingSigns) 'sign_$s', 'sheet', 'bed', 'quick_calm', 'quick_tasbih', 'leave_me', 'next', 'better', 'go_tasbih', 'go_move', 'go_night', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
+      final have = [for (final a in FloatingAct.values) 'act_${a.name}', 'peek', for (final d in floatingDoors.keys) ...['lantern_$d', 'lantern_${d}_dark'], ...floatingArcWords(en, her: false).keys, ...lifePictures(en, her: false).keys, 'asleep', 'act_cover', 'act_asleep', 'heart', for (var i = 0; i <= RestPlant.full; i++) 'pot_$i', for (final s in floatingSigns) 'sign_$s', 'sheet', 'bed', 'quick_calm', 'quick_tasbih', 'leave_me', 'next', 'better', 'go_tasbih', 'go_move', 'go_night', 'more', 'now_water', 'now_azkar', 'now_talk', 'undo', 'undo_cup', ...quietWords.keys, for (final q in ['water', 'azkar', 'talk']) 'quick_$q'];
       phone['art'] = have;
       await tester.runAsync(() => updateFloatingAsks(ref));
       final now = DateTime.now().millisecondsSinceEpoch;

@@ -22,6 +22,7 @@ import '../../logic/seasonal_resolver.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart' show restPlantProvider;
 import '../../providers/next_step_provider.dart' show lightOfferProvider;
 import '../../providers/preferences_provider.dart';
 import '../../providers/rukhsah_provider.dart';
@@ -35,6 +36,7 @@ import '../journal/doodle_icons.dart';
 import 'companion_card.dart' show momentText;
 import 'floating_acts.dart';
 import 'floating_arc.dart' show floatingDoors;
+import 'floating_life.dart';
 import '../../services/paper_sounds.dart' show PaperSounds;
 
 /// Draws what the floating coach shows (itself standing still, today's page and the two
@@ -77,8 +79,12 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
   final light = ref.read(lightOfferProvider) || ref.read(lightDaysProvider).contains(dayKey(today)) ? '1' : '';
   final move = habits.contains(Habit.fitness) ? ref.read(floatingMoveProvider) : null;
   final sport = move == null ? '' : jsonEncode({'from': move.from.millisecondsSinceEpoch, 'until': move.until.millisecondsSinceEpoch, 'line': move.line.named(name).of(lang, her: her)});
+  final life = FloatingLifePrefs.load(), leaves = ref.read(restPlantProvider).leaves;
+  // Something the user wrote for yesterday and didn't tick. Only that there is one goes out of the app, never what.
+  final before = ref.read(dailyEntryProvider.notifier).pageOf(DateTime(today.year, today.month, today.day - 1));
+  final step = before != null && before.mainTask.trim().isNotEmpty && !before.mainTaskCompleted ? dayKey(today) : '';
   String gendered(String key) => quietWord(l10n, key, her: role == UserRole.adultFemale);
-  final key = [dry, prayers, done, light, sport, if (ref.read(restingProvider)) 'rest', if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, PaperSounds.enabled, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
+  final key = [life.lives.name, life.after, leaves, step, dry, prayers, done, light, sport, if (ref.read(restingProvider)) 'rest', if (habits.contains(Habit.water)) 'water', ref.read(dailyEntryProvider).waterIntake, dayKey(today), lang, role.name, PaperSounds.enabled, name, ratio, look.encode(), for (final s in story) '${s.emoji}${s.text}'].join('\n');
 
   await FloatingCoach.save(force ? '$key\n${today.microsecondsSinceEpoch}' : key, () async {
     Future<Uint8List> draw(Widget w, Size most) => drawFloating(w, most, role: role, lang: lang, ratio: ratio);
@@ -123,6 +129,11 @@ Future<void> updateFloatingCoach(WidgetRef ref, {bool force = false}) async {
         for (final door in floatingDoors.keys) 'door_$door': l10n.get('rsDoor_$door', her: her),
         'arc_quiet': l10n.get('floatQuiet', her: her),
         'good_night': l10n.get('floatGoodNight', her: her),
+        ...lifeWords(l10n, her: her),
+        'liveliness': life.lives.name,
+        'asksAfter': '${life.after}',
+        'leaves': '$leaves',
+        'stepFor': step,
         'quick_calm': l10n.get('quickCalm', her: her),
         'quick_tasbih': l10n.get('quickTasbih'),
         'now_water': l10n.get('nowWater'),

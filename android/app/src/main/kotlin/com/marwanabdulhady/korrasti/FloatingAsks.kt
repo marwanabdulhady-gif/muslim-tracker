@@ -270,6 +270,16 @@ object FloatingAsks {
         drank(context, drankBefore)
     }
 
+    /** A leaf for the plant of rest, written by the app like a cup. */
+    fun grow(context: Context) {
+        val now = System.currentTimeMillis()
+        put(context, "answers", "${FloatingCoach.today()} leaf.$now", now)
+        FloatingCoach.tellApp("answered")
+    }
+
+    /** Those the app hasn't written yet. */
+    fun newLeaves(context: Context): Int = map(context, "answers").keys().asSequence().count { " leaf." in it }
+
     /** Today's cups: those on the drawn page and those since. */
     fun cups(context: Context): Int {
         val today = FloatingCoach.today()
@@ -313,6 +323,9 @@ object FloatingAsks {
 
     /** The next prayer: its time and its name. None during a rest. */
     fun nextPrayer(context: Context): Pair<Long, String>? = coming(context).firstOrNull()?.let { it.first to it.third }
+
+    /** The same, with the name the pictures know it by. */
+    fun comingPrayer(context: Context): Pair<Long, String>? = coming(context).firstOrNull()?.let { it.first to it.second }
 
     private fun prayers(context: Context): List<Triple<Long, String, String>> {
         val all = JSONArray(FloatingCoach.word(context, "prayers").ifEmpty { "[]" })

@@ -7,6 +7,7 @@ import '../logic/day_score.dart';
 import '../logic/garden.dart';
 import '../logic/light_day.dart';
 import '../logic/prayer_schedule.dart' show timeProvider;
+import '../logic/rest_plant.dart';
 import '../logic/small_step.dart';
 import '../models/daily_entry.dart';
 import '../models/user_role.dart';
@@ -78,3 +79,15 @@ final gardenGlimpseProvider = Provider<GardenGlimpse?>((ref) {
   if (ref.watch(userRoleProvider) == UserRole.child) return null;
   return GardenGlimpse.of(ref.watch(gardenProvider), ref.watch(gardenTreesProvider));
 });
+
+/// The plant of rest, as it is in the garden.
+class RestPlantNotifier extends StateNotifier<RestPlant> {
+  RestPlantNotifier() : super(RestPlant(Hive.box('settings').get(RestPlant.key) as int? ?? 0));
+
+  void grow([int by = 1]) {
+    state = RestPlant(state.leaves + by);
+    Hive.box('settings').put(RestPlant.key, state.leaves);
+  }
+}
+
+final restPlantProvider = StateNotifierProvider<RestPlantNotifier, RestPlant>((ref) => RestPlantNotifier());

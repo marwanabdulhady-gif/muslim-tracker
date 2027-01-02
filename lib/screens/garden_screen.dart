@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/gentle_words.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/prayer_schedule.dart' show timeProvider;
+import '../logic/rest_plant.dart';
 import '../logic/small_step.dart';
 import '../providers/app_providers.dart';
 import '../providers/companion_provider.dart';
@@ -14,6 +15,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/companion/coach_moment.dart';
 import '../widgets/garden/garden_card.dart';
 import '../widgets/garden/garden_scene.dart';
+import '../widgets/garden/plan_plants.dart' show Pot;
 import '../widgets/illustrations/base.dart';
 import '../widgets/illustrations/coach.dart' show CoachMood;
 import '../widgets/illustrations/coach_scenes.dart';
@@ -24,6 +26,35 @@ import '../widgets/ui/paper_button.dart';
 import '../widgets/ui/picture_card.dart';
 import '../widgets/ui/quote_card.dart';
 import '../widgets/ui/undo.dart';
+
+/// The plant of rest: a leaf for each ten minutes the phone was put down.
+class RestPot extends ConsumerWidget {
+  const RestPot({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context), p = context.palette, plant = ref.watch(restPlantProvider);
+    // Just full grown, it still stands there with its flower.
+    final now = plant.now == 0 ? RestPlant.full : plant.now, grown = plant.now == 0 ? plant.grown - 1 : plant.grown;
+    return MergeSemantics(
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Pot(clay: RestPlant.clay, growth: RestPlant.growthOf(now), size: const Size(74, 92), wide: 42),
+        const SizedBox(width: 14),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l10n.get('restPlant'), style: context.text.titleLarge?.copyWith(color: p.ink)),
+            const SizedBox(height: 2),
+            Text(l10n.get('restPlantLine'), style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4)),
+            Text(
+              [l10n.fmt('restPlantOne', {'n': '$now', 'g': '${RestPlant.full}'}), if (grown > 0) l10n.fmt('restPlantGrown', {'n': '$grown'})].join('، '),
+              style: context.text.bodyMedium?.copyWith(color: p.muted, height: 1.4),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
 
 /// «بستانك»: what the days have grown, the small step under way, and the
 /// trees of the steps that are finished.
@@ -96,6 +127,7 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
                 Text(gardenCount(l10n, ref.watch(gardenProvider)), textAlign: TextAlign.center, style: context.text.titleLarge?.copyWith(color: p.ink)),
                 const SizedBox(height: 4),
                 line(l10n.get('gardenHint')),
+                if (ref.watch(restPlantProvider).leaves > 0) ...[const SizedBox(height: 26), const RestPot()],
                 const SizedBox(height: 30),
                 head('stepTitle'),
                 const SizedBox(height: 12),

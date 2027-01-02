@@ -14,22 +14,25 @@ import '../../logic/floating_asks.dart';
 import '../../logic/floating_talk.dart';
 import '../../logic/make_up.dart';
 import '../../logic/prayer_schedule.dart';
+import '../../logic/rest_plant.dart';
 import '../../models/daily_entry.dart';
 import '../../models/user_role.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../providers/garden_provider.dart' show restPlantProvider;
 import '../../providers/preferences_provider.dart';
 import '../../providers/rukhsah_provider.dart';
 import '../../services/floating_coach.dart';
 import '../../theme/app_palette.dart';
 import 'floating_acts.dart';
 import 'floating_arc.dart';
+import 'floating_life.dart';
 import 'floating_pictures.dart';
 import 'floating_paper.dart';
 import 'floating_things.dart';
 
 /// Change this when the pictures below look different, so phones draw them again.
-const _artVersion = 12; // the string of lanterns, the lean from the edge, and its good night
+const _artVersion = 13; // it walks, lies down under its blanket, and has a plant
 
 /// Around a rest from the prayer questions, in the order the phone expects.
 const _restWords = ['restAsk', 'rest1', 'rest3', 'rest7', 'restEnd'];
@@ -181,17 +184,22 @@ void _drawArt(WidgetRef ref, UserRole role, [Map<String, (Widget, Size)> questio
           : (FloatingSlip(quietWord(l10n, word, her: her)), button),
     if (her) 'rest_end': (FloatingSlip(l10n.get('restEnd')), button),
     ...floatingArcWords(l10n, her: her),
+    ...lifePictures(l10n, her: her),
   };
   // Many frames to an act: a little less sharp keeps them light to carry,
   // and quick enough to draw that it moves soon after the app is opened.
   final acts = ratio.clamp(1.0, 2.0);
   // What it does all day comes first; what is rarer after.
-  const first = [FloatingAct.calm, FloatingAct.thumb, FloatingAct.jump, FloatingAct.stretch, FloatingAct.water, FloatingAct.sleepy, FloatingAct.dua, FloatingAct.read, FloatingAct.peek, FloatingAct.show];
+  const first = [FloatingAct.calm, FloatingAct.thumb, FloatingAct.jump, FloatingAct.stretch, FloatingAct.water, FloatingAct.sleepy, FloatingAct.dua, FloatingAct.read, FloatingAct.peek, FloatingAct.show, FloatingAct.stroll, FloatingAct.phone];
   Future<Uint8List> draw((Widget, Size) it) => drawFloating(it.$1, it.$2, role: role, lang: lang, ratio: ratio);
   unawaited(FloatingCoach.drawArt([_artVersion, lang, role.name, name, ratio, look.encode()].join(' '), {
     'act_wave': () => drawAct(FloatingAct.wave, her: her, look: look, ratio: acts),
     'peek': () => drawPeek(her: her, look: look, ratio: ratio),
     for (final act in first) 'act_${act.name}': () => drawAct(act, her: her, look: look, ratio: acts),
+    'asleep': () => drawBed(asleep: true, her: her, look: look, ratio: ratio, frames: 1),
+    for (final asleep in const [false, true]) 'act_${asleep ? 'asleep' : 'cover'}': () => drawBed(asleep: asleep, her: her, look: look, ratio: acts),
+    for (var i = 0; i <= RestPlant.full; i++) 'pot_$i': () => drawRestPot(i, ratio: ratio),
+    'heart': () => drawHeart(ratio: ratio),
     for (final MapEntry(key: door, value: glass) in floatingDoors.entries)
       for (final lit in const [true, false]) 'lantern_$door${lit ? '' : '_dark'}': () => drawFloatingLantern(glass, lit: lit, ratio: ratio),
     for (final MapEntry(:key, :value) in things.entries) key: () => draw(value),
@@ -239,6 +247,13 @@ Future<void> writeFloatingAnswers(WidgetRef ref) async {
           continue;
         }
         written.add(a.id);
+        continue;
+      }
+      // The phone rested for ten minutes: a leaf, whatever the day.
+      if (a.key.startsWith('leaf.')) {
+        ref.read(restPlantProvider.notifier).grow();
+        // Said to the phone at once, or a closed app would add it twice.
+        await FloatingCoach.written([a.id]);
         continue;
       }
       // Written in the margin: the user's own list of what to make up.

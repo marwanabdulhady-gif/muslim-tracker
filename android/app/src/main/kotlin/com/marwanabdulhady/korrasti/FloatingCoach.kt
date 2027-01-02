@@ -188,6 +188,7 @@ object FloatingCoach {
         context.noBackupFilesDir.listFiles { f -> f.name.startsWith("floating_") }?.forEach { it.delete() }
         prefs(context).edit().clear().apply()
         FloatingAsks.clear(context)
+        FloatingLife.clear(context)
     }
 
     fun attach(activity: Activity, messenger: BinaryMessenger) {
@@ -301,6 +302,9 @@ class FloatingCoachService : Service() {
         private const val FOLD = 200L // how long something takes to close
         private const val NIGHT = 14_000L // how long «good night» is offered
         private const val LIFE = 25_000L // between the small things the coach does by itself
+        private const val STRIDE = 76f // dp a second, as its feet go in act_stroll
+        private const val OUT = 76 // dp from the edge, on a walk
+        private const val STAND = 58 // and where it stands to ask something
     }
 
     private lateinit var windows: WindowManager
@@ -332,7 +336,11 @@ class FloatingCoachService : Service() {
     private var untold = false // answered, but it can still be taken back
     private val ask = Runnable { askNow() }
     private val onTime = Runnable { askNow() }
-    private val hush = Runnable { closeQuestion() }
+    private val hush = Runnable {
+        val alone = leftAlone()
+        closeQuestion()
+        if (alone) orb?.actor?.play("sleepy")
+    }
     private val tuck = Runnable { tuckAway() }
     private val live = Runnable { doSomething() }
     private val hum by lazy { FloatingHum(this) }
@@ -341,6 +349,20 @@ class FloatingCoachService : Service() {
         orb?.performClick()
     }
     private var tapped = false // once; the second may still come
+
+    private var inward = 0 // dp from its place at the edge, when it has walked out
+    private var lying: Actor? = null // asleep on the floor, while the phone rests too
+    private var laidAt = 0L
+    private var waking = false // up again, and not home yet
+    private var plant: FrameLayout? = null // its pot with the new leaf
+    private var offer: String? = null // what it said by itself, until somebody answers
+    private var inHand = false // the phone is on and open
+    private var calling = false
+    private var hid = false
+    private var callEar: Any? = null // OnModeChangedListener, from Android 12 on
+    private val minute = Runnable { everyMinute() }
+    private val inHandNow = Runnable { if (isAwake() && !isLocked()) pickUp() }
+    private val shake by lazy { FloatingShake(this) { dizzy() } }
 
     private var probe: View? = null
     private var full = false // a video or a game has the whole screen
@@ -356,6 +378,7 @@ class FloatingCoachService : Service() {
                     main.removeCallbacks(onTime)
                     main.removeCallbacks(live)
                     orb?.actor?.rest()
+                    putAsleep()
                     if (leaving) removeOrb() // gone already
                     FloatingActs.forget()
                 }
@@ -367,6 +390,12 @@ class FloatingCoachService : Service() {
                     liveIn(4000)
                     lookForQuestion(3000)
                     waitForQuestion()
+                    when {
+                        isLocked() -> {}
+                        // Lit by a message, on a phone without a lock: only if it stays on is somebody there.
+                        intent?.action == Intent.ACTION_SCREEN_ON && FloatingLife.isResting(context) -> main.postDelayed(inHandNow, 6000)
+                        else -> pickUp()
+                    }
                 }
             }
         }
@@ -387,6 +416,8 @@ class FloatingCoachService : Service() {
             },
         )
         running = this
+        listenForCalls(true)
+        if (!FloatingLife.hasVisited(this)) FloatingLife.visited(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -409,6 +440,7 @@ class FloatingCoachService : Service() {
             return START_NOT_STICKY
         }
         refresh()
+        if (isAwake() && !isLocked()) pickUp()
         return START_STICKY
     }
 
@@ -421,6 +453,9 @@ class FloatingCoachService : Service() {
         closeQuestion(quickly = true)
         closeCard()
         main.removeCallbacks(morning)
+        main.removeCallbacks(minute)
+        main.removeCallbacks(inHandNow)
+        listenForCalls(false)
         flying.toList().forEach(::land)
         removeOrb()
         removeTarget()
@@ -431,6 +466,8 @@ class FloatingCoachService : Service() {
         super.onConfigurationChanged(newConfig)
         closeCard()
         closeQuestion(quickly = true)
+        dropPlant()
+        if (lying != null) lieDown(quickly = true)
         val at = orbAt ?: return
         orb?.let { place(at) }
         orb?.let { windows.updateViewLayout(it, at) }
@@ -443,6 +480,7 @@ class FloatingCoachService : Service() {
             return
         }
         if (appInFront) {
+            FloatingLife.visited(this)
             main.removeCallbacks(ask)
             closeQuestion(quickly = true)
             closeCard()
@@ -494,13 +532,23 @@ class FloatingCoachService : Service() {
             return
         }
         if (keysTop > 0) return // asks when the keyboard goes
+        if (lying != null || plant != null || waking) {
+            main.postDelayed(ask, 12_000) // one thing at a time
+            return
+        }
         val now = (if (force) FloatingAsks.open(this).firstOrNull() else FloatingAsks.due(this)) ?: return
+        offer = null
         if (!force && !full) {
             // First only a few words beside it, «الضهر أذّن»; the note opens on a tap. With no
             // words wanted over other apps, only its card.
             comeOut()
             showSign()
-            if (!FloatingAsks.wordless(this)) showTag(now)
+            val worship = now.about != "prayer" && now.about != "late"
+            // Outside the prayers it has only so many words in a day; then its card says it.
+            if (!FloatingAsks.wordless(this) && (!worship || FloatingLife.mayTalk(this, worship = true))) {
+                showTag(now)
+                if (worship) FloatingLife.said(this, FloatingLife.WORSHIP)
+            }
             orb?.actor?.play(if (FloatingMoment.isFresh(now)) "rug" else "come", 2)
             FloatingAsks.asked(this, now)
             FloatingAsks.removeNotice(this)
@@ -548,9 +596,10 @@ class FloatingCoachService : Service() {
     }
 
     /** A slip of paper beside the coach, for [ms]. */
-    private fun putTag(picture: Bitmap, words: String, ms: Long, tapped: () -> Unit): View? {
-        val high = dp(40)
-        val wide = high * picture.width / picture.height
+    private fun putTag(picture: Bitmap, words: String, ms: Long, late: () -> Unit = {}, tapped: () -> Unit): View? {
+        val room = resources.displayMetrics.widthPixels - orbWide - dp(inward) - dp(6)
+        val wide = minOf(dp(40) * picture.width / picture.height, room)
+        val high = wide * picture.height / picture.width
         val view = ImageView(this).apply {
             setImageBitmap(picture)
             contentDescription = words
@@ -563,7 +612,7 @@ class FloatingCoachService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            x = if (atLeft) orbWide else resources.displayMetrics.widthPixels - orbWide - wide
+            x = if (atLeft) orbWide + dp(inward) else resources.displayMetrics.widthPixels - orbWide - dp(inward) - wide
             y = home() + dp(16)
         }
         if (!add(view, at)) return null
@@ -572,7 +621,12 @@ class FloatingCoachService : Service() {
         view.translationX = dp(if (atLeft) -12 else 12).toFloat()
         view.animate().alpha(1f).translationX(0f).setDuration(260).start()
         // It goes by itself; the card in the coach's hand stays.
-        main.postDelayed({ if (tag === view) dropTag() }, slow(ms))
+        main.postDelayed({
+            if (tag === view) {
+                dropTag()
+                late()
+            }
+        }, slow(ms))
         return view
     }
 
@@ -594,7 +648,12 @@ class FloatingCoachService : Service() {
             addView(note, LinearLayout.LayoutParams(pageWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val holder = Swipe(this, box) { flung ->
-            if (flung) closeQuestion() else hushIn(20_000)
+            if (flung) {
+                leftAlone()
+                closeQuestion()
+            } else {
+                hushIn(20_000)
+            }
         }.apply {
             // Beside the coach, on its side of the screen, not across it.
             addView(box, FrameLayout.LayoutParams(pageWidth + 2 * air, FrameLayout.LayoutParams.WRAP_CONTENT, if (atLeft) Gravity.LEFT else Gravity.RIGHT).apply {
@@ -625,7 +684,7 @@ class FloatingCoachService : Service() {
         question = holder
         said = note
         main.removeCallbacks(live)
-        comeOut()
+        comeOut(inward)
         box.alpha = 0f
         box.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
@@ -768,6 +827,7 @@ class FloatingCoachService : Service() {
         question = null
         said = null
         counting = null
+        offer = null
         tellNow()
         lookForQuestion(4 * 60_000) // something else may be waiting its turn
         // Not when it was swept away, or is still on its way out.
@@ -1041,6 +1101,9 @@ class FloatingCoachService : Service() {
     /** A tap: what waits is asked now, with its answers; with nothing waiting, three things for now. */
     private fun onTap() {
         if (leaving) return
+        waking = false
+        val by = offer
+        if (by != null && tag != null && question == null) return takeUp(by)
         val offered = tag != null && tag === goodNight
         dropTag()
         if (offered) {
@@ -1147,7 +1210,7 @@ class FloatingCoachService : Service() {
 
     /** Held down: the four doors of «خفّف عنك» as lanterns around it, and the way to be left in quiet. */
     private fun openArc() {
-        if (card != null || arc != null || leaving) return
+        if (card != null || arc != null || leaving || lying != null) return
         val body = orb ?: return
         // Asleep, or only its card above the keyboard: as before. So too until the app has drawn the lanterns.
         if (badge || FloatingAsks.isQuiet(this) || !FloatingArc.ready(this)) return offerQuiet()
@@ -1158,6 +1221,9 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(tuck)
         main.removeCallbacks(live)
         gliding?.cancel()
+        offer = null
+        waking = false
+        dropPlant()
         val spot = IntArray(2).also(body::getLocationOnScreen)
         val view = FloatingArc(
             this, atLeft, PointF(spot[0] + orbWide / 2f, spot[1] + orbHigh / 2f),
@@ -1189,7 +1255,7 @@ class FloatingCoachService : Service() {
         main.removeCallbacks(arcOver)
         orb?.visibility = View.VISIBLE
         try { windows.removeView(view) } catch (_: Exception) {}
-        if (full) return stepAside()
+        if (hiding) return stepAside()
         comeOut()
         rested()
     }
@@ -1649,18 +1715,25 @@ class FloatingCoachService : Service() {
     /** Behind the edge while something has the whole screen, above the keyboard while there is one. */
     private fun stepAside() {
         val body = orb ?: return
-        if (full || keysTop > 0) {
+        if (hiding || keysTop > 0) {
+            offer?.let { dropTag() } // that was nobody's fault
+            offer = null
+            waking = false
             closeQuestion(quickly = true)
+            dropPlant()
+            getUp()
+            inward = 0
+            shake.stop()
             if (tag != null && tag === goodNight) dropTag()
             if (!leaving) main.removeCallbacks(putAway)
             shine(false)
         }
         main.removeCallbacks(tuck)
         main.removeCallbacks(live)
-        beBadge(!full && keysTop > 0)
+        beBadge(!hiding && keysTop > 0)
         if (badge) {
             body.actor.rest()
-        } else if (full) {
+        } else if (hiding) {
             body.actor.rest()
             glide(if (atLeft) -orbWide else resources.displayMetrics.widthPixels, home(), 260, 0f)
         } else {
@@ -1677,7 +1750,7 @@ class FloatingCoachService : Service() {
         straighten(0)
         glide(edge(atLeft, true), home(), 420, 0f)
         body.actor.play("hurry")
-        main.postDelayed({ if (full && card == null) stepAside() }, slow(5000))
+        main.postDelayed({ if (hiding && card == null) stepAside() }, slow(5000))
         lookForQuestion(5 * 60_000)
     }
 
@@ -1767,7 +1840,8 @@ class FloatingCoachService : Service() {
         }
     }
 
-    private fun isFree() = arc == null && !leaving && glow == null && question == null && card == null && !full && keysTop == 0 && target == null
+    private fun isFree() = arc == null && !leaving && glow == null && question == null && card == null && !hiding && keysTop == 0 && target == null &&
+        lying == null && plant == null && offer == null && !waking
 
     private fun stepOut(moment: Moment) {
         if (orb == null || !isFree() || !(getSystemService(POWER_SERVICE) as PowerManager).isInteractive) return
@@ -1790,7 +1864,7 @@ class FloatingCoachService : Service() {
 
     /** Where it stands: all of it, or [peeking] from behind the edge. */
     private fun edge(left: Boolean, peeking: Boolean): Int {
-        val seen = if (peeking) dp(48) else orbWide - dp(4)
+        val seen = if (peeking) dp(48) else orbWide - dp(4) + dp(inward)
         return if (left) seen - orbWide else resources.displayMetrics.widthPixels - seen
     }
 
@@ -1808,14 +1882,14 @@ class FloatingCoachService : Service() {
         return y.coerceIn(dp(40), (floor - orbHigh - dp(24)).coerceAtLeast(dp(40)))
     }
 
-    private fun glide(x: Int, y: Int, ms: Long, spring: Float, then: () -> Unit = {}) {
+    private fun glide(x: Int, y: Int, ms: Long, spring: Float, even: Boolean = false, then: () -> Unit = {}) {
         val at = orbAt ?: return
         gliding?.cancel()
         val fromX = at.x
         val fromY = at.y
         gliding = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = ms
-            val along = if (spring > 0) OvershootInterpolator(spring) else DecelerateInterpolator()
+            val along = if (even) LinearInterpolator() else if (spring > 0) OvershootInterpolator(spring) else DecelerateInterpolator()
             val down = DecelerateInterpolator()
             interpolator = LinearInterpolator()
             addUpdateListener {
@@ -1829,9 +1903,11 @@ class FloatingCoachService : Service() {
         }
     }
 
-    /** Steps out from behind the edge. */
-    private fun comeOut() {
+    /** Steps out from behind the edge, [into] the screen if it has somewhere to stand there. */
+    private fun comeOut(into: Int = 0) {
         main.removeCallbacks(tuck)
+        inward = into
+        if (isAwake() && FloatingLife.liveliness(this) != "still") shake.listen(20_000)
         straighten(260)
         glide(edge(atLeft, false), home(), 360, 1.6f)
     }
@@ -1844,11 +1920,13 @@ class FloatingCoachService : Service() {
 
     /** Out of the way when nobody needs it: behind the edge, a hand on it, leaning out to look. */
     private fun tuckAway() {
-        if (question != null || card != null || arc != null || leaving || glow != null || full) return
-        if (badge) return
+        if (question != null || card != null || arc != null || leaving || glow != null || hiding) return
+        if (badge || lying != null || plant != null || waking || offer != null) return
         val body = orb ?: return
         // The call to prayer and its last minutes are not whispered from behind the edge.
         if (FloatingMoment.now(this).out) return comeOut()
+        inward = 0
+        shake.stop()
         body.actor.pivotX = body.actor.width / 2f
         body.actor.pivotY = body.actor.height.toFloat()
         // Most of it behind the edge, while 48 dp of the window stays there to be touched.
@@ -1886,8 +1964,9 @@ class FloatingCoachService : Service() {
         val moment = FloatingMoment.now(this)
         // Half behind the edge it keeps still, so it is calm to see and costs no battery:
         // only now and then a breath. It steps out only when it has something.
+        val lives = FloatingLife.liveliness(this)
         val name = if (moment.out) moment.acts.random() else if (body.actor.leaning != null) "peek" else "calm"
-        act(name)
+        if (name == "peek" && lives != "still" && FloatingActs.mayMove(this)) stir() else act(name)
         // Sitting with nothing to do, it hums to itself now and then.
         if (moment.id in listOf("idle", "rest", "light", "all") && name in listOf("calm", "peek", "tea", "read", "stretch", "watch", "rest")) hum.maybe()
         if (moment.id == "urgent") {
@@ -1895,7 +1974,525 @@ class FloatingCoachService : Service() {
             body.sign.animate().alpha(0.35f).setDuration(300).withEndAction { body.sign.animate().alpha(1f).setDuration(300).start() }.start()
         }
         // Praying takes its time; resting, it waits long between breaths.
-        liveIn(if (name == "pray") 2 * LIFE else if (moment.out) LIFE else 4 * LIFE)
+        liveIn(
+            when {
+                name == "pray" -> 2 * LIFE
+                moment.out -> LIFE
+                lives == "lively" -> (3 * LIFE..5 * LIFE).random()
+                else -> 4 * LIFE
+            },
+        )
+    }
+
+    // ---------------------------------------------------- somebody who is there
+
+    private val hiding get() = full || calling || FloatingAsks.isPraying(this)
+
+    private fun isAwake() = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
+    private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+
+    /** On a call, whoever's app it is in: Android tells of it without a permission. */
+    private fun listenForCalls(on: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return // then it is looked at every minute
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        if (on) {
+            val ear = AudioManager.OnModeChangedListener { lookForCall() }
+            callEar = ear
+            audio.addOnModeChangedListener(mainExecutor, ear)
+        } else {
+            (callEar as? AudioManager.OnModeChangedListener)?.let(audio::removeOnModeChangedListener)
+            callEar = null
+        }
+    }
+
+    private fun lookForCall() {
+        val now = (getSystemService(AUDIO_SERVICE) as AudioManager).mode != AudioManager.MODE_NORMAL
+        if (now == calling) return
+        if (inHand) FloatingLife.tick(this, counts = !appInFront && !calling) // what was before it counts, what is in it doesn't
+        calling = now
+        if (card == null && arc == null) stepAside()
+    }
+
+    /** The phone is in somebody's hand: on, and open. */
+    private fun pickUp() {
+        main.removeCallbacks(inHandNow)
+        if (inHand) return
+        inHand = true
+        val first = FloatingLife.pickedUp(this)
+        main.postDelayed(minute, FloatingLife.MINUTE)
+        when (FloatingLife.pickBack(this)) {
+            FloatingLife.Back.RESTED -> {
+                FloatingAsks.grow(this)
+                return welcomeBack(true)
+            }
+            FloatingLife.Back.EARLY -> return welcomeBack(false)
+            else -> {}
+        }
+        getUp()
+        if (FloatingLife.liveliness(this) == "still") return
+        main.postDelayed({
+            when {
+                !mayStep() -> {}
+                first -> outing("wave")
+                FloatingLife.isSearching(this) -> {
+                    FloatingLife.sawSearching(this)
+                    if (mayRemark()) remark("search") else outing("search")
+                }
+            }
+        }, slow(1500))
+    }
+
+    /** The screen went off: what it was in the middle of is over, but its sleep isn't. */
+    private fun putAsleep() {
+        if (inHand) FloatingLife.tick(this, counts = !appInFront && !calling)
+        inHand = false
+        offer = null
+        waking = false
+        main.removeCallbacks(minute)
+        main.removeCallbacks(inHandNow)
+        shake.stop()
+        dropTag()
+        dropPlant()
+        lying?.rest()
+        val body = orb ?: return
+        val at = orbAt ?: return
+        if (lying != null || inward == 0 || badge || hiding) return
+        inward = 0
+        gliding?.cancel()
+        place(at)
+        windows.updateViewLayout(body, at)
+    }
+
+    /**
+     * Once a minute while the screen is on: counts the time, and looks whether there is something to do.
+     * Nothing of it runs while the phone isn't in use.
+     */
+    private fun everyMinute() {
+        main.removeCallbacks(minute)
+        if (!inHand || !isAwake()) return
+        val open = !isLocked()
+        FloatingLife.tick(this, counts = open && !appInFront && !calling)
+        main.postDelayed(minute, FloatingLife.MINUTE)
+        if (!open || appInFront) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) lookForCall()
+        if (hiding != hid) {
+            hid = hiding // the prayer it went away for is over
+            if (card == null && arc == null) stepAside()
+        }
+        if (lying != null && !waking && System.currentTimeMillis() - laidAt > 3 * FloatingLife.MINUTE) {
+            // Still in the hand: then not now.
+            FloatingLife.forgetRest(this)
+            getUp()
+            rested()
+        }
+        if (!mayStep()) return
+        when {
+            FloatingLife.isLong(this) && mayRemark(aboutPhone = true) -> speakOfPhone()
+            FloatingLife.isMissed(this) && mayRemark() -> {
+                FloatingLife.saidMissed(this)
+                remark("missed")
+            }
+            FloatingLife.mayJoin(this) -> {
+                FloatingLife.wentOut(this, joined = true)
+                outing("phone")
+            }
+            FloatingLife.mayWalk(this) -> {
+                FloatingLife.wentOut(this)
+                outing(pastime())
+            }
+        }
+    }
+
+    /** Nothing else is going on, and it isn't the time of a prayer. */
+    private fun mayStep(): Boolean {
+        if (orb == null || !isFree() || !isAwake() || isLocked() || FloatingAsks.isQuiet(this) || FloatingAsks.isGone(this)) return false
+        val moment = FloatingMoment.now(this)
+        return !moment.out && moment.id !in listOf("adhan", "urgent", "praying", "after")
+    }
+
+    private fun mayRemark(aboutPhone: Boolean = false) = !FloatingAsks.wordless(this) && FloatingLife.mayTalk(this, aboutPhone)
+
+    /** What it does on a walk, by the hour. */
+    private fun pastime(): String {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return when {
+            FloatingMoment.isNight(this) -> "nap"
+            hour < 10 -> listOf("stretch", "wave").random()
+            FloatingAsks.fasting(this) -> listOf("stretch", "search", "read").random()
+            else -> listOf("stretch", "search", "tea", "read").random()
+        }
+    }
+
+    /** On its own feet, at an even pace, to [to] dp from where it stands at the edge. */
+    private fun walk(to: Int, then: () -> Unit) {
+        val body = orb ?: return
+        val at = orbAt ?: return
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        straighten(200)
+        body.sign.visibility = View.GONE
+        body.actor.turned = to < inward
+        inward = to
+        shake.listen(20_000)
+        val x = edge(atLeft, false)
+        // As far as its steps are long, so its feet don't slide.
+        val ms = (abs(x - at.x) / density / STRIDE * 1000).toLong().coerceIn(200, 2500)
+        body.actor.play("stroll", 1000)
+        glide(x, home(), ms, 0f, even = true) {
+            body.actor.turned = false
+            body.actor.rest()
+            then()
+        }
+    }
+
+    /** Out from the edge, does something, and home again: a few seconds, without a word. */
+    private fun outing(name: String) {
+        if (!FloatingActs.mayMove(this)) return
+        val home = {
+            walk(0) {
+                showSign()
+                tuckAway()
+                liveIn(LIFE)
+            }
+        }
+        walk(OUT) {
+            if (name == "nap") {
+                lieDown()
+                main.postDelayed({
+                    if (lying != null && !FloatingLife.isResting(this)) {
+                        getUp()
+                        home()
+                    }
+                }, slow(7000))
+            } else {
+                orb?.actor?.play(name, then = home)
+            }
+        }
+    }
+
+    /** The small things it does without leaving the edge. */
+    private fun stir() {
+        val actor = orb?.actor ?: return
+        val side = if (atLeft) 1 else -1
+        when ((0..3).random()) {
+            // Looks further in, and draws back.
+            0 -> actor.animate().rotation(13f * side).translationX(-dp(12).toFloat() * side).setDuration(420).setInterpolator(DecelerateInterpolator()).withEndAction {
+                main.postDelayed({ if (actor.leaning != null) leanBack(actor, 420) }, slow(1100))
+            }.start()
+            // Hides, and pops out again.
+            1 -> actor.animate().translationX(-dp(66).toFloat() * side).setDuration(260).setInterpolator(AccelerateInterpolator()).withEndAction {
+                main.postDelayed({ if (actor.leaning != null) leanBack(actor, 380, 2.2f) }, slow(900))
+            }.start()
+            else -> actor.play("peek")
+        }
+    }
+
+    private fun leanBack(actor: Actor, ms: Long, spring: Float = 0f) {
+        val side = if (atLeft) 1 else -1
+        actor.animate().rotation(27f * side).translationX(-dp(28).toFloat() * side).setDuration(ms)
+            .setInterpolator(if (spring > 0) OvershootInterpolator(spring) else DecelerateInterpolator()).start()
+    }
+
+    /** Shaken: its head goes round. */
+    private fun dizzy() {
+        val actor = orb?.actor ?: return
+        if (question != null || card != null || arc != null || lying != null || waking || hiding || target != null || badge) return
+        main.removeCallbacks(tuck)
+        actor.play("dizzy", 2) { if (offer == null) rested() }
+    }
+
+    // ------------------------------------------ what it says by itself
+
+    /** Long on the phone: the first time in a day it asks to turn it over, later something else that is small. */
+    private fun speakOfPhone() {
+        val kind = suggestion()
+        if (kind != "flip") return remark(kind, aboutPhone = true)
+        FloatingLife.said(this, "flip", aboutPhone = true)
+        FloatingLife.wentOut(this, joined = true)
+        // It comes out and stretches first, as one who has sat too long.
+        walk(STAND) { orb?.actor?.play("stretch") { if (orb != null && !hiding && keysTop == 0 && card == null && question == null) askToTurnOver() } }
+    }
+
+    /** The first that fits now and isn't what it said last. */
+    private fun suggestion(): String {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val prayer = FloatingAsks.comingPrayer(this)
+        val last = FloatingLife.lastKind(this)
+        return listOfNotNull(
+            "late".takeIf { FloatingMoment.isNight(this) },
+            "wudu".takeIf { prayer != null && prayer.first - System.currentTimeMillis() < 15 * FloatingLife.MINUTE },
+            "flip".takeIf { FloatingLife.phoneToday(this) == 0 },
+            "water".takeIf { mayDrink() && FloatingMoment.isThirsty(this) },
+            "step".takeIf { FloatingCoach.word(this, "stepFor") == FloatingCoach.today() },
+            "family".takeIf { hour in 16..21 },
+            "stretch", "flip",
+        ).first { it != last }
+    }
+
+    private fun askToTurnOver() {
+        val minutes = FloatingLife.used(this) / FloatingLife.MINUTE / 5 * 5
+        val words = FloatingMoment.say(this, "say_flip").replace("{m}", FloatingMoment.span(this, System.currentTimeMillis() + (minutes - 1) * FloatingLife.MINUTE + 1000))
+        val shown = showPaper(15_000) { note ->
+            note.addText(words)
+            note.addView(
+                row().apply {
+                    val yes = { addButton(FloatingCoach.picture(context, "flip_yes"), FloatingCoach.word(context, "flip_yes")) { turnOver() } }
+                    val later = { addButton(FloatingCoach.picture(context, "flip_later"), FloatingCoach.word(context, "flip_later")) { allRight() } }
+                    // The first of the two where reading begins.
+                    if (FloatingCoach.word(context, "locale").startsWith("ar")) { later(); yes() } else { yes(); later() }
+                },
+                wide(),
+            )
+        }
+        if (!shown) return rested()
+        offer = "flip"
+        buzzSoftly()
+    }
+
+    /** «Let's»: glad, and then it lies down under its blanket until the phone is picked up again. */
+    private fun turnOver() {
+        offer = null
+        FloatingLife.taken(this)
+        FloatingLife.putDown(this)
+        laidAt = System.currentTimeMillis()
+        closeQuestion()
+        main.removeCallbacks(tuck)
+        orb?.actor?.play("jump") { if (FloatingLife.isResting(this)) lieDown() }
+    }
+
+    /** «A little more»: then a little more. It sits down with its tea and says nothing else this time. */
+    private fun allRight() {
+        offer = null
+        FloatingLife.taken(this)
+        closeQuestion()
+        main.removeCallbacks(tuck)
+        orb?.actor?.play("thumb") {
+            if (FloatingAsks.fasting(this)) rested()
+            else orb?.actor?.play("tea", 2) { rested() }
+        }
+    }
+
+    /** A few words on a slip beside it, and what it does as it says them. */
+    private fun remark(kind: String, aboutPhone: Boolean = false) {
+        val prayer = FloatingAsks.comingPrayer(this)?.second
+        val name = if (kind == "wudu") "life_wudu_$prayer" else "life_$kind"
+        val picture = FloatingCoach.picture(this, name) ?: return // still being drawn by the app
+        comeOut()
+        orb?.sign?.visibility = View.GONE
+        putTag(picture, FloatingCoach.word(this, name), 12_000, late = {
+            leftAlone()
+            showSign()
+            rested()
+        }) { takeUp(kind) } ?: return rested()
+        FloatingLife.said(this, kind, aboutPhone)
+        offer = kind
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        val act = when (kind) { "wudu" -> "watch"; "late" -> "sleepy"; "family" -> "call"; "step" -> "come"; "missed" -> "jump"; else -> kind }
+        orb?.actor?.play(act, if (act == "water" || act == "stretch") 1 else 2)
+    }
+
+    /** What it said is taken up, by a tap on its words or on itself. */
+    private fun takeUp(kind: String) {
+        offer = null
+        FloatingLife.taken(this)
+        dropTag()
+        val actor = orb?.actor ?: return
+        showSign()
+        when (kind) {
+            "water" -> showPaper(10_000) { drink(it) }
+            "search" -> offerMenu()
+            "step" -> goTo("yesterday")
+            "missed" -> goTo("")
+            "late" -> if (!offerGoodNight()) rested()
+            "family" -> {
+                actor.play("jump") { rested() }
+                try {
+                    startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    Log.w("FloatingCoach", "no dialler: ${e.message}")
+                }
+            }
+            "wudu" -> actor.play("wudu") { rested() }
+            else -> actor.play("stretch") { actor.play("thumb") { rested() } }
+        }
+    }
+
+    /** Nobody answered. True if there was something to answer. */
+    private fun leftAlone(): Boolean {
+        if (offer == null) return false
+        offer = null
+        FloatingLife.ignored(this)
+        return true
+    }
+
+    private fun buzzSoftly() {
+        orb?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    // -------------------------------------------------- the phone put down
+
+    /** On the floor where it stood, the blanket pulled up to its chin. */
+    private fun lieDown(quickly: Boolean = false) {
+        getUp()
+        val body = orb ?: return
+        val at = orbAt ?: return
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        val wide = dp(113)
+        val high = wide * Actor.LYING_HIGH / Actor.LYING_WIDE
+        val view = Actor(this, lying = true).apply {
+            contentDescription = FloatingCoach.word(context, "orbLabel")
+            setOnClickListener {
+                // Woken: then it isn't time to rest.
+                if (waking) return@setOnClickListener
+                FloatingLife.forgetRest(context)
+                getUp()
+                orb?.actor?.play("stretch") { rested() }
+            }
+        }
+        val place = WindowManager.LayoutParams(
+            wide, high, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = (at.x + (orbWide - wide) / 2).coerceIn(dp(4), resources.displayMetrics.widthPixels - wide - dp(4))
+            y = home() + dp(97) - high * 77 / Actor.LYING_HIGH
+        }
+        if (!add(view, place)) return
+        lying = view
+        main.postDelayed({ if (lying === view) body.visibility = View.INVISIBLE }, if (quickly) 0 else 40)
+        if (quickly) return
+        view.play("cover", stay = true) { view.play("asleep", 30) }
+    }
+
+    private fun getUp() {
+        val view = lying ?: return
+        lying = null
+        orb?.visibility = View.VISIBLE
+        try { windows.removeView(view) } catch (_: Exception) {}
+    }
+
+    /** It wakes as the phone is picked up. After ten minutes there is a leaf that wasn't there. */
+    private fun welcomeBack(rested: Boolean) {
+        if (orb == null || hiding || FloatingAsks.isGone(this)) return getUp()
+        waking = true
+        main.postDelayed({ goHome() }, slow(20_000)) // whatever came between
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        if (lying == null) {
+            // The phone closed it meanwhile.
+            inward = STAND
+            straighten(0)
+            orbAt?.let { at ->
+                place(at)
+                windows.updateViewLayout(orb, at)
+            }
+            lieDown(quickly = true)
+        }
+        main.postDelayed({
+            if (!waking) return@postDelayed
+            getUp()
+            val actor = orb?.actor ?: return@postDelayed
+            actor.play("stretch") {
+                if (!waking) return@play
+                if (rested) {
+                    showPlant()
+                    actor.play("point") { actor.play("jump") { goHome() } }
+                } else {
+                    FloatingCoach.picture(this, "life_seed")?.let { putTag(it, FloatingCoach.word(this, "life_seed"), 5000) { dropTag() } }
+                    actor.play("thumb") { main.postDelayed({ goHome() }, slow(3000)) }
+                }
+            }
+        }, slow(900))
+    }
+
+    private fun goHome() {
+        if (!waking) return
+        waking = false
+        walk(0) {
+            showSign()
+            rested()
+        }
+    }
+
+    /** Its plant beside it, with one more leaf than before. */
+    private fun showPlant() {
+        dropPlant()
+        val all = FloatingLife.leaves(this).coerceAtLeast(1)
+        val stage = (all - 1) % FloatingLife.LEAVES + 1
+        val before = FloatingCoach.picture(this, "pot_${stage - 1}") ?: return
+        val after = FloatingCoach.picture(this, "pot_$stage") ?: return
+        val wide = dp(108)
+        val high = dp(168)
+        val pot = ImageView(this).apply { setImageBitmap(before) }
+        val potHigh = dp(82)
+        val potWide = potHigh * before.width / before.height
+        val name = if (stage == FloatingLife.LEAVES) "life_grown" else "life_leaf"
+        val view = FrameLayout(this).apply {
+            clipChildren = false
+            contentDescription = FloatingCoach.word(context, name)
+            setOnClickListener { goTo("garden") }
+            addView(pot, FrameLayout.LayoutParams(potWide, potHigh, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(40) })
+            FloatingCoach.picture(context, name)?.let { slip ->
+                addView(
+                    ImageView(context).apply {
+                        setImageBitmap(slip)
+                        alpha = 0f
+                        animate().alpha(1f).setStartDelay(1100).setDuration(260).start()
+                    },
+                    FrameLayout.LayoutParams(minOf(wide, dp(36) * slip.width / slip.height), dp(36), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
+                )
+            }
+        }
+        val at = WindowManager.LayoutParams(
+            wide, high, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            val beside = orbWide + dp(inward) - dp(14)
+            x = if (atLeft) beside else resources.displayMetrics.widthPixels - beside - wide
+            y = home() + dp(98) + dp(40) - high
+        }
+        if (!add(view, at)) return
+        plant = view
+        pot.pivotX = potWide / 2f
+        pot.pivotY = potHigh.toFloat()
+        pot.scaleX = 0f
+        pot.scaleY = 0f
+        pot.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(OvershootInterpolator(1.8f)).withEndAction {
+            // A breath, and the leaf is there.
+            pot.animate().scaleX(1.08f).scaleY(0.9f).setStartDelay(350).setDuration(160).withEndAction {
+                pot.setImageBitmap(after)
+                pot.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(380).setInterpolator(OvershootInterpolator(3f)).start()
+                for (i in 0..2) addHeart(view, i)
+            }.start()
+        }.start()
+        main.postDelayed({ if (plant === view) dropPlant() }, slow(7500))
+    }
+
+    private fun addHeart(into: FrameLayout, i: Int) {
+        val picture = FloatingCoach.picture(this, "heart") ?: return
+        val side = dp(18 + 4 * i)
+        val heart = ImageView(this).apply {
+            setImageBitmap(picture)
+            alpha = 0f
+        }
+        into.addView(heart, FrameLayout.LayoutParams(side, side, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(108) })
+        heart.translationX = dp(listOf(-24, 18, -4)[i]).toFloat()
+        heart.animate().alpha(1f).translationY(-dp(24).toFloat()).setStartDelay(i * 260L).setDuration(520).setInterpolator(DecelerateInterpolator()).withEndAction {
+            heart.animate().alpha(0f).translationY(-dp(46).toFloat()).setStartDelay(0).setDuration(620).start()
+        }.start()
+    }
+
+    private fun dropPlant() {
+        val view = plant ?: return
+        plant = null
+        view.animate().alpha(0f).setDuration(220).withEndAction { try { windows.removeView(view) } catch (_: Exception) {} }.start()
     }
 
     private fun add(view: View, at: WindowManager.LayoutParams): Boolean = try {
@@ -1909,6 +2506,12 @@ class FloatingCoachService : Service() {
 
     private fun removeOrb() {
         leaving = false
+        offer = null
+        waking = false
+        inward = 0
+        shake.stop()
+        dropPlant()
+        getUp()
         main.removeCallbacks(putAway)
         shine(false)
         main.removeCallbacks(tuck)
@@ -1947,6 +2550,10 @@ class FloatingCoachService : Service() {
         val off = IntArray(2) // from the window's own place to the screen's
         var speed: VelocityTracker? = null
         var held = false
+        var patted = false // rubbed to and fro, as one strokes a head
+        var turns = 0
+        var lastX = 0f
+        var way = 0
         val hold = Runnable {
             held = true
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -1970,6 +2577,10 @@ class FloatingCoachService : Service() {
                     startY = at.y
                     moving = false
                     held = false
+                    patted = false
+                    turns = 0
+                    way = 0
+                    lastX = e.rawX
                     main.postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                     v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
                 }
@@ -1977,8 +2588,24 @@ class FloatingCoachService : Service() {
                     speed?.addMovement(seen)
                     val dx = e.rawX - fromX
                     val dy = e.rawY - fromY
-                    if (!moving && !badge && (abs(dx) > slop || abs(dy) > slop)) {
+                    if (!moving && (abs(dx) > slop || abs(dy) > slop)) main.removeCallbacks(hold)
+                    if (!moving && !held && abs(e.rawX - lastX) > dp(4)) {
+                        val to = if (e.rawX > lastX) 1 else -1
+                        if (way != 0 && to != way) turns++
+                        way = to
+                        lastX = e.rawX
+                        if (turns >= 2 && !patted && !badge && question == null) {
+                            patted = true
+                            main.removeCallbacks(hold)
+                            pat(view)
+                        }
+                    }
+                    // A little further than a tap, so that it can also be stroked.
+                    if (!moving && !patted && !held && !badge && hypot(dx, dy) > maxOf(slop, dp(22))) {
                         moving = true
+                        inward = 0
+                        offer = null
+                        waking = false
                         main.removeCallbacks(hold)
                         dropTag()
                         closeQuestion()
@@ -2027,6 +2654,7 @@ class FloatingCoachService : Service() {
                     speed = null
                     when {
                         held && !moving -> {}
+                        patted -> main.postDelayed({ if (offer == null) rested() }, slow(1200))
                         !moving && e.actionMasked == MotionEvent.ACTION_UP -> tapped()
                         !moving -> rested()
                         caught != null && caught === away -> goAway(view)
@@ -2055,6 +2683,34 @@ class FloatingCoachService : Service() {
             }
             seen.recycle()
             true
+        }
+    }
+
+    /** Stroked: it leans into the finger, and hearts go up. */
+    private fun pat(view: Body) {
+        if (leaving || lying != null || waking || hiding) return
+        main.removeCallbacks(tuck)
+        main.removeCallbacks(live)
+        view.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+        if (view.actor.leaning != null) comeOut()
+        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        view.sign.visibility = View.GONE
+        view.actor.play("patted", 2) {
+            showSign()
+            if (offer == null) rested()
+        }
+        for (i in 0..2) {
+            val picture = FloatingCoach.picture(this, "heart") ?: return
+            val heart = ImageView(this).apply {
+                setImageBitmap(picture)
+                alpha = 0f
+            }
+            val side = dp(13 + 2 * i)
+            view.addView(heart, FrameLayout.LayoutParams(side, side, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(26) })
+            heart.translationX = dp(listOf(-27, 25, -18)[i]).toFloat()
+            heart.animate().alpha(1f).translationY(-dp(12).toFloat()).setStartDelay(200 + i * 420L).setDuration(460).withEndAction {
+                heart.animate().alpha(0f).translationY(-dp(25).toFloat()).setStartDelay(0).setDuration(460).withEndAction { view.removeView(heart) }.start()
+            }.start()
         }
     }
 
@@ -2540,7 +3196,7 @@ class FloatingCoachService : Service() {
             .setDuration(if (crumples) FloatingPaper.CLOSING - 80 else FOLD).setInterpolator(DecelerateInterpolator()).start()
         // The paper calls it itself; this is for when it can't.
         main.postDelayed(away, if (crumples) slow(2 * FloatingPaper.CLOSING) else slow(FOLD) + 20)
-        if (full) return stepAside()
+        if (hiding) return stepAside()
         comeOut()
         rested()
     }

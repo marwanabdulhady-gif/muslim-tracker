@@ -9,7 +9,7 @@ import '../providers/app_providers.dart';
 import '../providers/my_habits_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/care_provider.dart';
-import '../providers/garden_provider.dart' show smallStepsProvider;
+import '../providers/garden_provider.dart' show restPlantProvider, smallStepsProvider;
 import '../providers/us_provider.dart';
 import '../services/ai_coach.dart';
 import '../services/home_widget_sync.dart';
@@ -105,6 +105,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(khatmaPlanProvider);
     container.invalidate(hifzProvider);
     container.invalidate(smallStepsProvider);
+    container.invalidate(restPlantProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);
   }

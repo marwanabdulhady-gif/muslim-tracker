@@ -34,7 +34,8 @@ import '../models/user_role.dart';
 import '../providers/companion_provider.dart';
 import '../services/photos/photo_store.dart';
 import '../logic/period_summary.dart' show Period;
-import '../widgets/periods/period_views.dart' show periodProvider;
+import 'garden_screen.dart';
+import '../widgets/periods/period_views.dart' show openDay, periodProvider;
 import '../widgets/companion/cheer.dart';
 import '../widgets/companion/companion_card.dart';
 import '../widgets/companion/floating_pictures.dart';
@@ -220,7 +221,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
     final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
     if (about == NotificationService.less) return _talkLess();
     // Whatever it was about, the day starts with good morning.
-    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('corner:') && !about.startsWith('ease:') && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
+    if (about != 'morning' && !about.startsWith('azkar_') && !about.startsWith('adhan:') && !about.startsWith('corner:') && !about.startsWith('ease:') && about != 'garden' && about != 'yesterday' && !about.startsWith('together_') && ref.read(visitProvider) == Visit.morning) return _greet();
     switch (about) {
       case 'azkar_morning' || 'azkar_evening' || 'azkar_sleep':
         openToday(ref);
@@ -228,6 +229,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with RouteAware {
       case 'coach':
         openToday(ref);
         nav.push(MaterialPageRoute<void>(builder: (_) => const CoachScreen()));
+      // from the coach over other apps: its plant, and what is left of yesterday
+      case 'garden':
+        openToday(ref);
+        GardenScreen.open(context);
+      case 'yesterday':
+        final now = DateTime.now();
+        openDay(ref, DateTime(now.year, now.month, now.day - 1));
+        ref.read(dayListProvider.notifier).state = true;
+        setState(() => _index = 0);
       // ease:whispers, ...: a door of «خفّف عنك», from the coach's string of lanterns
       case _ when about.startsWith('ease:') && ResetDoor.values.asNameMap().containsKey(about.substring(5)):
         openToday(ref);

@@ -108,6 +108,8 @@ const momentLines = {
   'say_rest': Say('ذكر خفيف{n}، أو نقعد نحكي شوية؟', 'A little dhikr{n}, or shall we sit and talk?'),
   'say_idle': Say('إزيك{n}؟ بتعمل إيه دلوقتي؟', 'How are you{n}? What are you up to?', 'إزيك{n}؟ بتعملي إيه دلوقتي؟'),
   'say_menu': Say('أنا معاك{n}. نعمل إيه؟', 'I’m here{n}. What shall we do?', 'أنا معاكِ{n}. نعمل إيه؟'),
+  // long on the phone: said by the coach over other apps, with the minutes
+  'say_flip': Say('بقالنا {m} ع الموبايل. نقلبه عشر دقايق ونرتاح سوا؟', 'We’ve been on the phone for {m}. Shall we turn it over for ten minutes and rest?'),
   'say_dhikr': Say('اضغط مع كل تسبيحة', 'Tap with each one', 'اضغطي مع كل تسبيحة'),
   'say_asleep': Say('هنام شوية{n}. لو احتجتني صحّيني.', 'I’ll nap for a while{n}. Wake me if you need me.', 'هنام شوية{n}. لو احتجتيني صحّيني.'),
   // «تعوّذ»: four small steps, one at a time
