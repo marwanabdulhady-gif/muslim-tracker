@@ -190,6 +190,7 @@ class _DayPageState extends ConsumerState<DayPage> {
           if (WakeNote.due(currentTime(ref), ref.watch(currentDateProvider), ref.watch(scheduleProvider))) const WakeNote(),
           if (NightClose.due(currentTime(ref), ref.watch(currentDateProvider))) const NightClose(),
           if (around.resting) Align(alignment: AlignmentDirectional.centerStart, child: InkWord(l10n.get('rukhsahTitle'), onTap: widget.onRest, patch: const Color(0xFFD98A86), on: true)) else const DayLanterns(),
+          const DoorLine(),
           const InboxCard(),
           if (water) const DayGlasses(),
           const AtharLine(),

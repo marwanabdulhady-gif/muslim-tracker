@@ -30,6 +30,9 @@
   .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
   small { color:var(--pencil); display:block; line-height:1.6; }
   .err { color:#8A3B32; }
+  #googleButton { min-height:44px; display:flex; justify-content:center; }
+  .or { display:flex; align-items:center; gap:12px; color:var(--pencil); margin:14px 0 8px; }
+  .or::before, .or::after { content:''; flex:1; border-top:1px solid #B9B2A2; }
   .where { border:2px dashed #B9B2A2; border-radius:14px; padding:10px 14px; margin:4px 0 6px; background:#FFFDF7; }
   .where b { color:var(--ink); font-family:system-ui,sans-serif; font-size:16px; unicode-bidi:isolate; direction:ltr; }
   .where small { margin-top:4px; }
@@ -50,6 +53,10 @@
 
   <form id="signin" class="card" hidden>
     <p data-t="signin">ادخل بحساب ونس بتاعك.</p>
+    <div id="google" hidden>
+      <div id="googleButton"></div>
+      <div class="or"><span data-t="or">أو</span></div>
+    </div>
     <input id="email" type="email" autocomplete="username" required data-ph="email" placeholder="الإيميل">
     <input id="password" type="password" autocomplete="current-password" required data-ph="password" placeholder="كلمة السر">
     <button type="submit" data-t="enter">ادخل</button>
@@ -80,7 +87,7 @@
   const supabase = createClient('https://bakhswdvsuxbuivhtkmh.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJha2hzd2R2c3V4YnVpdmh0a21oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDg0NzMsImV4cCI6MjExMTM4NDQ3M30.-zM6nzzEwcmxGFDruK-2VF1HJaMGnQ5tpYN1lcGbOew');
   const en = !(navigator.language || '').startsWith('ar');
   const T = {
-    signin: 'Sign in with your Wanas account.', email: 'Email', password: 'Password', enter: 'Sign in',
+    signin: 'Sign in with your Wanas account.', email: 'Email', password: 'Password', enter: 'Sign in', or: 'or',
     read: 'It may read:', worship: 'My worship: prayers, azkar and Quran', tasks: 'My tasks and what I am learning',
     body: 'My body: water and sport', money: 'My spending: totals only, no notes',
     send: 'Send me what I did, to wait in Wanas', sendNote: 'What it sends waits in the app, and you can take it back. Prayers and Quran wait for your tap.',
@@ -143,6 +150,31 @@
     if (error) return fail(en ? 'The email or password is not right.' : 'الإيميل أو كلمة السر مش مظبوطين.');
     $('error').hidden = true; start();
   });
+
+  // Google's own button. It gives this page an ID token for the app's Google
+  // client, the same way the app signs in, so no secret lives here. The nonce
+  // ties the token to this page. If Google can't load, or doesn't allow this
+  // address, the email form is still there.
+  const GOOGLE = '506003936857-afeh4os9ld1qiaj81navmma2756kitb3.apps.googleusercontent.com';
+  const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+  const google = document.createElement('script');
+  google.src = 'https://accounts.google.com/gsi/client';
+  google.async = true;
+  google.onload = async () => {
+    const nonce = hex(crypto.getRandomValues(new Uint8Array(32)));
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE,
+      nonce: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))),
+      callback: async ({ credential }) => {
+        const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
+        if (error) return fail(en ? 'Google sign-in did not work. Try again, or use your email.' : 'الدخول بجوجل ماظبطش. جرّب تاني، أو ادخل بالإيميل.');
+        $('error').hidden = true; start();
+      },
+    });
+    $('google').hidden = false;
+    window.google.accounts.id.renderButton($('googleButton'), { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(280, $('googleButton').clientWidth || 280), locale: en ? 'en' : 'ar' });
+  };
+  document.head.append(google);
 
   $('approve').addEventListener('click', async () => {
     const parts = [...document.querySelectorAll('input[name=part]:checked')].map((x) => x.value);

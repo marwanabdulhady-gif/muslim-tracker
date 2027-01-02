@@ -14,6 +14,8 @@ const token = (claims: Record<string, unknown>) => `${b64({ alg: "ES256" })}.${b
 const USER = "00000000-0000-4000-8000-00000000000a";
 
 const calls: { fn: string; body: Record<string, unknown> }[] = [];
+const CODE = "7KQ4-M2XP-9HTR", KEY = `wanas_${"ab".repeat(32)}`;
+let door: unknown = { state: "waiting" };
 let grant: unknown = { parts: ["worship", "tasks"], send: true, name: "Claude" };
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
@@ -25,6 +27,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const body = JSON.parse(String(init?.body ?? "{}"));
   calls.push({ fn, body });
   if (fn === "assistant_grant_parts") return Response.json(grant);
+  if (fn === "assistant_knock") return Response.json(body.p_code === CODE ? { key: KEY, number: 47 } : null);
+  if (fn === "assistant_key_who") return Response.json(body.p_key === KEY ? door : null);
   if (fn === "assistant_send") return Response.json([{ key: "k1", status: "received" }]);
   return Response.json([]);
 }) as typeof fetch;
@@ -89,4 +93,62 @@ Deno.test("an assistant the person removed is asked to sign in again", async () 
   grant = null;
   const r = await rpc("tools/list", {}, token({ sub: USER, client_id: "c1" }));
   assert(r.status === 401, `status ${r.status}`);
+});
+
+const at = (path: string, init?: RequestInit) => handle(new Request(`https://example.supabase.co/functions/v1/mcp/${path}`, init));
+const keyed = { Authorization: `Bearer ${KEY}` };
+
+Deno.test("looking at the connect address spends no code", async () => {
+  calls.length = 0;
+  const r = await at(`connect?code=${CODE}`);
+  assert(r.status === 200 && calls.length === 0, `status ${r.status}, ${calls.length} calls`);
+});
+
+Deno.test("the code is traded for a key and a number, as JSON or a form", async () => {
+  for (const body of [JSON.stringify({ code: CODE }), `code=${CODE}`]) {
+    const r = await at("connect", { method: "POST", body });
+    const got = await r.json();
+    assert(r.status === 200 && got.key === KEY && got.number === 47, JSON.stringify(got));
+    assert(r.headers.get("cache-control") === "no-store", "never cached");
+  }
+});
+
+Deno.test("a used or wrong code, and no code", async () => {
+  const gone = await at("connect", { method: "POST", body: '{"code":"0000-0000-0000"}' });
+  assert(gone.status === 410, `status ${gone.status}`);
+  for (const body of ["", "{}", "null", '{"code":5}']) {
+    const r = await at("connect", { method: "POST", body });
+    assert(r.status === 400, `${body}: ${r.status}`);
+  }
+});
+
+Deno.test("a key the person has not let in reads nothing", async () => {
+  door = { state: "waiting" };
+  calls.length = 0;
+  assert((await rpc("tools/list", {}, KEY)).status === 403, "mcp");
+  assert((await at("days", { headers: keyed })).status === 403, "https");
+  assert(calls.every((c) => c.fn === "assistant_key_who"), "nothing was read, and it was not taken for an older link");
+});
+
+Deno.test("let in, it reads and sends over MCP and over plain HTTPS", async () => {
+  door = { state: "open", user: USER, client: "key:1" };
+  grant = { parts: ["worship"], send: true, name: "Muse" };
+  const list = await json(await rpc("tools/list", {}, KEY));
+  const names = list.result.tools.map((x: { name: string }) => x.name);
+  assert(names.join() === "wanas_get_days,wanas_send", names.join());
+  calls.length = 0;
+  assert((await at("days?from=2027-01-01&to=2027-01-02", { headers: { "x-api-key": KEY } })).status === 200, "days, with the key in another header");
+  const days = calls.find((c) => c.fn === "assistant_days_grant")!;
+  assert(days.body.p_user === USER && days.body.p_client === "key:1" && days.body.p_from === "2027-01-01", JSON.stringify(days));
+  assert((await at("spending?month=2027-01", { headers: keyed })).status === 200, "spending is asked of the database, which decides");
+  const ok = await at("send", { method: "POST", headers: keyed, body: JSON.stringify({ items: [{ key: "k", kind: "water", day: "2027-01-02", glasses: 2 }] }) });
+  assert(ok.status === 200, `send ${ok.status}`);
+  assert((await at("send", { method: "POST", headers: keyed, body: '{"items":[{"kind":"mood"}]}' })).status === 400, "an unknown kind");
+  assert((await at("days?from=yesterday", { headers: keyed })).status === 400, "a bad date");
+});
+
+Deno.test("closed, or no key at all", async () => {
+  door = { state: "closed" };
+  assert((await rpc("tools/list", {}, KEY)).status === 401, "closed");
+  assert((await at("days")).status === 401, "no key");
 });

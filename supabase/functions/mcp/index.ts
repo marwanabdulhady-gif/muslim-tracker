@@ -1,7 +1,13 @@
 // Wanas's MCP server: lets an AI assistant the user chose read the parts of
 // their journal they ticked, and send what they did to wait in the app.
 //
-// Two ways in:
+// Three ways in:
+//   https://<project>.supabase.co/functions/v1/mcp with "Authorization: Bearer wanas_..."
+//     an assistant the person sent one message to. It traded the one-time code
+//     in that message at /mcp/connect for a key of its own, and the key opens
+//     nothing until the person taps "open" in the app
+//     (supabase/migrations/20270102120000_assistant_invites.sql). The same key
+//     works over plain HTTPS at /mcp/days, /mcp/spending and /mcp/send.
 //   https://<project>.supabase.co/functions/v1/mcp
 //     signed in from the assistant (Supabase's OAuth 2.1 server). The token's
 //     client_id and the person's grant (assistant_grants) say what it may do.
@@ -14,7 +20,7 @@
 // speaks MCP. See docs/ai-assistant-mcp.md.
 //
 // verify_jwt is off for this function because assistants have no Supabase
-// session. Never log the URL or the secret here.
+// session. Never log the URL, a code or a key here.
 
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
 import { z } from "npm:zod@4.6.7";
@@ -63,12 +69,35 @@ const toResult = (r: Reply) =>
     : { content: [{ type: "text" as const, text: r.error }], isError: true };
 
 const day = z.iso.date();
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+/** One thing the person says they did. */
+const sentItem = z.object({
+  key: z.string().min(1).max(120).describe("Your own id for this item, unique; sending it again keeps one"),
+  kind: z.enum(["prayer", "quran_pages", "task_done", "task_add", "focus", "sport", "water", "note"]),
+  day: day.describe("The day it happened, YYYY-MM-DD in the person's time zone"),
+  prayer: z.enum(["fajr", "dhuhr", "asr", "maghrib", "isha"]).optional().describe("For kind prayer"),
+  on_time: z.boolean().optional().describe("For kind prayer, only if they said so"),
+  pages: z.number().int().min(1).max(604).optional().describe("For kind quran_pages"),
+  text: z.string().min(1).max(280).optional().describe("For task_done, task_add, focus and note: in the person's words"),
+  minutes: z.number().int().min(1).max(600).optional().describe("For focus and sport"),
+  activity: z.string().max(60).optional().describe("For sport"),
+  glasses: z.number().int().min(1).max(20).optional().describe("For water"),
+});
+const sentItems = z.object({ items: z.array(sentItem).min(1).max(30) });
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 /** The day it is, shifted: the server doesn't know the person's time zone. */
 const utcDay = (shift: number) => new Date(Date.now() + shift * 86_400_000).toISOString().slice(0, 10);
 
-/** Who is asking: a secret link, or a person signed in from an assistant. */
+/** The days asked for, or the last week. One day ahead, because it may already
+ * be tomorrow where they are. */
+const span = (from?: string, to?: string): [string, string] => {
+  const last = to ?? utcDay(1);
+  return [from ?? new Date(Date.parse(last) - 7 * 86_400_000).toISOString().slice(0, 10), last];
+};
+
+/** Who is asking: a secret link, or an assistant the person let in. */
 type Caller = { kind: "link"; secret: string } | { kind: "grant"; user: string; client: string };
 
 function buildServer(caller: Caller, parts: string[], canSend = false) {
@@ -105,9 +134,7 @@ function buildServer(caller: Caller, parts: string[], canSend = false) {
         annotations: readOnly,
       },
       async ({ from, to }) => {
-        // One day ahead, because it may already be tomorrow where they are.
-        const last = to ?? utcDay(1);
-        const first = from ?? new Date(Date.parse(last) - 7 * 86_400_000).toISOString().slice(0, 10);
+        const [first, last] = span(from, to);
         return toResult(await days(first, last));
       },
     );
@@ -122,7 +149,7 @@ function buildServer(caller: Caller, parts: string[], canSend = false) {
           "Read the person's spending totals for one month: overall, by category, by day, and the monthly budget if set. " +
           "Notes and shop names are not shared.",
         inputSchema: z.object({
-          month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe("YYYY-MM, this month if left out"),
+          month: month.optional().describe("YYYY-MM, this month if left out"),
         }),
         annotations: readOnly,
       },
@@ -131,18 +158,6 @@ function buildServer(caller: Caller, parts: string[], canSend = false) {
     );
   }
   if (canSend && caller.kind === "grant") {
-    const item = z.object({
-      key: z.string().min(1).max(120).describe("Your own id for this item, unique; sending it again keeps one"),
-      kind: z.enum(["prayer", "quran_pages", "task_done", "task_add", "focus", "sport", "water", "note"]),
-      day: day.describe("The day it happened, YYYY-MM-DD in the person's time zone"),
-      prayer: z.enum(["fajr", "dhuhr", "asr", "maghrib", "isha"]).optional().describe("For kind prayer"),
-      on_time: z.boolean().optional().describe("For kind prayer, only if they said so"),
-      pages: z.number().int().min(1).max(604).optional().describe("For kind quran_pages"),
-      text: z.string().min(1).max(280).optional().describe("For task_done, task_add, focus and note: in the person's words"),
-      minutes: z.number().int().min(1).max(600).optional().describe("For focus and sport"),
-      activity: z.string().max(60).optional().describe("For sport"),
-      glasses: z.number().int().min(1).max(20).optional().describe("For water"),
-    });
     server.registerTool(
       "wanas_send",
       {
@@ -150,7 +165,7 @@ function buildServer(caller: Caller, parts: string[], canSend = false) {
         description:
           "Sends several things the person says they did, at once, to wait in their Wanas app: a prayer, Quran pages, a task done or added, focus time, sport, water, a note. " +
           "Each item answers for itself: received, already (same key sent before), or refused with why. Nothing is written to the journal until the person's app takes it.",
-        inputSchema: z.object({ items: z.array(item).min(1).max(30) }),
+        inputSchema: sentItems,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       },
       async ({ items }) => toResult(await ask("assistant_send", { p_user: caller.user, p_client: caller.client, p_items: items })),
@@ -207,10 +222,106 @@ async function whoIs(token: string): Promise<{ user: string; client: string } | 
   return { user, client };
 }
 
+// ------------------------------------------------ one message, and a key
+
+const plain = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+
+const WAITING = "The person has not let you in yet. Ask them to open Wanas and check the number you told them, then try again.";
+const CLOSED = "The person closed this connection, or it was unused for 90 days. They can connect you again from Wanas.";
+
+/** What a key is for, told with the key and to anyone who looks first. */
+const guide = () => ({
+  mcp: { url: base(), header: "Authorization: Bearer <key>", transport: "streamable http" },
+  https: {
+    header: "Authorization: Bearer <key>",
+    read_days: `GET ${base()}/days?from=YYYY-MM-DD&to=YYYY-MM-DD`,
+    read_spending: `GET ${base()}/spending?month=YYYY-MM`,
+    send: `POST ${base()}/send {"items":[{"key":"your own id","kind":"water","day":"YYYY-MM-DD","glasses":2}]}`,
+    kinds: "prayer (prayer, on_time), quran_pages (pages), task_done or task_add or note (text), focus (minutes, text), sport (minutes, activity), water (glasses)",
+  },
+  how_to_behave: NOTES,
+});
+
+/** Looking spends nothing, so a link preview can't burn the code; only a POST
+ * with the code does, once. */
+async function connect(req: Request): Promise<Response> {
+  if (req.method === "GET" || req.method === "HEAD") {
+    return plain(200, { about: 'Wanas is a personal daily journal. Its owner gives you a one-time code: POST {"code":"..."} here to get a key of your own.', ...guide() });
+  }
+  if (req.method !== "POST") return plain(405, { error: "Use POST." });
+  const text = (await req.text()).slice(0, 2000);
+  let code: unknown;
+  try {
+    code = JSON.parse(text)?.code;
+  } catch {
+    code = new URLSearchParams(text).get("code");
+  }
+  if (typeof code !== "string" || code.length < 12 || code.length > 40) return plain(400, { error: 'Send JSON like {"code":"XXXX-XXXX-XXXX"}.' });
+  const r = await ask("assistant_knock", { p_code: code });
+  if (!r.ok) return plain(503, { error: "Wanas could not answer right now. Try the same code again in a minute." });
+  const got = r.data as { key?: string; number?: number } | null;
+  if (!got?.key) return plain(410, { error: "This code is wrong, was already used, or is more than ten minutes old. Ask the person for a new message from Wanas." });
+  return plain(200, {
+    key: got.key,
+    number: got.number,
+    next: [
+      "Save the key in your secure storage. Never write it in the chat.",
+      `Tell the person: my number is ${got.number}. They see the same number in Wanas and let you in.`,
+      "Until they do, the key opens nothing.",
+    ],
+    ...guide(),
+  });
+}
+
+/** The same reads and sending over plain HTTPS, for an assistant without MCP. */
+async function overHttps(req: Request, what: string, url: URL, user: string, client: string): Promise<Response> {
+  const answer = (r: Reply) => (r.ok ? plain(200, { data: r.data }) : plain(403, { error: r.error }));
+  if (what === "send") {
+    if (req.method !== "POST") return plain(405, { error: "Use POST." });
+    const body = sentItems.safeParse(await req.json().catch(() => null));
+    if (!body.success) return plain(400, { error: z.prettifyError(body.error) });
+    return answer(await ask("assistant_send", { p_user: user, p_client: client, p_items: body.data.items }));
+  }
+  if (req.method !== "GET") return plain(405, { error: "Use GET." });
+  const q = (k: string) => url.searchParams.get(k) ?? undefined;
+  if (what === "days") {
+    const d = z.object({ from: day.optional(), to: day.optional() }).safeParse({ from: q("from"), to: q("to") });
+    if (!d.success) return plain(400, { error: "Use real dates, YYYY-MM-DD." });
+    const [first, last] = span(d.data.from, d.data.to);
+    return answer(await ask("assistant_days_grant", { p_user: user, p_client: client, p_from: first, p_to: last }));
+  }
+  const m = month.optional().safeParse(q("month"));
+  if (!m.success) return plain(400, { error: "Use a month like 2027-01." });
+  return answer(await ask("assistant_spending_grant", { p_user: user, p_client: client, p_month: `${m.data ?? utcDay(0).slice(0, 7)}-01` }));
+}
+
 export async function handle(req: Request): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname.endsWith("/.well-known/oauth-protected-resource")) return metadata();
   if (Number(req.headers.get("content-length") ?? 0) > 65_536) return refuse(413, "Request too large");
+  const what = url.pathname.match(/\/mcp\/(connect|days|spending|send)\/?$/)?.[1];
+  if (what === "connect") return connect(req);
+
+  // An assistant with a key of its own, in whichever header it uses. Looked for
+  // before the older links, whose secret is the same 64 characters.
+  const own = [...req.headers.values()].map((v) => v.match(/(?:^|\s)(wanas_[0-9a-f]{64})$/)?.[1]).find(Boolean);
+  if (own) {
+    const no = (status: number, message: string) => (what ? plain(status, { error: message }) : refuse(status, message));
+    const r = await ask("assistant_key_who", { p_key: own });
+    if (!r.ok) return no(503, r.error);
+    const who = r.data as { state?: string; user?: string; client?: string } | null;
+    if (who?.state === "waiting") return no(403, WAITING);
+    if (who?.state !== "open" || !who.user || !who.client) return no(401, CLOSED);
+    if (what) return overHttps(req, what, url, who.user, who.client);
+    const grant = await ask("assistant_grant_parts", { p_user: who.user, p_client: who.client });
+    if (!grant.ok) return no(503, grant.error);
+    const g = grant.data as { parts?: string[]; send?: boolean } | null;
+    if (!g) return no(401, CLOSED);
+    const caller = { kind: "grant", user: who.user, client: who.client } as const;
+    return createMcpHandler(() => buildServer(caller, g.parts ?? [], g.send === true)).fetch(req);
+  }
+  if (what) return plain(401, { error: "Send your key in the header: Authorization: Bearer <key>." });
 
   // Signed in from the assistant.
   const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];

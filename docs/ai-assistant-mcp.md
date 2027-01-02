@@ -1,48 +1,56 @@
 # AI assistants (MCP)
 
-Lets a user open chosen parts of their journal, read-only, to an assistant that
-supports MCP (Claude, ChatGPT and others).
+Lets a person open chosen parts of their journal to an AI assistant, and let it
+send what they did. Settings > AI assistants.
 
-## How it works
+## Three ways in
 
-1. In the app, Settings > AI assistants, the user picks an assistant and ticks
-   what it may see. Nothing is ticked for them.
-2. `create_assistant_link` makes a random secret and stores only its hash. The
-   app shows the address once: `<project>/functions/v1/mcp/<secret>`.
-3. The user pastes it into the assistant as a custom connector with no sign-in.
-4. The `mcp` Edge Function speaks MCP; the `assistant_*` SQL functions check
-   the secret and return only the fields of the open parts.
+1. **One message, for any assistant** (`20270102120000_assistant_invites.sql`).
+   The app makes a one-time code that lives ten minutes and writes a message with
+   it. The assistant POSTs the code to `/functions/v1/mcp/connect` and gets a key
+   of its own and a two-digit number. The key opens nothing until the person sees
+   the same number in the app and taps to let it in. From then on it is a row in
+   `assistant_grants` with client_id `key:<id>`.
+   An assistant with its own box for keys can be given one there instead.
+2. **Signing in from the assistant** (Claude; `20261228160000_assistant_sign_in.sql`),
+   through Supabase's OAuth 2.1 server and `docs/oauth/consent.html`. The app
+   opens Claude with the name and address filled in.
+3. **The older secret links** (`20261226120000_assistant_links.sql`), read only.
+   The app makes no new ones; those still open work until they expire.
 
-| Part | Tool | What leaves |
-|---|---|---|
-| worship | `korrasti_get_days` | prayers ticked and on time, azkar, Quran pages and surah, salawat |
-| tasks | `korrasti_get_days` | main task, what they are learning |
-| body | `korrasti_get_days` | water, exercise |
-| money | `korrasti_get_spending` | totals by category and day, budget; no notes |
+## With a key
 
-Never returned: reflections, mood, relatives, family, settings, children's
-pages, other accounts. To share a new field, add it in the migration and in
-`supabase/tests/assistant_links_test.sql`.
+`Authorization: Bearer wanas_...`, over MCP at `/functions/v1/mcp`, or plain HTTPS:
+`GET /mcp/days?from=&to=`, `GET /mcp/spending?month=`, `POST /mcp/send {"items":[...]}`.
 
-## Why a secret link and not Supabase's OAuth server
+403: not let in yet, or a part that is shut. 401: closed, or unused for 90 days.
+410 from `/mcp/connect`: the code is wrong, used or late.
 
-A Supabase OAuth token opens the whole data API as the user, not just this
-server, and its scopes don't limit tables, so every table would need policies
-for it. It also needs a hosted consent page. A link opens four parts, read-only,
-and nothing else.
+## What may leave
 
-The cost: whoever has the link can read those parts until it is closed, and the
-address can appear in request logs. So it expires after 90 days, allows 300
-reads a day, can be closed at once in the app, and each user can have 5. Move
-to OAuth before offering this to the public.
+| Part | What leaves |
+|---|---|
+| worship | prayers ticked and on time, azkar, Quran pages and surah, salawat |
+| tasks | main task, what they are learning |
+| body | water, exercise |
+| money | totals by category and day, budget; no notes |
 
-## Turning it on
+Never returned: reflections, mood, relatives, family, settings, children's pages,
+other accounts. The SQL functions pick the fields, not the Edge Function.
 
-1. Apply `supabase/migrations/20261226120000_assistant_links.sql`.
-2. `supabase functions deploy mcp --no-verify-jwt`
+What an assistant sends waits in `assistant_inbox`; prayers, Quran, notes and focus
+wait for the person's tap, and the rest can be taken back. 300 calls a day each.
+
+Codes and keys are stored as hashes and must never be logged.
+
+## Turning on a change
+
+1. Apply the migration. 2. `supabase functions deploy mcp --no-verify-jwt`.
+3. The app. In that order: the app needs the first two.
 
 ## Checking it
 
-- `psql -v ON_ERROR_STOP=1 -f supabase/tests/assistant_links_test.sql` on a
-  local database with the migrations applied.
+- `psql -v ON_ERROR_STOP=1 -f supabase/tests/assistant_invites_test.sql` (and the
+  two others) on a local database with the migrations applied.
+- `deno test -A supabase/functions/mcp/index_test.ts`
 - `flutter test test/assistants_test.dart`

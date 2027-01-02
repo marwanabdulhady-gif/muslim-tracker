@@ -6,14 +6,19 @@ import '../models/daily_entry.dart';
 import '../providers/app_providers.dart';
 import 'assistant_links.dart' show AssistantPart;
 
-/// An assistant the person connected by signing in from it
-/// (supabase/migrations/20261228160000_assistant_sign_in.sql).
+/// A connected assistant: one the person signed in from, or one that came in
+/// with a message and has a key of its own, whose [clientId] starts with `key:`
+/// (supabase/migrations/20261228160000_assistant_sign_in.sql and
+/// 20270102120000_assistant_invites.sql).
 class AssistantGrant {
   final String clientId, name;
   final Set<AssistantPart> parts;
   final bool canSend;
   final DateTime? lastUsedAt;
   const AssistantGrant({required this.clientId, required this.name, required this.parts, required this.canSend, this.lastUsedAt});
+
+  AssistantGrant having({Set<AssistantPart>? parts, bool? canSend}) =>
+      AssistantGrant(clientId: clientId, name: name, parts: parts ?? this.parts, canSend: canSend ?? this.canSend, lastUsedAt: lastUsedAt);
 
   factory AssistantGrant.fromRow(Map<String, dynamic> r) => AssistantGrant(
         clientId: r['client_id'] as String,
@@ -59,7 +64,12 @@ class InboxItem {
 abstract class AssistantHub {
   Future<List<AssistantGrant>> grants();
   Future<void> remove(String clientId);
-  Future<void> setSend(String clientId, bool on);
+
+  /// What it may see and whether it may send, as [g] says.
+  Future<void> change(AssistantGrant g);
+
+  /// Lets [g] back in after [remove]. One with a key only within ten minutes.
+  Future<void> bringBack(AssistantGrant g);
   Future<List<AssistantRead>> reads();
   Future<List<InboxItem>> waiting();
   Future<void> mark(String id, String status);
@@ -79,7 +89,17 @@ class SupabaseAssistantHub implements AssistantHub {
   Future<void> remove(String clientId) => client.from('assistant_grants').delete().eq('client_id', clientId);
 
   @override
-  Future<void> setSend(String clientId, bool on) => client.from('assistant_grants').update({'can_send': on}).eq('client_id', clientId);
+  Future<void> change(AssistantGrant g) => client
+      .from('assistant_grants')
+      .update({'parts': [for (final p in g.parts) p.name], 'can_send': g.canSend}).eq('client_id', g.clientId);
+
+  @override
+  Future<void> bringBack(AssistantGrant g) {
+    final parts = [for (final p in g.parts) p.name];
+    return g.clientId.startsWith('key:')
+        ? client.rpc<void>('open_assistant', params: {'p_id': g.clientId.substring(4), 'p_parts': parts, 'p_send': g.canSend})
+        : client.rpc<void>('grant_assistant', params: {'p_client': g.clientId, 'p_name': g.name, 'p_parts': parts, 'p_send': g.canSend});
+  }
 
   @override
   Future<List<AssistantRead>> reads() async {

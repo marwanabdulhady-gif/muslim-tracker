@@ -7,9 +7,13 @@ import '../../data/docs/heart.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/companion_provider.dart';
+import '../../screens/assistants_screen.dart';
 import '../../screens/mushaf_screen.dart';
 import '../../services/assistant_hub.dart';
+import '../../services/assistant_invites.dart';
 import '../../theme/app_palette.dart';
+import '../illustrations/base.dart' show Illustration;
+import '../illustrations/guest_icons.dart' show shutDoorPainter;
 import '../journal/sketch.dart';
 import 'notebook.dart';
 import 'verse_act.dart' show VerseActNight;
@@ -149,6 +153,40 @@ class _WelcomeBackState extends ConsumerState<WelcomeBack> {
             InkWord(l10n.get('backPray', her: her), small: true, on: true, patch: ink.withValues(alpha: 0.5), onTap: () => setState(() => _gone = true)),
           ]),
         ]),
+      ),
+    );
+  }
+}
+
+/// One line while an assistant stands at the door, waiting to be let in.
+class DoorLine extends ConsumerWidget {
+  const DoorLine({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final it = ref.watch(latestInviteProvider).valueOrNull;
+    if (it == null || !it.knocked) return const SizedBox();
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () async {
+            await AssistantsScreen.open(context);
+            ref.invalidate(latestInviteProvider);
+          },
+          borderRadius: BorderRadius.circular(10),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(children: [
+              const Illustration(painter: shutDoorPainter, color: Color(0xFF3F6E9A), size: 40),
+              const SizedBox(width: 10),
+              Expanded(child: Text(l10n.fmt('guestDoorLine', {'who': it.name}, her: ref.watch(speaksToHerProvider)), style: context.text.titleMedium?.copyWith(color: context.myInk, height: 1.3))),
+              Icon(l10n.isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: context.pencil),
+            ]),
+          ),
+        ),
       ),
     );
   }

@@ -30,7 +30,9 @@ class _Hub implements AssistantHub {
   @override
   Future<void> remove(String clientId) async {}
   @override
-  Future<void> setSend(String clientId, bool on) async {}
+  Future<void> change(AssistantGrant g) async {}
+  @override
+  Future<void> bringBack(AssistantGrant g) async {}
 }
 
 void main() {
