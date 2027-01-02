@@ -6,26 +6,14 @@ import 'decor.dart';
 import 'paper.dart';
 import 'sketch.dart';
 
-/// How the family sits on the leather cover.
-enum CoverEmblem {
-  /// A stitched leather pocket the family is tucked into.
-  patch,
-
-  /// Pressed into the leather, with the name in gold foil.
-  pressed,
-}
-
 /// The notebook cover used by sign-in / sign-up: a real leather cover with its
-/// spine, one thick thread around it, the family on it, and the page with the
-/// form lying on top.
+/// spine, one thick thread around it, the family tucked into a stitched leather
+/// pocket, and the page with the form lying on top.
 class JournalCover extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget form;
   final Widget? leading;
-
-  /// Which of the two covers is drawn.
-  static CoverEmblem emblem = CoverEmblem.patch;
 
   const JournalCover({super.key, required this.title, required this.subtitle, required this.form, this.leading});
 
@@ -42,7 +30,6 @@ class JournalCover extends StatelessWidget {
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     // a fifth of the screen at most, smaller while typing, so the form stays up
     final art = (typing ? screen.height * 0.13 : screen.height * 0.22).clamp(96.0, 230.0);
-    final pressed = emblem == CoverEmblem.pressed;
     // the spine runs down the right of the leather, whatever the language
     final spine = screen.width * 0.085 + 10;
     return Scaffold(
@@ -91,14 +78,13 @@ class JournalCover extends StatelessWidget {
                       Semantics(
                         image: true,
                         label: title,
-                        // the page below covers the bottom of the pocket or the pressing, as if it lies over it
+                        // the page below covers the pocket's hem, as if the family sits in it
                         child: SizedBox(
                           height: art * (1 - _hem),
                           child: OverflowBox(
                             alignment: Alignment.topCenter,
                             maxHeight: art,
-                            child: Image.asset(pressed ? 'assets/cover/family_pressed.webp' : 'assets/cover/family_patch.webp',
-                                height: art, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                            child: Image.asset('assets/cover/family_patch.webp', height: art, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
                           ),
                         ),
                       ).animate().fadeIn(duration: 500.ms),
