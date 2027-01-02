@@ -22,12 +22,14 @@ class MainActivity : FlutterActivity() {
     private var sounds: PaperSounds? = null
     private var voice: Voice? = null
     private var adhan: AdhanBridge? = null
+    private var lock: PhoneLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sounds = PaperSounds(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
         adhan = AdhanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        lock = PhoneLock(this, flutterEngine.dartExecutor.binaryMessenger)
         // The drawings rest sooner while the phone is saving its battery.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muslim_leader/power").setMethodCallHandler { call, result ->
             if (call.method == "saving") {
@@ -106,6 +108,8 @@ class MainActivity : FlutterActivity() {
         voice = null
         adhan?.release()
         adhan = null
+        lock?.release()
+        lock = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -118,6 +122,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == AdhanBridge.PICK_CODE) adhan?.onPicked(resultCode, data)
+        if (requestCode == PhoneLock.CODE) lock?.onResult(resultCode)
     }
 
     private fun granted(): Boolean =

@@ -29,6 +29,7 @@ part 'room_gamiya.dart';
 part 'room_season.dart';
 part 'room_reef.dart';
 part 'room_library.dart';
+part 'room_tile.dart';
 part 'room_majlis.dart';
 part 'room_mosque.dart';
 part 'room_house.dart';
@@ -97,7 +98,10 @@ class RoomPainter extends CustomPainter {
   /// The floor cleared for a halaqa: the small carpet, the reading cushion and
   /// the mushaf's stand make way for [HalaqaRugPainter]'s big rug.
   final bool halaqa;
-  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false});
+
+  /// One of the tiles is loose: «تحت البلاطة» is there.
+  final bool tile;
+  const RoomPainter({required this.around, required this.hour, required this.minute, this.water = 0, this.work = 0, this.reading = 0, this.garden, this.own, this.laptopOut = false, this.halaqa = false, this.tile = false});
 
   DayLight get light => around.light;
   RoomLook get _look => around.look;
@@ -890,6 +894,7 @@ class RoomPainter extends CustomPainter {
   void _floorThings(Canvas c) {
     // the round carpet in the middle
     final mid = roomAt(5.1, 4.7);
+    if (tile && !halaqa) _tileInRoom(c, (c as CrayonCanvas).plain);
     if (_reef && !halaqa) {
       _reefRound(c, mid);
       _tabliya(c, mid);
@@ -999,7 +1004,7 @@ class RoomPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPainter old) =>
-      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa;
+      old.around != around || old.hour != hour || old.minute != minute || old.water != water || old.work != work || old.reading != reading || old.garden != garden || old.own != own || old.laptopOut != laptopOut || old.halaqa != halaqa || old.tile != tile;
 }
 
 final roomCat = roomAt(9.0, 4.4);

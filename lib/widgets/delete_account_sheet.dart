@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, Post
 
 import '../l10n/app_localizations.dart';
 import '../logic/hifz.dart' show hifzProvider;
+import '../data/docs/tile.dart' show tileProvider;
 import '../logic/khatma.dart';
 import '../providers/app_providers.dart';
 import '../providers/my_habits_provider.dart';
@@ -106,6 +107,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
     container.invalidate(hifzProvider);
     container.invalidate(smallStepsProvider);
     container.invalidate(restPlantProvider);
+    container.invalidate(tileProvider);
     container.invalidate(aiEnabledProvider);
     container.invalidate(aiAccessProvider);
   }

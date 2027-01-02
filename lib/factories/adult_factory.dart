@@ -27,6 +27,7 @@ import '../data/adhkar.dart';
 import '../screens/adhkar_screen.dart';
 import '../widgets/voice/voice_notes_card.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/tile_words.dart';
 import '../widgets/room/page_parts.dart';
 import '../widgets/room/day_page.dart' show DayLanterns;
 import '../screens/focus_screen.dart';
@@ -68,6 +69,7 @@ import '../data/docs/library.dart';
 import '../data/docs/fitness.dart';
 import '../data/docs/expenses.dart';
 import '../widgets/money/money_widgets.dart';
+import '../widgets/money/tile_page.dart';
 import '../data/docs/synced_doc.dart';
 import '../data/docs/heart.dart';
 import '../data/family/family.dart';
@@ -244,7 +246,11 @@ class AdultFactory implements SectionFactory {
           painter: walletPainter,
           progress: spend.on(day).isEmpty ? 0 : 1,
           summary: '💸 ${money(spend.totalOn(day))} ${l10n.get('cur_${spend.currency}')}',
-          build: (c) => _money(c, ref, 0),
+          // the day's spending, and what is put by «تحت البلاطة»
+          build: (c) => PageParts(page: 'money', color: CategoryColors.money, parts: [
+            PagePart('money', TileWords(l10n)('spend'), (c) => _money(c, ref, 0)),
+            PagePart('tile', TileWords(l10n)('part'), (c) => const TilePage()),
+          ]),
         ),
       SectionDef(
         id: 'plans',

@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Pages that live together on one page now, each as a part of it: the Quran
-/// with its hifz, the family with the friends and the house's jar, and the journal with the day's
+/// with its hifz, the family with the friends and the house's jar, the spending
+/// with what is «تحت البلاطة», and the journal with the day's
 /// moments, voice notes and review. What each part keeps is its own as before;
 /// only where it is opened from has moved.
 const mergedPages = {
   'quran': ['quran', 'hifz'],
   'family': ['family', 'friends', 'jar'],
+  'money': ['money', 'tile'],
   'journal': ['journal', 'moments', 'voice', 'reflection'],
 };
 

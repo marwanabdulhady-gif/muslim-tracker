@@ -9,6 +9,7 @@ import '../data/docs/journal.dart' show SupabaseJournal;
 import '../data/docs/synced_doc.dart' show userDocsBox;
 import '../models/daily_entry.dart';
 import '../models/gamification_stats.dart';
+import 'tile_copy.dart' show tileDocKey;
 
 /// `user_docs` key that holds the phone's settings. The offline-coach app
 /// (branch local-coach) must use its own key, because both apps can be
@@ -95,7 +96,7 @@ class SupabaseBackupRemote implements BackupRemote {
   @override
   Future<Map<String, CloudDoc>> docs() async => {
         // the journal has its own copy, only when the user asks for one
-        for (final r in await client.from('user_docs').select().eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%'))
+        for (final r in await client.from('user_docs').select().eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%').neq('key', tileDocKey))
           r['key'] as String: (
             content: Map<String, dynamic>.from(r['content'] as Map),
             updatedAt: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
@@ -104,7 +105,7 @@ class SupabaseBackupRemote implements BackupRemote {
 
   @override
   Future<Map<String, DateTime>> docDates() async => {
-        for (final r in await client.from('user_docs').select('key, updated_at').eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%'))
+        for (final r in await client.from('user_docs').select('key, updated_at').eq('user_id', uid).not('key', 'like', '${SupabaseJournal.prefix}%').neq('key', tileDocKey))
           r['key'] as String: DateTime.tryParse(r['updated_at'] as String? ?? '') ?? DateTime(1970),
       };
 
@@ -270,10 +271,14 @@ class CloudBackup {
 
   // ---------------------------------------------------------------- documents
 
-  Future<void> _syncDocs(Map<String, CloudDoc> cloud, {required bool download, required bool combine}) async {
-    final prefix = '${uid}_';
+  /// Never sent or brought back with the rest: what is under the tile goes up
+  /// only when its owner asks, by itself (`TileNotifier.keepCopy`).
+  static const apart = {tileDocKey};
+
+  Future<void> _syncDocs(Map<String, CloudDoc> every, {required bool download, required bool combine}) async {
+    final prefix = '${uid}_', cloud = {for (final e in every.entries) if (!apart.contains(e.key)) e.key: e.value};
     final local = <String, CloudDoc>{};
-    for (final k in _docs.keys.whereType<String>().where((k) => k.startsWith(prefix))) {
+    for (final k in _docs.keys.whereType<String>().where((k) => k.startsWith(prefix) && !apart.contains(k.substring(prefix.length)))) {
       try {
         final m = jsonDecode(_docs.get(k) as String) as Map<String, dynamic>;
         local[k.substring(prefix.length)] = (

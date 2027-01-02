@@ -52,6 +52,8 @@ import '../theme/app_tokens.dart';
 import '../widgets/family/gamiya_page.dart';
 import '../widgets/family/gamiya_scene.dart';
 import '../widgets/family/season_page.dart';
+import '../widgets/money/tile_scene.dart';
+import '../widgets/money/tile_view.dart' show tileBack;
 import '../data/docs/library.dart' show libraryProvider;
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
@@ -133,6 +135,11 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
   late final _cross = AnimationController(vsync: this, duration: const Duration(milliseconds: 720), value: 1); // from one to the other
   _Hall _in = _Hall.room;
   bool _crossed = true;
+
+  /// «تحت البلاطة»: the tile goes up, and then the floor is seen from close.
+  late final _tile = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250), value: 1);
+  String? _shown; // the section whose page is open
+  bool get _onTile => _place == _Place.corner && (_page ?? _shown) == 'money' && ref.read(pagePartProvider('money')) == 'tile';
   final _houseKey = GlobalKey<WholeHouseState>();
   bool _far = false; // the whole house is seen, from outside
   bool get _lib => _in == _Hall.library;
@@ -230,7 +237,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     for (final t in [_opening, _hush, _then, _sound]) {
       t?.cancel();
     }
-    for (final c in [_cover, _turn, _cam, _walk, _fly, _cross]) {
+    for (final c in [_cover, _turn, _cam, _walk, _fly, _cross, _tile]) {
       c.dispose();
     }
     super.dispose();
@@ -520,6 +527,14 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       return;
     }
     _lookTo = at?.look ?? _whole;
+    if (_onTile) {
+      // the eye goes down to the loose tile, and the coach stays where it is
+      _lookTo = roomTile + const Offset(0, -6);
+      _zoomTo = _close * 1.75;
+      _to = _from = feet ?? _spot;
+      _still || !roomTileClear(ref.read(ambienceProvider)) ? _tile.value = 1 : _tile.forward(from: 0);
+      return;
+    }
     _zoomTo = at == null ? _around : _close;
     _to = at?.feet ?? _spot;
     _from = feet ?? (from == _Hall.majlis ? roomAt(7.4, 5.6) : roomAt(1.9, 3.3));
@@ -589,6 +604,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (_index) return setState(() => _index = false);
     if (_with != null) return _leave();
     if (ref.read(journalWritingProvider) != null) return _closeJournal();
+    if (_onTile && tileBack(ref)) return;
     // from one plan's papers, or the drawer, to all of them
     if (_place == _Place.corner && _at == RoomNook.desk && _page == 'plans' && ref.read(planOpenProvider) != null) return ref.read(planOpenProvider.notifier).state = null;
     if (_wide && !ref.read(ambienceProvider).resting) return setState(() => _wide = false);
@@ -685,6 +701,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     }
     if (_with != null) return;
     if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
+    if ((at - roomTile).distance < 15 && sections.any((s) => s.id == 'money')) return _go(RoomNook.desk, 'tile');
     if (_window.contains(at)) return _sit();
     final jar = roomJar(ref.read(ambienceProvider), ref.read(roomOwnProvider));
     if (Rect.fromCenter(center: jar - const Offset(0, 8), width: 22, height: 24).contains(at) && sections.any((s) => s.id == 'family')) {
@@ -890,6 +907,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     final ranged = layout.arrange(sideGroup, [for (final s in here) s.id]);
     final shownHere = [for (final id in [...ranged, if (!ranged.contains(_page) && here.any((s) => s.id == _page)) _page!]) here.firstWhere((s) => s.id == id)];
     final open = shownHere.where((s) => s.id == _page).firstOrNull ?? shownHere.firstOrNull;
+    _shown = open?.id;
     _count(open, shownHere, layout);
     final nooks = [for (final n in RoomNook.values) if (sections.any((s) => RoomNook.of(s.id) == n)) n];
     final around = ref.watch(ambienceProvider), opened = ref.watch(bookOpenProvider), below = MediaQuery.viewPaddingOf(context).bottom, top = MediaQuery.viewPaddingOf(context).top;
@@ -991,6 +1009,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     onSide: (id) {
                       // its own tab, from the papers of one plan, goes back to all of them
                       if (id == 'plans') ref.read(planOpenProvider.notifier).state = null;
+                      if (id == 'money') ref.read(pagePartProvider('money').notifier).state = null;
                       setState(() => _page = id);
                     },
                     fixed: const {'day'},
@@ -1190,7 +1209,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       coach: CoachWhole(key: ValueKey(_plays), period: _paced && _now != null ? heardPace : null, style: coachFigure(ref), look: ref.watch(coachLookProvider), mood: _place == _Place.window ? _now ?? idle : idle, size: 285, sits: true),
     );
     return AnimatedBuilder(
-      animation: Listenable.merge([_turn, _cam, _cross]),
+      animation: Listenable.merge([_turn, _cam, _cross, _tile]),
       builder: (context, _) {
         final v = Curves.easeInOutCubic.transform(_turn.value), w = size.width + 46;
         final (at, z) = _eye(size, edge, top);
@@ -1202,7 +1221,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               top: 0,
               width: size.width,
               height: size.height,
-              child: _place == _Place.corner && _page == 'gamiya' ? GamiyaScene(size: size, edge: edge) : _place == _Place.corner && _page == 'family' && ref.watch(pagePartProvider('family')) == 'jar' && ref.watch(jarOnTableProvider) != null ? GamiyaScene(size: size, edge: edge, jar: ref.watch(jarOnTableProvider)) : ClipRect(
+              child: _onTile && _tile.value >= 1 ? TileScene(size: size, edge: edge) : _place == _Place.corner && _page == 'gamiya' ? GamiyaScene(size: size, edge: edge) : _place == _Place.corner && _page == 'family' && ref.watch(pagePartProvider('family')) == 'jar' && ref.watch(jarOnTableProvider) != null ? GamiyaScene(size: size, edge: edge, jar: ref.watch(jarOnTableProvider)) : ClipRect(
                 child: GestureDetector(
                   onPanUpdate: _place != _Place.around
                       ? null
@@ -1213,6 +1232,15 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                           }),
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: FittedBox(child: room)),
+                    if (_onTile) ...[
+                      Positioned(left: at.dx, top: at.dy, width: roomSize.width * z, height: roomSize.height * z, child: IgnorePointer(child: CustomPaint(painter: TileLiftPainter(Curves.easeInOutBack.transform(((_tile.value - 0.28) / 0.5).clamp(0.0, 1.0)).clamp(0.0, 1.1), around.light.stars)))),
+                      // and nearer still, into the hole
+                      if (_tile.value > 0.84)
+                        Opacity(
+                          opacity: ((_tile.value - 0.84) / 0.12).clamp(0.0, 1.0),
+                          child: Transform.scale(scale: 0.8 + 0.2 * Curves.easeOut.transform(((_tile.value - 0.84) / 0.16).clamp(0.0, 1.0)), alignment: const Alignment(0, -0.55), child: TileScene(size: size, edge: edge)),
+                        ),
+                    ],
                     if (_place == _Place.around && _lib && _crossed && !_index) ...[
                       _name(size, at + ref.read(libraryPlacesProvider).booksTag * z, AppLocalizations.of(context).get('roomBooks'), () => _go(RoomNook.shelves, 'knowledge')),
                       _name(size, at + ref.read(libraryPlacesProvider).filmsTag * z, AppLocalizations.of(context).get('roomFilms'), () => _pick('films')),
@@ -1306,6 +1334,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         reading: data.quranRead ? 1 : 0,
         own: ref.watch(roomOwnProvider),
         laptopOut: laptop,
+        tile: ref.watch(userRoleProvider) != UserRole.child && _sections().any((s) => s.id == 'money'),
       ),
     ),
   );

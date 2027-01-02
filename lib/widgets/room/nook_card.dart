@@ -5,6 +5,7 @@ import '../../data/quran/quran_text.dart' show arabicDigits;
 import '../../data/together_lines.dart';
 import '../../factories/section_factory.dart';
 import '../../l10n/app_localizations.dart';
+import '../../logic/merged_pages.dart' show pagePartProvider;
 import '../../logic/room_map.dart';
 import '../../logic/sport_day.dart';
 import '../../logic/together.dart';
@@ -45,7 +46,7 @@ class NookCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // the account book opens on its own leaf, with nothing said over it
-    final l10n = AppLocalizations.of(context), says = open.id == 'gamiya' ? null : this.says;
+    final l10n = AppLocalizations.of(context), tile = open.id == 'money' && ref.watch(pagePartProvider('money')) == 'tile', says = open.id == 'gamiya' || tile ? null : this.says;
     final deed = ref.watch(deedProvider(open.id));
     final lang = ref.watch(localeProvider).languageCode, her = ref.watch(speaksToHerProvider);
     final session = open.id == 'fitness' && ref.watch(sportTodayProvider).due; // that is what's done together
@@ -54,7 +55,7 @@ class NookCard extends ConsumerWidget {
     final order = RoomNook.of(open.id).pages;
     final shown = [...sections]..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id)));
     // not over what is being written, nor over the prayers on days of rest
-    final revealed = RevelationLine.has(open.id) && !(open.id == 'prayer' && ref.watch(ambienceProvider).resting) && !(open.id == 'journal' && ref.watch(journalWritingProvider) != null);
+    final revealed = !tile && RevelationLine.has(open.id) && !(open.id == 'prayer' && ref.watch(ambienceProvider).resting) && !(open.id == 'journal' && ref.watch(journalWritingProvider) != null);
     final page = OnPage(
       child: SingleChildScrollView(
         key: ValueKey(open.id),
