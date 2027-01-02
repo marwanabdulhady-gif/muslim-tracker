@@ -215,6 +215,8 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     Hive.box('settings').putAll({'userRole': role.index, 'locale': lang, 'companionName': 'مروان'});
+    // the jar of ideas by itself: no to the seasons of this year
+    Hive.box('user_docs').put('guest_seasonJar', jsonEncode({'updatedAt': '2027-01-01', 'data': {'skip': {'ramadan-1448': true}}}));
     await t.pumpWidget(ProviderScope(
       overrides: [
         ...clockAt(now),

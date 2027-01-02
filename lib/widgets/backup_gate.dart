@@ -14,6 +14,7 @@ import '../data/docs/journal.dart';
 import '../data/docs/library.dart';
 import '../data/docs/plans.dart' show plansProvider;
 import '../data/docs/relatives.dart';
+import '../data/docs/season_jar.dart';
 import '../l10n/app_localizations.dart';
 import '../logic/hifz.dart' show hifzProvider;
 import '../logic/khatma.dart';
@@ -71,6 +72,7 @@ void reloadRestored(WidgetRef ref) {
   ref.invalidate(fitnessProvider);
   ref.invalidate(relativesProvider);
   ref.invalidate(houseJarProvider);
+  ref.invalidate(seasonJarProvider);
   ref.invalidate(gamiyaProvider);
   ref.invalidate(heartProvider);
   ref.invalidate(expensesProvider);

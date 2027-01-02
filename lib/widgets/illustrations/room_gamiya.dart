@@ -42,7 +42,8 @@ enum OnTable { shut, open, bowl }
 class TableRugPainter extends CustomPainter {
   final RoomLook look;
   final OnTable on;
-  const TableRugPainter(this.look, this.on);
+  final TableJar? jar; // in the ledger's place
+  const TableRugPainter(this.look, this.on, {this.jar});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -75,7 +76,9 @@ class TableRugPainter extends CustomPainter {
       ..drawLine(at + const Offset(-3, -9), at + const Offset(3, -9), strokeP(_cream, 1.2));
     glass(_tableTop + const Offset(-33, 3));
     glass(_tableTop + const Offset(31, -7));
-    if (on == OnTable.bowl) {
+    if (jar case final j?) {
+      _jarOnTable(c, canvas, _tableTop, j);
+    } else if (on == OnTable.bowl) {
       _bowl(c, _tableTop + const Offset(0, 4));
     } else {
       _ledger(c, canvas, _tableTop + const Offset(-1, 1), on == OnTable.open);
@@ -146,5 +149,5 @@ class TableRugPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(TableRugPainter old) => old.on != on || old.look != look;
+  bool shouldRepaint(TableRugPainter old) => old.on != on || old.look != look || old.jar != jar;
 }

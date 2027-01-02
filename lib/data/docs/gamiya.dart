@@ -6,12 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'house_jar.dart' show monthKey;
 import 'synced_doc.dart';
 
-/// A gam'iya: people pay a share each month and take turns to receive it all.
+/// A gam'iya: people pay a share each month, week or day and take turns to
+/// receive it all.
 /// This is its notebook only: whose turn it is and who has paid, as the person
 /// wrote it. No money is held or moved, and there are no fees and no interest.
 
 /// Who it is among.
 enum GamiyaWith { family, friends }
+
+/// How often a turn comes round. The small ones inside a house go by the week,
+/// or even by the day.
+enum GamiyaEvery { month, week, day }
 
 /// How the turns are put in order.
 enum GamiyaOrder { draw, need, agree }
@@ -42,10 +47,11 @@ class GamiyaSeat {
 class Gamiya {
   final String id, name;
   final GamiyaWith among;
-  final int share; // a whole share, each month
+  final GamiyaEvery every;
+  final int share; // a whole share, each time
   final String unit; // riyals, pounds: as they say it
-  final DateTime start; // the first month
-  final int day; // of the month, when the shares are due
+  final DateTime start; // the first month, or the day of the first turn
+  final int day; // of the month, when the shares are due; not for weeks and days
   final GamiyaOrder order;
   final String keeper; // the seat of whoever keeps the book
   final String deal; // what they agreed on, in their words
@@ -57,6 +63,7 @@ class Gamiya {
     required this.id,
     required this.name,
     this.among = GamiyaWith.family,
+    this.every = GamiyaEvery.month,
     required this.share,
     required this.unit,
     required this.start,
@@ -72,7 +79,8 @@ class Gamiya {
 
   int get quarters => seats.fold(0, (n, s) => n + s.quarters);
 
-  /// One month for each whole share.
+  /// One turn for each whole share. They're called months all through, and are
+  /// weeks or days in the small ones.
   int get months => (quarters / 4).ceil();
 
   /// What one receives in a month where all is paid: everyone's shares.
@@ -82,10 +90,12 @@ class Gamiya {
   List<GamiyaSeat> get mine => [for (final s in seats) if (s.me) s];
   bool get iKeep => seat(keeper)?.me ?? false;
 
-  DateTime month(int i) => DateTime(start.year, start.month + i);
+  int get _step => every == GamiyaEvery.week ? 7 : 1;
+
+  DateTime month(int i) => every == GamiyaEvery.month ? DateTime(start.year, start.month + i) : DateTime(start.year, start.month, start.day + i * _step);
 
   /// The month of [now], from 0: below it, not begun; [months] or more, over.
-  int at(DateTime now) => (now.year - start.year) * 12 + now.month - start.month;
+  int at(DateTime now) => every == GamiyaEvery.month ? (now.year - start.year) * 12 + now.month - start.month : (DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays / _step).floor();
   List<GamiyaSeat> turn(int i) => [for (final s in seats) if (s.turn == i) s];
 
   /// Those who had [i] before the turns were changed.
@@ -98,7 +108,7 @@ class Gamiya {
 
   /// When [seat]'s share of month [i] is due: the day they all agreed on, or
   /// the later one it asked for.
-  DateTime dueOn(int i, [String seat = '']) => DateTime.tryParse(later['$i|$seat'] ?? '') ?? DateTime(start.year, start.month + i, day);
+  DateTime dueOn(int i, [String seat = '']) => DateTime.tryParse(later['$i|$seat'] ?? '') ?? (every == GamiyaEvery.month ? DateTime(start.year, start.month + i, day) : month(i));
 
   bool get over => seats.isNotEmpty && [for (var i = 0; i < months; i++) i].every(isHanded);
 
@@ -113,10 +123,11 @@ class Gamiya {
     ]..sort((a, b) => a.turn.compareTo(b.turn));
   }
 
-  Gamiya copyWith({String? name, GamiyaWith? among, int? share, String? unit, DateTime? start, int? day, GamiyaOrder? order, String? keeper, String? deal, List<GamiyaSeat>? seats, Map<String, bool>? paid, Map<String, bool>? handed, Map<String, String>? later}) => Gamiya(
+  Gamiya copyWith({String? name, GamiyaWith? among, GamiyaEvery? every, int? share, String? unit, DateTime? start, int? day, GamiyaOrder? order, String? keeper, String? deal, List<GamiyaSeat>? seats, Map<String, bool>? paid, Map<String, bool>? handed, Map<String, String>? later}) => Gamiya(
         id: id,
         name: name ?? this.name,
         among: among ?? this.among,
+        every: every ?? this.every,
         share: share ?? this.share,
         unit: unit ?? this.unit,
         start: start ?? this.start,
@@ -138,7 +149,9 @@ class Gamiya {
         'among': among.name,
         'share': share,
         'unit': unit,
-        'start': monthKey(start),
+        // a book by the month is written just as it was before there were others
+        if (every != GamiyaEvery.month) 'every': every.name,
+        'start': every == GamiyaEvery.month ? monthKey(start) : dayKey(start),
         'day': day,
         'order': order.name,
         'keeper': keeper,
@@ -151,13 +164,15 @@ class Gamiya {
 
   static Gamiya? read(Object? j) {
     if (j is! Map || j['id'] is! String || j['share'] is! int) return null;
-    final start = DateTime.tryParse('${j['start']}-01'), seats = (j['seats'] is List ? j['seats'] as List : const []).map(GamiyaSeat.read).nonNulls.toList();
+    final every = GamiyaEvery.values.asNameMap()[j['every']] ?? GamiyaEvery.month;
+    final start = DateTime.tryParse(every == GamiyaEvery.month ? '${j['start']}-01' : '${j['start']}'), seats = (j['seats'] is List ? j['seats'] as List : const []).map(GamiyaSeat.read).nonNulls.toList();
     if (start == null || seats.isEmpty) return null;
     Map<String, V> map<V>(Object? m) => {if (m is Map) for (final e in m.entries) if (e.value is V) '${e.key}': e.value as V};
     return Gamiya(
       id: j['id'] as String,
       name: '${j['name'] ?? ''}',
       among: GamiyaWith.values.asNameMap()[j['among']] ?? GamiyaWith.family,
+      every: every,
       share: j['share'] as int,
       unit: '${j['unit'] ?? ''}',
       start: start,
@@ -253,17 +268,20 @@ class GamiyaNotifier extends SyncedDocNotifier<GamiyaDoc> {
   }
 }
 
-/// A share of mine due within three days and not ticked: for a word on the
-/// day's page, to nobody else. Once answered it keeps quiet about that month.
+/// A share of mine that is near and not ticked: for a word on the day's page, to
+/// nobody else. By the month it speaks three days ahead, by the week the day
+/// before, and by the day only on the day. Once answered it keeps quiet about
+/// that turn.
 ({Gamiya gamiya, int month, int days})? gamiyaDue(GamiyaDoc doc, DateTime now, {required bool Function(String key) heard}) {
   final today = DateTime(now.year, now.month, now.day);
   for (final g in doc.all) {
-    for (final i in [g.at(now) - 1, g.at(now), g.at(now) + 1]) {
+    final (ahead, back) = switch (g.every) { GamiyaEvery.month => (3, 1), GamiyaEvery.week => (1, 4), GamiyaEvery.day => (0, 14) };
+    for (var i = g.at(now) - back; i <= g.at(now) + 1; i++) {
       if (i < 0 || i >= g.months) continue;
       for (final s in g.mine) {
         if (g.hasPaid(i, s.id)) continue;
         final on = g.dueOn(i, s.id), days = DateTime.utc(on.year, on.month, on.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-        if (days >= 0 && days <= 3 && !heard(gamiyaHeardKey(g, i, on))) return (gamiya: g, month: i, days: days);
+        if (days >= 0 && days <= ahead && !heard(gamiyaHeardKey(g, i, on))) return (gamiya: g, month: i, days: days);
       }
     }
   }

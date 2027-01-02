@@ -23,6 +23,7 @@ import '../room/notebook.dart' show InkWord, NotebookInk;
 import '../room/page_marks.dart' show PageMark;
 import '../ui/motion.dart';
 import '../ui/undo.dart';
+import 'season_page.dart';
 
 const jarColor = Color(0xFFC79A56);
 const _honey = Color(0xFFE9A93C), _green = Color(0xFF6BAA8A);
@@ -60,6 +61,7 @@ class HouseJarPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (seasonPageFor(ref) case final page?) return page;
     final l10n = AppLocalizations.of(context), lang = ref.watch(localeProvider).languageCode, jar = ref.watch(houseJarProvider), note = ref.read(houseJarProvider.notifier);
     final now = ref.watch(timeProvider), month = monthKey(now), paper = jar.out(month), past = jar.past(month), still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final her = ref.watch(speaksToHerProvider), quiet = context.pencil.withValues(alpha: 0.5);
@@ -149,7 +151,9 @@ class HouseJarPage extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const JarWords(top: true),
         ...page,
+        const JarWords(top: false),
         if (past.isNotEmpty) ...[
           const SizedBox(height: 22),
           Text(l10n.get('jarPast'), style: noteHand(context, size: 20, color: context.myInk)),

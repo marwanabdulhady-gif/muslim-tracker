@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/adhkar.dart';
 import '../data/docs/heart.dart';
 import '../data/docs/house_jar.dart';
+import '../data/docs/season_jar.dart';
 import '../data/docs/kid_room.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../data/kid_lines.dart';
@@ -466,6 +467,26 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
         _room.on(bagDay(now)).lessons.isEmpty ? _plan() : _begin(KidDeed.bag);
       case KidPlace.jar:
         _say(_line(kidJar), answers: [_word(kidJarOpen, () => HouseJarScreen.open(context), main: true), _later]);
+      case KidPlace.seasonJar:
+        final shown = ref.read(shownJarProvider);
+        if (shown == null) return;
+        final jar = shown.jar, lit = jar.season == Season.ramadan;
+        stage.look(kidSeasonAt + const Offset(60, -90));
+        if (shown.stage != JarStage.filling) return _say(_line(kidSeasonFull), free: true);
+        if (jar.on(now)) return _say(_line(kidSeasonDone), free: true);
+        _say(_line(kidSeason[jar.season] ?? kidSeasonAny), answers: [
+          _word(lit ? kidSeasonLit : kidSeasonYes, () {
+            final jars = ref.read(seasonJarProvider.notifier)..put(jar.id, now, true);
+            stage.start('season');
+            PaperSounds.play(PaperSound.check);
+            _say(_line(lit ? kidSeasonLitIn : kidSeasonIn), free: true, undo: () {
+              jars.put(jar.id, now, false);
+              PaperSounds.play(PaperSound.crinkle);
+              _rest();
+            });
+          }, main: true),
+          _later,
+        ]);
       case KidPlace.timetable:
         _plan();
       case KidPlace.table:
@@ -714,6 +735,7 @@ class KidRoomScreenState extends ConsumerState<KidRoomScreen> with FlipbookState
       surah: room.surah,
       stories: room.stories,
       ideas: ref.watch(houseJarProvider).ideas.length.clamp(0, 5),
+      season: ref.watch(roomSeasonProvider),
       hangs: hangs,
       photos: Map.of(_photos),
     );

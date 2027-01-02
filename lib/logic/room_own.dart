@@ -5,6 +5,7 @@ import '../data/docs/fitness.dart';
 import '../data/docs/house_jar.dart';
 import '../data/docs/library.dart';
 import '../data/docs/relatives.dart';
+import '../data/docs/season_jar.dart';
 import '../data/docs/synced_doc.dart' show dayKey;
 import '../data/quran_data.dart';
 import '../l10n/app_localizations.dart';
@@ -40,7 +41,8 @@ class RoomOwn {
   final List<RoomFace> faces;
   final List<Drawing> doodles; // on the wall
   final int jar; // folded ideas in the house's jar, five at most are seen
-  const RoomOwn({this.books = const [], this.surah = '', this.juz = 0, this.wird = '', this.sports = const {}, this.trained = 0, this.grown = 2, this.faces = const [], this.doodles = const [], this.jar = 0});
+  final RoomSeason? season; // the jar the house saves up in, beside it
+  const RoomOwn({this.books = const [], this.surah = '', this.juz = 0, this.wird = '', this.sports = const {}, this.trained = 0, this.grown = 2, this.faces = const [], this.doodles = const [], this.jar = 0, this.season});
 
   @override
   bool operator ==(Object other) =>
@@ -54,10 +56,11 @@ class RoomOwn {
       other.grown == grown &&
       listEquals(other.faces, faces) &&
       listEquals(other.doodles, doodles) &&
-      other.jar == jar;
+      other.jar == jar &&
+      other.season == season;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(books), surah, juz, wird, Object.hashAllUnordered(sports), trained, grown, Object.hashAll(faces), Object.hashAll(doodles), jar);
+  int get hashCode => Object.hash(Object.hashAll(books), surah, juz, wird, Object.hashAllUnordered(sports), trained, grown, Object.hashAll(faces), Object.hashAll(doodles), jar, season);
 }
 
 /// How far the plant has come after [days] days in the notebook.
@@ -119,5 +122,6 @@ final roomOwnProvider = Provider<RoomOwn>((ref) {
     faces: [for (final p in people.living.take(3)) (ink: inkOf(people, p).toARGB32(), her: isHer(p))],
     doodles: [for (final d in ref.watch(doodlesProvider)) if (d.hung) d],
     jar: ref.watch(houseJarProvider).ideas.length.clamp(0, 5),
+    season: ref.watch(roomSeasonProvider),
   );
 });

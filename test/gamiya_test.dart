@@ -80,6 +80,43 @@ void main() {
         handed: const {'0': true, '1': true},
       );
 
+  group('by the week and by the day', () {
+    Gamiya small(GamiyaEvery every) => sample().copyWith(every: every, start: DateTime(2026, 12, 31), paid: {}, handed: {});
+
+    test('the turns follow each other through the end of a year', () {
+      final day = small(GamiyaEvery.day), week = small(GamiyaEvery.week);
+      expect([day.month(1), day.month(5)], [DateTime(2027, 1, 1), DateTime(2027, 1, 5)]);
+      expect([week.month(1), week.dueOn(5)], [DateTime(2027, 1, 7), DateTime(2027, 2, 4)]);
+      for (var i = 0; i < 40; i++) {
+        final at = DateTime(2026, 12, 31 + i, i % 24);
+        expect(day.at(at), i);
+        expect(week.at(at), i ~/ 7);
+      }
+      expect((day.at(DateTime(2026, 12, 30)), week.at(DateTime(2026, 12, 30))), (-1, -1));
+    });
+
+    test('a word comes the day before by the week, and on the day by the day', () {
+      int? days(Gamiya g, DateTime d) => gamiyaDue(GamiyaDoc(all: [g]), d, heard: (_) => false)?.days;
+      final week = small(GamiyaEvery.week).copyWith(paid: {'0|me': true});
+      expect([for (final d in [5, 6, 7, 8]) days(week, DateTime(2027, 1, d))], [null, 1, 0, null]);
+      final day = small(GamiyaEvery.day).copyWith(paid: {'0|me': true, '2|me': true});
+      expect([for (final d in [1, 2, 3]) days(day, DateTime(2027, 1, d))], [0, null, 0]);
+      expect(days(day.copyWith(later: {'1|me': '2027-01-09'}, paid: {for (var i = 2; i < 6; i++) '$i|me': true, '0|me': true}), DateTime(2027, 1, 9)), 0, reason: 'a share put off is still remembered');
+    });
+
+    test('they are kept, and a book by the month is kept just as it always was', () {
+      for (final e in GamiyaEvery.values) {
+        final g = small(e), back = Gamiya.read(jsonDecode(jsonEncode(g.toJson())))!;
+        expect((back.every, back.month(0)), (e, e == GamiyaEvery.month ? DateTime(2026, 12) : DateTime(2026, 12, 31)));
+      }
+      final old = sample().toJson();
+      expect(old.containsKey('every'), isFalse);
+      expect(old['start'], '2026-11');
+      final back = Gamiya.read(old)!;
+      expect((back.every, back.months, back.dueOn(2), back.toJson().toString()), (GamiyaEvery.month, 6, DateTime(2027, 1, 5), old.toString()));
+    });
+  });
+
   group('the turns', () {
     test('every month holds one whole share, however they are cut and drawn', () {
       final r = math.Random(4);
@@ -292,6 +329,33 @@ void main() {
       expect((g.among, g.share, g.months, g.seat(g.keeper)!.name), (GamiyaWith.friends, 500, 3, 'حسن'));
       expect({for (final s in g.seats) if (s.quarters == 2) s.turn}, hasLength(1), reason: 'the two halves share a month');
       expect(find.byType(GamiyaLeaf), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('one by the day speaks of days all through', (t) async {
+      final c = await open(t, home: page);
+      await word(t, 'gmNew');
+      await word(t, 'gmEvery_day');
+      expect(c.read(gamiyaViewProvider).draft!.share, 10);
+      await t.tap(find.byTooltip(ar.get('gmEarlierDay')).evaluate().isEmpty ? find.bySemanticsLabel(ar.get('gmEarlierDay')) : find.byTooltip(ar.get('gmEarlierDay')));
+      await wait(t, 1);
+      expect(find.text(ar.get('gmPast_day')), findsOneWidget);
+      await word(t, 'gmNext');
+      for (final name in ['هدى', 'عمر']) {
+        await t.enterText(find.byType(TextField), name);
+        await word(t, 'gmAddWord');
+      }
+      expect(find.text('كده 3 أيام، واللي عليه الدور يستلم 30 ريال.'), findsOneWidget);
+      await word(t, 'gmNext');
+      await word(t, 'gmWay_agree');
+      await word(t, 'gmGoArrange');
+      expect(find.text('الجمعة'), findsOneWidget);
+      await word(t, 'gmReady');
+      final g = c.read(gamiyaProvider).all.single;
+      expect((g.at(now), g.isHanded(0), g.isHanded(1)), (1, true, false), reason: 'yesterday is settled');
+      expect(find.text(ar.get('gmThis_day')), findsOneWidget);
+      expect(find.text(ar.get('gmWho_day')), findsOneWidget);
+      expect(find.textContaining('شهر'), findsNothing);
       await close(t);
     });
 

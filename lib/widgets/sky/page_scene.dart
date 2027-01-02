@@ -349,7 +349,7 @@ class PageSceneState extends ConsumerState<PageScene> with TickerProviderStateMi
                             page: page,
                             painter: () {
                               final p = _petted == null ? null : (page.value - _petted!) / _purr;
-                              return RoomLifePainter(grown: ref.read(roomOwnProvider).grown, sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: still ? 12 : page.value);
+                              return RoomLifePainter(own: ref.read(roomOwnProvider), grown: ref.read(roomOwnProvider).grown, sheep: false, petted: p == null || p > 1 ? null : p, around: around, lanterns: fards, frame: still ? 12 : page.value);
                             },
                           ),
                         ),

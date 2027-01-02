@@ -5,16 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsProperties;
 
 import '../../data/docs/kid_room.dart';
+import '../../data/docs/season_jar.dart' show RoomSeason;
 import '../../logic/ambience.dart';
 import '../../logic/coach_look.dart';
 import '../../logic/doodle.dart';
 import '../illustrations/base.dart';
 import '../illustrations/coach.dart';
-import '../illustrations/room.dart' show ideasJar, roomAt;
+import '../illustrations/room.dart' show ideasJar, roomAt, seasonBit, seasonJar;
 import 'kid_room_art.dart';
 
 /// What can be touched in the room.
-enum KidPlace { boy, girl, coach, kid, toy, teddy, lantern, bowl, mushaf, stories, bag, basket, basin, table, box, jar, timetable, wall, bed, tent, rug }
+enum KidPlace { boy, girl, coach, kid, toy, teddy, lantern, bowl, mushaf, stories, bag, basket, basin, table, box, jar, seasonJar, timetable, wall, bed, tent, rug }
 
 typedef KidTouch = ({KidPlace place, int at}); // which lantern, toy or drawing
 
@@ -216,6 +217,7 @@ class KidRoomShows {
   final String surah;
   final List<String> stories;
   final int ideas; // the papers in the house's jar
+  final RoomSeason? season; // the one they save up in
   final List<Drawing> hangs;
   final Map<String, ui.Image> photos;
   const KidRoomShows({
@@ -235,6 +237,7 @@ class KidRoomShows {
     required this.surah,
     required this.stories,
     required this.ideas,
+    this.season,
     required this.hangs,
     required this.photos,
   });
@@ -304,6 +307,7 @@ class KidRoomPainter extends CustomPainter {
       (the(KidPlace.table), tableAt + const Offset(0, -12), 27),
       (the(KidPlace.box), chestAt, 30),
       (the(KidPlace.jar), kidJarAt - const Offset(0, 14), 20),
+      if (shows.season != null) (the(KidPlace.seasonJar), kidSeasonAt - const Offset(0, 20), 22),
       (the(KidPlace.bed), roomAt(4.7, 1.4, 1.2), 36),
       (the(KidPlace.tent), tentDoor + const Offset(-4, -24), 40),
       (the(KidPlace.rug), roomAt(6.6, 6.6), 40),
@@ -443,6 +447,20 @@ class KidRoomPainter extends CustomPainter {
       if (u < 1) toy(plain, what, Offset.lerp(roomAt(x, y), chestAt, u)! + Offset(0, -46 * math.sin(u * math.pi)), u * 5, hand, 1 - 0.35 * u);
     }
     ideasJar(crayon(plain, hand), kidJarAt, 1.5, papers: shows.ideas);
+    if (shows.season case final j?) {
+      // what was just put in falls into it, and it gives a little hop
+      final c = crayon(plain, hand), fell = s.on('season') ? s.at('season', 0, 0.9, Curves.easeInQuad) : 1.0, hop = s.on('season') ? math.sin(s.at('season', 0.9, 0.5) * math.pi) * 3 : 0.0;
+      plain.drawOval(
+          Rect.fromCenter(center: kidSeasonAt + const Offset(2, 0), width: 36, height: 8),
+          Paint()
+            ..color = const Color(0x33301E12)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      seasonJar(c, plain, kidSeasonAt - Offset(0, hop), 1.55, season: j.season, bits: fell < 1 ? j.bits - 1 : j.bits, lit: 0.6);
+      if (fell < 1) {
+        final at = Offset.lerp(kidSeasonAt + const Offset(24, -78), kidSeasonAt + const Offset(0, -40), fell)!;
+        seasonBit(c, plain, j.season, at, 1.8 - 0.7 * fell, 0.3 * (1 - fell), j.bits, lit: 0.9);
+      }
+    }
     // seen over the edge of the box
     for (final (n, i) in const [0, 1, 2].indexed) {
       final inBox = shows.tidy && !fresh || (s.put[i] != null && (s.still || t > s.put[i]! + 0.75));

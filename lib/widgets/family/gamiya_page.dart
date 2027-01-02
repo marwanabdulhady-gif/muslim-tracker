@@ -29,6 +29,9 @@ import '../ui/undo.dart';
 import 'house_jar.dart' show paperCreases;
 
 const gamiyaColor = Color(0xFFC79A56);
+
+/// What a whole share starts at, until they write their own.
+const _share = {GamiyaEvery.month: 1000, GamiyaEvery.week: 100, GamiyaEvery.day: 10};
 const _green = Color(0xFF6BAA8A), _honey = Color(0xFFE9A93C), _rose = Color(0xFFD98A86);
 
 /// Which page of the gam'iya is open.
@@ -167,6 +170,17 @@ class _Words {
   String fmt(String k, Map<String, Object> m) => l10n.fmt(k, m, her: her);
   String month(DateTime d) => DateFormat.MMMM(lang).format(d);
   String day(DateTime d) => lang == 'ar' ? '${d.day} ${month(d)}' : '${month(d)} ${d.day}';
+
+  /// When turn [i] of [g] is: its month, its date, or the day's name where the
+  /// days don't come round twice.
+  String when(Gamiya g, int i) => switch (g.every) {
+        GamiyaEvery.month => month(g.month(i)),
+        GamiyaEvery.day when g.months <= 7 => DateFormat.EEEE(lang).format(g.month(i)),
+        _ => day(g.month(i)),
+      };
+
+  /// The words that speak of a month, for a book by the week or by the day.
+  String per(Gamiya g, String k) => g.every == GamiyaEvery.month ? k : '${k}_${g.every.name}';
   String money(num n, String unit) => '${n == n.roundToDouble() ? n.round() : n.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '')} $unit'.trim();
   String names(Iterable<GamiyaSeat> s) => s.map((x) => x.name).join(l10n.isRtl ? '، ' : ', ');
 }
@@ -176,7 +190,7 @@ class GamiyaLeaf extends StatelessWidget {
   final Gamiya g;
   final int now; // this month, from 0
   final String title, side;
-  final String Function(DateTime) month;
+  final String Function(int) month;
   final String thisMonth, yours;
   final Set<int> marked; // while months are being put in order
   final ValueChanged<int>? onRow;
@@ -210,7 +224,7 @@ class GamiyaLeaf extends StatelessWidget {
               width: months,
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-                child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(month(g.month(i)), style: noteHand(context, size: 18, color: here ? noteNavy : notePencil))),
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(month(i), style: noteHand(context, size: 18, color: here ? noteNavy : notePencil))),
               ),
             ),
             const SizedBox(width: 10),
@@ -239,7 +253,7 @@ class GamiyaLeaf extends StatelessWidget {
         button: can,
         checked: can && marked.isEmpty && ticks != null ? past : null,
         selected: marked.contains(i) ? true : null,
-        label: '${month(g.month(i))}: ${who.map((s) => s.name).join(' ')}${says == null ? '' : ' ${says!(i)}'}',
+        label: '${month(i)}: ${who.map((s) => s.name).join(' ')}${says == null ? '' : ' ${says!(i)}'}',
         excludeSemantics: true,
         onTap: can ? () => onRow!(i) : null,
         child: can ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onRow!(i), child: body) : body,
@@ -312,7 +326,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
 
   void _start() {
     final now = ref.read(timeProvider), me = GamiyaSeat(id: _newId('s'), name: _me, me: true);
-    _go(GamiyaPageOf.basics, draft: Gamiya(id: _newId('g'), name: w.get('gmName_family'), share: 1000, unit: w.get('gmUnit_${ref.read(expensesProvider).currency}'), start: DateTime(now.year, now.month), keeper: me.id, seats: [me]));
+    _go(GamiyaPageOf.basics, draft: Gamiya(id: _newId('g'), name: w.get('gmName_family'), share: _share[GamiyaEvery.month]!, unit: w.get('gmUnit_${ref.read(expensesProvider).currency}'), start: DateTime(now.year, now.month), keeper: me.id, seats: [me]));
   }
 
   Future<void> _send(String text) => SharePlus.instance.share(ShareParams(text: text));
@@ -444,11 +458,22 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
       _label(w.get('gmName')),
       _Field(key: ValueKey('name ${d.among}'), text: d.name, style: noteHand(context, size: 23, color: context.myInk), decoration: _under(w.get('gmName_${d.among.name}')), max: 30, onChanged: (t) => _draft(ref.read(gamiyaViewProvider).draft!.copyWith(name: t))),
       _gap(12),
-      _label(w.get('gmShare')),
+      _label(w.get('gmEvery')),
+      Wrap(spacing: 10, children: [
+        for (final e in const [GamiyaEvery.day, GamiyaEvery.week, GamiyaEvery.month])
+          InkWord(w.get('gmEvery_${e.name}'), on: d.every == e, patch: _honey, onTap: () {
+            if (d.every == e) return;
+            HapticFeedback.selectionClick();
+            // what a share is goes with it, unless they wrote their own
+            _draft(d.copyWith(every: e, start: e == GamiyaEvery.month ? DateTime(now.year, now.month) : DateTime(now.year, now.month, now.day), share: d.share == _share[d.every] ? _share[e] : d.share));
+          }),
+      ]),
+      _gap(6),
+      _label(w.get(w.per(d, 'gmShare'))),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Expanded(
           flex: 3,
-          child: _Field(key: const ValueKey('share'), text: '${d.share}', number: true, style: noteHand(context, size: 23, color: context.myInk), decoration: _under('1000'), max: 7, onChanged: (t) => _draft(ref.read(gamiyaViewProvider).draft!.copyWith(share: int.tryParse(t) ?? 0))),
+          child: _Field(key: ValueKey(d.every == GamiyaEvery.month ? 'share' : 'share ${d.every.name}'), text: '${d.share}', number: true, style: noteHand(context, size: 23, color: context.myInk), decoration: _under('${_share[d.every]}'), max: 7, onChanged: (t) => _draft(ref.read(gamiyaViewProvider).draft!.copyWith(share: int.tryParse(t) ?? 0))),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -457,7 +482,14 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
         ),
       ]),
       _gap(12),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (d.every != GamiyaEvery.month) ...[
+        _label(w.get('gmFirstTurn')),
+        _steps('${DateFormat.EEEE(w.lang).format(d.start)} ${w.day(d.start)}',
+            less: w.get('gmEarlierDay'),
+            more: w.get('gmLaterDay'),
+            onLess: at >= (d.every == GamiyaEvery.week ? 20 : 30) ? null : () => _draft(d.copyWith(start: DateTime(d.start.year, d.start.month, d.start.day - 1))),
+            onMore: at <= (d.every == GamiyaEvery.week ? -12 : -60) ? null : () => _draft(d.copyWith(start: DateTime(d.start.year, d.start.month, d.start.day + 1)))),
+      ] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           flex: 3,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -477,7 +509,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
           ]),
         ),
       ]),
-      if (at > 0) _label(w.get('gmPast')),
+      if (at > 0) _label(w.get(w.per(d, 'gmPast'))),
       _gap(12),
       _row([
         if (d.share > 0 && d.name.trim().isNotEmpty) InkWord(w.get('gmNext'), on: true, patch: _honey, onTap: () => _go(GamiyaPageOf.people)),
@@ -533,7 +565,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
       ]),
       if (known.isNotEmpty) Wrap(spacing: 10, children: [for (final k in known) InkWord('+ $k', small: true, patch: _green, onTap: () => _add(d, k))]),
       _gap(8),
-      if (d.seats.length > 1) _says(missing > 0 ? w.get('gmShort_$missing') : w.fmt(switch (n) { 1 => 'gmSum1', 2 => 'gmSum2', <= 10 => 'gmSum', _ => 'gmSumMany' }, {'n': n, 'm': w.money(d.share, d.unit).isEmpty ? '' : w.money(d.pot, d.unit)})),
+      if (d.seats.length > 1) _says(missing > 0 ? w.get(w.per(d, 'gmShort_$missing')) : w.fmt(w.per(d, switch (n) { 1 => 'gmSum1', 2 => 'gmSum2', <= 10 => 'gmSum', _ => 'gmSumMany' }), {'n': n, 'm': w.money(d.share, d.unit).isEmpty ? '' : w.money(d.pot, d.unit)})),
       _gap(8),
       _row([
         if (missing == 0 && n > 1) InkWord(w.get('gmNext'), on: true, patch: _honey, onTap: () => _go(GamiyaPageOf.order)),
@@ -544,7 +576,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
 
   List<Widget> _order(Gamiya d) => [
         _title(w.get('gmWay')),
-        for (final o in GamiyaOrder.values) _check(w.get('gmWay_${o.name}'), d.order == o, () => _draft(d.copyWith(order: o)), note: w.get('gmWayHow_${o.name}')),
+        for (final o in GamiyaOrder.values) _check(w.get('gmWay_${o.name}'), d.order == o, () => _draft(d.copyWith(order: o)), note: w.get(o == GamiyaOrder.agree ? w.per(d, 'gmWayHow_agree') : 'gmWayHow_${o.name}')),
         _gap(10),
         _title(w.get('gmKeeper')),
         Wrap(spacing: 10, children: [
@@ -614,7 +646,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
                     padding: const EdgeInsets.all(16),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(w.names(who), textAlign: TextAlign.center, style: noteHand(context, size: 22)),
-                      Text(w.month(d.month(drawn - 1)), style: noteHand(context, size: 38, color: noteNavy)),
+                      Text(w.when(d, drawn - 1), style: noteHand(context, size: 38, color: noteNavy)),
                     ]),
                   ),
                 ),
@@ -623,7 +655,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
           ),
         ),
       _gap(14),
-      if (who.any((s) => s.me)) _says(w.fmt('gmYourMonth', {'m': w.month(d.month(drawn - 1))}), align: TextAlign.center),
+      if (who.any((s) => s.me)) _says(w.fmt(w.per(d, 'gmYourMonth'), {'m': w.when(d, drawn - 1)}), align: TextAlign.center),
       _plain(done ? w.get('gmAllDrawn') : w.fmt('gmDrawn', {'n': drawn, 'm': d.months}), align: TextAlign.center),
       _gap(8),
       _row([
@@ -636,7 +668,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
 
   List<Widget> _arrange(Gamiya d) => [
         _title(w.get('gmArrange')),
-        _label(w.get('gmArrangeHow')),
+        _label(w.get(w.per(d, 'gmArrangeHow'))),
         _gap(8),
         _leaf(d, -99, marked: {if (_picked != null) _picked!}, onRow: (i) {
           HapticFeedback.selectionClick();
@@ -651,7 +683,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
       ];
 
   Widget _leaf(Gamiya g, int now, {Set<int> marked = const {}, ValueChanged<int>? onRow, bool Function(int)? ticks}) =>
-      GamiyaLeaf(g, now: now, title: g.name, side: w.fmt('gmShareOf', {'m': w.money(g.share, g.unit)}), month: w.month, thisMonth: w.get('gmThis'), yours: w.get('gmYours'), marked: marked, onRow: onRow, ticks: ticks, says: ticks == null ? null : (i) => g.isHanded(i) ? w.get('gmHandedShort') : '');
+      GamiyaLeaf(g, now: now, title: g.name, side: w.fmt('gmShareOf', {'m': w.money(g.share, g.unit)}), month: (i) => w.when(g, i), thisMonth: w.get(w.per(g, 'gmThis')), yours: w.get('gmYours'), marked: marked, onRow: onRow, ticks: ticks, says: ticks == null ? null : (i) => g.isHanded(i) ? w.get('gmHandedShort') : '');
 
   // --------------------------------------------------------------- its book
 
@@ -682,14 +714,14 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
       if (at < 0) _says(w.fmt('gmBegins', {'d': w.day(g.dueOn(0))})),
       if (g.over) _says(w.get('gmOver')),
       if (on) ...[
-        if (mineNow) Padding(padding: const EdgeInsets.only(bottom: 4), child: _says(w.get('gmBless'))),
+        if (mineNow) Padding(padding: const EdgeInsets.only(bottom: 4), child: _says(w.get(w.per(g, 'gmBless')))),
         if (!g.iKeep)
           for (final s in g.mine)
             Row(children: [
               const SizedBox(width: 6),
               Loaf(s.quarters, size: 24),
               const SizedBox(width: 10),
-              Expanded(child: Text(g.hasPaid(at, s.id) ? w.get('gmMineDone') : w.fmt('gmMine', {'d': w.day(g.dueOn(at, s.id))}), style: noteHand(context, size: 20, color: context.myInk))),
+              Expanded(child: Text(g.hasPaid(at, s.id) ? w.get('gmMineDone') : w.fmt(g.every == GamiyaEvery.day && g.dueOn(at, s.id) == g.dueOn(at) ? 'gmMine_day' : 'gmMine', {'d': w.day(g.dueOn(at, s.id))}), style: noteHand(context, size: 20, color: context.myInk))),
               Semantics(
                 checked: g.hasPaid(at, s.id),
                 child: InkWord(w.get('gmPaid'), small: true, on: g.hasPaid(at, s.id), patch: _green, onTap: () {
@@ -700,10 +732,10 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
               ),
             ])
         else ...[
-          _title(w.fmt('gmWho', {'m': w.month(g.month(at))})),
+          _title(w.fmt(w.per(g, 'gmWho'), {'m': w.when(g, at)})),
           names(at, g.seats),
           _gap(4),
-          _label(w.fmt('gmCount', {'n': g.paidCount(at), 'm': g.seats.length, 'd': w.day(g.dueOn(at))})),
+          _label(w.fmt(g.every == GamiyaEvery.day ? 'gmCount_day' : 'gmCount', {'n': g.paidCount(at), 'm': g.seats.length, 'd': w.day(g.dueOn(at))})),
         ],
         if (g.iKeep || mineNow) _check(mineNow ? w.get('gmGotMine') : w.fmt('gmGot', {'n': w.names(turn)}), g.isHanded(at), () => _book.hand(g.id, at, !g.isHanded(at))),
       ],
@@ -711,7 +743,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
       for (var i = 0; i < math.min(at, g.months); i++)
         if (seen.any((s) => !g.hasPaid(i, s.id))) ...[
           _gap(8),
-          _label(w.fmt('gmOld', {'m': w.month(g.month(i))})),
+          _label(w.fmt('gmOld', {'m': w.when(g, i)})),
           names(i, [for (final s in seen) if (!g.hasPaid(i, s.id)) s]),
         ],
       if (g.deal.isNotEmpty) ...[
@@ -741,9 +773,9 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
   String _asText(Gamiya g) => [
         g.name,
         w.fmt('gmShareOf', {'m': w.money(g.share, g.unit)}),
-        w.fmt('gmDueEach', {'n': g.day}),
+        w.fmt(w.per(g, 'gmDueEach'), {'n': g.every == GamiyaEvery.week ? DateFormat.EEEE(w.lang).format(g.start) : g.day}),
         '',
-        for (var i = 0; i < g.months; i++) '${w.month(g.month(i))}: ${[for (final s in g.turn(i)) s.quarters == 4 ? s.name : '${s.name} (${w.get('gmShare_${s.quarters}')})'].join(w.l10n.isRtl ? '، ' : ', ')}',
+        for (var i = 0; i < g.months; i++) '${w.when(g, i)}: ${[for (final s in g.turn(i)) s.quarters == 4 ? s.name : '${s.name} (${w.get('gmShare_${s.quarters}')})'].join(w.l10n.isRtl ? '، ' : ', ')}',
       ].join('\n');
 
   // ---------------------------------------------------------- changing turns
@@ -752,7 +784,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
     final mine = [for (final s in g.mine) if (g.canSwap(s, now).isNotEmpty) s], any = g.iKeep;
     final from = any ? [for (final s in g.seats) if (g.canSwap(s, now, any: true).isNotEmpty) s] : mine;
     final a = g.seat(_a ?? '') ?? (any ? null : mine.firstOrNull), b = g.seat(_b ?? '');
-    String at(GamiyaSeat s, int turn) => w.fmt('gmIn', {'n': s.name, 'm': w.month(g.month(turn))});
+    String at(GamiyaSeat s, int turn) => w.fmt('gmIn', {'n': s.name, 'm': w.when(g, turn)});
     return [
       _title(w.get(any ? 'gmSwapTwo' : 'gmEarlier')),
       if (any || from.length > 1) ...[
@@ -787,7 +819,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
       ],
       _row([
         if (a != null && b != null) ...[
-          if (a.me) InkWord(w.get('gmAsk'), patch: _honey, onTap: () => _send(w.fmt('gmAskMsg', {'b': b.name, 'g': g.name, 'x': w.month(g.month(b.turn)), 'y': w.month(g.month(a.turn))}))),
+          if (a.me) InkWord(w.get('gmAsk'), patch: _honey, onTap: () => _send(w.fmt('gmAskMsg', {'b': b.name, 'g': g.name, 'x': w.when(g, b.turn), 'y': w.when(g, a.turn)}))),
           InkWord(w.get('gmAgreed'), on: true, patch: _green, onTap: () {
             HapticFeedback.mediumImpact();
             PaperSounds.play(PaperSound.check);
@@ -809,7 +841,7 @@ class _GamiyaPageState extends ConsumerState<GamiyaPage> {
     final s = g.seat(_who ?? '') ?? (from.length == 1 || !g.iKeep ? from.firstOrNull : null), keeper = g.seat(g.keeper);
     if (from.isEmpty) return [_says(w.get('gmMineDone')), _row([_quiet(w.get('gmPrev'), _close)])];
     final due = g.dueOn(next), today = DateTime(now.year, now.month, now.day), first = due.isAfter(today) ? due : today;
-    final to = _to ?? (s != null && g.dueOn(next, s.id).isAfter(first) ? g.dueOn(next, s.id) : DateTime(first.year, first.month, first.day + 7));
+    final to = _to ?? (s != null && g.dueOn(next, s.id).isAfter(first) ? g.dueOn(next, s.id) : DateTime(first.year, first.month, first.day + switch (g.every) { GamiyaEvery.month => 7, GamiyaEvery.week => 3, GamiyaEvery.day => 1 }));
     return [
       _title(g.iKeep || keeper == null ? w.get('gmHardWho') : w.fmt('gmOnlyTo', {'n': keeper.name})),
       if (!g.iKeep) _label(w.get('gmOnlyToHow')),

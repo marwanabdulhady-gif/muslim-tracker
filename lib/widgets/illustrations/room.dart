@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data' show Float64List;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../../data/docs/season_jar.dart' show RoomSeason, Season;
 import '../../logic/ambience.dart';
 import '../../logic/customs.dart';
 import '../../logic/day_light.dart';
@@ -22,6 +24,7 @@ part 'room_things.dart';
 part 'room_halaqa.dart';
 part 'room_jar.dart';
 part 'room_gamiya.dart';
+part 'room_season.dart';
 
 /// The coach's room, seen from above one corner with the two near walls taken
 /// away. Drawn in a box of [roomSize]; the floor is ten steps by ten.
@@ -111,6 +114,7 @@ class RoomPainter extends CustomPainter {
     _faces(c);
     _surah(c, canvas);
     _dressUp(c, canvas);
+    if (own?.season case final j?) seasonJar(c, canvas, roomSeasonJar(around, own), _jarK, season: j.season, bits: j.bits, lit: 0.5);
     _dusk(canvas);
     canvas.restore();
   }
@@ -392,6 +396,7 @@ class RoomPainter extends CustomPainter {
     } else if (!_picture(c) && !_wallTaken) {
       _box(c, 5.1, 0, 5.1, 7.2, 0.6, 5.3, _wood);
       for (final (i, col) in const [_clay, _cream, _green, _gold].indexed) {
+        if (own?.season != null && i < 2) continue;
         _cup(c, roomAt(5.4 + i * (own == null ? 0.5 : 0.4), 0.3, 5.3), col, 0.8);
       }
     }
@@ -1020,7 +1025,8 @@ class RoomLifePainter extends CustomPainter {
   /// it by itself, with [roomSheepPainter].
   final bool sheep;
   final int grown; // the plant by the door, 0 to 4
-  const RoomLifePainter({this.grown = 2, required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
+  final RoomOwn? own; // for the season's jar, and where it stands
+  const RoomLifePainter({this.own, this.grown = 2, required this.around, required this.lanterns, required this.frame, this.petted, this.sheep = true});
 
   double get night => around.light.stars;
 
@@ -1050,6 +1056,7 @@ class RoomLifePainter extends CustomPainter {
             ..close(),
           fillP(const Color(0xFFFFB53A)));
     }
+    if (own?.season case final s?) seasonGlow(canvas, roomSeasonJar(around, own), _jarK, s, night, t);
     for (var i = 0; i < lanterns.length; i++) {
       // Fajr hangs nearest the reader's right, where Arabic starts
       _lantern(canvas, c, roomLantern(i), lanterns[i] || around.resting, t + i, around.resting && !lanterns[i] ? 0.45 : 1);
@@ -1172,5 +1179,5 @@ class RoomLifePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.petted != petted || old.around != around || old.lanterns != lanterns || old.sheep != sheep;
+  bool shouldRepaint(RoomLifePainter old) => old.frame != frame || old.petted != petted || old.around != around || old.lanterns != lanterns || old.sheep != sheep || old.own != own;
 }

@@ -1,3 +1,4 @@
+import 'docs/season_jar.dart' show Season;
 import '../logic/companion.dart' show Say;
 import '../logic/kid_room.dart';
 
@@ -178,6 +179,15 @@ const kidPhoto = Say('أصوّر رسمتي', 'Photograph mine');
 const kidMyWall = Say('رسوماتك على الحيطة.\nنعلّق واحدة جديدة؟', 'Your drawings.\nShall we hang a new one?');
 const kidJar = Say('البرطمان ده لأفكار الخير{n}.\nعندك فكرة نعملها سوا؟', 'This jar is for good ideas{n}.\nDo you have one we could do together?');
 const kidJarOpen = Say('عندي فكرة', 'I have one');
+const kidSeason = {
+  Season.ramadan: Say('الفوانيس دي لليلة رمضان{n}.\nحطّينا في البرطمان النهارده؟', 'These lanterns are for the night of Ramadan{n}.\nDid we put some in the jar today?'),
+  Season.adha: Say('البرطمان ده لخروف العيد{n}.\nحطّينا فيه النهارده؟', 'This jar is for the Eid sheep{n}.\nDid we put some in today?'),
+};
+const kidSeasonAny = Say('البرطمان ده بنحوّش فيه سوا{n}.\nحطّينا فيه النهارده؟', 'We save up together in this jar{n}.\nDid we put some in today?');
+const kidSeasonLit = Say('أيوه، نوّر فانوس', 'Yes, light a lantern'), kidSeasonYes = Say('أيوه، حطّينا', 'Yes, we did');
+const kidSeasonLitIn = Say('فانوس جديد نوّر{n}!', 'A new lantern is lit{n}!'), kidSeasonIn = Say('البرطمان زاد شوية{n}!', 'The jar has a little more{n}!');
+const kidSeasonDone = Say('حطّينا فيه النهارده{n}.\nتسلم إيديكم.', 'We put some in today{n}.\nWell done, all of you.');
+const kidSeasonFull = Say('البرطمان اتملى{n}!\nمستنيين نفتحه سوا.', 'The jar is full{n}!\nWe are waiting to open it together.');
 const kidReadAdhkar = Say('أذكار', 'Adhkar');
 const kidReadQuran = Say('قرآن', 'Quran');
 const kidReadStory = Say('قصة', 'A story');
@@ -214,6 +224,7 @@ const kidPlaceNames = <String, Say>{
   'table': Say('الترابيزة', 'The table'),
   'box': Say('صندوق اللعب', 'The toy box'),
   'jar': Say('حصالة البيت', 'The house jar'),
+  'seasonJar': Say('برطمان الموسم', 'The season\'s jar'),
   'timetable': Say('الجدول', 'The timetable'),
   'wall': Say('رسمتي', 'My drawing'),
   'bed': Say('السرير', 'The bed'),

@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../data/docs/gamiya.dart';
+import '../data/docs/season_jar.dart';
+import '../data/docs/synced_doc.dart' show dayKey;
 import '../data/page_lines.dart';
 import '../logic/merged_pages.dart';
 import '../logic/companion.dart' show pleased;
@@ -36,6 +38,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/family/gamiya_page.dart';
 import '../widgets/family/gamiya_scene.dart';
+import '../widgets/family/season_page.dart';
 import '../widgets/ai/next_step_card.dart';
 import '../widgets/companion/companion_card.dart' show openToday;
 import '../widgets/garden/window_route.dart';
@@ -243,6 +246,8 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
         ]
       );
     }
+    // the jar on the shelf: the night it's opened, and Fridays where they chose them
+    if (_jarSays(l10n) case final says?) return says;
     if (ref.watch(openingProvider)?.of(lang, her: her) case final line?) return (text: line, answers: [(l10n.get('deskAnswer'), _pen.requestFocus)]);
     final step = ref.watch(nextStepsProvider).firstOrNull;
     if (step == null) {
@@ -271,6 +276,42 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
       answers: [
         if (act != null) (l10n.get(act.label, her: her), () => _follow(step)),
         (l10n.get(act == null ? 'nsOk' : 'nsLater'), () => ref.read(stepSnoozeProvider.notifier).snooze(step, DateTime.now())),
+      ]
+    );
+  }
+
+  PageSays? _jarSays(AppLocalizations l10n) {
+    final shown = ref.watch(shownJarProvider), now = ref.watch(timeProvider), today = dayKey(now), box = Hive.box('settings');
+    if (shown == null || box.get('seasonHeard') == today) return null;
+    void heard() {
+      box.put('seasonHeard', today);
+      setState(() {});
+    }
+
+    final jar = shown.jar;
+    if (shown.stage == JarStage.night && _sections().any((s) => s.id == 'family')) {
+      return (
+        text: l10n.get(ref.watch(ramadanNightProvider) ? 'sjNightSay' : 'sjWaits'),
+        answers: [
+          (l10n.get('sjGo'), () {
+            heard();
+            ref.read(jarViewProvider.notifier).state = const JarView();
+            _go(RoomNook.counter, 'jar');
+          }),
+          (l10n.get('sjLater'), heard),
+        ]
+      );
+    }
+    if (shown.stage != JarStage.filling || jar.pace != JarPace.friday || now.weekday != DateTime.friday || jar.on(now)) return null;
+    return (
+      text: l10n.fmt('sjFriday', {'j': jarName(l10n, jar)}),
+      answers: [
+        (l10n.get('sjPut'), () {
+          HapticFeedback.lightImpact();
+          PaperSounds.play(PaperSound.check);
+          ref.read(seasonJarProvider.notifier).put(jar.id, now, true);
+        }),
+        (l10n.get('sjNotToday'), heard),
       ]
     );
   }
@@ -515,7 +556,17 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
     if (Rect.fromLTWH(_feet.dx - 24, _feet.dy - 96, 48, 96).contains(at) && !_walk.isAnimating) return _greet();
     if (_window.contains(at)) return _sit();
     final jar = roomJar(ref.read(ambienceProvider), ref.read(roomOwnProvider));
-    if (Rect.fromCenter(center: jar - const Offset(0, 8), width: 22, height: 24).contains(at) && sections.any((s) => s.id == 'family')) return _go(RoomNook.counter, 'jar');
+    if (Rect.fromCenter(center: jar - const Offset(0, 8), width: 22, height: 24).contains(at) && sections.any((s) => s.id == 'family')) {
+      if (ref.read(roomOwnProvider).season != null) ref.read(jarViewProvider.notifier).state = JarView(page: JarPageOf.ideas, day: dayKey(ref.read(timeProvider)));
+      return _go(RoomNook.counter, 'jar');
+    }
+    if (ref.read(roomOwnProvider).season != null && sections.any((s) => s.id == 'family')) {
+      final season = roomSeasonJar(ref.read(ambienceProvider), ref.read(roomOwnProvider));
+      if (Rect.fromCenter(center: season - const Offset(0, 12), width: 24, height: 30).contains(at)) {
+        ref.read(jarViewProvider.notifier).state = const JarView();
+        return _go(RoomNook.counter, 'jar');
+      }
+    }
     if (roomWall.contains(at)) return unawaited(_draw());
     final near = [
       for (final n in RoomNook.values)
@@ -914,7 +965,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
               top: 0,
               width: size.width,
               height: size.height,
-              child: _place == _Place.corner && _page == 'gamiya' ? GamiyaScene(size: size, edge: edge) : ClipRect(
+              child: _place == _Place.corner && _page == 'gamiya' ? GamiyaScene(size: size, edge: edge) : _place == _Place.corner && _page == 'family' && ref.watch(pagePartProvider('family')) == 'jar' && ref.watch(jarOnTableProvider) != null ? GamiyaScene(size: size, edge: edge, jar: ref.watch(jarOnTableProvider)) : ClipRect(
                 child: GestureDetector(
                   onPanUpdate: _place != _Place.around
                       ? null
@@ -1015,6 +1066,7 @@ class _RoomHomeState extends ConsumerState<RoomHome> with TickerProviderStateMix
                     final p = _petted == null ? null : (page.value - _petted!) / 30;
                     return RoomLifePainter(
                       sheep: false,
+                      own: own,
                       grown: own.grown,
                       petted: p == null || p > 1 ? null : p,
                       around: around,
